@@ -45,7 +45,7 @@ def api():
     c.headers["Authorization"] = "Bearer " + r.json()["token"]
     ssh("(nohup sh -c 'while true; do ffmpeg -loglevel error -re -f lavfi -i testsrc=size=320x240:rate=5 -c:v libx264 -preset ultrafast "
         f"-g 10 -f mpegts -listen 1 {CAM}; done' >/dev/null 2>&1 &)")
-    time.sleep(3)
+    wait(lambda: ":8090 " in ssh("ss -ltn"), timeout=60, step=1, what="the test camera")    # (ffmpeg's start varies)
     return c
 
 

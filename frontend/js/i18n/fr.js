@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1418 entries.
+// Generated from the English UI strings (see i18n.js). 1420 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1417,5 +1417,7 @@ i18nAdd("fr", {
 "Pictures": "Images",
 "Videos": "Vidéos",
 "Music": "Musique",
-"Search": "Rechercher"
+"Search": "Rechercher",
+"Allow downloads from the local network": "Autoriser les téléchargements depuis le réseau local",
+"Off: links to addresses on your own network (routers, printers, other devices) are refused, so a download link can't be used to reach them. The NAS itself is never reachable.": "Désactivé : les liens vers des adresses de votre réseau (routeur, imprimantes, autres appareils) sont refusés, afin qu'un lien de téléchargement ne puisse pas les atteindre. Le NAS lui-même n'est jamais joignable."
 });

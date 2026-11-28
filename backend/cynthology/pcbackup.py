@@ -41,6 +41,7 @@ DEVICE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,24}")
 PLATFORMS = {"windows-amd64": ("windows_amd64.zip", "restic.exe"), "darwin-arm64": ("darwin_arm64.bz2", "restic"),
              "darwin-amd64": ("darwin_amd64.bz2", "restic"), "linux-amd64": ("linux_amd64.bz2", "restic"),
              "linux-arm64": ("linux_arm64.bz2", "restic")}
+AGENT_PATHS = {f"/api/pcbackup/agent/{p}" for p in ("windows-amd64", "darwin-arm64", "darwin-amd64", "linux-amd64", "linux-arm64")}
 DEFAULT_PATHS = {"windows": ["C:\\Users"], "mac": ["/Users"], "linux": ["/home", "/etc"]}
 EXCLUDES = {
     "windows": ["*\\AppData\\Local\\Temp", "*\\AppData\\Local\\Microsoft\\Windows\\INetCache", "*\\AppData\\Local\\*\\Cache",
@@ -156,8 +157,9 @@ def fetch_agent() -> dict:
         os.replace(out + ".new", out)
         files[plat] = {"file": os.path.basename(out), "sha256": hashlib.sha256(binary).hexdigest()}
     info = {"version": ver, "files": files, "fetched": int(time.time())}
-    with open(os.path.join(AGENT, "agent.json"), "w") as f:
+    with open(os.path.join(AGENT, "agent.json.new"), "w") as f:
         json.dump(info, f, indent=1)
+    os.replace(os.path.join(AGENT, "agent.json.new"), os.path.join(AGENT, "agent.json"))
     return info
 
 
@@ -331,7 +333,7 @@ def add_device(body: NewDevice, _=Depends(require_admin)):
     if body.os not in DEFAULT_PATHS:
         raise HTTPException(400, "windows, mac or linux")
     paths = [p for p in (body.paths or DEFAULT_PATHS[body.os]) if p.strip()]
-    if not paths or any(len(p) > 400 or any(c in p for c in "\r\n'\"`$") for p in paths):
+    if not paths or any(len(p) > 400 or any(c in p for c in "\r\n'\"`$\u2018\u2019\u201a\u201b\u201c\u201d\u201e") for p in paths):
         raise HTTPException(400, "folders: one per line, no quotes")
     if not _vault_ready():
         raise HTTPException(409, "turn on the Backup Vault first (append-only), on the volume for the backups")
@@ -413,7 +415,7 @@ def browse(name: str, sid: str, path: str = "", _=Depends(require_admin)):
     if not path:          # (the folders that were backed up)
         snap = next((s for s in _last_backups(name) if s["short_id"] == sid or s["id"].startswith(sid)), None)
         return [{"name": p, "path": p, "dir": True} for p in (snap or {}).get("paths", [])]
-    r = restic(name, "ls", sid, path, json_out=True, timeout=300)
+    r = restic(name, "ls", sid, "--", path, json_out=True, timeout=300)
     out = []
     for ln in r.stdout.splitlines():
         try:
@@ -438,19 +440,59 @@ def restore(name: str, body: Restore, user=Depends(require_admin)):
     """Restore files/folders from a version into a shared folder (as a new folder '<computer> <date>')."""
     if not re.fullmatch(r"[0-9a-f]{8,64}", body.version) or not body.paths:
         raise HTTPException(400, "choose a version and what to restore")
-    from . import files
+    from . import files, safepath
     share, dest = files.resolve(user, body.dest, write=True)
-    target = os.path.join(dest, f"{name} {time.strftime('%Y-%m-%d %H.%M')}")
-    os.makedirs(target, exist_ok=True)
-    args = ["restore", body.version, "--target", target]
-    for p in body.paths:
-        args += ["--include", p]
-    r = restic(name, *args, timeout=6 * 3600)
-    if r.returncode != 0:
-        raise HTTPException(500, "restore failed: " + (r.stderr or r.stdout).strip()[-300:])
-    if not DEV:   # (the restored files belong to the shared folder's group, like files copied in)
-        run(["chown", "-R", f"{user['user']}:users", target], check=False)
-    return {"ok": True, "folder": target}
+    root = os.path.realpath(share["path"])
+    # 1. restic (as root) restores into a new folder only root can reach - nothing a user planted is followed
+    stage = _private_stage(root)
+    try:
+        args = ["restore", body.version, "--target", stage]
+        for p in body.paths:
+            args += ["--include", p]
+        r = restic(name, *args, timeout=6 * 3600)
+        if r.returncode != 0:
+            raise HTTPException(500, "restore failed: " + (r.stderr or r.stdout).strip()[-300:])
+        # 2. copied into the shared folder with the link-safe file operations: as the user's files, no device
+        #    files, no setuid/setgid bits, into a new folder (a name nobody can have prepared)
+        import grp
+        import pwd
+        owner = None if DEV else (pwd.getpwnam(user["user"]).pw_uid, grp.getgrnam("users").gr_gid)
+        dfd = safepath.open_dir(root, dest)
+        sfd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            folder = f"{name} {time.strftime('%Y-%m-%d %H.%M')}"
+            n = 1
+            while safepath.lstat_at(dfd, folder) is not None:
+                n += 1
+                folder = f"{name} {time.strftime('%Y-%m-%d %H.%M')} ({n})"
+            os.mkdir(folder, 0o2775, dir_fd=dfd)
+            out = os.open(folder, safepath.DIR_FLAGS, dir_fd=dfd)
+            try:
+                for entry in os.listdir(sfd):
+                    safepath.copy_at(sfd, entry, out, entry, owner=owner)
+            finally:
+                os.close(out)
+            if owner:
+                os.chown(folder, *owner, dir_fd=dfd, follow_symlinks=False)
+        finally:
+            os.close(sfd)
+            os.close(dfd)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return {"ok": True, "folder": os.path.join(dest, folder)}
+
+
+def _private_stage(share_root: str) -> str:
+    """A new folder only root can reach, on the share's volume (so the copy afterwards is quick)."""
+    import tempfile
+    vol = os.path.dirname(share_root)
+    base = os.path.join(vol if not DEV else DIR, "@cyn-uploads")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    st = os.lstat(base)
+    if not os.path.isdir(base) or os.path.islink(base) or st.st_uid != os.geteuid():
+        raise HTTPException(500, f"{base} isn't a folder of the system")
+    os.chmod(base, 0o700)
+    return tempfile.mkdtemp(prefix="pc-restore-", dir=base)
 
 
 class Retention(BaseModel):

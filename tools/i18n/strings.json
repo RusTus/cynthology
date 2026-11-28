@@ -1475,5 +1475,7 @@
 "Pictures",
 "Videos",
 "Music",
-"Search"
+"Search",
+"Allow downloads from the local network",
+"Off: links to addresses on your own network (routers, printers, other devices) are refused, so a download link can't be used to reach them. The NAS itself is never reachable."
 ]

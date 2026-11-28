@@ -5,6 +5,8 @@ Description=Cynthology Universal Search: bring the index up to date
 Type=oneshot
 Nice=15
 IOSchedulingClass=idle
+MemoryMax=1G
+RuntimeMaxSec=6h
 Environment=CYN_STATE=/var/lib/cynthology
 WorkingDirectory=/opt/cynthology/backend
 ExecStart=/usr/bin/python3 -m cynthology.search index

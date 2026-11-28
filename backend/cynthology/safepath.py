@@ -149,7 +149,7 @@ def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result) -
                 if n == 0:
                     break
                 left -= n
-            os.fchmod(dst, stat.S_IMODE(st.st_mode))
+            os.fchmod(dst, stat.S_IMODE(st.st_mode) & 0o777)          # (never setuid/setgid copies)
             os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
         finally:
             os.close(dst)
@@ -176,7 +176,7 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
             try:
                 for n in os.listdir(s2):
                     copy_at(s2, n, d2, n, owner)
-                os.fchmod(d2, stat.S_IMODE(st.st_mode))
+                os.fchmod(d2, stat.S_IMODE(st.st_mode) & 0o2777)
                 os.utime(d2, ns=(st.st_atime_ns, st.st_mtime_ns))
             finally:
                 os.close(d2)

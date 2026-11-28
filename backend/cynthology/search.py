@@ -65,8 +65,8 @@ DEFAULT_SKIP = {"docker", "surveillance"}    # (container internals and camera r
 
 def indexed_shares() -> list[dict]:
     want = config()["shares"]
-    return [s for s in shares_mod.load() if not s.get("homes") and not s.get("usb")
-            and not (s.get("encrypted") and not shares_mod.unlocked(s))
+    # (encrypted folders never: their names and contents would sit unencrypted in the index on the system disk)
+    return [s for s in shares_mod.load() if not s.get("homes") and not s.get("usb") and not s.get("encrypted")
             and (s["name"] in want if want is not None else s["name"] not in DEFAULT_SKIP)]
 
 
@@ -76,43 +76,57 @@ def _strip_xml(x: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", x)).strip()
 
 
-def extract(path: str, ext: str, size: int, max_mb: int) -> str:
-    """Text of a file for the index ('' if not a kind we read or too big)."""
-    if size > max_mb << 20:
+MAX_MEMBERS = 2000                 # Office files: zip entries looked at
+MAX_INFLATE = 40 << 20             # ... and bytes unpacked, in total
+
+
+def extract(dfd: int, name: str, ext: str, size: int, max_mb: int) -> str:
+    """Text of a file for the index ('' if not a kind we read or too big). The file is opened relative to its
+    folder (dir_fd), without following a link, and must be a regular file."""
+    if size > max_mb << 20 or (ext not in TEXT_EXT and ext not in OFFICE_EXT and ext != ".pdf"):
         return ""
     try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dfd)
+    except OSError:
+        return ""
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return ""
         if ext in TEXT_EXT:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-            with os.fdopen(fd, "rb") as f:
-                raw = f.read(MAX_TEXT * 2)
+            raw = os.read(fd, MAX_TEXT * 2)
             if b"\0" in raw[:4096]:
                 return ""
             text = raw.decode("utf-8", "replace")
             return _strip_xml(text) if ext in (".html", ".htm", ".xml") else text[:MAX_TEXT]
         if ext in OFFICE_EXT:
-            out, budget = [], MAX_TEXT
-            with zipfile.ZipFile(path) as z:
-                for info in z.infolist():
-                    if info.filename == OFFICE_EXT[ext] or (OFFICE_EXT[ext].endswith("/") and info.filename.startswith(OFFICE_EXT[ext])
-                                                            and info.filename.endswith(".xml")):
-                        with z.open(info) as m:                    # (bounded read: a "zip bomb" can't blow up)
-                            out.append(_strip_xml(m.read(4 << 20).decode("utf-8", "replace")))
+            out, budget, inflated = [], MAX_TEXT, 0
+            with os.fdopen(os.dup(fd), "rb") as f, zipfile.ZipFile(f) as z:
+                infos = z.infolist()
+                if len(infos) > MAX_MEMBERS * 5:
+                    return ""
+                for info in infos[:MAX_MEMBERS]:
+                    want = OFFICE_EXT[ext]
+                    if info.filename == want or (want.endswith("/") and info.filename.startswith(want) and info.filename.endswith(".xml")):
+                        with z.open(info) as m:                    # (bounded reads: a "zip bomb" can't blow up)
+                            chunk = m.read(min(4 << 20, MAX_INFLATE - inflated))
+                        inflated += len(chunk)
+                        out.append(_strip_xml(chunk.decode("utf-8", "replace")))
                         budget -= len(out[-1])
-                        if budget <= 0:
+                        if budget <= 0 or inflated >= MAX_INFLATE:
                             break
             return " ".join(out)[:MAX_TEXT]
         if ext == ".pdf":
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-            try:
-                cmd = ["pdftotext", "-q", "-l", "50", "-enc", "UTF-8", "-", "-"]
-                if not DEV:   # (untrusted file: read by 'nobody', handed over already open, time-limited)
-                    cmd = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups", "--no-new-privs", "--", *cmd]
-                r = subprocess.run(cmd, stdin=fd, capture_output=True, timeout=60)
-            finally:
-                os.close(fd)
+            os.lseek(fd, 0, os.SEEK_SET)
+            cmd = ["pdftotext", "-q", "-l", "50", "-enc", "UTF-8", "-", "-"]
+            if not DEV:   # (untrusted file: read by 'nobody', handed over already open, time- and memory-limited)
+                cmd = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups", "--no-new-privs", "--",
+                       "prlimit", "--as=1073741824", "--cpu=60", "--", *cmd]
+            r = subprocess.run(cmd, stdin=fd, capture_output=True, timeout=90)
             return r.stdout[:MAX_TEXT * 2].decode("utf-8", "replace")[:MAX_TEXT]
-    except (OSError, zipfile.BadZipFile, subprocess.SubprocessError, KeyError, ValueError, RuntimeError):
+    except (OSError, zipfile.BadZipFile, subprocess.SubprocessError, KeyError, ValueError, RuntimeError, EOFError):
         return ""
+    finally:
+        os.close(fd)
     return ""
 
 
@@ -125,7 +139,9 @@ def _tokens(name: str) -> str:
 # ---------- indexing ----------
 
 def update_index(progress=None) -> dict:
-    """Bring the index up to date: new/changed files read, gone ones removed."""
+    """Bring the index up to date: new/changed files read, gone ones removed. Every folder is opened relative to
+    its parent without following links (os.fwalk), so a folder swapped for a link during the walk - to /etc,
+    or someone's home - is never entered."""
     cfg = config()
     c = _db()
     seen, added, removed = set(), 0, 0
@@ -136,26 +152,24 @@ def update_index(progress=None) -> dict:
                 continue
             known = {rel: (i, size, mtime) for i, rel, size, mtime in
                      c.execute("SELECT id, rel, size, mtime FROM files WHERE share=?", (sh["name"],))}
-            for dirpath, dirs, fnames in os.walk(root):
-                dirs[:] = [d for d in dirs if not files._hidden(d) and d != "@cyn-uploads"
-                           and not os.path.islink(os.path.join(dirpath, d))]
+            for dirpath, dirs, fnames, dfd in os.fwalk(root, follow_symlinks=False):
+                dirs[:] = [d for d in dirs if not files._hidden(d) and d != "@cyn-uploads"]
                 for name in dirs + fnames:
                     if files._hidden(name):
                         continue
-                    full = os.path.join(dirpath, name)
                     try:
-                        st = os.lstat(full)
+                        st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
                     except OSError:
                         continue
-                    if stat.S_ISLNK(st.st_mode):
+                    if stat.S_ISLNK(st.st_mode) or not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
                         continue
-                    rel = os.path.relpath(full, root)
+                    rel = os.path.relpath(os.path.join(dirpath, name), root)
                     seen.add((sh["name"], rel))
                     is_dir = stat.S_ISDIR(st.st_mode)
                     old = known.get(rel)
                     if old and old[1] == st.st_size and old[2] == int(st.st_mtime):
                         continue
-                    body = "" if is_dir or not cfg["contents"] else extract(full, os.path.splitext(name)[1].lower(), st.st_size, cfg["max_mb"])
+                    body = "" if is_dir or not cfg["contents"] else extract(dfd, name, os.path.splitext(name)[1].lower(), st.st_size, cfg["max_mb"])
                     if old:
                         c.execute("DELETE FROM fts WHERE rowid=?", (old[0],))
                         c.execute("UPDATE files SET size=?, mtime=?, is_dir=? WHERE id=?", (st.st_size, int(st.st_mtime), is_dir, old[0]))
@@ -208,7 +222,7 @@ def search(q: str, type: str = "", share: str = "", limit: int = 100, user=Depen
     fq = fts_query(q)
     if not fq:
         raise HTTPException(400, "type something to search for")
-    allowed = {s["name"] for s in shares_mod.load() if files.access(user, s)}
+    allowed = {s["name"] for s in shares_mod.load() if files.access(user, s) and not s.get("encrypted")}
     if share:
         allowed &= {share}
     if not allowed or not os.path.exists(DB):
@@ -272,6 +286,7 @@ def reindex(_=Depends(require_admin)):
     if subprocess.run(["systemctl", "is-active", "--quiet", UNIT]).returncode != 0:
         run(["systemctl", "reset-failed", UNIT], check=False)
         run(["systemd-run", f"--unit={UNIT}", "--collect", "--property=Nice=15", "--property=IOSchedulingClass=idle",
+             "--property=MemoryMax=1G", "--property=RuntimeMaxSec=6h",
              "--setenv=CYN_STATE=" + STATE_DIR, "--working-directory=/opt/cynthology/backend",
              "/usr/bin/python3", "-m", "cynthology.search", "index"])
     return {"ok": True}

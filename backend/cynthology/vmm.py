@@ -90,7 +90,7 @@ def render_xml(spec: VMSpec, folder: str, disks: list[str], iso_path: str = "", 
     virtio drivers), a TPM 2.0 and the local clock; everything else virtio."""
     win = spec.os == "windows"
     bus, dev = ("sata", "sd") if win else ("virtio", "vd")
-    e = escape
+    e = (lambda v: escape(str(v), {"'": "&apos;", '"': "&quot;"}))         # (attributes are single-quoted)
     x = [f"<domain type='{'kvm' if kvm_ok else 'qemu'}'>", f"  <name>{e(spec.name)}</name>",
          f"  <metadata><cyn:vm xmlns:cyn='{NS}'><cyn:os>{e(spec.os)}</cyn:os><cyn:network>{e(spec.network)}</cyn:network>"
          f"<cyn:iso>{e(spec.iso)}</cyn:iso></cyn:vm></metadata>",
@@ -117,7 +117,8 @@ def render_xml(spec: VMSpec, folder: str, disks: list[str], iso_path: str = "", 
         x.append(f"    <interface type='direct'>{macx}<source dev='{e(nic)}' mode='bridge'/><model type='{model}'/></interface>")
     elif spec.network in ("nat", "lan"):        # (lan without a known network port: behind the NAS instead)
         x.append(f"    <interface type='network'>{macx}<source network='default'/><model type='{model}'/></interface>")
-    x += ["    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'/>",
+    # (VNC on a Unix socket in libvirt's own private folder - not a TCP port every program on the NAS could open)
+    x += ["    <graphics type='vnc'><listen type='socket'/></graphics>",
           # (standard VGA: the firmware - BIOS or UEFI - can draw on it, so the console shows the boot screens and
           # installers; virtio-gpu here has no VGA mode and stays blank until the guest's own driver starts)
           "    <video><model type='vga' vram='16384'/></video>",
@@ -168,15 +169,71 @@ def _nic() -> str:
         return ""
 
 
-def _iso_path(path: str, user: dict) -> str:
-    """An installer image from a shared folder (File Station path) -> its real path."""
+def _open_share_file(path: str, user: dict, exts: tuple | None = None) -> int:
+    """A file from a shared folder (File Station path), opened without following links (fd)."""
+    from . import files, safepath
+    share, full = files.resolve(user, path)
+    if exts and not full.lower().endswith(exts):
+        raise HTTPException(400, "choose a " + " or ".join(exts) + " file")
+    fd = safepath.open_file(os.path.realpath(share["path"]), full)
+    import stat as st_
+    if not st_.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise HTTPException(400, "not a file")
+    return fd
+
+
+def _copy_iso(path: str, user: dict, folder: str) -> str:
+    """The installer image is copied into the VM's own folder (instant on Btrfs): libvirt never gets a path
+    in a shared folder, where a user could swap the file for a link."""
     if not path:
         return ""
-    from . import files
-    _, full = files.resolve(user, path)
-    if not os.path.isfile(full) or not full.lower().endswith((".iso", ".img")):
-        raise HTTPException(400, "choose an .iso (or .img) file")
-    return full
+    src = _open_share_file(path, user, (".iso", ".img"))
+    dst = os.path.join(folder, "installer.iso")
+    tmp = dst + ".new"
+    try:
+        out = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        try:
+            left = os.fstat(src).st_size
+            while left > 0:
+                n = os.copy_file_range(src, out, min(left, 1 << 30))
+                if n == 0:
+                    break
+                left -= n
+        finally:
+            os.close(out)
+        os.replace(tmp, dst)
+    finally:
+        os.close(src)
+    return dst
+
+
+IMPORT_FORMATS = {"qcow2", "vmdk", "vdi", "vhdx", "vpc", "raw"}
+
+
+def _import_image(path: str, user: dict, disk: str) -> None:
+    """Convert a disk image from a shared folder into the VM's disk. The image is untrusted: opened without
+    following links, its format identified first, refused if it refers to other files (backing files, data
+    files, multi-file VMDKs - '/dev/sda' would be read as root), then converted with exactly that format."""
+    fd = _open_share_file(path, user)
+    src = f"/proc/{os.getpid()}/fd/{fd}"
+    try:
+        r = subprocess.run(["qemu-img", "info", "--output=json", src], capture_output=True, text=True, timeout=120)
+        try:
+            info = json.loads(r.stdout)
+        except ValueError:
+            raise HTTPException(400, "not a disk image qemu-img knows")
+        fmt = info.get("format")
+        data = (info.get("format-specific") or {}).get("data") or {}
+        if fmt not in IMPORT_FORMATS:
+            raise HTTPException(400, f"disk images of type '{fmt}' can't be imported")
+        if info.get("backing-filename") or info.get("full-backing-filename") or data.get("data-file"):
+            raise HTTPException(400, "this image refers to another file (a backing or data file) - export it as one self-contained image")
+        if fmt == "vmdk" and (data.get("create-type") not in ("monolithicSparse", "streamOptimized") or len(data.get("extents") or []) > 1):
+            raise HTTPException(400, "this VMDK is split over several files - export it as a single-file (monolithic) VMDK or OVA disk")
+        run(["qemu-img", "convert", "-f", fmt, "-O", "qcow2", src, disk])
+    finally:
+        os.close(fd)
 
 
 # ---------- reading VMs ----------
@@ -305,8 +362,7 @@ def create(body: Create, user=Depends(require_admin)):
     pool = next((p for p in pools if p["mount"] == body.location), pools[0] if pools and not body.location else None)
     if not pool:
         raise HTTPException(400, "choose a volume (create a storage pool first)")
-    iso = _iso_path(body.iso, user)
-    src_image = _iso_path_any(body.import_image, user) if body.import_image else ""
+    iso = body.iso
     if DEV:
         DEV_VMS[name] = {"state": "shut off", "running": False, "cpus": body.cpus, "memory_mb": body.memory_mb, "os": body.os,
                          "network": body.network, "uefi": body.uefi, "iso": body.iso, "iso_loaded": bool(iso), "autostart": body.autostart,
@@ -323,8 +379,9 @@ def create(body: Create, user=Depends(require_admin)):
     try:
         run(["chattr", "+C", folder], check=False)          # (no copy-on-write for disk images: much faster)
         disk = os.path.join(folder, "disk0.qcow2")
-        if src_image:
-            run(["qemu-img", "convert", "-p", "-O", "qcow2", src_image, disk])
+        iso = _copy_iso(body.iso, user, folder)
+        if body.import_image:
+            _import_image(body.import_image, user, disk)
             if body.disk_gb << 30 > _disk_size(disk):
                 run(["qemu-img", "resize", disk, f"{body.disk_gb}G"])
         else:
@@ -346,14 +403,6 @@ def create(body: Create, user=Depends(require_admin)):
         _remove_folder(folder)
         raise
     return {"ok": True}
-
-
-def _iso_path_any(path: str, user: dict) -> str:
-    from . import files
-    _, full = files.resolve(user, path)
-    if not os.path.isfile(full):
-        raise HTTPException(400, "choose a disk image file")
-    return full
 
 
 def _remove_folder(folder: str) -> None:
@@ -391,14 +440,20 @@ def edit(name: str, body: Edit, user=Depends(require_admin)):
         virsh("setmaxmem", name, f"{body.memory_mb}M", "--config")
         virsh("setmem", name, f"{body.memory_mb}M", "--config")
     if body.iso is not None:
-        path = _iso_path(body.iso, user)
+        folder = folder_of(name)
+        if not folder:
+            raise HTTPException(404, "the VM's folder is missing")
         root = ET.fromstring(virsh("dumpxml", "--inactive", name))
         target = root.find("devices/disk[@device='cdrom']/target").get("dev")
         flags = ["--config"] + (["--live"] if running else [])
-        if path:
+        virsh("change-media", name, target, "--eject", "--force", *flags, check=False)
+        try:
+            os.remove(os.path.join(folder, "installer.iso"))
+        except OSError:
+            pass
+        if body.iso:
+            path = _copy_iso(body.iso, user, folder)
             virsh("change-media", name, target, path, "--insert", "--force", *flags)
-        else:
-            virsh("change-media", name, target, "--eject", "--force", *flags, check=False)
         _set_meta(name, "iso", body.iso)
     if body.autostart is not None:
         virsh("autostart", name, *([] if body.autostart else ["--disable"]))
@@ -547,12 +602,40 @@ def console_ticket(name: str, _=Depends(require_admin)):
     return {"url": f"/static/vmconsole.html#{t}", "ticket": t}
 
 
-def _vnc_port(name: str) -> int:
-    out = virsh("domdisplay", "--type", "vnc", name, check=False).strip()          # vnc://127.0.0.1:0
-    m = re.search(r":(\d+)$", out)
-    if not m:
-        raise HTTPException(409, "the VM has no screen")
-    return 5900 + int(m.group(1))
+def _vnc_socket(name: str) -> str:
+    """The running VM's VNC socket (libvirt's private folder; only root and the VM process can open it)."""
+    root = ET.fromstring(virsh("dumpxml", name))
+    for g in root.findall("devices/graphics[@type='vnc']"):
+        lst = g.find("listen[@type='socket']")
+        sock = (lst.get("socket") if lst is not None else None) or g.get("socket")
+        if sock:
+            return sock
+    raise HTTPException(409, "the VM has no screen")
+
+
+def _vnc_tcp(name: str) -> int | None:
+    """VMs made before 1.0.0-beta.11 (until their next start): VNC on 127.0.0.1."""
+    m = re.search(r"^vnc://127\.0\.0\.1:(\d+)$", virsh("domdisplay", "--type", "vnc", name, check=False).strip())
+    return 5900 + int(m.group(1)) if m else None
+
+
+def migrate_graphics() -> None:
+    """At startup: VMs made before 1.0.0-beta.11 get their screen on a private socket (from their next start)."""
+    if DEV or not installed():
+        return
+    try:
+        names = list_vms()
+    except HTTPException:
+        return
+    for n in names:
+        x = virsh("dumpxml", "--inactive", n, check=False)
+        if "<graphics type='vnc'" in x and "listen='127.0.0.1'" in x and "type='socket'" not in x:
+            new = re.sub(r"<graphics type='vnc'[^>]*?(/>|>.*?</graphics>)", "<graphics type='vnc'><listen type='socket'/></graphics>", x, flags=re.S)
+            path = f"/run/cyn-vm-{n}.xml"
+            with open(path, "w") as f:
+                f.write(new)
+            virsh("define", path, check=False)
+            os.remove(path)
 
 
 @public.websocket("/api/vms/console")
@@ -562,8 +645,15 @@ async def console(ws: WebSocket, ticket: str = ""):
         await ws.close(code=4403)
         return
     await ws.accept(subprotocol="binary" if "binary" in ws.scope.get("subprotocols", []) else None)
+    from starlette.concurrency import run_in_threadpool
     try:
-        reader, writer = await asyncio.open_connection("127.0.0.1", _vnc_port(name))
+        try:
+            reader, writer = await asyncio.open_unix_connection(await run_in_threadpool(_vnc_socket, name))
+        except HTTPException:
+            port = await run_in_threadpool(_vnc_tcp, name)
+            if not port:
+                raise
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
     except (OSError, HTTPException):
         await ws.close(code=4404)
         return

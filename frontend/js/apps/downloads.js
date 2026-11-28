@@ -91,6 +91,9 @@ WM.register("downloads", {
           num("max_active", "Downloads at the same time"), num("bt_port", "BitTorrent port"),
           num("down_kbps", "Download limit (KB/s, 0 = none)"), num("up_kbps", "Upload limit (KB/s, 0 = none)"),
           num("seed_ratio", "Keep seeding until ratio", 0.1), num("seed_hours", "…or for hours", 1)),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!f.allow_lan, onchange: (e) => (f.allow_lan = e.target.checked) }),
+          t("Allow downloads from the local network")),
+        h("p", { class: "muted", style: "font-size:12px" }, t("Off: links to addresses on your own network (routers, printers, other devices) are refused, so a download link can't be used to reach them. The NAS itself is never reachable.")),
         h("p", { class: "muted", style: "font-size:12px" }, t("For incoming BitTorrent connections, forward the BitTorrent port (TCP and UDP) on your router to the NAS; downloads also work without it."))),
         [["Cancel", null], ["Save", async () => { try { await act(() => API.put("/api/downloads/settings", f), "Saved"); close(); } catch { /* (shown) */ } }, "primary"]]);
     }

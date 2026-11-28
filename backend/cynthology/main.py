@@ -46,7 +46,7 @@ async def https_redirect(request: Request, call_next):
     """With 'redirect HTTP to HTTPS' on, plain-HTTP requests are sent to the HTTPS port."""
     # (/api/pcbackup/agent/: the PCs' setup scripts download restic over plain HTTP on your network - they don't
     # trust the NAS's own certificate yet - and check its SHA-256)
-    if request.url.scheme == "http" and not request.url.path.startswith("/api/pcbackup/agent/"):
+    if request.url.scheme == "http" and not (request.method == "GET" and request.url.path in pcbackup.AGENT_PATHS):
         s = settings.get_all()
         if s["https_redirect"] and os.path.exists(tls.CERT):
             host = request.url.hostname or "localhost"
@@ -91,6 +91,15 @@ def _regenerate() -> None:
                 shares.sync_group_perms(sh["path"], sh, force=False)
     except Exception as e:
         print("could not regenerate share configs:", e)
+    try:
+        vmm.migrate_graphics()           # (VM screens on a private socket, not a local TCP port)
+    except Exception as e:
+        print("could not update VM screens:", e)
+    try:
+        if downloads.installed():
+            downloads.apply()            # (the downloader's unit and firewall as this version writes them)
+    except Exception as e:
+        print("could not update Download Station:", e)
     try:
         from . import pkgweb
         pkgweb.isolate_existing()        # (package web folders: readable by the web server, not by other packages)

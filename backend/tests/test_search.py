@@ -42,3 +42,19 @@ def test_index_and_search(tmp_path, monkeypatch):
     os.remove(share / "sub" / "notes.txt")
     assert search.update_index()["removed"] == 1
     assert search.search("budget", user=user)["results"] == []
+
+
+def test_indexer_never_follows_links(tmp_path, monkeypatch):
+    share, outside = tmp_path / "pub", tmp_path / "etc"
+    share.mkdir()
+    outside.mkdir()
+    (outside / "shadow.txt").write_text("root password hash topsecret")
+    os.symlink(outside, share / "link")                    # (a user's link to a system folder)
+    os.symlink(outside / "shadow.txt", share / "file-link.txt")
+    monkeypatch.setattr(search, "DB", str(tmp_path / "s.db"))
+    monkeypatch.setattr(search, "CFG", str(tmp_path / "s.json"))
+    monkeypatch.setattr(search, "indexed_shares", lambda: [{"name": "pub", "path": str(share)}])
+    monkeypatch.setattr(search.shares_mod, "load", lambda: [{"name": "pub", "path": str(share)}])
+    monkeypatch.setattr(search.files, "access", lambda u, s: "rw")
+    search.update_index()
+    assert search.search("topsecret", user={"user": "x", "admin": False})["results"] == []

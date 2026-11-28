@@ -73,8 +73,9 @@ def test_user_downloads_into_a_shared_folder(users):
     c = users["dl1"]
     r = c.post("/api/downloads", json={"urls": [FILE_URL], "dest": "e2e"})
     assert r.status_code == 200, r.text
-    d = wait(lambda: next((x for x in c.get("/api/downloads").json() if x["status"] == "complete"), None), what="download")
-    assert d["name"] == "README.html" and d["owner"] == "dl1"
+    d = wait(lambda: next((x for x in c.get("/api/downloads").json() if x["status"] == "complete" and x.get("delivered")), None),
+             what="download")       # (downloaded into a private staging folder, then copied over as dl1)
+    assert d["name"] == "README.html" and d["owner"] == "dl1" and not d.get("deliver_error")
     assert "dl1 users" in ssh("stat -c '%U %G' /volume*/e2e/README.html")
 
 
@@ -88,3 +89,15 @@ def test_refused(users):
     c = users["dl2"]
     assert c.post("/api/downloads", json={"urls": ["file:///etc/shadow"], "dest": "e2e"}).status_code == 400
     assert c.post("/api/downloads", json={"urls": [FILE_URL], "dest": "nonexistent"}).status_code in (403, 404)
+
+
+def test_downloader_cannot_reach_the_nas_itself(users):
+    """Download links to the NAS's own services (or the local network) are refused by the firewall."""
+    c = users["dl1"]
+    r = c.post("/api/downloads", json={"urls": ["http://127.0.0.1:5000/"], "dest": "e2e"})
+    assert r.status_code == 200, r.text
+    gid = r.json()["gids"][0]
+    d = wait(lambda: next((x for x in c.get("/api/downloads").json() if x["gid"] == gid and x["status"] in ("error", "complete")), None),
+             timeout=180, what="refused download")
+    assert d["status"] == "error", d
+    assert "cynthology_dl" in ssh("sudo nft list tables")

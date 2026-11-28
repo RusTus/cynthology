@@ -260,6 +260,10 @@ def create_share(body: Share, _=Depends(require_admin)):
         _make_dir(path)
     if body.quota_gb:
         set_quota(rec["cipher"] if body.encrypted else path, body.quota_gb)
+    # the permission lists on disk right away, not only at the next restart: SFTP, rsync and NFS only see the
+    # file system - a new folder is 2775 root:users (every user may write) until its lists are applied
+    if not DEV and (not body.encrypted or unlocked(rec)):
+        apply_acls(path, {}, rec)
     shares.append(rec)
     write_configs(shares)
     return {**shares[-1], "recovery_key": recovery}

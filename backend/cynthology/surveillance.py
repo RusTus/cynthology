@@ -96,6 +96,9 @@ def _ensure_ready(pool_id: int | None = None) -> str:
         os.makedirs(CAMDIR, exist_ok=True)
         run(["chown", "-R", f"{SVC}:{SVC}", "/var/lib/cyn-surveillance"])
         os.chmod("/var/lib/cyn-surveillance", 0o700)
+        from . import shares as sh
+        rec = next(x for x in sh.load() if x["name"] == SHARE)
+        sh.apply_acls(path, {}, rec)                   # (administrators only - also over SFTP/rsync)
         run(["setfacl", "-m", f"u:{SVC}:rwx,d:u:{SVC}:rwx", path], check=False)
     return path
 
@@ -146,7 +149,10 @@ def status(_=Depends(require_admin)):
         if not DEV and os.path.isdir(folder):
             for root, _d, fs in os.walk(folder):
                 for f in fs:
-                    st = os.stat(os.path.join(root, f))
+                    try:
+                        st = os.lstat(os.path.join(root, f))
+                    except OSError:
+                        continue
                     size += st.st_size
                     newest = max(newest, int(st.st_mtime))
         cams.append({"id": cid, "name": c["name"], "url": masked(c["url"]), "enabled": c["enabled"], "keep_days": c["keep_days"],
@@ -237,8 +243,13 @@ def live(cid: str, _=Depends(require_admin)):
     if not ID_RE.fullmatch(cid):
         raise HTTPException(400, "bad camera")
     p = os.path.join(LIVE, cid, "live.jpg")
-    try:
-        data = open(p, "rb").read()
+    try:                     # (the folder belongs to the recorder account: never follow a link it put there)
+        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            import stat as st_
+            if not st_.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise OSError("not a file")
+            data = f.read(5 << 20)
     except OSError:
         raise HTTPException(404, "no picture (yet)")
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
@@ -262,7 +273,10 @@ def recordings(cid: str, day: str = "", _=Depends(require_admin)):
     out = []
     for f in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
         if f.endswith(".mp4"):
-            st = os.stat(os.path.join(dd, f))
+            try:
+                st = os.lstat(os.path.join(dd, f))
+            except OSError:
+                continue
             out.append({"time": f[:-4].replace("-", ":"), "size": st.st_size, "path": f"{SHARE}/{cam['name']}/{day}/{f}"})
     return out
 
@@ -270,35 +284,63 @@ def recordings(cid: str, day: str = "", _=Depends(require_admin)):
 # ---------- retention ----------
 
 def enforce() -> None:
-    """Every 15 minutes: delete what's older than keep_days, then the oldest while over max_gb."""
+    """Every 15 minutes: delete what's older than keep_days, then the oldest while over max_gb. The camera folders
+    are walked relative to opened folders without following links (os.fwalk + dir_fd): a folder swapped for a
+    link is never entered, so nothing outside them can be deleted."""
+    import stat as st_
+    from . import safepath
     from .camargs import day_folders
     now = time.time()
     for cid, c in _load()["cameras"].items():
         folder = c["folder"]
-        if not os.path.isdir(folder) or os.path.islink(folder):
+        try:      # (the camera folder is <share>/<name>: opened from the share without following links)
+            top = safepath.open_dir(os.path.dirname(folder), folder)
+        except (HTTPException, OSError):
             continue
-        for d in day_folders(folder):            # (ready before midnight, for the recorder)
-            os.makedirs(d, exist_ok=True)
-        files = []
-        for root, dirs, fs in os.walk(folder):
-            for f in fs:
-                p = os.path.join(root, f)
-                st = os.lstat(p)
-                if st.st_mtime < now - c["keep_days"] * 86400:
-                    os.remove(p)
-                else:
-                    files.append((st.st_mtime, st.st_size, p))
-        if c.get("max_gb"):
-            limit, total = c["max_gb"] << 30, sum(s for _, s, _ in files)
-            for _, s, p in sorted(files):
-                if total <= limit:
-                    break
-                os.remove(p)
-                total -= s
-        keep = set(day_folders(folder))
-        for root, dirs, fs in os.walk(folder, topdown=False):
-            if root != folder and root not in keep and not os.listdir(root):
-                os.rmdir(root)
+        try:
+            for d in day_folders(folder):            # (ready before midnight, for the recorder)
+                try:
+                    os.close(safepath.makedirs_at(top, os.path.basename(d)))
+                except (HTTPException, OSError):
+                    pass
+            files = []
+            for dirpath, dirs, fs, dfd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+                for f in fs:
+                    try:
+                        st = os.stat(f, dir_fd=dfd, follow_symlinks=False)
+                        if not st_.S_ISREG(st.st_mode):
+                            continue
+                        if st.st_mtime < now - c["keep_days"] * 86400:
+                            os.unlink(f, dir_fd=dfd)
+                        else:
+                            files.append((st.st_mtime, st.st_size, os.path.normpath(os.path.join(dirpath, f))))
+                    except OSError:
+                        pass
+            if c.get("max_gb"):
+                limit, total = c["max_gb"] << 30, sum(sz for _, sz, _ in files)
+                drop = set()
+                for _, sz, rel in sorted(files):
+                    if total <= limit:
+                        break
+                    drop.add(rel)
+                    total -= sz
+                if drop:      # (a second walk deletes them, again relative to opened folders)
+                    for dirpath, _d, fs, dfd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+                        for f in fs:
+                            if os.path.normpath(os.path.join(dirpath, f)) in drop:
+                                try:
+                                    os.unlink(f, dir_fd=dfd)
+                                except OSError:
+                                    pass
+            keep = {os.path.basename(d) for d in day_folders(folder)}
+            for d in os.listdir(top):
+                if d not in keep:
+                    try:
+                        os.rmdir(d, dir_fd=top)          # (only empty folders: fails otherwise)
+                    except OSError:
+                        pass
+        finally:
+            os.close(top)
 
 
 if __name__ == "__main__":

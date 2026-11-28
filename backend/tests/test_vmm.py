@@ -11,7 +11,8 @@ def test_linux_vm_on_the_lan():
     assert x.find("devices/disk[@device='disk']/target").get("bus") == "virtio"
     iface = x.find("devices/interface")
     assert iface.get("type") == "direct" and iface.find("source").get("dev") == "enp3s0"
-    assert x.find("devices/graphics").get("listen") == "127.0.0.1"           # (VNC only on the NAS itself)
+    assert x.find("devices/graphics/listen").get("type") == "socket"         # (VNC only through a private socket)
+    assert "port" not in x.find("devices/graphics").attrib
     assert x.find("devices/video/model").get("type") == "vga"                 # (firmware screens visible)
     assert x.find("devices/tpm") is None
 
@@ -43,3 +44,8 @@ def test_snapshot_names_never_collide(tmp_path, monkeypatch):
     a = vmm.take_snapshot("vm", vmm.SnapNote())["id"]
     b = vmm.take_snapshot("vm", vmm.SnapNote())["id"]
     assert a == "20260101-120000" and b == "20260101-120000-2" and vmm.SNAP_RE.fullmatch(b)
+
+
+def test_quotes_in_attributes_are_escaped():
+    x = render_xml(VMSpec(name="a"), "/v/@vms/a", ["disk0.qcow2"], iso_path="/v/@vms/a/x' bad='y.iso")
+    assert ET.fromstring(x).find("devices/disk[@device='cdrom']/source").get("file") == "/v/@vms/a/x' bad='y.iso"
