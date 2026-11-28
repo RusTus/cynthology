@@ -7,7 +7,7 @@ ransomware on it can't take its backups with it. The NAS holds the repository pa
 versions, restores files into a shared folder, and removes old versions by the retention rules.
 
 On the computer: a setup script made for it (Windows PowerShell, macOS, Linux) installs restic - which
-the NAS downloads once from restic's GitHub releases, checks against the published SHA-256 sums and
+the NAS downloads once from restic's GitHub releases, checks against the published SHA-256 sums (signed with restic's release key) and
 hands out on your network - and a daily job (Windows: a scheduled task as SYSTEM using volume shadow
 copies, so open files are backed up too; macOS: launchd; Linux: systemd timer).
 """
@@ -103,6 +103,25 @@ def _give_back(name: str) -> None:
 
 
 # ---------- the restic program for the computers ----------
+RESTIC_KEY = "/usr/share/cynthology/restic-release.gpg"
+RESTIC_FPR = "CF8F18F2844575973F79D4E191A6868BD3F7A907"     # (restic's release signing key - Alexander Neumann)
+
+
+def _verify_signature(sums: bytes, sig: bytes) -> None:
+    """SHA256SUMS must be signed by restic's release key (shipped with Cynthology): checksums from the same
+    download alone don't help if the download itself was tampered with."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, "SHA256SUMS"), os.path.join(d, "SHA256SUMS.asc")
+        with open(a, "wb") as f:
+            f.write(sums)
+        with open(b, "wb") as f:
+            f.write(sig)
+        r = subprocess.run(["gpgv", "--status-fd", "1", "--keyring", RESTIC_KEY, b, a], capture_output=True, text=True, timeout=60)
+    valid = [ln.split()[2] for ln in r.stdout.splitlines() if ln.startswith("[GNUPG:] VALIDSIG ")]
+    if r.returncode != 0 or RESTIC_FPR not in valid:
+        raise HTTPException(502, "restic's checksum list isn't signed by restic's release key - not used")
+
 
 def agent_info() -> dict:
     try:
@@ -133,8 +152,10 @@ def fetch_agent() -> dict:
                 return r.read()
         except OSError as e:
             raise HTTPException(502, f"couldn't download {fn} from GitHub: {e}")
+    raw = get("SHA256SUMS")
+    _verify_signature(raw, get("SHA256SUMS.asc"))
     sums = {}
-    for ln in get("SHA256SUMS").decode().splitlines():
+    for ln in raw.decode().splitlines():
         h, _, fn = ln.partition("  ")
         sums[fn.strip()] = h.strip()
     os.makedirs(AGENT, mode=0o755, exist_ok=True)

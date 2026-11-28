@@ -213,12 +213,36 @@ IMPORT_FORMATS = {"qcow2", "vmdk", "vdi", "vhdx", "vpc", "raw"}
 
 def _import_image(path: str, user: dict, disk: str) -> None:
     """Convert a disk image from a shared folder into the VM's disk. The image is untrusted: opened without
-    following links, its format identified first, refused if it refers to other files (backing files, data
-    files, multi-file VMDKs - '/dev/sda' would be read as root), then converted with exactly that format."""
+    following links, copied into a private folder next to the disk (on Btrfs this shares the blocks: instant),
+    and qemu-img - a large parser - only ever runs as an unprivileged account with memory/CPU limits on that
+    copy. Its format is identified first and the image refused if it refers to other files (backing files,
+    data files, multi-file VMDKs), then converted with exactly that format."""
+    import pwd
+    import shutil
+    import stat as st_
+    nobody = pwd.getpwnam("nobody")
     fd = _open_share_file(path, user)
-    src = f"/proc/{os.getpid()}/fd/{fd}"
+    stage = os.path.join(os.path.dirname(disk), ".import-" + os.urandom(6).hex())
+    os.mkdir(stage, 0o700)
     try:
-        r = subprocess.run(["qemu-img", "info", "--output=json", src], capture_output=True, text=True, timeout=120)
+        os.chown(stage, nobody.pw_uid, nobody.pw_gid)
+        dst = os.open(os.path.join(stage, "in"), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            left = os.fstat(fd).st_size
+            while left > 0:
+                try:
+                    n = os.copy_file_range(fd, dst, min(left, 1 << 30))
+                except OSError:
+                    n = os.sendfile(dst, fd, None, min(left, 1 << 30))
+                if n == 0:
+                    break
+                left -= n
+            os.fchown(dst, nobody.pw_uid, nobody.pw_gid)
+        finally:
+            os.close(dst)
+        jail = ["setpriv", f"--reuid={nobody.pw_uid}", f"--regid={nobody.pw_gid}", "--clear-groups", "--no-new-privs",
+                "--", "prlimit", "--as=4294967296", "--cpu=7200", "--"]          # (runs in the private folder: cwd)
+        r = subprocess.run(jail + ["qemu-img", "info", "--output=json", "in"], cwd=stage, capture_output=True, text=True, timeout=120)
         try:
             info = json.loads(r.stdout)
         except ValueError:
@@ -231,9 +255,26 @@ def _import_image(path: str, user: dict, disk: str) -> None:
             raise HTTPException(400, "this image refers to another file (a backing or data file) - export it as one self-contained image")
         if fmt == "vmdk" and (data.get("create-type") not in ("monolithicSparse", "streamOptimized") or len(data.get("extents") or []) > 1):
             raise HTTPException(400, "this VMDK is split over several files - export it as a single-file (monolithic) VMDK or OVA disk")
-        run(["qemu-img", "convert", "-f", fmt, "-O", "qcow2", src, disk])
+        r = subprocess.run(jail + ["qemu-img", "convert", "-f", fmt, "-O", "qcow2", "in", "out.qcow2"], cwd=stage,
+                           capture_output=True, text=True, timeout=7200)
+        if r.returncode != 0:
+            raise HTTPException(400, "couldn't convert the image: " + (r.stderr.strip()[-300:] or "qemu-img failed"))
+        sfd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            ofd = os.open("out.qcow2", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=sfd)
+            try:
+                if not st_.S_ISREG(os.fstat(ofd).st_mode):
+                    raise HTTPException(400, "couldn't convert the image")
+                os.fchown(ofd, 0, 0)
+                os.fchmod(ofd, 0o600)
+            finally:
+                os.close(ofd)
+            os.rename("out.qcow2", disk, src_dir_fd=sfd)
+        finally:
+            os.close(sfd)
     finally:
         os.close(fd)
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 # ---------- reading VMs ----------

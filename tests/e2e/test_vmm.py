@@ -108,3 +108,22 @@ def test_delete(api):
     assert api.delete(f"/api/vms/{VM}").status_code == 200
     assert VM not in [v["name"] for v in api.get("/api/vms").json()["vms"]]
     assert "No such file" in ssh(f"sudo ls {loc}/@vms/{VM}")
+
+
+def test_import_disk_image(api):
+    """An image from a shared folder is converted (by an unprivileged qemu-img); one that refers to another
+    file on the NAS (a backing file: /etc/shadow) is refused."""
+    loc = api.get("/api/vms").json()["locations"][0]["mount"]
+    share = ssh("ls -d /volume*/e2e").split()[0]
+    ssh(f"sudo qemu-img create -q -f vmdk {share}/small.vmdk 64M && sudo qemu-img create -q -f qcow2 -b /etc/shadow -F raw {share}/evil.qcow2 && "
+        f"sudo chown nasadmin {share}/small.vmdk {share}/evil.qcow2")
+    r = api.post("/api/vms", json={"name": "e2e-evil", "os": "other", "cpus": 1, "memory_mb": 128, "uefi": False, "network": "none",
+                                   "location": loc, "import_image": "/e2e/evil.qcow2", "start": False})
+    assert r.status_code == 400 and "another file" in r.text, r.text
+    r = api.post("/api/vms", json={"name": "e2e-imp", "os": "other", "cpus": 1, "memory_mb": 128, "uefi": False, "network": "none",
+                                   "location": loc, "import_image": "/e2e/small.vmdk", "disk_gb": 1, "start": False})
+    assert r.status_code == 200, r.text
+    out = ssh(f"sudo qemu-img info {loc}/@vms/e2e-imp/disk0.qcow2; sudo ls -la {loc}/@vms/e2e-imp/")
+    assert "file format: qcow2" in out and "virtual size: 1 GiB" in out and ".import-" not in out, out
+    assert api.delete("/api/vms/e2e-imp", params={"delete_disks": True}).status_code == 200
+    ssh(f"sudo rm -f {share}/small.vmdk {share}/evil.qcow2")
