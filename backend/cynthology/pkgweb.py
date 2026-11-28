@@ -14,6 +14,7 @@ Web services: a package's conf/resource "webservice" says what Web Station shoul
   portals          alias /<name>/ on Web Station's default HTTP/HTTPS server (or own ports)
 """
 import json
+import glob
 import os
 import re
 import shutil
@@ -95,6 +96,7 @@ def isolate_existing() -> None:
     """At startup: web folders of packages installed by earlier versions get the same permissions."""
     if DEV or not os.path.isdir(WEB_PACKAGES):
         return
+    php_mariadb_defaults()
     for ws in load().values():
         for sv in ws.get("services", []):
             dst = os.path.join(WEB_PACKAGES, sv.get("root", ""))
@@ -269,6 +271,9 @@ def render_fpm_pool(s: dict) -> str:
              f"listen = /run/php/cyn-pkg-{s['service']}.sock", "listen.owner = www-data", "listen.group = www-data",
              "listen.mode = 0660", "pm = ondemand", "pm.max_children = 8", "pm.process_idle_timeout = 60s",
              f"php_admin_value[open_basedir] = {':'.join([root, *php.get('dirs', []), '/tmp', '/var/packages/', '/usr/share/php', '/dev/urandom'])}"]
+    # (Synology's PHP finds MariaDB 10 at its socket when a package says "localhost" - so do these)
+    lines += ["php_admin_value[mysqli.default_socket] = /run/mysqld/mysqld10.sock",
+              "php_admin_value[pdo_mysql.default_socket] = /run/mysqld/mysqld10.sock"]
     lines += [f"php_value[{k}] = {v}" for k, v in sorted(php["settings"].items())]
     return "\n".join(lines) + "\n"
 
@@ -427,6 +432,29 @@ def ensure_php(services: list[dict]) -> None:
         exts = sorted(set(PHP_BUILTIN) | {PHP_EXT[e] for s in mine for e in s["php"]["extensions"]})
         subprocess.run(["apt-get", "install", "-y", "-q", f"php{v}-fpm", f"php{v}-cli", *[f"php{v}-{e}" for e in exts]],
                        capture_output=True, env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"}, timeout=1800)
+    php_mariadb_defaults()
+
+
+MARIADB_INI = """; Managed by Cynthology: like on a Synology, "localhost" in PHP means MariaDB 10 (Package Center)
+mysqli.default_socket = /run/mysqld/mysqld10.sock
+pdo_mysql.default_socket = /run/mysqld/mysqld10.sock
+"""
+
+
+def php_mariadb_defaults() -> None:
+    """Every installed PHP version (web and command line - package installers run PHP from their scripts)
+    finds MariaDB 10's socket by default."""
+    if DEV:
+        return
+    for d in glob.glob("/etc/php/*/cli/conf.d") + glob.glob("/etc/php/*/fpm/conf.d"):
+        p = os.path.join(d, "90-cynthology-mariadb10.ini")
+        try:
+            if open(p).read() == MARIADB_INI:
+                continue
+        except OSError:
+            pass
+        with open(p, "w") as f:
+            f.write(MARIADB_INI)
 
 
 def refresh_php_versions() -> None:

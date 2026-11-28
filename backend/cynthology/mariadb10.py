@@ -74,6 +74,8 @@ def setup() -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if not os.path.lexists(path) and os.path.exists(target):
             os.symlink(target, path)
+    from .pkgweb import php_mariadb_defaults
+    php_mariadb_defaults()
     pw = root_password()
     # root keeps socket sign-in for the system's root user, and gets the password for packages
     sql = f"ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket OR mysql_native_password USING PASSWORD('{pw}'); FLUSH PRIVILEGES;"
@@ -108,3 +110,77 @@ def info() -> dict:
     running = DEV or subprocess.run(["systemctl", "is-active", "mariadb"], capture_output=True, text=True).stdout.strip() == "active"
     return {"port": PORT, "socket": SOCKET, "user": "root", "password": root_password(), "running": running,
             "note": "Use these in Adminer or phpMyAdmin (server 127.0.0.1:3307). Your MariaDB container, if any, is separate (port 3306)."}
+
+
+# ---------- conf/resource "mariadb10-db" (DSM's resource worker: a package's database and user) ----------
+
+NAME_OK = re.compile(r"[A-Za-z0-9_]{1,64}")
+HOST_OK = re.compile(r"[A-Za-z0-9_.%-]{1,64}")
+
+
+def _fill(v, wizard: dict) -> str:
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: str(wizard.get(m.group(1), "")), str(v if v is not None else ""))
+
+
+def _on(v, wizard: dict) -> bool:
+    return _fill(v, wizard).strip().lower() in ("true", "1", "yes", "on")
+
+
+def _quote(s: str) -> str:
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def resource_sql(res: dict, wizard: dict, phase: str) -> list[str]:
+    """The SQL for a package's mariadb10-db resource (pure; unit tested). phase: install | upgrade | uninstall.
+    An upgrade only adds what's missing - it never changes an existing user's password (the update's
+    questions may not even ask for it)."""
+    out = []
+    db = res.get("create-db") or {}
+    grant = res.get("grant-user") or {}
+    db_name = _fill(db.get("db-name") or grant.get("db-name", ""), wizard)
+    user = _fill(grant.get("user-name", ""), wizard)
+    host = _fill(grant.get("host", "localhost"), wizard) or "localhost"
+    for v, rx, what in ((db_name, NAME_OK, "database"), (user, NAME_OK, "user"), (host, HOST_OK, "host")):
+        if v and not rx.fullmatch(v):
+            raise ValueError(f"the package asks for an unusual {what} name {v!r}")
+    if phase in ("install", "upgrade"):
+        if db and db_name and _on(db.get("flag", "true"), wizard):
+            if db.get("db-collision") == "replace":
+                out.append(f"DROP DATABASE IF EXISTS `{db_name}`")
+            out.append(f"CREATE DATABASE IF NOT EXISTS `{db_name}`")
+        if grant and user and _on(grant.get("flag", "true"), wizard):
+            pw = _fill(grant.get("user-pw", ""), wizard)
+            if pw:
+                out.append(f"CREATE USER IF NOT EXISTS {_quote(user)}@{_quote(host)} IDENTIFIED BY {_quote(pw)}")
+                if phase == "install":
+                    out.append(f"ALTER USER {_quote(user)}@{_quote(host)} IDENTIFIED BY {_quote(pw)}")
+            if db_name and (pw or phase == "upgrade"):
+                out.append(f"GRANT ALL PRIVILEGES ON `{db_name}`.* TO {_quote(user)}@{_quote(host)}")
+            out.append("FLUSH PRIVILEGES")
+    else:
+        if res.get("drop-user-uninst") and user:
+            out.append(f"DROP USER IF EXISTS {_quote(user)}@{_quote(host)}")
+        if res.get("drop-db-uninst") and db_name:
+            out.append(f"DROP DATABASE IF EXISTS `{db_name}`")
+    return out
+
+
+def apply_resource(base: str, wizard: dict, phase: str) -> None:
+    """Create (install/upgrade) or drop (uninstall without keeping data) what a package's conf/resource
+    'mariadb10-db' asks for - on a Synology the system's resource worker does this, not the package."""
+    try:
+        res = json.load(open(os.path.join(base, "conf", "resource"))).get("mariadb10-db")
+    except (OSError, ValueError):
+        return
+    if not res or DEV:
+        return
+    try:
+        sql = resource_sql(res, wizard, phase)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not sql:
+        return
+    r = subprocess.run(["mariadb", "--protocol=socket", "-S", SOCKET, "-u", "root"], input=";\n".join(sql) + ";\n",
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise HTTPException(500, "couldn't set up the package's database: " + r.stderr.strip()[-300:])

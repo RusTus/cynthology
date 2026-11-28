@@ -50,6 +50,11 @@ jobs:
           . /tmp/e2e/env
           CYN_E2E_ARTIFACTS=e2e-artifacts pytest -q tests/e2e/test_e2e.py -x --junitxml=e2e-artifacts/results.xml
 
+      - name: Package Center tests (SynoCommunity packages, MariaDB 10, PHP)
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_packages.py -x --junitxml=e2e-artifacts/packages.xml
+
       - name: Collect logs
         if: always()
         run: |
@@ -57,7 +62,7 @@ jobs:
           cp /tmp/e2e/serial.log e2e-artifacts/ 2>/dev/null || true
           if [ -f /tmp/e2e/env ]; then
             . /tmp/e2e/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cynthology-ui --no-pager -n 300' > e2e-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cynthology-ui --no-pager -n 300; sudo tail -n 60 /run/cyn-pkg/*.log; sudo tail -n 30 /var/log/apache2/error.log' > e2e-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4

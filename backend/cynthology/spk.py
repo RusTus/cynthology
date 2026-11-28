@@ -717,6 +717,8 @@ def _fresh_install(d: str, info: dict, wizard: dict) -> dict:
         _owner(name, user, group)
         _link_usr_local(name, create=True)
         pkgweb.apply_package(name, base, publish=False)        # (web folder in place before postinst, as on DSM)
+        from . import mariadb10
+        mariadb10.apply_resource(base, wizard, "install")       # (conf/resource mariadb10-db: its database and user)
         _script(name, "postinst", env, run_user)
         _write_unit(name, info, run_user)
         pkgweb.apply_package(name, base, copy=False)
@@ -778,6 +780,8 @@ def _upgrade(d: str, new_info: dict, wizard: dict) -> dict:
         _owner(name, user, group)
         _link_usr_local(name, create=True)
         pkgweb.apply_package(name, base, publish=False)
+        from . import mariadb10
+        mariadb10.apply_resource(base, wizard, "upgrade")       # (only adds what's missing)
         _script(name, "postinst", env_new, run_user)
         _script(name, "postupgrade", env_new, run_user)
         _write_unit(name, new_info, run_user)
@@ -974,6 +978,9 @@ def uninstall(name: str, keep_data: bool = True, _=Depends(require_admin)):
     try:
         _script(name, "preuninst", env, ru)
         _script(name, "postuninst", env, ru)
+        if not keep_data:                            # (its database goes only when its data goes)
+            from . import mariadb10
+            mariadb10.apply_resource(base, answers, "uninstall")
     finally:
         _remove(name, keep_data)
     return {"ok": True}

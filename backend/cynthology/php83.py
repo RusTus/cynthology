@@ -73,6 +73,8 @@ def install(extensions: list[str] | None = None) -> None:
     if os.path.islink(link):
         os.remove(link)
     os.symlink("/usr/bin/php8.3", link)
+    from .pkgweb import php_mariadb_defaults
+    php_mariadb_defaults()
 
 
 def uninstall() -> None:
