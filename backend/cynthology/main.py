@@ -64,9 +64,15 @@ def start_metrics():
 
 @app.on_event("startup")
 def regenerate_share_configs():
-    """After an upgrade, rewrite smb.conf/exports from shares.json so new share templates apply."""
+    """After an upgrade, rewrite smb.conf/exports from shares.json so new share templates apply - in the
+    background: the web interface answers right away (what this rewrites is already there from the last run)."""
     if DEV:
         return
+    import threading
+    threading.Thread(target=_regenerate, name="startup-regenerate", daemon=True).start()
+
+
+def _regenerate() -> None:
     try:
         for p in storage.load_pools():   # keep each volume's own record up to date (used when importing it later)
             storage.write_pool_meta(p)

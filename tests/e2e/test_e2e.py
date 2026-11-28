@@ -45,7 +45,10 @@ def api():
 def wait(cond, timeout=900, step=5, what="condition"):
     end = time.time() + timeout
     while time.time() < end:
-        v = cond()
+        try:
+            v = cond()
+        except httpx.HTTPError:            # (e.g. still starting after a reboot)
+            v = None
         if v:
             return v
         time.sleep(step)
