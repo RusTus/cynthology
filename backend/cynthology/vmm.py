@@ -246,10 +246,14 @@ def status(_=Depends(require_admin)):
     base = {"installed": installed(), "installing": _unit_active(INSTALL_UNIT), "kvm": kvm(),
             "memory_total": psutil.virtual_memory().total, "memory_free": psutil.virtual_memory().available,
             "cpus": os.cpu_count(), "locations": [{"mount": p["mount"], "label": p.get("label", "")} for p in _pools()]}
-    if not base["installed"]:
-        return {**base, "vms": []}
+    if not base["installed"] or base["installing"]:
+        return {**base, "installed": base["installed"] and not base["installing"], "vms": []}
+    try:
+        names = list_vms()
+    except HTTPException as e:              # (libvirt not running: say so instead of failing)
+        return {**base, "vms": [], "error": f"libvirt isn't answering: {e.detail}"}
     vms = []
-    for n in list_vms():
+    for n in names:
         try:
             vms.append(info(n))
         except Exception as e:                 # (a VM made outside Cynthology must not break the list)

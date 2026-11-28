@@ -53,10 +53,15 @@ def vm(api) -> dict:
     return next(v for v in api.get("/api/vms").json()["vms"] if v["name"] == VM)
 
 
+def status(api) -> dict:
+    r = api.get("/api/vms")
+    return r.json() if r.status_code == 200 else {}
+
+
 def test_install(api):
-    if not api.get("/api/vms").json()["installed"]:
+    if not status(api).get("installed"):
         assert api.post("/api/vms/install").status_code == 200
-        wait(lambda: api.get("/api/vms").json()["installed"] and not api.get("/api/vms").json()["installing"], what="install")
+        wait(lambda: (lambda s: s.get("installed") and not s.get("installing"))(status(api)), what="install")
     assert api.get("/api/vms").json()["installed"], ssh("sudo tail -20 /var/lib/cynthology/vmm-install.log")
     assert "active" in ssh("systemctl is-active libvirtd")
 
