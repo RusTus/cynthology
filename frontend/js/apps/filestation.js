@@ -4,7 +4,7 @@ const TOUCH = matchMedia("(pointer: coarse)").matches;
 // zip download of folders and multiple items, Copy to / Move to.
 WM.register("files", {
   name: "File Station", icon: "📁", color: "#e0a526", w: 1060, h: 640,
-  open(body) {
+  open(body, win, arg) {
     const st = { path: "", items: [], access: "ro", sel: new Set(), last: null, clip: null, hidden: false,
       view: "list", sort: { key: "name", asc: true }, back: [], fwd: [], search: null };
     try { st.view = localStorage.getItem("cyn-fs-view") || "list"; } catch {}
@@ -87,8 +87,19 @@ WM.register("files", {
       nodes.clear();
       tree.replaceChildren(...(shares.length ? shares.map((s) => treeNode(s.name, s.name, 0, s.access === "ro" ? h("span", { class: "muted fs-ro" }, "read-only") : null))
         : [h("p", { class: "muted", style: "padding:8px" }, "No shared folders yet. Create one in Control Panel → Shared Folder.")]));
+      if (arg?.path) return showItem(arg);
       if (shares.length && !st.path) go(shares[0].name);
     }
+    // open a folder and select an item in it (Universal Search, ...)
+    async function showItem(a) {
+      await go(a.path);
+      if (a.select) {
+        st.sel = new Set([a.select]);
+        render();
+        body.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" });
+      }
+    }
+    if (win) win.navigate = showItem;
 
     // ---------- navigation ----------
     async function go(path, keepHistory = false, fromHistory = false) {

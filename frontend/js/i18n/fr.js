@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1401 entries.
+// Generated from the English UI strings (see i18n.js). 1418 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1400,5 +1400,22 @@ i18nAdd("fr", {
 "5-minute files; also in File Station under /surveillance, to download or keep.": "Fichiers de 5 minutes ; aussi dans File Station sous /surveillance, à télécharger ou garder.",
 "Recording": "Enregistre",
 "Not recording": "N'enregistre pas",
-"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Les enregistrements dans ce format (ex. H.265) ne se lisent que dans certains navigateurs (Safari, Edge) ; réglez la caméra en H.264 pour tous."
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Les enregistrements dans ce format (ex. H.265) ne se lisent que dans certains navigateurs (Safari, Edge) ; réglez la caméra en H.264 pour tous.",
+"Search files and folders - names and what's inside": "Rechercher fichiers et dossiers - noms et contenu",
+"The search index is being built - try again in a few minutes.": "L'index de recherche est en construction - réessayez dans quelques minutes.",
+"files and folders indexed": "fichiers et dossiers indexés",
+"Not indexed yet": "Pas encore indexé",
+"updated": "mis à jour",
+"updating now…": "mise à jour en cours…",
+"Universal Search settings": "Réglages de la recherche universelle",
+"Shared folders to index": "Dossiers partagés à indexer",
+"Also what's inside: text, PDF and Office documents": "Aussi le contenu : documents texte, PDF et Office",
+"The index is brought up to date every hour. Everyone only finds what they can open. Users' home folders aren't indexed.": "L'index est mis à jour chaque heure. Chacun ne trouve que ce qu'il peut ouvrir. Les dossiers personnels ne sont pas indexés.",
+"Save and re-index": "Enregistrer et réindexer",
+"Spreadsheets": "Feuilles de calcul",
+"Presentations": "Présentations",
+"Pictures": "Images",
+"Videos": "Vidéos",
+"Music": "Musique",
+"Search": "Rechercher"
 });

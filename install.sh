@@ -11,12 +11,14 @@ NOSYSTEMD="${CYN_NO_SYSTEMD:-0}"   # used by CI/container tests
 CHROOT="${CYN_CHROOT:-0}"         # set by the ISO installer (late_command): enable services, don't start them
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (sudo bash install.sh)"; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Cynthology alpha supports x86-64 only"; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Cynthology supports x86-64 (amd64) only"; exit 1; }
 . /etc/os-release
 case "${ID}:${VERSION_ID:-}" in debian:12|debian:13) ;; *) echo "Warning: tested on Debian 12/13, you have $PRETTY_NAME - continuing" ;; esac
 
 echo "==> Installing packages"
 export DEBIAN_FRONTEND=noninteractive
+# (a flaky mirror connection must not fail the install: apt retries each download)
+printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80cynthology-retries
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
   python3 python3-fastapi python3-uvicorn python3-psutil python3-qrcode libpam0g ca-certificates curl sudo rsync util-linux acl openssl restic openssh-client openssh-server exfatprogs ntfs-3g dosfstools psmisc ifenslave nut-client nut-server \
@@ -100,11 +102,11 @@ cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cynthology dev
 
 udevadm control --reload-rules 2>/dev/null || true
 if [ "$CHROOT" = 1 ]; then
-  systemctl enable cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-autoupdate.timer cynthology-issue cynthology-firewall cynthology-unlock cynthology-power rtslib-fb-targetctl ssh smbd avahi-daemon docker
+  systemctl enable cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-autoupdate.timer cynthology-issue cynthology-firewall cynthology-unlock cynthology-power rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl enable wsdd2 2>/dev/null || systemctl enable wsdd 2>/dev/null || true
 elif [ "$NOSYSTEMD" != 1 ]; then
   systemctl daemon-reload
-  systemctl enable --now cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-autoupdate.timer cynthology-issue cynthology-firewall cynthology-unlock cynthology-power rtslib-fb-targetctl ssh smbd avahi-daemon docker
+  systemctl enable --now cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-autoupdate.timer cynthology-issue cynthology-firewall cynthology-unlock cynthology-power rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl restart cynthology-ui   # pick up new code when upgrading
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)
   systemctl try-restart cynthology-webdav 2>/dev/null || true       # (only if WebDAV is on)

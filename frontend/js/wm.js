@@ -12,8 +12,9 @@ const WM = {
     document.querySelectorAll(".task").forEach((t) => t.classList.remove("active"));
     w.task.classList.add("active");
   },
-  open(id) {
-    if (this.wins[id]) return this.focus(id);
+  open(id, arg) {
+    // arg: what to show (e.g. File Station: {path, select}) - an open window gets it through its navigate()
+    if (this.wins[id]) { this.focus(id); if (arg && this.wins[id].navigate) this.wins[id].navigate(arg); return; }
     const app = this.apps[id];
     const n = Object.keys(this.wins).length;
     const body = h("div", { class: "win-body" });
@@ -34,7 +35,7 @@ const WM = {
     document.getElementById("windows").append(el);
     this.wins[id] = { el, task, cleanup: [] };
     this.focus(id);
-    app.open(body, this.wins[id]);
+    app.open(body, this.wins[id], arg);
     if (typeof rememberWindows === "function") rememberWindows();
   },
   close(id) {

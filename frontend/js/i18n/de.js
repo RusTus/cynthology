@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1397 entries.
+// Generated from the English UI strings (see i18n.js). 1414 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1396,5 +1396,22 @@ i18nAdd("de", {
 "5-minute files; also in File Station under /surveillance, to download or keep.": "5-Minuten-Dateien; auch in File Station unter /surveillance, zum Herunterladen oder Aufbewahren.",
 "Recording": "Nimmt auf",
 "Not recording": "Nimmt nicht auf",
-"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Aufnahmen in diesem Format (z. B. H.265) spielen nur in manchen Browsern (Safari, Edge); stellen Sie die Kamera für alle auf H.264."
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Aufnahmen in diesem Format (z. B. H.265) spielen nur in manchen Browsern (Safari, Edge); stellen Sie die Kamera für alle auf H.264.",
+"Search files and folders - names and what's inside": "Dateien und Ordner suchen - Namen und Inhalte",
+"The search index is being built - try again in a few minutes.": "Der Suchindex wird aufgebaut - versuchen Sie es in ein paar Minuten erneut.",
+"files and folders indexed": "Dateien und Ordner indexiert",
+"Not indexed yet": "Noch nicht indexiert",
+"updated": "aktualisiert",
+"updating now…": "wird gerade aktualisiert…",
+"Universal Search settings": "Einstellungen der universellen Suche",
+"Shared folders to index": "Zu indexierende freigegebene Ordner",
+"Also what's inside: text, PDF and Office documents": "Auch Inhalte: Text-, PDF- und Office-Dokumente",
+"The index is brought up to date every hour. Everyone only finds what they can open. Users' home folders aren't indexed.": "Der Index wird stündlich aktualisiert. Jeder findet nur, was er öffnen darf. Persönliche Ordner der Benutzer werden nicht indexiert.",
+"Save and re-index": "Speichern und neu indexieren",
+"Documents": "Dokumente",
+"Spreadsheets": "Tabellen",
+"Presentations": "Präsentationen",
+"Pictures": "Bilder",
+"Music": "Musik",
+"Search": "Suchen"
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1419 entries.
+// Generated from the English UI strings (see i18n.js). 1437 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1418,5 +1418,23 @@ i18nAdd("es", {
 "5-minute files; also in File Station under /surveillance, to download or keep.": "Archivos de 5 minutos; también en File Station en /surveillance, para descargar o guardar.",
 "Recording": "Grabando",
 "Not recording": "No graba",
-"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Las grabaciones en este formato (p. ej. H.265) solo se reproducen en algunos navegadores (Safari, Edge); configure la cámara en H.264 para todos."
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Las grabaciones en este formato (p. ej. H.265) solo se reproducen en algunos navegadores (Safari, Edge); configure la cámara en H.264 para todos.",
+"Search files and folders - names and what's inside": "Buscar archivos y carpetas: nombres y contenido",
+"The search index is being built - try again in a few minutes.": "Se está creando el índice de búsqueda: inténtelo de nuevo en unos minutos.",
+"files and folders indexed": "archivos y carpetas indexados",
+"Not indexed yet": "Aún sin indexar",
+"updated": "actualizado",
+"updating now…": "actualizando…",
+"Universal Search settings": "Ajustes de la búsqueda universal",
+"Shared folders to index": "Carpetas compartidas a indexar",
+"Also what's inside: text, PDF and Office documents": "También el contenido: documentos de texto, PDF y Office",
+"The index is brought up to date every hour. Everyone only finds what they can open. Users' home folders aren't indexed.": "El índice se actualiza cada hora. Cada uno solo encuentra lo que puede abrir. Las carpetas personales no se indexan.",
+"Save and re-index": "Guardar y reindexar",
+"Documents": "Documentos",
+"Spreadsheets": "Hojas de cálculo",
+"Presentations": "Presentaciones",
+"Pictures": "Imágenes",
+"Videos": "Vídeos",
+"Music": "Música",
+"Search": "Buscar"
 });

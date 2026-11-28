@@ -1,0 +1,11 @@
+[Unit]
+Description=Cynthology Universal Search index, hourly
+
+[Timer]
+OnCalendar=hourly
+OnBootSec=10min
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

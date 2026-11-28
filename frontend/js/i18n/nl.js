@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1391 entries.
+// Generated from the English UI strings (see i18n.js). 1408 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1390,5 +1390,22 @@ i18nAdd("nl", {
 "5-minute files; also in File Station under /surveillance, to download or keep.": "Bestanden van 5 minuten; ook in File Station onder /surveillance, om te downloaden of te bewaren.",
 "Recording": "Neemt op",
 "Not recording": "Neemt niet op",
-"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Opnamen in dit formaat (bijv. H.265) spelen alleen in sommige browsers (Safari, Edge); zet de camera op H.264 voor alle."
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Opnamen in dit formaat (bijv. H.265) spelen alleen in sommige browsers (Safari, Edge); zet de camera op H.264 voor alle.",
+"Search files and folders - names and what's inside": "Bestanden en mappen zoeken - namen en inhoud",
+"The search index is being built - try again in a few minutes.": "De zoekindex wordt opgebouwd - probeer het over een paar minuten opnieuw.",
+"files and folders indexed": "bestanden en mappen geïndexeerd",
+"Not indexed yet": "Nog niet geïndexeerd",
+"updated": "bijgewerkt",
+"updating now…": "wordt bijgewerkt…",
+"Universal Search settings": "Instellingen universeel zoeken",
+"Shared folders to index": "Te indexeren gedeelde mappen",
+"Also what's inside: text, PDF and Office documents": "Ook de inhoud: tekst-, PDF- en Office-documenten",
+"The index is brought up to date every hour. Everyone only finds what they can open. Users' home folders aren't indexed.": "De index wordt elk uur bijgewerkt. Iedereen vindt alleen wat hij mag openen. Persoonlijke mappen worden niet geïndexeerd.",
+"Save and re-index": "Opslaan en opnieuw indexeren",
+"Documents": "Documenten",
+"Presentations": "Presentaties",
+"Pictures": "Afbeeldingen",
+"Videos": "Video's",
+"Music": "Muziek",
+"Search": "Zoeken"
 });

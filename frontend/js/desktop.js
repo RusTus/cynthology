@@ -112,6 +112,8 @@ function startDesktop(me) {
   document.getElementById("user-btn").replaceChildren(svgIcon("user", 18), h("span", { class: "user-name" }, me.user));
   document.getElementById("menu-btn").replaceChildren(svgIcon("menu", 18));
   document.getElementById("usb-btn").replaceChildren(svgIcon("eject", 18));
+  document.getElementById("search-btn").replaceChildren(svgIcon("search", 18));
+  document.getElementById("search-btn").onclick = () => WM.open("search");
   document.getElementById("icons").append(...DESKTOP_APPS.map(launcher));
   document.getElementById("menu").append(...Object.keys(WM.apps).map(launcher));
 

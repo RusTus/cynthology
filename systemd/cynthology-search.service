@@ -1,0 +1,10 @@
+[Unit]
+Description=Cynthology Universal Search: bring the index up to date
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+Environment=CYN_STATE=/var/lib/cynthology
+WorkingDirectory=/opt/cynthology/backend
+ExecStart=/usr/bin/python3 -m cynthology.search index

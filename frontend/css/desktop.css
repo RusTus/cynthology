@@ -362,3 +362,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 .toolbar .pill { align-self: center; }
 .wiz-card:has(.pc-group) { max-width: 680px !important; width: min(680px, 94vw); }
+
+/* Universal Search results */
+.search-hit { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px 10px; width: 100%;
+  background: transparent; border: 0; border-radius: 8px; color: var(--text); cursor: pointer; font: inherit; }
+.search-hit:hover, .search-hit:focus-visible { background: var(--panel-2); outline: none; }
+.search-hit mark { background: rgba(250, 204, 21, .28); color: inherit; border-radius: 3px; padding: 0 2px; }

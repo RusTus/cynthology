@@ -45,10 +45,12 @@ const ICONS = {
   // taskbar
   menu: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
   eject: '<path d="M12 5.5l6.5 7.5h-13z"/><path d="M5.5 18h13"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M5 20a7 7 0 0 1 14 0"/>',
 };
 
 const ICON_GRADIENTS = {
+  search: ["#a78bfa", "#4338ca"],
   surveillance: ["#f87171", "#b91c1c"],
   downloads: ["#4ade80", "#0891b2"],
   activebackup: ["#34d399", "#0f766e"],

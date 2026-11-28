@@ -79,6 +79,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_surveillance.py -x --junitxml=e2e-artifacts/surveillance.xml
 
+      - name: Universal Search tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_search.py -x --junitxml=e2e-artifacts/search.xml
+
       - name: Collect logs
         if: always()
         run: |
