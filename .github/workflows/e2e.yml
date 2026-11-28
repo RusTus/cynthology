@@ -1,6 +1,8 @@
 # End-to-end: install this commit into a fresh Debian 13 VM with the real installer, then drive it
 # through its web API, SMB, WebDAV and a browser (tests/e2e). Runs on every push to main, before
-# every release (release.yml calls it), and by hand from the Actions tab.
+# every release (release.yml calls it), every night (problems that only show up sometimes - like a
+# drive that comes back after a reboot - get more chances to show), and by hand from the Actions tab.
+# A failed nightly run opens (or comments on) an issue labelled "nightly-failure".
 name: End-to-end
 
 on:
@@ -9,6 +11,8 @@ on:
     paths-ignore: ["**.md", "tools/i18n/**"]
   workflow_dispatch:
   workflow_call:
+  schedule:
+    - cron: "23 2 * * *"      # (every night, 02:23 UTC)
 
 concurrency:
   group: e2e-${{ github.workflow }}-${{ github.ref }}   # (a release runs its own copy)
@@ -191,3 +195,76 @@ jobs:
           path: upgrade-artifacts
           retention-days: 14
 
+  # Update rollback: a broken update goes back by itself, and "Go back to <version>" works.
+  rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q || true
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils
+          pip install pytest httpx
+
+      - name: Cache the Debian cloud image
+        uses: actions/cache@v4
+        with:
+          path: /tmp/e2e-rollback/base.qcow2
+          key: debian-13-generic-rollback-${{ github.run_id }}
+          restore-keys: debian-13-generic-rollback-
+
+      - name: Boot a VM with this commit installed as release 1.0.0-test.1
+        run: tests/e2e/vm.sh
+        env:
+          E2E_DIR: /tmp/e2e-rollback
+          E2E_SSH_PORT: "2224"
+          E2E_WEB_PORT: "5103"
+          CYN_TEST_VERSION: 1.0.0-test.1
+
+      - name: Rollback tests
+        run: |
+          . /tmp/e2e-rollback/env
+          pytest -q tests/e2e/test_rollback.py -x
+
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p rollback-artifacts
+          if [ -f /tmp/e2e-rollback/env ]; then
+            . /tmp/e2e-rollback/env
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/update.log; sudo cat /var/lib/cynthology/update.log; sudo ls -la /var/lib/cynthology-rollback; sudo journalctl -u cynthology-ui --no-pager -n 200' > rollback-artifacts/vm-logs.txt 2>&1 || true
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rollback-${{ github.sha }}
+          path: rollback-artifacts
+          retention-days: 14
+
+  # nightly: a failure must not go unnoticed
+  report:
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs: [e2e, storage, upgrade, rollback]
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly-failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create nightly-failure -R "$GITHUB_REPOSITORY" --color B60205 --description "Nightly end-to-end run failed" 2>/dev/null || true
+          N=$(gh issue list -R "$GITHUB_REPOSITORY" --label nightly-failure --state open --json number -q '.[0].number')
+          MSG="Nightly end-to-end run failed on $(date -u +%F) ($GITHUB_SHA): $RUN"
+          if [ -n "$N" ]; then gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "$MSG"
+          else gh issue create -R "$GITHUB_REPOSITORY" --label nightly-failure --title "Nightly end-to-end run failed" --body "$MSG"; fi

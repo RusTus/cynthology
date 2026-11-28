@@ -44,7 +44,12 @@ fi
 command -v curl >/dev/null || { apt-get update -q && apt-get install -y -q curl ca-certificates; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-if [ "${CYN_CHANNEL:-}" = main ]; then
+if [ -n "${CYN_FROM_FILE:-}" ]; then
+  # (tests: install a local installer archive, NOT signature-checked - like running its install.sh by hand)
+  echo "==> Installing from the local file $CYN_FROM_FILE (not signature-checked)"
+  cp "$CYN_FROM_FILE" "$TMP/cyn.tar.gz"
+  SIGNED=$(tar xzf "$TMP/cyn.tar.gz" -O --wildcards '*/VERSION' 2>/dev/null | head -1 || true)
+elif [ "${CYN_CHANNEL:-}" = main ]; then
   URL="https://github.com/$REPO/archive/refs/heads/main.tar.gz"
 elif [ -n "${CYN_VERSION:-}" ]; then
   URL="https://github.com/$REPO/releases/download/$CYN_VERSION/cynthology-install.tar.gz"
@@ -52,6 +57,7 @@ else
   URL="https://github.com/$REPO/releases/latest/download/cynthology-install.tar.gz"
 fi
 
+if [ -z "${CYN_FROM_FILE:-}" ]; then
 echo "==> Downloading $URL"
 curl -fL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz" "$URL"
 if [ "${CYN_CHANNEL:-}" != main ]; then
@@ -79,6 +85,7 @@ if [ -n "$CYN_RELEASE_KEY" ] && [ "${CYN_CHANNEL:-}" != main ]; then
     die "$SIGNED is older than the installed $CUR (set CYN_ALLOW_DOWNGRADE=1 to go back on purpose)"
   fi
   echo "==> Signature OK: Cynthology $SIGNED, signed with the Cynthology release key"
+fi
 fi
 mkdir "$TMP/src"
 tar xzf "$TMP/cyn.tar.gz" -C "$TMP/src" --strip-components=1
