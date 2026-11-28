@@ -36,7 +36,7 @@ jobs:
         run: |
           sudo apt-get update -q || true
           sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils smbclient
-          pip install pytest httpx pillow playwright
+          pip install pytest httpx pillow playwright websockets
           python -m playwright install --with-deps chromium
 
       - name: Cache the Debian cloud image
@@ -58,6 +58,11 @@ jobs:
         run: |
           . /tmp/e2e/env
           pytest -q tests/e2e/test_packages.py -x --junitxml=e2e-artifacts/packages.xml
+
+      - name: Virtual Machine Manager tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_vmm.py -x --junitxml=e2e-artifacts/vmm.xml
 
       - name: Collect logs
         if: always()

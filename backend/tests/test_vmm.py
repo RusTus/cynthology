@@ -1,0 +1,29 @@
+"""VM definitions (libvirt XML) for Windows and Linux."""
+import xml.etree.ElementTree as ET
+
+from cynthology.vmm import VMSpec, render_xml
+
+
+def test_linux_vm_on_the_lan():
+    x = ET.fromstring(render_xml(VMSpec(name="web", os="linux", cpus=2, memory_mb=2048), "/volume1/@vms/web", ["disk0.qcow2"], nic="enp3s0"))
+    assert x.get("type") == "kvm" and x.find("os").get("firmware") == "efi"
+    assert x.find("devices/disk[@device='disk']/target").get("bus") == "virtio"
+    iface = x.find("devices/interface")
+    assert iface.get("type") == "direct" and iface.find("source").get("dev") == "enp3s0"
+    assert x.find("devices/graphics").get("listen") == "127.0.0.1"           # (VNC only on the NAS itself)
+    assert x.find("devices/video/model").get("type") == "vga"                 # (firmware screens visible)
+    assert x.find("devices/tpm") is None
+
+
+def test_windows_vm():
+    x = ET.fromstring(render_xml(VMSpec(name="win", os="windows", network="nat"), "/v/@vms/win", ["disk0.qcow2"], "/v/iso/w.iso", tpm=True))
+    assert x.find("devices/disk[@device='disk']/target").get("bus") == "sata"
+    assert x.find("devices/interface/model").get("type") == "e1000e"
+    assert x.find("devices/interface/source").get("network") == "default"
+    assert x.find("devices/tpm/backend").get("version") == "2.0" and x.find("clock").get("offset") == "localtime"
+    assert x.find("devices/disk[@device='cdrom']/source").get("file") == "/v/iso/w.iso"
+
+
+def test_names_are_escaped_and_no_kvm_falls_back():
+    x = render_xml(VMSpec(name="a", iso="x<y"), "/v/@vms/a", ["disk0.qcow2"], kvm_ok=False)
+    assert "x&lt;y" in x and ET.fromstring(x).get("type") == "qemu" and "host-passthrough" not in x
