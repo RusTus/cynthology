@@ -23,6 +23,9 @@ jobs:
   e2e:
     if: ${{ !inputs.skip_e2e }}
     uses: ./.github/workflows/e2e.yml
+    permissions:              # (e2e.yml's nightly report job may open an issue - only on scheduled runs)
+      contents: read
+      issues: write
 
   build:
     needs: e2e
