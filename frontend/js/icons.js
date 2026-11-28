@@ -1,5 +1,7 @@
 // Cynthology icon set: original line icons (24x24, round strokes) on gradient tiles.
 const ICONS = {
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/>',
+  contacts: '<rect x="4.5" y="3.5" width="14" height="17" rx="2"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 16.5a4 4 0 0 1 8 0M20.5 7v2M20.5 11.5v2"/>',
   surveillance: '<path d="M3.5 9.5 16 6l1.5 5.2L5 14.7z"/><path d="M10 13l1.2 4.2H7M7 17.2v2.3M17.5 9.5l3-1.2v3.4l-3-.6"/>',
   downloads: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"/>',
   activebackup: '<rect x="3.5" y="5" width="17" height="11" rx="1.6"/><path d="M2.5 19h19"/><path d="M12 8v5M9.8 10.8 12 13l2.2-2.2"/>',
@@ -50,6 +52,8 @@ const ICONS = {
 };
 
 const ICON_GRADIENTS = {
+  calendar: ["#fb7185", "#dc2626"],
+  contacts: ["#38bdf8", "#0e7490"],
   search: ["#a78bfa", "#4338ca"],
   surveillance: ["#f87171", "#b91c1c"],
   downloads: ["#4ade80", "#0891b2"],

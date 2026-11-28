@@ -47,7 +47,7 @@ jobs:
         run: |
           sudo apt-get update -q || echo "apt-get update had errors (third-party runner repos) - continuing"
           sudo apt-get install -y -q xorriso
-          pip install pytest fastapi psutil httpx qrcode "fido2==1.2.*"
+          pip install pytest fastapi psutil httpx qrcode "fido2==1.2.*" "radicale==3.5.3"
           cd backend && python -m pytest -q tests
 
       - name: Cache Debian netinst

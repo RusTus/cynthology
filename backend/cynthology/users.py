@@ -121,6 +121,8 @@ def delete_user(name: str, _=Depends(require_admin)):
     sharelinks.remove_user(name)
     passkeys.remove_user(name)
     ncsync.remove_user(name)
+    from . import dav
+    dav.remove_user(name)
     _refresh_privileges()
     if DEV:
         _DEV_USERS[:] = [u for u in _DEV_USERS if u["name"] != name]

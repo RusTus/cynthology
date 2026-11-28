@@ -84,6 +84,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_search.py -x --junitxml=e2e-artifacts/search.xml
 
+      - name: Calendar & Contacts tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_dav.py -x --junitxml=e2e-artifacts/dav.xml
+
       - name: Collect logs
         if: always()
         run: |

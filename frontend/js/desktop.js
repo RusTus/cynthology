@@ -135,6 +135,7 @@ function startDesktop(me) {
   document.getElementById("usb-btn").onclick = toggle("usb-menu");
   if (!me.admin) API.get("/api/privileges/mine").then((m) => {      // (Control Panel > Application Privileges)
     if (!m.files) document.querySelectorAll('.launch[data-app="files"]').forEach((b) => b.remove());
+    if (m.dav === false) document.querySelectorAll('.launch[data-app="calendar"], .launch[data-app="contacts"]').forEach((b) => b.remove());
   }).catch(() => {});
   API.get("/api/account").then(async (a) => { await applyPrefs(a.prefs); if (!boot.after) reopenWindows(); }).catch(() => {});
   if (boot.after) boot.after();
