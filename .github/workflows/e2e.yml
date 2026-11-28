@@ -69,6 +69,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_pcbackup.py -x --junitxml=e2e-artifacts/pcbackup.xml
 
+      - name: Download Station tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_downloads.py -x --junitxml=e2e-artifacts/downloads.xml
+
       - name: Collect logs
         if: always()
         run: |

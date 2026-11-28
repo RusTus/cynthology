@@ -33,6 +33,7 @@ APPS = {
     "webdav": "WebDAV",
     "sftp": "SFTP",
     "sync": "Nextcloud apps (desktop & phone sync)",
+    "download": "Download Station",
 }
 MIN_UID = 1000
 _lock = threading.Lock()
