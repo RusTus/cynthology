@@ -10,10 +10,10 @@ WM.register("snapshots", {
   },
 });
 
-const snapWhen = (n) => n ? new Date(n.replace(/^@GMT-(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$/, "$1-$2-$3T$4:$5:$6Z")).toLocaleString() : "never";
+const snapWhen = (n) => n ? new Date(n.replace(/^@GMT-(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$/, "$1-$2-$3T$4:$5:$6Z")).toLocaleString() : t("never");
 
 function snapshotsLocal(pane) {
-    const when = (n) => n ? new Date(n.replace(/^@GMT-(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$/, "$1-$2-$3T$4:$5:$6Z")).toLocaleString() : "never";
+    const when = (n) => n ? new Date(n.replace(/^@GMT-(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$/, "$1-$2-$3T$4:$5:$6Z")).toLocaleString() : t("never");
 
     async function render() {
       const rows = await API.get("/api/snapshots");

@@ -103,6 +103,6 @@ async function logAlerts(p) {
     h("tr", {}, h("th", { style: "width:170px" }, "Time"), h("th", { style: "width:110px" }, "Level"), h("th", {}, "Alert")),
     alerts.map((a) => h("tr", {}, h("td", { class: "muted" }, logWhen(a.time)),
       h("td", {}, h("span", { class: "pill " + (a.level === "critical" ? "bad" : a.level === "warning" ? "warn" : "ok") }, a.event === "resolved" ? "resolved" : a.level)),
-      h("td", {}, h("b", {}, a.title), a.detail ? h("div", { class: "muted", style: "font-size:12px" }, a.detail) : null))))
+      h("td", {}, h("b", {}, t(a.title)), a.detail ? h("div", { class: "muted", style: "font-size:12px" }, a.detail) : null))))
     : h("p", { class: "muted" }, "No alerts."));
 }

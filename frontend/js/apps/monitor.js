@@ -94,7 +94,7 @@ WM.register("monitor", {
     let timer = null;
     const stop = () => { if (timer) clearInterval(timer); timer = null; };
     win.cleanup.push(stop);
-    const card = (title, lbl, chart) => h("div", { class: "card" }, h("div", { style: "margin-bottom:6px" }, h("b", {}, title), " ", lbl || ""), chart);
+    const card = (title, lbl, chart) => h("div", { class: "card" }, h("div", { style: "margin-bottom:6px" }, h("b", {}, t(title)), " ", lbl || ""), chart);
     const muted = (txt) => h("span", { class: "muted" }, txt);
 
     const live = (pane) => {

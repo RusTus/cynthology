@@ -9,7 +9,7 @@ WM.register("storage", {
     body.append(side, pane);
     let current = "overview";
     const item = (key, label, opts = {}) => h("button", { "data-k": key, class: (current === key ? "on " : "") + (opts.sub ? "sub" : ""), onclick: () => go(key) },
-      opts.icon ? svgIcon(opts.icon, 16) : null, h("span", { style: "flex:1" }, label),
+      opts.icon ? svgIcon(opts.icon, 16) : null, h("span", { style: "flex:1" }, t(label)),
       opts.dot ? h("span", { class: "dot-status " + opts.dot }) : null);
     async function drawSide() {
       let pools = [];

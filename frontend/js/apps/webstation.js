@@ -124,7 +124,7 @@ async function wsPhp(p) {
   const s = await wsStatus(p); if (!s) return;
   if (!s.installed) return wsNotInstalled(p, () => wsPhp(p));
   const v = { ...s.php };
-  const row = (k, label, hint) => h("label", {}, h("span", {}, label),
+  const row = (k, label, hint) => h("label", {}, h("span", {}, t(label)),
     h("input", { value: v[k], style: "width:140px", oninput: (e) => (v[k] = e.target.value) }), h("div", { class: "muted", style: "font-size:12px" }, hint));
   p.replaceChildren(h("div", { class: "form", style: "max-width:640px" },
     h("h2", {}, `PHP ${s.php_version || ""}`),

@@ -295,7 +295,7 @@ function t(s) {
 const T_TAGS = new Set(["BUTTON", "H1", "H2", "H3", "H4", "TH", "LABEL", "OPTION", "SUMMARY", "LEGEND", "A", "P", "LI"]);
 // help texts and notes are translated too (DIV/SPAN with one of these classes); <b>, <td> and
 // plain spans hold data (names, sizes...) and are left alone
-const T_CLASSES = /(^|\s)(muted|note|hero-title|err|cp-group-title|section-title|pc-group)(\s|$)/;
+const T_CLASSES = /(^|\s)(muted|note|hero-title|err|cp-group-title|section-title|pc-group|pill)(\s|$)/;
 function translatable(el, attrs) {
   return T_TAGS.has(el.tagName) || ((el.tagName === "DIV" || el.tagName === "SPAN") && T_CLASSES.test(attrs?.class || ""));
 }
