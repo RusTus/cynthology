@@ -1,0 +1,10 @@
+[Unit]
+Description=Cynthology Active Backup maintenance, daily
+
+[Timer]
+OnCalendar=*-*-* 04:37:00
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

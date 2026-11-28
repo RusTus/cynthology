@@ -64,6 +64,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_vmm.py -x --junitxml=e2e-artifacts/vmm.xml
 
+      - name: Active Backup tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_pcbackup.py -x --junitxml=e2e-artifacts/pcbackup.xml
+
       - name: Collect logs
         if: always()
         run: |

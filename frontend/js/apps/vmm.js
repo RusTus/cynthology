@@ -103,7 +103,7 @@ WM.register("vmm", {
         h("label", {}, t("Name"), h("input", { maxlength: 40, placeholder: "ubuntu-server", oninput: (e) => (f.name = e.target.value.trim()) })),
         h("label", {}, t("Operating system"), h("select", { onchange: (e) => { f.os = e.target.value; if (f.os === "windows") { f.memory_mb = Math.max(f.memory_mb, 4096); f.disk_gb = Math.max(f.disk_gb, 64); } } },
           [["linux", "Linux"], ["windows", "Windows"], ["other", "Other"]].map(([v, l]) => h("option", { value: v }, l)))),
-        h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:10px" },
+        h("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" },
           h("label", {}, t("Processors"), num("cpus", 1, d.cpus || 64)),
           h("label", {}, t("Memory (MB)"), num("memory_mb", 256, 1048576, 256)),
           h("label", {}, t("Disk (GB)"), num("disk_gb", 1, 65536))),
@@ -126,7 +126,7 @@ WM.register("vmm", {
       const isoLabel = h("span", { class: "mono", translate: "no" }, vm.iso_loaded ? (vm.iso ? "/" + vm.iso : t("an image")) : t("none"));
       const form = h("div", { class: "form" },
         vm.running ? h("div", { class: "note" }, t("Processors, memory and disk size can be changed while the VM is off.")) : null,
-        h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:10px" },
+        h("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" },
           h("label", {}, t("Processors"), h("input", { type: "number", min: 1, max: 64, value: f.cpus, disabled: vm.running, oninput: (e) => (f.cpus = +e.target.value) })),
           h("label", {}, t("Memory (MB)"), h("input", { type: "number", min: 256, step: 256, value: f.memory_mb, disabled: vm.running, oninput: (e) => (f.memory_mb = +e.target.value) })),
           h("label", {}, t("Grow disk to (GB)"), h("input", { type: "number", min: 1, placeholder: gb(vm.disks?.[0]?.size || 0), disabled: vm.running, oninput: (e) => (f.grow_disk_gb = +e.target.value || undefined) }))),
