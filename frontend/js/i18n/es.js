@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1397 entries.
+// Generated from the English UI strings (see i18n.js). 1419 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1396,5 +1396,27 @@ i18nAdd("es", {
 "Download limit (KB/s, 0 = none)": "Límite de descarga (KB/s, 0 = ninguno)",
 "Upload limit (KB/s, 0 = none)": "Límite de subida (KB/s, 0 = ninguno)",
 "Keep seeding until ratio": "Sembrar hasta la proporción",
-"…or for hours": "…o durante (horas)"
+"…or for hours": "…o durante (horas)",
+"Waiting for the picture…": "Esperando la imagen…",
+"keep": "conservar",
+"Recordings": "Grabaciones",
+"Remove camera": "Quitar la cámara",
+"Also delete its recordings? (OK = delete, Cancel = keep them in the surveillance folder)": "¿Borrar también sus grabaciones? (Aceptar = borrar, Cancelar = conservarlas en la carpeta surveillance)",
+"Add a camera": "Añadir una cámara",
+"No cameras yet. Add an IP camera by its stream address (RTSP) - it records around the clock into the 'surveillance' shared folder, which only administrators can open.": "Aún no hay cámaras. Añada una cámara IP por su dirección de stream (RTSP): graba sin parar en la carpeta compartida 'surveillance', que solo los administradores pueden abrir.",
+"Front door": "Puerta principal",
+"Stream address": "Dirección del stream",
+"Find it in the camera's manual or settings (often called RTSP URL). H.264 plays in every browser.": "Consulte el manual o los ajustes de la cámara (suele llamarse URL RTSP). H.264 se reproduce en todos los navegadores.",
+"Trying…": "Probando…",
+"Keep recordings (days)": "Conservar grabaciones (días)",
+"At most (GB, 0 = no limit)": "Como máximo (GB, 0 = sin límite)",
+"Record": "Grabar",
+"No recordings this day.": "Sin grabaciones este día.",
+"recordings": "grabaciones",
+"Day": "Día",
+"No recordings yet.": "Aún no hay grabaciones.",
+"5-minute files; also in File Station under /surveillance, to download or keep.": "Archivos de 5 minutos; también en File Station en /surveillance, para descargar o guardar.",
+"Recording": "Grabando",
+"Not recording": "No graba",
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Las grabaciones en este formato (p. ej. H.265) solo se reproducen en algunos navegadores (Safari, Edge); configure la cámara en H.264 para todos."
 });

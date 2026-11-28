@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1375 entries.
+// Generated from the English UI strings (see i18n.js). 1397 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1374,5 +1374,27 @@ i18nAdd("de", {
 "Download limit (KB/s, 0 = none)": "Download-Limit (KB/s, 0 = keins)",
 "Upload limit (KB/s, 0 = none)": "Upload-Limit (KB/s, 0 = keins)",
 "Keep seeding until ratio": "Seeden bis Verhältnis",
-"…or for hours": "…oder Stunden lang"
+"…or for hours": "…oder Stunden lang",
+"Waiting for the picture…": "Warte auf das Bild…",
+"keep": "behalten",
+"Recordings": "Aufnahmen",
+"Remove camera": "Kamera entfernen",
+"Also delete its recordings? (OK = delete, Cancel = keep them in the surveillance folder)": "Auch ihre Aufnahmen löschen? (OK = löschen, Abbrechen = im Ordner surveillance behalten)",
+"Add a camera": "Kamera hinzufügen",
+"No cameras yet. Add an IP camera by its stream address (RTSP) - it records around the clock into the 'surveillance' shared folder, which only administrators can open.": "Noch keine Kameras. Fügen Sie eine IP-Kamera über ihre Stream-Adresse (RTSP) hinzu - sie nimmt rund um die Uhr in den freigegebenen Ordner 'surveillance' auf, den nur Administratoren öffnen können.",
+"Front door": "Haustür",
+"Stream address": "Stream-Adresse",
+"Find it in the camera's manual or settings (often called RTSP URL). H.264 plays in every browser.": "Steht im Handbuch oder in den Einstellungen der Kamera (oft RTSP-URL genannt). H.264 spielt in jedem Browser.",
+"Trying…": "Wird versucht…",
+"Keep recordings (days)": "Aufnahmen behalten (Tage)",
+"At most (GB, 0 = no limit)": "Höchstens (GB, 0 = unbegrenzt)",
+"Record": "Aufnehmen",
+"No recordings this day.": "Keine Aufnahmen an diesem Tag.",
+"recordings": "Aufnahmen",
+"Day": "Tag",
+"No recordings yet.": "Noch keine Aufnahmen.",
+"5-minute files; also in File Station under /surveillance, to download or keep.": "5-Minuten-Dateien; auch in File Station unter /surveillance, zum Herunterladen oder Aufbewahren.",
+"Recording": "Nimmt auf",
+"Not recording": "Nimmt nicht auf",
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Aufnahmen in diesem Format (z. B. H.265) spielen nur in manchen Browsern (Safari, Edge); stellen Sie die Kamera für alle auf H.264."
 });

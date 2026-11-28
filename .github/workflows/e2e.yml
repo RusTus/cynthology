@@ -74,6 +74,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_downloads.py -x --junitxml=e2e-artifacts/downloads.xml
 
+      - name: Surveillance tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_surveillance.py -x --junitxml=e2e-artifacts/surveillance.xml
+
       - name: Collect logs
         if: always()
         run: |

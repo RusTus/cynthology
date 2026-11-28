@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1369 entries.
+// Generated from the English UI strings (see i18n.js). 1391 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1368,5 +1368,27 @@ i18nAdd("nl", {
 "Download limit (KB/s, 0 = none)": "Downloadlimiet (KB/s, 0 = geen)",
 "Upload limit (KB/s, 0 = none)": "Uploadlimiet (KB/s, 0 = geen)",
 "Keep seeding until ratio": "Seeden tot ratio",
-"…or for hours": "…of uren lang"
+"…or for hours": "…of uren lang",
+"Waiting for the picture…": "Wachten op het beeld…",
+"keep": "bewaren",
+"Recordings": "Opnamen",
+"Remove camera": "Camera verwijderen",
+"Also delete its recordings? (OK = delete, Cancel = keep them in the surveillance folder)": "Ook de opnamen verwijderen? (OK = verwijderen, Annuleren = bewaren in de map surveillance)",
+"Add a camera": "Camera toevoegen",
+"No cameras yet. Add an IP camera by its stream address (RTSP) - it records around the clock into the 'surveillance' shared folder, which only administrators can open.": "Nog geen camera's. Voeg een IP-camera toe via het streamadres (RTSP) - die neemt dag en nacht op in de gedeelde map 'surveillance', die alleen beheerders kunnen openen.",
+"Front door": "Voordeur",
+"Stream address": "Streamadres",
+"Find it in the camera's manual or settings (often called RTSP URL). H.264 plays in every browser.": "Staat in de handleiding of instellingen van de camera (vaak RTSP-URL genoemd). H.264 speelt in elke browser.",
+"Trying…": "Proberen…",
+"Keep recordings (days)": "Opnamen bewaren (dagen)",
+"At most (GB, 0 = no limit)": "Hoogstens (GB, 0 = geen limiet)",
+"Record": "Opnemen",
+"No recordings this day.": "Geen opnamen op deze dag.",
+"recordings": "opnamen",
+"Day": "Dag",
+"No recordings yet.": "Nog geen opnamen.",
+"5-minute files; also in File Station under /surveillance, to download or keep.": "Bestanden van 5 minuten; ook in File Station onder /surveillance, om te downloaden of te bewaren.",
+"Recording": "Neemt op",
+"Not recording": "Neemt niet op",
+"Recordings in this format (e.g. H.265) only play in some browsers (Safari, Edge); set the camera to H.264 for all.": "Opnamen in dit formaat (bijv. H.265) spelen alleen in sommige browsers (Safari, Edge); zet de camera op H.264 voor alle."
 });
