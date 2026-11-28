@@ -35,6 +35,7 @@ APPS = {
     "sync": "Nextcloud apps (desktop & phone sync)",
     "download": "Download Station",
     "dav": "Calendar & Contacts",
+    "photos": "Photos",
 }
 MIN_UID = 1000
 _lock = threading.Lock()

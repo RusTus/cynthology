@@ -167,13 +167,18 @@ def stream_link(body: StreamReq, user=Depends(FILES_USER)):
     share, full = files.resolve(user, body.path)
     if not os.path.isfile(full) or kind_of(full) not in ("video", "audio", "pdf", "image"):
         raise HTTPException(415, "this file can't be played in the browser")
+    return {"url": new_stream(os.path.realpath(share["path"]), full)}
+
+
+def new_stream(root: str, full: str) -> str:
+    """A short-lived link for one checked file (also used by Photos)."""
     now = time.time()
     for k in [k for k, v in _streams.items() if v[0] < now]:
         del _streams[k]
     tok = secrets.token_urlsafe(24)
-    _streams[tok] = (now + 6 * 3600, os.path.realpath(share["path"]), full)
+    _streams[tok] = (now + 6 * 3600, root, full)
     from urllib.parse import quote
-    return {"url": f"/api/preview/s/{tok}/{quote(os.path.basename(full))}"}
+    return f"/api/preview/s/{tok}/{quote(os.path.basename(full))}"
 
 
 @router.get("/s/{tok}/{name}")

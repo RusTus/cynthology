@@ -89,6 +89,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_dav.py -x --junitxml=e2e-artifacts/dav.xml
 
+      - name: Photos tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_photos.py -x --junitxml=e2e-artifacts/photos.xml
+
       - name: Collect logs
         if: always()
         run: |

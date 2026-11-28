@@ -1,0 +1,11 @@
+[Unit]
+Description=Cynthology Photos index, hourly
+
+[Timer]
+OnCalendar=hourly
+OnBootSec=15min
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
