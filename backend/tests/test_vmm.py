@@ -1,3 +1,4 @@
+import os
 """VM definitions (libvirt XML) for Windows and Linux."""
 import xml.etree.ElementTree as ET
 
@@ -27,3 +28,18 @@ def test_windows_vm():
 def test_names_are_escaped_and_no_kvm_falls_back():
     x = render_xml(VMSpec(name="a", iso="x<y"), "/v/@vms/a", ["disk0.qcow2"], kvm_ok=False)
     assert "x&lt;y" in x and ET.fromstring(x).get("type") == "qemu" and "host-passthrough" not in x
+
+
+def test_snapshot_names_never_collide(tmp_path, monkeypatch):
+    from cynthology import vmm
+    folder = tmp_path / "vm"
+    (folder / ".snapshots").mkdir(parents=True)
+    monkeypatch.setattr(vmm, "folder_of", lambda n: str(folder))
+    monkeypatch.setattr(vmm, "_btrfs", lambda p: True)
+    monkeypatch.setattr(vmm, "_state", lambda n: "shut off")
+    made = []
+    monkeypatch.setattr(vmm, "run", lambda cmd, **k: (made.append(cmd[-1]), os.mkdir(cmd[-1])))
+    monkeypatch.setattr(vmm.time, "strftime", lambda f, *a: "20260101-120000")
+    a = vmm.take_snapshot("vm", vmm.SnapNote())["id"]
+    b = vmm.take_snapshot("vm", vmm.SnapNote())["id"]
+    assert a == "20260101-120000" and b == "20260101-120000-2" and vmm.SNAP_RE.fullmatch(b)
