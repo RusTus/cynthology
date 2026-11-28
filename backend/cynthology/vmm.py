@@ -435,7 +435,7 @@ def delete(name: str, _=Depends(require_admin)):
 
 # ---------- snapshots (Btrfs, of the VM's whole folder) ----------
 
-SNAP_RE = re.compile(r"\d{8}-\d{6}")
+SNAP_RE = re.compile(r"\d{8}-\d{6}(-\d{1,3})?")
 
 
 @router.get("/{name}/snapshots")
@@ -447,7 +447,7 @@ def snapshots(name: str, _=Depends(require_admin)):
         return []
     out = []
     for s in sorted(os.listdir(d), reverse=True):
-        if SNAP_RE.fullmatch(s.split("_")[0]):
+        if SNAP_RE.fullmatch(s):
             note = ""
             try:
                 note = open(os.path.join(d, s, ".note")).read()[:200]
@@ -469,7 +469,11 @@ def take_snapshot(name: str, body: SnapNote, _=Depends(require_admin)):
         raise HTTPException(400, "snapshots need the VM on a Btrfs volume")
     d = os.path.join(folder, ".snapshots")
     os.makedirs(d, mode=0o700, exist_ok=True)
-    sid = time.strftime("%Y%m%d-%H%M%S")
+    sid = base = time.strftime("%Y%m%d-%H%M%S")
+    n = 1
+    while os.path.lexists(os.path.join(d, sid)):          # (two snapshots in the same second: e.g. going back right away)
+        n += 1
+        sid = f"{base}-{n}"
     running = _state(name) == "running"
     if running:      # (let the guest write out what it has, if its agent is installed: a cleaner snapshot)
         virsh("domfsfreeze", name, check=False)
