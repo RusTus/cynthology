@@ -76,7 +76,7 @@ def test_user_downloads_into_a_shared_folder(users):
     d = wait(lambda: next((x for x in c.get("/api/downloads").json() if x["status"] == "complete" and x.get("delivered")), None),
              what="download")       # (downloaded into a private staging folder, then copied over as dl1)
     assert d["name"] == "README.html" and d["owner"] == "dl1" and not d.get("deliver_error")
-    assert "dl1 users" in ssh("stat -c '%U %G' /volume*/e2e/README.html")
+    assert "dl1 users" in ssh("sudo sh -c \"stat -c '%U %G' /volume*/e2e/README.html\"")
 
 
 def test_other_users_cant_see_or_remove(users):

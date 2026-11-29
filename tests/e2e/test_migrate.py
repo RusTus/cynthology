@@ -123,7 +123,7 @@ def test_sync_copies_changes(api):
     assert api.post("/api/migrate/sync", json={"password": OLD_PW, "delete": False}).status_code == 200
     wait_done(api)
     loc = ssh("ls -d /volume*/FamilyDocs | head -1").strip()
-    assert "new.txt" in ssh(f"ls {loc}") and "a.txt" in ssh(f"ls {loc}/sub")
+    assert "new.txt" in ssh(f"sudo ls {loc}") and "a.txt" in ssh(f"sudo ls {loc}/sub")
     assert api.post("/api/migrate/sync", json={"password": OLD_PW, "delete": True}).status_code == 200
     wait_done(api)
-    assert "a.txt" not in ssh(f"ls {loc}/sub")
+    assert "a.txt" not in ssh(f"sudo ls {loc}/sub")
