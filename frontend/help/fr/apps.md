@@ -51,7 +51,7 @@ matériel quand le processeur du NAS le permet.
 
 - **Paquets Synology** de SynoCommunity (et d'autres sources compatibles) - installés et exécutés sans aucun logiciel
   Synology.
-- **Conteneurs** : des applications en un clic comme Immich, Nextcloud, Home Assistant, Vaultwarden, Pi-hole.
+- **Conteneurs** : des applications en un clic comme Immich, Nextcloud, Home Assistant, Vaultwarden, Paperless-ngx, Audiobookshelf, Pi-hole.
 - **Alternatives Synology** : des remplaçants open source des applications de DSM, réunis au même endroit.
 
 ## Gestionnaire de conteneurs

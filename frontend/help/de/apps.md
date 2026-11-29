@@ -51,7 +51,7 @@ Hardware-Transkodierung, wenn der Prozessor des NAS sie unterstützt.
 
 - **Synology-Pakete** von SynoCommunity (und anderen kompatiblen Quellen) - installiert und ausgeführt ganz ohne
   Synology-Software.
-- **Container**: Apps mit einem Klick wie Immich, Nextcloud, Home Assistant, Vaultwarden, Pi-hole.
+- **Container**: Apps mit einem Klick wie Immich, Nextcloud, Home Assistant, Vaultwarden, Paperless-ngx, Audiobookshelf, Pi-hole.
 - **Synology-Alternativen**: Open-Source-Ersatz für die eigenen Apps von DSM an einem Ort.
 
 ## Container-Manager

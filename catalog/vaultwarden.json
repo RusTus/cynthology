@@ -1,0 +1,13 @@
+{
+  "id": "vaultwarden",
+  "name": "Vaultwarden",
+  "description": "Password manager for the family - works with the Bitwarden apps and browser extensions.",
+  "port": 8222,
+  "scheme": "https",
+  "https": {
+    "port": 8222,
+    "upstream": 8223
+  },
+  "notes": "1. Open https://${HOST}:8222/admin and sign in with the admin token: ${SECRET}\n2. Users > Invite user: add the email address of each person (no email is sent).\n3. Each of them creates their account at https://${HOST}:8222 with that address, then uses the Bitwarden apps with server https://${HOST}:8222.\nThe Bitwarden phone and desktop apps only connect with a certificate they trust: get one from Let's Encrypt (Control Panel > Security). Until then, the web vault works in the browser once you accept the NAS's certificate.\nNew sign-ups are closed: only invited addresses can create an account.",
+  "compose": "services:\n  vaultwarden:\n    image: vaultwarden/server:latest\n    restart: unless-stopped\n    ports:\n      # (only this NAS: nginx serves it over HTTPS on port 8222 with the NAS's certificate)\n      - \"127.0.0.1:8223:80\"\n    environment:\n      - DOMAIN=https://${HOST}:8222\n      - SIGNUPS_ALLOWED=false\n      - INVITATIONS_ALLOWED=true\n      - ADMIN_TOKEN=${SECRET}\n      - TZ=${TZ}\n    volumes:\n      - ./data:/data\n"
+}

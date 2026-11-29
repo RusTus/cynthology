@@ -1,0 +1,8 @@
+{
+  "id": "audiobookshelf",
+  "name": "Audiobookshelf",
+  "description": "Audiobooks and podcasts: listen in the browser or the phone apps, with progress kept across devices.",
+  "port": 13378,
+  "notes": "Open http://${HOST}:13378 and create the first (administrator) account. Add libraries for the shared folders \"audiobooks\" (/audiobooks) and \"podcasts\" (/podcasts).",
+  "compose": "services:\n  audiobookshelf:\n    image: ghcr.io/advplyr/audiobookshelf:latest\n    restart: unless-stopped\n    ports:\n      - \"13378:80\"\n    environment:\n      - TZ=${TZ}\n    volumes:\n      - ${SHARE:audiobooks}:/audiobooks\n      - ${SHARE:podcasts}:/podcasts\n      - ./config:/config\n      - ./metadata:/metadata\n"
+}

@@ -51,7 +51,7 @@ transcoding when the NAS's processor supports it.
 
 - **Synology packages** from SynoCommunity (and other compatible sources) - installed and run without any Synology
   software.
-- **Containers**: one-click apps like Immich, Nextcloud, Home Assistant, Vaultwarden, Pi-hole.
+- **Containers**: one-click apps like Immich, Nextcloud, Home Assistant, Vaultwarden, Paperless-ngx, Audiobookshelf, Pi-hole.
 - **Synology alternatives**: open-source replacements for DSM's own apps in one place.
 
 ## Container Manager

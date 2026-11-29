@@ -1,0 +1,19 @@
+{
+  "id": "paperless",
+  "name": "Paperless-ngx",
+  "description": "Scan, index and archive your paper documents: text recognition (OCR), tags, full-text search.",
+  "port": 8010,
+  "fields": [
+    {
+      "key": "ocr",
+      "label": "Document languages for text recognition: eng, deu, fra, ita, spa - several joined with + (e.g. eng+deu)",
+      "default": "eng",
+      "pattern": "^(eng|deu|fra|ita|spa)(\\+(eng|deu|fra|ita|spa)){0,4}$"
+    }
+  ],
+  "share_uids": {
+    "scans": 61010
+  },
+  "notes": "Sign in at http://${HOST}:8010 as admin with the password ${SECRET} (change it in your profile).\nPut documents into the shared folder \"scans\" - from your scanner (scan to network folder / SMB) or a computer - and Paperless imports them and removes them from there.",
+  "compose": "services:\n  broker:\n    image: redis:7\n    restart: unless-stopped\n    volumes:\n      - ./redis:/data\n  webserver:\n    image: ghcr.io/paperless-ngx/paperless-ngx:latest\n    restart: unless-stopped\n    depends_on: [broker]\n    ports:\n      - \"8010:8000\"\n    environment:\n      - PAPERLESS_REDIS=redis://broker:6379\n      - PAPERLESS_SECRET_KEY=${SECRET}\n      - PAPERLESS_ADMIN_USER=admin\n      - PAPERLESS_ADMIN_PASSWORD=${SECRET}\n      - PAPERLESS_URL=http://${HOST}:8010\n      - PAPERLESS_OCR_LANGUAGE=${F:ocr}\n      - PAPERLESS_TIME_ZONE=${TZ}\n      # (its own user, which may use the \"scans\" folder - no NAS account)\n      - USERMAP_UID=61010\n      - USERMAP_GID=61010\n      - PAPERLESS_CONSUMER_POLLING=30\n    volumes:\n      - ./data:/usr/src/paperless/data\n      - ./media:/usr/src/paperless/media\n      - ./export:/usr/src/paperless/export\n      - ${SHARE:scans}:/usr/src/paperless/consume\n"
+}

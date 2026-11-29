@@ -51,7 +51,7 @@ transcodering als de processor van de NAS dat ondersteunt.
 
 - **Synology-pakketten** van SynoCommunity (en andere compatibele bronnen) - geïnstalleerd en uitgevoerd zonder enige
   Synology-software.
-- **Containers**: apps met één klik, zoals Immich, Nextcloud, Home Assistant, Vaultwarden, Pi-hole.
+- **Containers**: apps met één klik, zoals Immich, Nextcloud, Home Assistant, Vaultwarden, Paperless-ngx, Audiobookshelf, Pi-hole.
 - **Synology-alternatieven**: opensource-vervangers voor de eigen apps van DSM op één plek.
 
 ## Containerbeheer
