@@ -29,6 +29,14 @@ Hij draait elke dag en meldt nieuwe bevindingen.
 - Een back-up naar de **Back-upkluis** van een andere Cynthology (alleen toevoegen) of naar een USB-schijf die u daarna loskoppelt.
 - **Antivirus** (Hoofdmenu) scant gedeelde mappen volgens een planning.
 
+## Versleutelde gedeelde mappen
+
+Configuratiescherm > Gedeelde mappen: maak een map versleuteld aan, of kies **Versleutelen…** bij een bestaande
+(de bestanden worden naar versleutelde opslag gekopieerd; de map is zolang offline, en de snapshots worden
+verwijderd omdat ze de bestanden onversleuteld bevatten). Bewaar de herstelsleutel op een veilige plek - zonder
+die sleutel of het wachtwoord kan niemand de bestanden lezen. Kiest u voor ontgrendelen bij het opstarten, dan staat
+de sleutel op de NAS: dat beschermt tegen een gestolen schijf, niet tegen een gestolen NAS.
+
 ## Houd alles actueel
 
 Zet automatische updates aan, ook die van Debian (Configuratiescherm > Bijwerken en herstellen). Verwijder apps en containers die u niet meer gebruikt.

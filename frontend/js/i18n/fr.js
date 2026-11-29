@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1617 entries.
+// Generated from the English UI strings (see i18n.js). 1638 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1616,5 +1616,26 @@ i18nAdd("fr", {
 "Auth key": "Clé d'authentification",
 "Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Rejoint sans connexion (une clé de pré-authentification de la console d'administration Tailscale ou de Headscale).",
 "Try again": "Réessayer",
-"Remote access off": "Accès à distance désactivé"
+"Remote access off": "Accès à distance désactivé",
+"Encrypt…": "Chiffrer…",
+"Decrypt…": "Déchiffrer…",
+"Encrypt": "Chiffrer",
+"Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.": "Retirer le chiffrement de {name} ? Ses fichiers sont recopiés en clair ; le dossier est hors ligne pendant ce temps.",
+"Encrypting": "Chiffrement",
+"Decrypting": "Déchiffrement",
+"starting": "démarrage",
+"copying": "copie",
+"checking the copy": "vérification de la copie",
+"switching over": "basculement",
+"removing the old copy": "suppression de l'ancienne copie",
+"done": "terminé",
+"Speed": "Débit",
+"Time left": "Temps restant",
+"Cancel? The copy made so far is thrown away; the folder stays as it was.": "Annuler ? La copie faite jusqu'ici est supprimée ; le dossier reste tel quel.",
+"The folder is offline (network, File Station, apps) while its files are copied into encrypted storage - about a minute per few GB.": "Le dossier est hors ligne (réseau, File Station, applications) pendant que ses fichiers sont copiés dans le stockage chiffré - environ une minute pour quelques Go.",
+"Its snapshots are deleted: they contain the files unencrypted. Copies in backups or on other NAS boxes stay as they are.": "Ses instantanés sont supprimés : ils contiennent les fichiers en clair. Les copies dans les sauvegardes ou sur d'autres NAS restent telles quelles.",
+"Stop apps that use this folder first.": "Arrêtez d'abord les applications qui utilisent ce dossier.",
+"The original is only removed after the copy has been checked; until then you can cancel.": "L'original n'est supprimé qu'une fois la copie vérifiée ; jusque-là, vous pouvez annuler.",
+"Confirm password": "Confirmer le mot de passe",
+"The password needs at least 8 characters": "Le mot de passe doit contenir au moins 8 caractères"
 });

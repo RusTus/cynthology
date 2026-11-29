@@ -29,6 +29,14 @@ Se ejecuta a diario y le informa de los hallazgos nuevos.
 - Una copia de seguridad en la **Bóveda de copias** de otro Cynthology (de solo anexar) o en una unidad USB que desconecte después.
 - **Antivirus** (Menú principal) analiza las carpetas compartidas de forma programada.
 
+## Carpetas compartidas cifradas
+
+Panel de control > Carpetas compartidas: cree una carpeta cifrada, o elija **Cifrar…** en una existente (los
+archivos se copian a un almacenamiento cifrado; mientras tanto la carpeta no está disponible, y sus instantáneas se
+eliminan porque contienen los archivos sin cifrar). Guarde la clave de recuperación en un lugar seguro: sin ella ni
+la contraseña nadie puede leer los archivos. Si elige desbloquear al iniciar, la clave se guarda en el NAS: eso
+protege frente al robo de un disco, no del NAS entero.
+
 ## Manténgalo al día
 
 Active las actualizaciones automáticas, también las de Debian (Panel de control > Actualizar y restaurar). Quite las aplicaciones y los contenedores que ya no use.

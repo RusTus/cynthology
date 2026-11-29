@@ -29,6 +29,14 @@ Il s'exécute chaque jour et vous signale les nouveaux problèmes.
 - Une sauvegarde vers le **Coffre de sauvegarde** d'un autre Cynthology (ajout seul) ou vers un disque USB que vous débranchez ensuite.
 - **Antivirus** (Menu principal) analyse les dossiers partagés selon une planification.
 
+## Dossiers partagés chiffrés
+
+Panneau de configuration > Dossiers partagés : créez un dossier chiffré, ou choisissez **Chiffrer…** pour un
+dossier existant (les fichiers sont copiés dans un stockage chiffré ; le dossier est hors ligne pendant ce temps,
+et ses instantanés sont supprimés car ils contiennent les fichiers en clair). Gardez la clé de récupération en lieu
+sûr - sans elle ni le mot de passe, personne ne peut lire les fichiers. Si vous choisissez le déverrouillage au
+démarrage, la clé est enregistrée sur le NAS : cela protège contre le vol d'un disque, pas contre le vol du NAS.
+
 ## Restez à jour
 
 Activez les mises à jour automatiques, y compris celles de Debian (Panneau de configuration > Mise à jour et restauration). Supprimez les applications et les conteneurs que vous n'utilisez plus.

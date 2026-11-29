@@ -29,6 +29,14 @@ It runs every day and tells you about new findings.
 - A backup to another Cynthology's **Backup Vault** (append-only) or a USB drive you unplug afterwards.
 - **Antivirus** (Main menu) scans shared folders on a schedule.
 
+## Encrypted shared folders
+
+Control Panel > Shared Folders: create a folder encrypted, or **Encrypt…** an existing one (the files are copied
+into encrypted storage; the folder is offline meanwhile, and its snapshots are deleted because they hold the files
+unencrypted). Keep the recovery key you get somewhere safe - without it or the password nobody can read the files.
+If you choose to unlock at start-up, the key is stored on the NAS: that protects against a stolen drive, not a
+stolen NAS.
+
 ## Keep it current
 
 Turn on automatic updates, including Debian's (Control Panel > Update & Restore). Remove apps and containers you no longer use.

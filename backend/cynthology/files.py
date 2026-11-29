@@ -72,6 +72,8 @@ def resolve(user: dict, path: str, write: bool = False) -> tuple[dict, str]:
         share = next((s for s in shares_mod.load() if s["name"] == parts[0]), None)
         if not share:
             raise HTTPException(404, "no such shared folder")
+        if share.get("converting"):
+            raise HTTPException(423, f"{share['name']} is being {'en' if share['converting'] == 'encrypt' else 'de'}crypted - it's back when that's done")
         if share.get("encrypted") and not shares_mod.unlocked(share):
             raise HTTPException(423, f"{share['name']} is encrypted and locked - unlock it in Control Panel > Shared Folders")
         mode = access(user, share)

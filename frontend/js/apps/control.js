@@ -58,8 +58,12 @@ WM.register("control", {
 });
 
 async function cpShares(p) {
-  const [shares, pools, usage] = await Promise.all([API.get("/api/shares"), API.get("/api/storage/pools"), API.get("/api/shares/usage/all").catch(() => ({}))]);
-  const reload = () => { p.replaceChildren(); cpShares(p); };
+  const [shares, pools, usage, conv] = await Promise.all([API.get("/api/shares"), API.get("/api/storage/pools"), API.get("/api/shares/usage/all").catch(() => ({})),
+    API.get("/api/sharecrypt").catch(() => ({}))]);
+  const reload = () => { if (p.isConnected) cpShares(p); };     // (swaps the content when the new one is ready: no flicker)
+  // (a folder being encrypted/decrypted: progress refreshes by itself)
+  if (Object.values(conv).some((c) => !["done", "failed"].includes(c.phase)))
+    setTimeout(() => { if (p.querySelector(".cp-shares")) reload(); }, 2500);      // (not while a form is open there)
   const sizeCell = (s) => {
     const u = usage[s.name];
     if (!u && !s.quota_gb) return h("span", { class: "muted" }, "-");
@@ -69,21 +73,28 @@ async function cpShares(p) {
     return h("div", {}, h("div", { style: "font-size:13px" }, `${used} / ${lim}`),
       pct != null ? h("div", { class: "bar", style: "margin-top:4px;width:120px" }, h("div", { style: `width:${pct}%;${pct > 90 ? "background:var(--bad)" : ""}` })) : null);
   };
-  p.append(h("h2", {}, "Shared Folders"),
+  p.replaceChildren(h("h2", {}, "Shared Folders"),
     h("div", { class: "toolbar" }, h("button", { class: "btn primary", disabled: !pools.length, onclick: () => shareForm(p, pools, reload) }, "+ Create")),
     !pools.length ? h("div", { class: "note warn" }, "Create a storage pool in Storage Manager first.") : null,
-    h("table", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Location"), h("th", {}, "Used / limit"), h("th", {}, "Access"), h("th", {})),
+    h("table", { class: "cp-shares" }, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Location"), h("th", {}, "Used / limit"), h("th", {}, "Access"), h("th", {})),
       shares.map((s) => {
         const locked = s.encrypted && s.locked;
+        const c = conv[s.name];
         return h("tr", {},
           h("td", {}, h("b", { translate: "no" }, s.name), s.encrypted ? h("span", { class: "pill " + (locked ? "warn" : "ok"), style: "margin-left:6px" }, locked ? "🔒 locked" : "🔓 encrypted") : null,
             s.homes ? h("span", { class: "pill info", style: "margin-left:6px" }, "user homes") : null,
-            h("div", { class: "muted" }, s.description)),
+            h("div", { class: "muted" }, s.description),
+            c ? convProgress(s, c, reload) : null),
           h("td", { class: "mono", style: "font-size:12px" }, s.path),
           h("td", {}, sizeCell(s)),
           h("td", {}, s.homes ? h("span", { class: "pill" }, "SMB: home") : s.smb ? h("span", { class: "pill" }, "SMB") : null, " ", s.nfs ? h("span", { class: "pill" }, "NFS") : null,
             s.recycle_bin ? h("span", { class: "pill" }, "Recycle bin") : null),
-          h("td", { style: "white-space:nowrap" },
+          c && !["done", "failed"].includes(c.phase) ? h("td", {}) : h("td", { style: "display:flex;flex-wrap:wrap;gap:4px;min-width:220px" },
+            !s.encrypted && !s.usb && !s.homes ? h("button", { class: "btn", onclick: () => encryptDialog(s, reload) }, "Encrypt…") : null,
+            s.encrypted && !locked ? h("button", { class: "btn", onclick: async () => {
+              if (!confirm(t("Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.").replace("{name}", s.name))) return;
+              await act(() => API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/decrypt`), "Started"); reload();
+            } }, "Decrypt…") : null, " ",
             s.encrypted ? (locked
               ? h("button", { class: "btn primary", onclick: () => unlockDialog(s, reload) }, "Unlock")
               : h("button", { class: "btn", onclick: async () => {
@@ -101,6 +112,53 @@ async function cpShares(p) {
               await act(() => API.del(`/api/shares/${s.name}`), "Share removed"); reload();
             } }, "Remove")));
       })));
+}
+
+// Encrypting/decrypting an existing folder (backend sharecrypt.py): progress under the folder's name.
+function convProgress(s, c, reload) {
+  const pct = c.total ? Math.min(100, Math.floor((c.done || 0) / c.total * 100)) : 0;
+  const what = c.to === "encrypt" ? t("Encrypting") : t("Decrypting");
+  const phase = { starting: t("starting"), copying: t("copying"), verifying: t("checking the copy"), switching: t("switching over"),
+    "cleaning up": t("removing the old copy"), done: t("done"), failed: t("failed") }[c.phase] || c.phase;
+  const btn = (label, path, cls) => h("button", { class: "btn " + (cls || ""), style: "padding:2px 10px;font-size:12px", onclick: async () => {
+    if (path === "cancel" && !confirm(t("Cancel? The copy made so far is thrown away; the folder stays as it was."))) return;
+    await act(() => API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/${path}`), path === "cancel" ? "Cancelled" : "OK"); reload();
+  } }, label);
+  return h("div", { style: "margin-top:6px;max-width:420px" },
+    h("div", { style: "font-size:12px" }, h("b", {}, what), " · ", phase,
+      c.phase === "copying" ? ` · ${pct}% · ${fmtBytes(c.done || 0)} / ${fmtBytes(c.total || 0)}` : ""),
+    ["starting", "copying", "verifying"].includes(c.phase) ? h("div", { class: "bar", style: "margin:4px 0" }, h("div", { style: `width:${c.phase === "verifying" ? 100 : pct}%` })) : null,
+    c.phase === "copying" && c.rate ? h("div", { class: "muted", style: "font-size:12px" }, `${t("Speed")}: ${c.rate} · ${t("Time left")}: ${c.eta || "?"}`) : null,
+    c.phase === "failed" ? h("div", { class: "err", style: "font-size:12px" }, c.error || "") : null,
+    h("div", { style: "margin-top:4px" },
+      ["starting", "copying", "verifying"].includes(c.phase) ? btn(t("Cancel"), "cancel") : null,
+      ["done", "failed"].includes(c.phase) ? btn(t("OK"), "dismiss") : null));
+}
+
+function encryptDialog(s, done) {
+  const v = { password: "", pw2: "", remember: false };
+  const err = h("div", { class: "err" });
+  const close = modal(`${t("Encrypt")} ${s.name}`, h("div", { class: "form", style: "padding:0" },
+    h("div", { class: "note warn" }, h("ul", { style: "margin:0;padding-left:18px" },
+      h("li", {}, t("The folder is offline (network, File Station, apps) while its files are copied into encrypted storage - about a minute per few GB.")),
+      h("li", {}, t("Its snapshots are deleted: they contain the files unencrypted. Copies in backups or on other NAS boxes stay as they are.")),
+      h("li", {}, t("Stop apps that use this folder first.")),
+      h("li", {}, t("The original is only removed after the copy has been checked; until then you can cancel.")))),
+    h("label", {}, t("Encryption password (8+ characters)"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (v.password = e.target.value) })),
+    h("label", {}, t("Confirm password"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (v.pw2 = e.target.value) })),
+    h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (v.remember = e.target.checked) }),
+      t("Unlock automatically when the NAS starts (key stored on the NAS)")),
+    err), [[t("Cancel"), () => close()], [t("Encrypt"), () => go(), "primary"]]);
+  async function go() {
+    err.textContent = "";
+    if (v.password.length < 8) { err.textContent = t("The password needs at least 8 characters"); return; }
+    if (v.password !== v.pw2) { err.textContent = t("The passwords don't match"); return; }
+    try {
+      const r = await API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/encrypt`, { password: v.password, remember: v.remember });
+      close(); done();
+      if (r.recovery_key) recoveryKeyDialog(s.name, r.recovery_key);
+    } catch (e) { err.textContent = e.message; }
+  }
 }
 
 function unlockDialog(s, done) {

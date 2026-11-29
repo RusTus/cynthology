@@ -29,6 +29,15 @@ Er läuft jeden Tag und informiert Sie über neue Funde.
 - Eine Sicherung in den **Backup-Tresor** eines anderen Cynthology (nur anfügend) oder auf ein USB-Laufwerk, das Sie danach abziehen.
 - **Virenschutz** (Hauptmenü) durchsucht freigegebene Ordner nach Zeitplan.
 
+## Verschlüsselte freigegebene Ordner
+
+Systemsteuerung > Freigegebene Ordner: Legen Sie einen Ordner verschlüsselt an, oder wählen Sie bei einem
+bestehenden **Verschlüsseln…** (die Dateien werden in verschlüsselten Speicher kopiert; der Ordner ist so lange
+nicht erreichbar, und seine Snapshots werden gelöscht, weil sie die Dateien unverschlüsselt enthalten). Bewahren
+Sie den Wiederherstellungsschlüssel sicher auf - ohne ihn oder das Passwort kann niemand die Dateien lesen.
+Wenn Sie das Entsperren beim Start wählen, liegt der Schlüssel auf dem NAS: Das schützt vor einem gestohlenen
+Laufwerk, nicht vor einem gestohlenen NAS.
+
 ## Auf dem neuesten Stand bleiben
 
 Schalten Sie automatische Updates ein, auch die von Debian (Systemsteuerung > Aktualisieren & Wiederherstellen). Entfernen Sie Apps und Container, die Sie nicht mehr nutzen.

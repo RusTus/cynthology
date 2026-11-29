@@ -111,8 +111,8 @@ def _local_subnets() -> list[str]:
 def write_configs(shares: list[dict]) -> None:
     smb, nfs = [], []
     for s in shares:
-        if s.get("encrypted") and not unlocked(s):
-            continue                      # locked: nothing to share until it is unlocked
+        if (s.get("encrypted") and not unlocked(s)) or s.get("converting"):
+            continue                      # locked, or being encrypted/decrypted: nothing to share meanwhile
         if s.get("homes"):
             smb.append(homes_smb_block(s))
             continue
@@ -459,17 +459,13 @@ def _forget_key(s: dict) -> None:
         os.remove(_keyfile(s))
 
 
-def encrypt_init(rec: dict, password: str) -> str:
-    """Create the encrypted store and unlock it; returns the recovery (master) key."""
-    if DEV:
-        os.makedirs(rec["path"], exist_ok=True)
-        _dev_unlocked.add(rec["name"])
-        return "a1b2c3d4-e5f60718-293a4b5c-6d7e8f90-a1b2c3d4-e5f60718-293a4b5c-6d7e8f90"
+def init_store(cipher: str, password: str) -> str:
+    """Create an empty encrypted store (a Btrfs subvolume when possible) without mounting it; returns the
+    recovery (master) key."""
     import shutil
     import re as _re
     if not shutil.which("gocryptfs"):
         raise HTTPException(400, "encryption needs gocryptfs - update Cynthology (Control Panel > Update)")
-    cipher = rec["cipher"]
     os.makedirs(os.path.dirname(cipher), mode=0o700, exist_ok=True)
     _make_dir(cipher)
     run(["chmod", "700", cipher])
@@ -482,7 +478,23 @@ def encrypt_init(rec: dict, password: str) -> str:
     r = subprocess.run(["gocryptfs-xray", "-dumpmasterkey", os.path.join(cipher, "gocryptfs.conf")],
                        input=password + "\n", capture_output=True, text=True)
     hexkey = _re.sub(r"[^0-9a-f]", "", r.stdout.lower())
-    m = "-".join(hexkey[i:i + 8] for i in range(0, 64, 8)) if len(hexkey) == 64 else ""
+    return "-".join(hexkey[i:i + 8] for i in range(0, 64, 8)) if len(hexkey) == 64 else ""
+
+
+def remember_key(s: dict, password: str) -> None:
+    os.makedirs(KEYDIR, mode=0o700, exist_ok=True)
+    fd = os.open(_keyfile(s), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(password)
+
+
+def encrypt_init(rec: dict, password: str) -> str:
+    """Create the encrypted store and unlock it; returns the recovery (master) key."""
+    if DEV:
+        os.makedirs(rec["path"], exist_ok=True)
+        _dev_unlocked.add(rec["name"])
+        return "a1b2c3d4-e5f60718-293a4b5c-6d7e8f90-a1b2c3d4-e5f60718-293a4b5c-6d7e8f90"
+    m = init_store(rec["cipher"], password)
     os.makedirs(rec["path"], exist_ok=True)
     unlock(rec, password, remember=rec.get("auto_unlock", False))
     run(["chgrp", "users", rec["path"]])
@@ -553,10 +565,7 @@ def unlock(s: dict, secret: str, remember: bool = False) -> None:
         except OSError:
             pass
     if remember and not is_key:
-        os.makedirs(KEYDIR, mode=0o700, exist_ok=True)
-        fd = os.open(_keyfile(s), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(secret)
+        remember_key(s, secret)
 
 
 def lock(s: dict) -> None:

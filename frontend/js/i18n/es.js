@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1641 entries.
+// Generated from the English UI strings (see i18n.js). 1662 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1640,5 +1640,26 @@ i18nAdd("es", {
 "Auth key": "Clave de autenticación",
 "Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Se une sin iniciar sesión (una clave de preautenticación de la consola de Tailscale o de Headscale).",
 "Try again": "Reintentar",
-"Remote access off": "Acceso remoto desactivado"
+"Remote access off": "Acceso remoto desactivado",
+"Encrypt…": "Cifrar…",
+"Decrypt…": "Descifrar…",
+"Encrypt": "Cifrar",
+"Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.": "¿Quitar el cifrado de {name}? Sus archivos se copian de nuevo sin cifrar; mientras tanto la carpeta no está disponible.",
+"Encrypting": "Cifrando",
+"Decrypting": "Descifrando",
+"starting": "iniciando",
+"copying": "copiando",
+"checking the copy": "comprobando la copia",
+"switching over": "cambiando",
+"removing the old copy": "eliminando la copia antigua",
+"done": "terminado",
+"Speed": "Velocidad",
+"Time left": "Tiempo restante",
+"Cancel? The copy made so far is thrown away; the folder stays as it was.": "¿Cancelar? La copia hecha hasta ahora se descarta; la carpeta queda como estaba.",
+"The folder is offline (network, File Station, apps) while its files are copied into encrypted storage - about a minute per few GB.": "La carpeta no está disponible (red, File Station, apps) mientras sus archivos se copian al almacenamiento cifrado: alrededor de un minuto por cada pocos GB.",
+"Its snapshots are deleted: they contain the files unencrypted. Copies in backups or on other NAS boxes stay as they are.": "Sus instantáneas se eliminan: contienen los archivos sin cifrar. Las copias en copias de seguridad o en otros NAS quedan como están.",
+"Stop apps that use this folder first.": "Detenga primero las apps que usan esta carpeta.",
+"The original is only removed after the copy has been checked; until then you can cancel.": "El original solo se elimina después de comprobar la copia; hasta entonces puede cancelar.",
+"Confirm password": "Confirmar contraseña",
+"The password needs at least 8 characters": "La contraseña necesita al menos 8 caracteres"
 });
