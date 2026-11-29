@@ -85,8 +85,16 @@ def store_thumb(path: str, data: bytes) -> None:
     os.replace(path + ".tmp", path)
 
 
-def make_thumb(full: str, size: int, root: str | None = None) -> bytes:
-    """root: the shared folder full was checked against (the file is opened below it without following links)."""
+def in_encrypted_share(path: str) -> bool:
+    from . import shares as shares_mod
+    path = os.path.realpath(path)
+    return any(s.get("encrypted") and (path == os.path.realpath(s["path"]) or path.startswith(os.path.realpath(s["path"]) + os.sep))
+               for s in shares_mod.load())
+
+
+def make_thumb(full: str, size: int, root: str | None = None, cache: bool = True) -> bytes:
+    """root: the shared folder full was checked against (the file is opened below it without following links).
+    cache=False (files in encrypted folders): made fresh each time, never written to the cache on the system disk."""
     kind = kind_of(full)
     if kind not in ("image", "video", "pdf"):
         raise HTTPException(415, "no thumbnail for this kind of file")
@@ -94,9 +102,10 @@ def make_thumb(full: str, size: int, root: str | None = None) -> bytes:
     path = cache_path(full, st, size)
     key = os.path.basename(path)[:-5]
     try:
-        with open(path, "rb") as f:
-            os.utime(path)                      # (recently used: keep it)
-            return f.read()
+        if cache:
+            with open(path, "rb") as f:
+                os.utime(path)                  # (recently used: keep it)
+                return f.read()
     except OSError:
         pass
     if _failed.get(key, 0) > time.time():               # (a file that couldn't be decoded: don't try again for a while)
@@ -123,8 +132,9 @@ def make_thumb(full: str, size: int, root: str | None = None) -> bytes:
     if r.returncode != 0 or not r.stdout:
         _fail(key)
         raise HTTPException(422, "can't make a thumbnail of this file")
-    store_thumb(path, r.stdout)
-    _trim_cache()
+    if cache:
+        store_thumb(path, r.stdout)
+        _trim_cache()
     return r.stdout
 
 
@@ -163,8 +173,9 @@ def thumb(path: str, size: int = 256, user=Depends(FILES_USER)):
     share, full = files.resolve(user, path)
     if not os.path.isfile(full):
         raise HTTPException(404, "not a file")
-    data = make_thumb(full, 1600 if size > 256 else 256, root=os.path.realpath(share["path"]))
-    return Response(data, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400", **SANDBOX})
+    enc = bool(share.get("encrypted"))       # (an encrypted folder's pictures are never stored unencrypted - here or in the browser)
+    data = make_thumb(full, 1600 if size > 256 else 256, root=os.path.realpath(share["path"]), cache=not enc)
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "no-store" if enc else "private, max-age=86400", **SANDBOX})
 
 
 class StreamReq(BaseModel):

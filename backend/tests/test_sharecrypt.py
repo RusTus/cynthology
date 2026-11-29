@@ -38,3 +38,15 @@ def test_differences(tmp_path):
     assert sc._differences(str(a), str(b)) == []
     (a / "sub" / "new.txt").write_text("only in the original")
     assert any("new.txt" in d for d in sc._differences(str(a), str(b)))
+
+
+def test_encrypted_thumbnails_not_cached(tmp_path, monkeypatch):
+    from cynthology import preview
+    from cynthology import shares as shares_mod
+    enc, plain = tmp_path / "secret", tmp_path / "public"
+    enc.mkdir(); plain.mkdir()
+    monkeypatch.setattr(shares_mod, "load", lambda: [{"name": "secret", "path": str(enc), "encrypted": True},
+                                                      {"name": "public", "path": str(plain)}])
+    assert preview.in_encrypted_share(str(enc / "a" / "b.jpg"))
+    assert not preview.in_encrypted_share(str(plain / "b.jpg"))
+    assert not preview.in_encrypted_share(str(tmp_path / "secret2"))       # (a similar name is another folder)

@@ -338,8 +338,10 @@ def share_thumb(lid: str, request: Request, p: str = "", size: int = 256):
         raise HTTPException(404, "not a file")
     if state(link) != "active":
         raise HTTPException(410, "this link has reached its download limit")
-    return Response(make_thumb(full, 1600 if size > 256 else 256, root=sroot), media_type="image/webp",
-                    headers={"Cache-Control": "private, max-age=86400", **SANDBOX})
+    from .preview import in_encrypted_share
+    enc = in_encrypted_share(sroot)
+    return Response(make_thumb(full, 1600 if size > 256 else 256, root=sroot, cache=not enc), media_type="image/webp",
+                    headers={"Cache-Control": "no-store" if enc else "private, max-age=86400", **SANDBOX})
 
 
 @public.get("/{lid}/dl")

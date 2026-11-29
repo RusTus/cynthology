@@ -327,6 +327,9 @@ def open_doc(body: Open, request: Request, user=Depends(files.FILES_USER)):
     if ext not in DOC_TYPES:
         raise HTTPException(400, "not an office document")
     share, full = files.resolve(user, body.path)
+    if share.get("encrypted"):
+        raise HTTPException(409, "documents in encrypted folders can't be edited in the browser: the editor keeps working "
+                                 "copies outside the folder, unencrypted. Download the file to edit it.")
     fd = safepath.open_file(os.path.realpath(share["path"]), full)
     try:
         st = os.fstat(fd)

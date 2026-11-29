@@ -58,6 +58,8 @@ done
 install -m 755 "$SRC/get.sh" /usr/lib/cynthology/get.sh   # used by "cynthology update" and the Update page
 
 apt-get clean || true   # (downloaded .deb files: 90cynthology stops keeping them from now on)
+# thumbnails cached before 1.4.1 may show pictures from encrypted folders: clear the cache once (Photos rebuilds it)
+[ -e /var/lib/cynthology/.thumbs-cleared-1.4.1 ] || { rm -rf /var/lib/cynthology/thumbs; mkdir -p /var/lib/cynthology; touch /var/lib/cynthology/.thumbs-cleared-1.4.1; }
 echo "==> Configuring services"
 getent group cynthology-admin >/dev/null || groupadd cynthology-admin
 getent group synocommunity >/dev/null || groupadd -r synocommunity
