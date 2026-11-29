@@ -1,0 +1,53 @@
+# Keeping your data safe
+
+Think of three layers. Use all of them.
+
+## 1. Snapshots - "undo" for the last days and weeks
+
+**Snapshots** (Main menu): a read-only picture of a shared folder at a moment - taken in a second, using space only
+for what changes later. Turn on a schedule per folder (every hour, day or week) and how many to keep - e.g. every hour, keep the last 72.
+
+- Get a single file back: File Station > right-click > **Previous versions**, or browse a snapshot.
+- Get a whole folder back as it was: Snapshots > the snapshot > **Restore**.
+- **Immutable snapshots**: lock new snapshots for N days. Nothing can delete them before then - not a user, not an
+  administrator's mistake, not ransomware with an administrator's password. Use this for important folders.
+
+Snapshots live on the same drives as your data. They don't help if the NAS itself is lost.
+
+## 2. Backups - a copy somewhere else
+
+**Backup** (Main menu) > Create: choose shared folders and where to:
+
+- a **USB drive** (plug it in; it shows up as a target),
+- **another Cynthology** (its Backup Vault - **append-only**, so a hacked NAS can't delete its own backups there),
+- **another server** over SFTP, an **S3-compatible cloud** (Backblaze B2, Wasabi, AWS, MinIO) or a restic REST server.
+
+Backups are encrypted, versioned and only send what changed. Set a schedule and how many versions to keep.
+**Write down the backup password** - without it, nobody (including you) can restore.
+
+Restoring: Backup > the task > **Versions** > browse and restore files or whole folders - into the folder or next
+to it. You can also restore on another machine with the standard `restic` tool.
+
+The classic rule: **3 copies, on 2 different kinds of storage, 1 of them in another place** (e.g. the NAS, a USB
+drive at home, and the cloud or a NAS at a friend's).
+
+**Cloud Sync** (Main menu) is something else: it mirrors folders with Google Drive, OneDrive, Dropbox and others.
+A deletion is mirrored too - so it's not a backup.
+
+## 3. Active Backup for PCs - your computers
+
+**Active Backup** (Main menu) > Add a computer: download the setup script for Windows, Mac or Linux and run it on
+the computer once. It then backs up daily (only what changed) to the NAS. The computer can't delete or change its
+old backups, so ransomware on it can't take them along. Restore files from any version into a shared folder.
+
+## The configuration backup
+
+**Control Panel > Update & Restore > Configuration backup**: a file with your settings - users, groups, shared
+folders and their permissions, apps' settings (not your files). Download one after bigger changes and keep it off
+the NAS. If the system disk ever dies: install Cynthology again on a new disk, import the storage pool, restore this
+file - and everything is as before.
+
+## If the system disk dies
+
+Your data is on the data drives, not on the system disk. Install Debian and Cynthology on a new system disk, then
+**Storage Manager > Import** the existing pool (nothing is erased), and restore the configuration backup.

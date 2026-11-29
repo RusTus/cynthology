@@ -1,16 +1,16 @@
-# Cynthology (beta)
+# Cynthology (release candidate)
 
 An open-source NAS operating system for any x86-64 box (BYOB), built around a desktop-style
 web UI with a Synology DSM-like workflow, but with original code and artwork and only open-source
 components. It runs on Debian 13.
 
-> **Beta (1.0.0-beta):** feature-complete and being tested before 1.0. Every release is checked by
+> **Release candidate (1.0.0-rc):** feature-complete and being tested before 1.0. Every release is checked by
 > automated tests on real VMs (install, every app, SynoCommunity packages with MariaDB 10 and PHP,
 > drive failure and rebuild, reboot during a rebuild, expansion, upgrade from the previous release
 > with data), updates are signed and can be
 > undone, and the code had a security review. As with any NAS: keep a backup of anything important.
 >
-> Known limit in this beta: packages that ask for root rights get them (the install dialog says so) -
+> Known limit: packages that ask for root rights get them (the install dialog says so) -
 > install those only from sources you trust. (SynoCommunity packages share the group
 > "synocommunity", as on a Synology, so they can read each other's data folders; their web folders
 > are kept apart.)
@@ -18,6 +18,9 @@ components. It runs on Debian 13.
 ## Install
 
 **New to this? Follow the step-by-step guide: [INSTALL.md](INSTALL.md).**
+Then the **[user guide](frontend/help/index.md)** (also in Cynthology: Main menu > Help) - getting started, your
+files on computers and phones, the apps, moving from a Synology, backups, drive failures, updates, security and
+troubleshooting.
 
 **Requirement: a clean, minimal Debian 13 (trixie) x86-64 install.** This works on any PC,
 server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).

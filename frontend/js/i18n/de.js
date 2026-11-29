@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1582 entries.
+// Generated from the English UI strings (see i18n.js). 1585 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1581,5 +1581,8 @@ i18nAdd("de", {
 "copying now - you can close this window": "wird gerade kopiert - Sie können dieses Fenster schließen",
 "exists": "existiert",
 "Address (name or IP)": "Adresse (Name oder IP)",
-"Where the shared folders are": "Wo die freigegebenen Ordner liegen"
+"Where the shared folders are": "Wo die freigegebenen Ordner liegen",
+"Help": "Hilfe",
+"Contents": "Inhalt",
+"The guide is in English.": "Die Anleitung ist auf Englisch."
 });

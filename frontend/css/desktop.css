@@ -428,3 +428,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .ph-info { width: auto; border-left: 0; border-top: 1px solid #262f39; max-height: 40vh; }
   .ph-cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
+
+/* Help (user guide) */
+.help-body { max-width: 760px; line-height: 1.55; }
+.help-body h2 { margin: 6px 0 10px; }
+.help-body h3 { margin: 22px 0 6px; }
+.help-body h4 { margin: 16px 0 4px; }
+.help-body p, .help-body li { margin: 6px 0; }
+.help-body ul, .help-body ol { padding-left: 22px; }
+.help-body code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: 90%; overflow-wrap: anywhere; }
+.help-code { background: var(--panel-2); padding: 10px 12px; border-radius: 8px; overflow: auto; white-space: pre; font-size: 12.5px; }
+.help-quote { border-left: 3px solid var(--accent); margin: 10px 0; padding: 4px 12px; color: var(--muted); }
+.help-table td, .help-table th { white-space: normal; vertical-align: top; }
