@@ -94,6 +94,11 @@ jobs:
           . /tmp/e2e/env
           pytest -q tests/e2e/test_photos.py -x --junitxml=e2e-artifacts/photos.xml
 
+      - name: Migration Assistant tests
+        run: |
+          . /tmp/e2e/env
+          pytest -q tests/e2e/test_migrate.py -x --junitxml=e2e-artifacts/migrate.xml
+
       - name: Collect logs
         if: always()
         run: |
