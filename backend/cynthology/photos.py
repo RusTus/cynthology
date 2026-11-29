@@ -243,6 +243,7 @@ def update_index(progress=None) -> dict:
                                 progress(added)
                 finally:
                     os.close(top)
+            _make_thumbs(c, w, seen, progress)
             gone = [i for i, sp_, rel in c.execute("SELECT id, space, rel FROM items") if (sp_, rel) not in seen]
             for i in gone:
                 c.execute("DELETE FROM items WHERE id=?", (i,))
@@ -254,6 +255,44 @@ def update_index(progress=None) -> dict:
         w.stop()
         c.close()
     return {"updated": added, "removed": len(gone), "total": total}
+
+
+def _make_thumbs(c: sqlite3.Connection, w: "_Worker", seen: set, progress=None) -> int:
+    """Small thumbnails made ahead of time (same cache as File Station), newest photos first - the timeline
+    then shows at once instead of starting one worker per picture."""
+    import base64
+    made = 0
+    roots: dict[str, tuple[str, str]] = {}
+    for space, rel, kind in c.execute("SELECT space, rel, kind FROM items ORDER BY taken DESC").fetchall():
+        if (space, rel) not in seen:
+            continue
+        try:
+            if space not in roots:
+                roots[space] = _space_root(space)
+            root, base = roots[space]
+            full = os.path.join(base, rel)
+            st = os.stat(full, follow_symlinks=False)
+            path = preview.cache_path(full, st, 256)
+            if os.path.exists(path):
+                continue
+            fd = safepath.open_file(os.path.realpath(root), full, os.O_RDONLY | os.O_NONBLOCK)
+        except (HTTPException, OSError):
+            continue
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                continue
+            r = w.ask("thumb-video" if kind == "video" else "thumb", fd)
+        finally:
+            os.close(fd)
+        if r.get("webp"):
+            try:
+                preview.store_thumb(path, base64.b64decode(r["webp"]))
+                made += 1
+            except OSError:
+                pass
+        if progress and made and made % 200 == 0:
+            progress(made)
+    return made
 
 
 # ---------- browsing ----------

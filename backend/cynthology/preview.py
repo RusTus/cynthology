@@ -30,7 +30,7 @@ from .util import DEV, STATE_DIR
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 FILES_USER = require_app("files")       # (Control Panel > Application Privileges)
 CACHE = os.path.join(STATE_DIR, "thumbs")
-CACHE_MAX = 1 << 30
+CACHE_MAX = 4 << 30          # (Photos fills it ahead of time: ~10 KB per picture)
 SIZES = (256, 1600)
 IMAGE = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".avif"}
 VIDEO = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".mpg", ".mpeg", ".3gp", ".ts", ".mts", ".m2ts"}
@@ -72,14 +72,27 @@ def _limits():                                  # (runs in the worker before exe
     resource.setrlimit(resource.RLIMIT_FSIZE, (300 << 20, 300 << 20))
 
 
+def cache_path(full: str, st: os.stat_result, size: int) -> str:
+    """Where the thumbnail of this file version is cached (also filled ahead of time by Photos)."""
+    key = hashlib.sha256(f"{full}|{st.st_ino}|{st.st_size}|{st.st_mtime_ns}|{size}".encode()).hexdigest()
+    return os.path.join(CACHE, key[:2], key + ".webp")
+
+
+def store_thumb(path: str, data: bytes) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(path + ".tmp", path)
+
+
 def make_thumb(full: str, size: int, root: str | None = None) -> bytes:
     """root: the shared folder full was checked against (the file is opened below it without following links)."""
     kind = kind_of(full)
     if kind not in ("image", "video", "pdf"):
         raise HTTPException(415, "no thumbnail for this kind of file")
     st = os.stat(full)
-    key = hashlib.sha256(f"{full}|{st.st_ino}|{st.st_size}|{st.st_mtime_ns}|{size}".encode()).hexdigest()
-    path = os.path.join(CACHE, key[:2], key + ".webp")
+    path = cache_path(full, st, size)
+    key = os.path.basename(path)[:-5]
     try:
         with open(path, "rb") as f:
             os.utime(path)                      # (recently used: keep it)
@@ -110,10 +123,7 @@ def make_thumb(full: str, size: int, root: str | None = None) -> bytes:
     if r.returncode != 0 or not r.stdout:
         _fail(key)
         raise HTTPException(422, "can't make a thumbnail of this file")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "wb") as f:
-        f.write(r.stdout)
-    os.replace(path + ".tmp", path)
+    store_thumb(path, r.stdout)
     _trim_cache()
     return r.stdout
 

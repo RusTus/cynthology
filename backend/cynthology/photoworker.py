@@ -117,6 +117,29 @@ def video(fd: int) -> dict:
     return out
 
 
+def thumb(kind: str, fd: int) -> dict:
+    """A 256 px WebP thumbnail (the same as File Station's), base64 in the reply."""
+    import base64
+    import io
+    from . import thumbworker as tw
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 200_000_000
+    tw.FD = fd
+    os.lseek(fd, 0, os.SEEK_SET)
+    if kind == "thumb-video":
+        data = tw._webp(Image.open(io.BytesIO(tw._ffmpeg_frame(256, "00:00:02"))), 256)
+    else:
+        with os.fdopen(os.dup(fd), "rb") as f:
+            try:
+                img = Image.open(f)
+                img.draft("RGB", (256, 256))
+                data = tw._webp(img, 256)
+            except Exception:
+                os.lseek(fd, 0, os.SEEK_SET)
+                data = tw._webp(Image.open(io.BytesIO(tw._ffmpeg_frame(256, None))), 256)
+    return {"webp": base64.b64encode(data).decode()}
+
+
 def main() -> None:
     sock = socket.socket(fileno=int(sys.argv[1]))
     while True:
@@ -129,7 +152,8 @@ def main() -> None:
         out = {}
         for fd in fds:
             try:
-                out = (video if msg == b"video" else image)(fd)
+                k = msg.decode()
+                out = thumb(k, fd) if k.startswith("thumb") else (video if k == "video" else image)(fd)
             except Exception as e:                    # (a broken file: no details, the next one goes on)
                 out = {"error": str(e)[:200]}
             finally:

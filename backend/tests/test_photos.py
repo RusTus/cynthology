@@ -121,3 +121,13 @@ def test_video_date_and_size(env):
     photos.update_index()
     v = next(i for i in c.get("/api/photos/items").json()["items"] if i["kind"] == "video")
     assert v["w"] == 160 and v["h"] == 90 and v["duration"] == 1.0 and v["taken"].startswith("2022-03-0")
+
+
+def test_thumbnails_made_ahead_of_time(env):
+    c, who, tmp = env
+    photos.update_index()
+    full = str(tmp / "photo" / "cat.jpg")
+    path = preview.cache_path(full, os.stat(full), 256)
+    assert os.path.exists(path) and open(path, "rb").read(4) == b"RIFF"
+    iid = photos._db().execute("SELECT id FROM items WHERE rel='cat.jpg'").fetchone()[0]
+    assert c.get(f"/api/photos/thumb/{iid}").content == open(path, "rb").read()      # (served from that cache)
