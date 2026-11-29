@@ -2,6 +2,14 @@
 
 **Website: <https://cynthology.github.io>** - features, screenshots, install, and the user guide in five languages.
 
+<p align="center"><a href="https://cynthology.github.io"><img src="https://cynthology.github.io/assets/img/files-1600.webp" alt="Cynthology's web desktop with File Station open" width="900"></a></p>
+
+<p align="center">
+<img src="https://cynthology.github.io/assets/img/storage-960.webp" alt="Storage Manager" width="290">
+<img src="https://cynthology.github.io/assets/img/packages-960.webp" alt="Package Center" width="290">
+<img src="https://cynthology.github.io/assets/img/photos-960.webp" alt="Photos" width="290">
+</p>
+
 An open-source NAS operating system for any x86-64 box (BYOB), built around a desktop-style
 web UI with a Synology DSM-like workflow, but with original code and artwork and only open-source
 components. It runs on Debian 13.
