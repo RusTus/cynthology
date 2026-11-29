@@ -311,6 +311,7 @@ def delete_share(name: str, delete_data: bool = False, _=Depends(require_admin))
         lock(share)
         if delete_data:
             run(["btrfs", "subvolume", "delete", share["cipher"]], check=False)
+            run(["chattr", "-i", share["path"]], check=False)      # (the guard on the empty mount point)
             run(["rmdir", share["path"]], check=False)
             _forget_key(share)
     elif delete_data:
@@ -489,32 +490,68 @@ def encrypt_init(rec: dict, password: str) -> str:
     return m
 
 
+def _mount_unit(s: dict) -> str:
+    import hashlib
+    return "cyn-crypt-" + hashlib.sha256(s["path"].encode()).hexdigest()[:12]
+
+
+def _guard_mountpoint(path: str) -> None:
+    """The folder an encrypted share is mounted on is made immutable while nothing is mounted on it: if the
+    encryption process ever stopped, nothing (Samba, an app) could write files there unencrypted."""
+    if not os.path.ismount(path):
+        subprocess.run(["chattr", "+i", path], capture_output=True)
+
+
 def unlock(s: dict, secret: str, remember: bool = False) -> None:
-    """Mount the readable view. secret = the password or the recovery key."""
+    """Mount the readable view. secret = the password or the recovery key.
+    gocryptfs runs in its own systemd unit (cyn-crypt-...), not in the web service: restarting the web
+    service (every update does) must not take the folder away."""
     if DEV:
         _dev_unlocked.add(s["name"])
         return
     if unlocked(s):
         return
     import re as _re
-    os.makedirs(s["path"], exist_ok=True)
+    import time as _time
+    if not os.path.isdir(s["path"]):
+        os.makedirs(s["path"], exist_ok=True)
+    _guard_mountpoint(s["path"])
     if not secret.strip():
         raise HTTPException(400, "enter the password or the recovery key")
     keyhex = _re.sub(r"[\s-]", "", secret.strip().lower())
     is_key = bool(_re.fullmatch(r"[0-9a-f]{64}", keyhex))
-    cmd = ["gocryptfs", "-q", "-allow_other"]
-    if is_key:
-        r = subprocess.run(cmd + ["-masterkey=stdin", s["cipher"], s["path"]], input=keyhex + "\n",
-                           capture_output=True, text=True)
-    else:
-        pf = _passfile(secret)
+    unit = _mount_unit(s)
+    subprocess.run(["systemctl", "stop", unit], capture_output=True)
+    subprocess.run(["systemctl", "reset-failed", unit], capture_output=True)
+    sf = _passfile(keyhex if is_key else secret)      # (root-only file in /run, removed once mounted)
+    try:
+        if is_key:
+            cmd = ["sh", "-c", 'exec gocryptfs -fg -q -allow_other -masterkey=stdin "$1" "$2" < "$3"', "sh", s["cipher"], s["path"], sf]
+        else:
+            cmd = ["gocryptfs", "-fg", "-q", "-allow_other", "-passfile", sf, s["cipher"], s["path"]]
+        r = subprocess.run(["systemd-run", f"--unit={unit}", "--description", f"Cynthology: encrypted shared folder {s['name']}",
+                            "--property=Type=simple", *cmd], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise HTTPException(500, "could not unlock: " + (r.stderr.strip().splitlines() or ["?"])[-1])
+        for _ in range(240):         # (the key derivation is deliberately slow: seconds on small CPUs)
+            if os.path.ismount(s["path"]):
+                break
+            out = subprocess.run(["systemctl", "show", unit, "-p", "ActiveState", "-p", "ExecMainStatus"],
+                                 capture_output=True, text=True).stdout
+            state = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+            if state.get("ActiveState") in ("failed", "inactive"):
+                code = state.get("ExecMainStatus", "?")
+                subprocess.run(["systemctl", "reset-failed", unit], capture_output=True)
+                raise HTTPException(400, "wrong password or recovery key" if code == "12" else f"could not unlock (gocryptfs exit {code})")
+            _time.sleep(0.25)
+        else:
+            subprocess.run(["systemctl", "stop", unit], capture_output=True)
+            raise HTTPException(500, "could not unlock: the folder didn't appear in time")
+    finally:
         try:
-            r = subprocess.run(cmd + ["-passfile", pf, s["cipher"], s["path"]], capture_output=True, text=True)
-        finally:
-            os.remove(pf)
-    if r.returncode != 0:
-        raise HTTPException(400, "wrong password or recovery key" if r.returncode == 12 else
-                            "could not unlock: " + (r.stderr.strip().splitlines() or ["?"])[-1])
+            os.remove(sf)
+        except OSError:
+            pass
     if remember and not is_key:
         os.makedirs(KEYDIR, mode=0o700, exist_ok=True)
         fd = os.open(_keyfile(s), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -530,6 +567,8 @@ def lock(s: dict) -> None:
         r = subprocess.run(["fusermount3", "-u", s["path"]], capture_output=True, text=True)
         if r.returncode != 0:
             raise HTTPException(409, "the folder is in use (open files or a connected computer) - close them and try again")
+    subprocess.run(["systemctl", "stop", _mount_unit(s)], capture_output=True)
+    _guard_mountpoint(s["path"])
 
 
 class Unlock(BaseModel):
