@@ -261,6 +261,50 @@ def enrollment_done(user: str) -> None:
     _save_sessions()
 
 
+_ACTIVE: dict[str, tuple[float, bool]] = {}
+
+
+def account_active(user: str) -> bool:
+    """For sign-ins without the password (app passwords, passkeys): the account still exists, isn't locked or
+    expired, and PAM's account rules (e.g. a domain account disabled in the directory) still allow it.
+    Cached for a minute."""
+    from .util import DEV
+    if DEV:
+        return True
+    hit = _ACTIVE.get(user)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    ok = True
+    try:
+        import pwd
+        pwd.getpwnam(user)
+    except KeyError:
+        ok = False
+    if ok and "\\" not in user:
+        try:
+            with open("/etc/shadow") as f:
+                for line in f:
+                    fields = line.rstrip("\n").split(":")
+                    if fields[0] == user:
+                        if fields[1].startswith("!"):
+                            ok = False                                  # locked (passwd -l, usermod -L)
+                        if len(fields) > 7 and fields[7].strip().isdigit() and int(fields[7]) * 86400 <= time.time():
+                            ok = False                                  # expired (chage -E, usermod -e)
+                        break
+        except OSError:
+            pass
+    if ok:
+        try:
+            from .pamauth import account_ok
+            ok = account_ok(user)
+        except Exception:
+            pass
+    if len(_ACTIVE) > 2000:
+        _ACTIVE.clear()
+    _ACTIVE[user] = (time.time() + 60, ok)
+    return ok
+
+
 @router.post("/login")
 def login(body: Login, request: Request):
     from . import twofa
@@ -283,11 +327,17 @@ def login(body: Login, request: Request):
         ensure_home(body.username)
     except Exception:
         pass
-    if twofa.enabled(body.username):
+    from . import passkeys
+    has_code, has_passkey = twofa.enabled(body.username), passkeys.has(body.username)
+    if has_code or has_passkey:
+        # a second factor is set up: the password alone is never enough - the 6-digit code, or the passkey
         ticket = secrets.token_urlsafe(24)
         PENDING[ticket] = {"user": body.username, "exp": time.time() + 300, "keys": keys, "ip": ip,
                            "agent": request.headers.get("user-agent", "")}
-        return {"need_otp": True, "ticket": ticket}
+        out = {"need_otp": has_code, "need_passkey": not has_code, "ticket": ticket}
+        if has_passkey:
+            out["passkey_hosts"] = passkeys.hosts(body.username)     # (passkeys only work at the address they were made for)
+        return out
     attempt_ok(body.username, ip, keys)
     _log("login", body.username, ip)
     return _new_session(body.username, ip, request.headers.get("user-agent", ""))
@@ -306,10 +356,8 @@ def otp(body: Otp):
         PENDING.pop(body.ticket, None)
         raise HTTPException(401, "Sign-in expired - enter your password again")
     keys = (*p["keys"], f"otp:{p['user'].lower()}")       # (also per account, across sign-ins)
-    with _LOCK:
-        _check_lock(*keys)
+    begin_attempt(keys)                                   # (counted before checking: parallel guesses can't race the limit)
     if not twofa.verify(p["user"], body.code):
-        _fail(*keys)
         _log("2fa-failed", p["user"], p.get("ip", "?"), "wrong verification code")
         raise HTTPException(401, "Wrong verification code")
     del PENDING[body.ticket]
@@ -373,8 +421,8 @@ def end_sessions(user: str) -> int:
 
 @router.post("/logout")
 def logout(authorization: str = Header(default="")):
-    SESSIONS.pop(authorization.removeprefix("Bearer ").strip(), None)
-    _save_sessions()
+    if SESSIONS.pop(authorization.removeprefix("Bearer ").strip(), None) is not None:
+        _save_sessions()                  # (only for a real session: anonymous requests don't write the disk)
     return {"ok": True}
 
 

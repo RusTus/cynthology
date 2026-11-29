@@ -6,6 +6,7 @@ Cynthology owns /etc/samba/cyn-shares.conf (included from smb.conf) and
 import json
 import re
 import os
+import stat
 import subprocess
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -286,8 +287,10 @@ def _make_dir(path: str) -> None:
     run(["chmod", "2775", path])
 
 
-def ensure_share(name: str, rw_users: list[str], description: str = "Created by a package") -> str:
-    """Used by packages (conf/resource data-share): create the share if missing, grant rw via ACL."""
+def ensure_share(name: str, rw_users: list[str], description: str = "Created by a package",
+                 write_users: list[str] | None = None) -> str:
+    """Used by packages (conf/resource data-share): create the share if missing, grant rw via ACL.
+    write_users: who may write to it when it is created (default: all users)."""
     valid_name(name, "share name")
     shares = load()
     share = next((s for s in shares if s["name"].lower() == name.lower()), None)
@@ -295,7 +298,8 @@ def ensure_share(name: str, rw_users: list[str], description: str = "Created by 
         pools = load_pools()
         if not pools:
             raise HTTPException(400, "no volume to create shared folder on")
-        share = create_share(Share(name=name, pool_id=pools[0]["id"], description=description))
+        extra = {"write_users": write_users} if write_users else {}
+        share = create_share(Share(name=name, pool_id=pools[0]["id"], description=description, **extra))
     for u in rw_users:
         valid_name(u, "user")
         setfacl_tree(["-m", f"u:{u}:rwX,d:u:{u}:rwX"], share["path"])
@@ -428,8 +432,10 @@ def put_quota(name: str, body: Quota, _=Depends(require_admin)):
 
 
 @router.get("/usage/all")
-def usage_all(_=Depends(current_user)):
-    return {s["name"]: quota_usage(s.get("cipher") or s["path"]) for s in load() if not s.get("usb")}
+def usage_all(user=Depends(current_user)):
+    from .files import access
+    return {s["name"]: quota_usage(s.get("cipher") or s["path"]) for s in load()
+            if not s.get("usb") and (user.get("admin") or access(user, s))}
 
 
 # ---------- encrypted shared folders (gocryptfs) ----------
@@ -817,14 +823,42 @@ def apply_acls(path: str, old: dict, new: dict) -> None:
 
 
 def setfacl_tree(args: list[str], path: str) -> None:
-    """setfacl on a shared folder and everything in it - except its snapshots (read-only: setfacl -R stopped there
-    with an error, so permissions couldn't be changed on folders with snapshots) and links (never followed)."""
-    snaps = os.path.join(path, ".snapshots")
-    find = subprocess.Popen(["find", path, "(", "-path", snaps, "-prune", ")", "-o", "!", "-type", "l", "-print0"],
-                            stdout=subprocess.PIPE)
-    subprocess.run(["xargs", "-0", "-r", "setfacl", *args], stdin=find.stdout, capture_output=True)
-    find.stdout.close()
-    find.wait()
+    """setfacl on a shared folder and everything in it - except its snapshots (read-only) - without ever
+    following a link: the folder is walked through open folders (os.fwalk) and setfacl only gets
+    /proc/<pid>/fd/<n> paths of what was opened. (A list of path names would let a user who can write in the
+    folder swap a folder for a link to e.g. /etc between the listing and setfacl - and get an ACL there.)"""
+    pid = os.getpid()
+    file_args = [a if a.startswith("-") else ",".join(e for e in a.split(",") if not e.startswith("d:")) for a in args]
+
+    def apply(fds: list[int], dirs: bool) -> None:
+        a = args if dirs else file_args
+        if fds and all(x for x in a):
+            subprocess.run(["setfacl", *a, *[f"/proc/{pid}/fd/{fd}" for fd in fds]], capture_output=True)
+
+    root = os.path.realpath(path)
+    for dirpath, dirnames, filenames, dfd in os.fwalk(root, follow_symlinks=False):
+        if dirpath == root and ".snapshots" in dirnames:
+            dirnames.remove(".snapshots")
+        apply([dfd], True)
+        batch: list[int] = []
+        try:
+            for n in filenames:
+                try:
+                    st = os.stat(n, dir_fd=dfd, follow_symlinks=False)
+                    if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
+                        continue                      # (links, devices, sockets: never)
+                    batch.append(os.open(n, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd))
+                except OSError:
+                    continue
+                if len(batch) >= 500:
+                    apply(batch, False)
+                    for fd in batch:
+                        os.close(fd)
+                    batch = []
+            apply(batch, False)
+        finally:
+            for fd in batch:
+                os.close(fd)
 
 
 def _group_perm(lists: dict) -> str:
@@ -844,11 +878,15 @@ def sync_group_perms(path: str, lists: dict, force: bool = True) -> None:
         return
     want = _group_perm(lists)
     if not force:
-        cur = re.search(r"^group::(\S+)", read_only(["getfacl", "-cp", path]), re.M)
-        if cur and cur.group(1) == want:
+        acl = read_only(["getfacl", "-cp", path])
+        cur = re.search(r"^group::(\S+)", acl, re.M)
+        other = re.search(r"^other::(\S+)", acl, re.M)
+        if cur and cur.group(1) == want and other and other.group(1) == "---":
             return
     spec = want.replace("x", "X")
-    setfacl_tree(["-m", f"g::{spec},d:g::{spec}"], path)
+    # "other" gets nothing: accounts outside the users group (www-data, package and service accounts, domain
+    # users) must not read folders by the back door - those that need a folder get a named entry instead
+    setfacl_tree(["-m", f"g::{spec},d:g::{spec},o::---,d:o::---"], path)
 
 
 @router.put("/{name}/permissions")

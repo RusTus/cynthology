@@ -174,6 +174,11 @@ def enable(body: Code, user=Depends(_me())):
     _save(data)
     from .auth import enrollment_done
     enrollment_done(user["user"])
+    try:                                   # (from now on the password alone stops working for WebDAV/sync too)
+        from .webdav import forget
+        forget(user["user"])
+    except Exception:
+        pass
     return {"ok": True, "backup_codes": codes}
 
 

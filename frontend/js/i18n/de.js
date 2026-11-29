@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1650 entries.
+// Generated from the English UI strings (see i18n.js). 1655 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1649,5 +1649,10 @@ i18nAdd("de", {
 "Change password…": "Passwort ändern…",
 "The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Die Dateien werden nicht neu verschlüsselt: Der Schlüssel des Ordners wird unter dem neuen Passwort neu gespeichert (auch mit dem heutigen, stärkeren Schutz gegen Raten). Der Wiederherstellungsschlüssel bleibt gültig.",
 "Hide this shared folder in “My Network Places” (it still opens at \\NAS\name for those allowed)": "Diesen freigegebenen Ordner in der „Netzwerkumgebung“ ausblenden (er öffnet sich weiterhin unter \\NASName für Berechtigte)",
-"Hide sub-folders and files from users without permissions": "Unterordner und Dateien vor Benutzern ohne Berechtigung ausblenden"
+"Hide sub-folders and files from users without permissions": "Unterordner und Dateien vor Benutzern ohne Berechtigung ausblenden",
+"Decrypt": "Entschlüsseln",
+"The folder's password": "Das Passwort des Ordners",
+"Confirm it's you with your passkey.": "Bestätigen Sie mit Ihrem Passkey, dass Sie es sind.",
+"Use your passkey": "Passkey verwenden",
+"Your account signs in with a passkey, which only works at the address it was made for. Open:": "Ihr Konto meldet sich mit einem Passkey an, der nur unter der Adresse funktioniert, für die er erstellt wurde. Öffnen Sie:"
 });

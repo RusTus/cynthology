@@ -12,6 +12,7 @@ import datetime
 import fcntl
 import json
 import os
+import urllib.parse
 import re
 import secrets
 import shlex
@@ -161,7 +162,14 @@ def repo_and_env(t: dict) -> tuple[str, dict]:
         endpoint = d.get("endpoint", "").rstrip("/") or "https://s3.amazonaws.com"
         return f"s3:{endpoint}/{d['bucket']}/{sub}".rstrip("/"), env
     if d["type"] == "rest":
-        return f"rest:{d['url'].rstrip('/')}/{sub}".rstrip("/"), env
+        # a user:password in the address goes to restic through its environment, not its command line
+        # (every local account can read other processes' command lines)
+        u = urllib.parse.urlsplit(d["url"].rstrip("/"))
+        if u.username is not None:
+            env["RESTIC_REST_USERNAME"] = urllib.parse.unquote(u.username)
+            env["RESTIC_REST_PASSWORD"] = urllib.parse.unquote(u.password or "")
+            u = u._replace(netloc=u.netloc.rsplit("@", 1)[1])
+        return f"rest:{urllib.parse.urlunsplit(u)}/{sub}".rstrip("/"), env
     if d["type"] == "vault":                 # another Cynthology's Backup Vault (restic REST server over HTTPS)
         host, port, user = d.get("host", ""), int(d.get("port") or 6281), d.get("user", "")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}|[0-9a-fA-F:]{2,45}", host) or not 0 < port < 65536 \
@@ -683,14 +691,26 @@ def restore(tid: str, body: Restore, _=Depends(require_admin)):
             raise HTTPException(400, "bad path")
     source = body.version
     includes = [a for p in body.paths for a in ("--include", p)]
+    made = None
     if body.to == "original":
         target = "/"
     else:
         share = next((s for s in shares_mod.load() if s["name"] == body.share), None)
         if not share:
             raise HTTPException(400, "choose a shared folder to restore into")
-        target = os.path.join(share["path"], "Restored " + datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
-        os.makedirs(target, exist_ok=True)
+        # a new folder only this restore made: a user could have put a link (to /etc...) at a predictable name
+        # beforehand, and restic, as root, would write through it. Root-only while restic fills it.
+        base = os.path.join(share["path"], "Restored " + datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
+        for n in range(100):
+            target = base if n == 0 else f"{base} ({n + 1})"
+            try:
+                os.mkdir(target, 0o700)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise HTTPException(409, "couldn't make a new folder to restore into")
+        made = target
         # restore relative to the common parent ("version:/dir" needs restic >= 0.17), so the result
         # is "Restored <date>/photos/..." rather than "Restored <date>/volume1/family/photos/..."
         if body.paths:
@@ -702,6 +722,8 @@ def restore(tid: str, body: Restore, _=Depends(require_admin)):
         r = restic(t, "restore", source, "--target", target, *includes, log=True, timeout=24 * 3600)
     finally:
         _unmount_if_ours(t)
+        if made:
+            os.chmod(made, 0o770)        # open it up (its share's ACL entries were inherited when it was made)
     if r.returncode != 0:
         raise HTTPException(500, "restore failed: " + (_tail_error(tid) or _err(r)))
     return {"ok": True, "target": target}

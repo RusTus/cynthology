@@ -532,6 +532,47 @@ def put_retention(body: Retention, _=Depends(require_admin)):
     return {"ok": True}
 
 
+def _arrivals(name: str) -> dict[str, float]:
+    """Snapshot id -> when the NAS received it. The time inside a snapshot is whatever the computer says,
+    so a hacked computer could send backups "from" every day of the year and push the real ones out of the
+    retention rules; the file's time on the NAS can't be faked by it."""
+    repo = _repo(name)
+    out = {}
+    try:
+        with os.scandir(os.path.join(repo, "snapshots")) as it:
+            for e in it:
+                if e.is_file(follow_symlinks=False) and re.fullmatch(r"[0-9a-f]{64}", e.name):
+                    out[e.name] = e.stat(follow_symlinks=False).st_mtime
+    except (OSError, TypeError):
+        pass
+    return out
+
+
+def keep_set(times: dict[str, float], keep: dict) -> set[str]:
+    """restic's --keep-daily/weekly/monthly/yearly, applied to arrival times: the newest snapshot of each of
+    the last N days (weeks, months, years) that have one."""
+    kept: set[str] = set()
+    order = sorted(times, key=lambda i: times[i], reverse=True)
+    for k, fmt in (("daily", "%Y-%m-%d"), ("weekly", "%G-%V"), ("monthly", "%Y-%m"), ("yearly", "%Y")):
+        n, seen = int(keep.get(k) or 0), set()
+        for i in order:
+            if len(seen) >= n:
+                break
+            b = time.strftime(fmt, time.localtime(times[i]))
+            if b not in seen:
+                seen.add(b)
+                kept.add(i)
+    if order:
+        kept.add(order[0])                       # never the newest
+    return kept
+
+
+def _expired(name: str, keep: dict) -> list[str]:
+    times = _arrivals(name)
+    kept = keep_set(times, keep)
+    return sorted(i for i in times if i not in kept)
+
+
 def maintain() -> None:
     """Daily (cynthology-pcbackup.timer): old versions go by the retention rules (only the NAS can do this -
     the computers can't delete), and a computer that hasn't backed up for a while is reported."""
@@ -539,14 +580,12 @@ def maintain() -> None:
     keep = retention()
     d = _load()
     for name, dev in d.get("devices", {}).items():
-        args = ["forget", "--tag", "cynthology", "--prune"]
-        for k, flag in (("daily", "--keep-daily"), ("weekly", "--keep-weekly"), ("monthly", "--keep-monthly"), ("yearly", "--keep-yearly")):
-            if keep[k]:
-                args += [flag, str(keep[k])]
-        r = restic(name, *args, timeout=6 * 3600)
-        _give_back(name)
-        if r.returncode != 0:
-            print(name, "forget/prune failed:", r.stderr.strip()[-300:])
+        drop = _expired(name, keep)
+        if drop:
+            r = restic(name, "forget", "--prune", *drop, timeout=6 * 3600)
+            _give_back(name)
+            if r.returncode != 0:
+                print(name, "forget/prune failed:", r.stderr.strip()[-300:])
         if dev.get("disconnected"):
             continue
         last = max((_ts(s["time"]) for s in _last_backups(name)), default=0)

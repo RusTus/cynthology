@@ -258,7 +258,9 @@ def remove_user(user: str) -> None:
 # ---------- public ----------
 
 def _ip(request: Request) -> str:
-    return request.client.host if request.client else "?"
+    """The client, for limits: IPv6 counted per /64 (one host can have billions of addresses)."""
+    from .auth import client_key
+    return client_key(request.client.host if request.client else "?")
 
 
 @public.get("/{lid}")
@@ -303,6 +305,8 @@ def unlock(lid: str, body: Unlock, request: Request):
     link = _get(lid)
     ip, now = _ip(request), time.time()
     with _lock:
+        for k in [k for k, v in _fails.items() if not v or now - v[-1] > 900]:
+            _fails.pop(k, None)                # (forget addresses whose failures are old)
         recent = [t for t in _fails.get(ip, []) if now - t < 900]
         if len(recent) >= 10:
             raise HTTPException(429, "too many wrong passwords - try again in 15 minutes")

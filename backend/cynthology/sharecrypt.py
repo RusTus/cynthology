@@ -123,12 +123,15 @@ def _delete_tree(path: str) -> None:
         return
     subprocess.run(["chattr", "-R", "-i", path], capture_output=True)
     if _is_subvolume(path):
-        snaps = os.path.join(path, ".snapshots")
-        if os.path.isdir(snaps):
-            for e in os.scandir(snaps):
-                if e.is_dir(follow_symlinks=False) and _is_subvolume(e.path):
-                    subprocess.run(["btrfs", "property", "set", "-ts", e.path, "ro", "false"], capture_output=True)
-                    subprocess.run(["btrfs", "subvolume", "delete", e.path], capture_output=True)
+        from . import snapshots
+        try:       # (only a real .snapshots folder of the system: a link there could point at another share's)
+            with snapshots._snapdir(path) as snaps:
+                for e in (os.scandir(snaps) if snaps else []):
+                    if e.is_dir(follow_symlinks=False) and _is_subvolume(e.path):
+                        subprocess.run(["btrfs", "property", "set", "-ts", e.path, "ro", "false"], capture_output=True)
+                        subprocess.run(["btrfs", "subvolume", "delete", e.path], capture_output=True)
+        except HTTPException:
+            pass
         r = subprocess.run(["btrfs", "subvolume", "delete", path], capture_output=True, text=True)
         if r.returncode == 0:
             return
@@ -170,6 +173,18 @@ def _differences(src: str, dst: str) -> list[str]:
     if r.returncode not in (0, 24):
         return [f"comparison failed: {r.stderr.strip()[-200:]}"]
     return [ln for ln in r.stdout.splitlines() if ln.strip() and not ln.endswith(" ./")]
+
+
+def _frozen_source(path: str, snap: str) -> str:
+    """A read-only Btrfs snapshot of path at snap (a folder only root can reach), or path itself where there are
+    no snapshots (not Btrfs)."""
+    if not _is_subvolume(path):
+        return path
+    _delete_tree(snap)
+    r = subprocess.run(["btrfs", "subvolume", "snapshot", "-r", path, snap], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"could not take a snapshot to copy from: {r.stderr.strip()[-200:]}")
+    return snap
 
 
 def _check_encrypted_mount(path: str, cipher: str) -> None:
@@ -238,10 +253,13 @@ def run_encrypt(name: str, passfile: str) -> None:
             raise RuntimeError(f"{tmp['path']} isn't empty - remove it first")
         sh.unlock(tmp, password)
         _check_encrypted_mount(tmp["path"], cipher)
-        _rsync(s["path"], tmp["path"], name, _load().get(name, {}).get("total", 0))
+        # copied from a read-only snapshot in the root-only @enc folder: nobody can change (or swap for links)
+        # what is being read while it runs - the folder is offline for the network, but not for every way in
+        src = _frozen_source(s["path"], f"{mount}/@enc/.{name}.src")
+        _rsync(src, tmp["path"], name, _load().get(name, {}).get("total", 0))
         _set(name, phase="verifying")
         _check_encrypted_mount(tmp["path"], cipher)
-        diff = _differences(s["path"], tmp["path"])
+        diff = _differences(src, tmp["path"])
         if diff:
             raise RuntimeError(f"the copy differs from the original ({len(diff)}: {diff[0][:120]}) - the original was kept")
         _set(name, phase="switching")             # (from here on there is no cancelling)
@@ -261,6 +279,7 @@ def run_encrypt(name: str, passfile: str) -> None:
             sh.set_quota(cipher, rec["quota_gb"])
         sh.write_configs(sh.load())
         _set(name, phase="cleaning up")
+        _delete_tree(f"{mount}/@enc/.{name}.src")
         _delete_tree(old)
         _trim(mount)
         _set(name, phase="done", finished=time.time(), old=None)
@@ -274,20 +293,37 @@ def run_encrypt(name: str, passfile: str) -> None:
             pass
 
 
-def run_decrypt(name: str) -> None:
+def run_decrypt(name: str, passfile: str) -> None:
     s = _share(name)
     mount = _pool_mount(s)
     plain = f"{mount}/.{name}.plain"
+    priv = {"name": f"{name} (copy)", "path": f"{mount}/@enc/.{name}.mnt", "cipher": s["cipher"], "encrypted": True}
     try:
         _set(name, phase="copying", started=time.time())
+        # read from a second mount of the store in the root-only @enc folder - not from the folder users can
+        # reach - so nothing can be changed or swapped for links while it is copied
+        password = open(passfile).read()
+        os.makedirs(priv["path"], exist_ok=True)
+        if os.listdir(priv["path"]):
+            raise RuntimeError(f"{priv['path']} isn't empty - remove it first")
+        sh.lock(s)
+        try:
+            sh.unlock(priv, password)
+            _check_encrypted_mount(priv["path"], s["cipher"])
+        except BaseException:
+            _put_back(s, priv, password)
+            raise
         sh._make_dir(plain)
-        _rsync(s["path"], plain, name, _load().get(name, {}).get("total", 0))
+        _rsync(priv["path"], plain, name, _load().get(name, {}).get("total", 0))
         _set(name, phase="verifying")
-        diff = _differences(s["path"], plain)
+        diff = _differences(priv["path"], plain)
         if diff:
+            _put_back(s, priv, password)
             raise RuntimeError(f"the copy differs from the original ({len(diff)}: {diff[0][:120]}) - the encrypted folder was kept")
         _set(name, phase="switching")
-        sh.lock(s)
+        sh.lock(priv)
+        subprocess.run(["chattr", "-i", priv["path"]], capture_output=True)
+        os.rmdir(priv["path"])
         subprocess.run(["chattr", "-i", s["path"]], capture_output=True)
         os.rmdir(s["path"])
         os.rename(plain, s["path"])
@@ -301,8 +337,33 @@ def run_decrypt(name: str) -> None:
         _delete_tree(s["cipher"])
         _set(name, phase="done", finished=time.time())
     except Exception as e:
+        if _load().get(name, {}).get("phase") in ("copying", "verifying"):
+            _put_back(s, priv, password if "password" in locals() else "")
         _fail(name, str(e))
         raise
+    finally:
+        try:
+            os.remove(passfile)
+        except OSError:
+            pass
+
+
+def _put_back(s: dict, priv: dict, password: str) -> None:
+    """Decrypting stopped before the switch: the private mount goes, the folder is unlocked where it was."""
+    try:
+        sh.lock(priv)
+    except HTTPException:
+        subprocess.run(["fusermount3", "-uz", priv["path"]], capture_output=True)
+    subprocess.run(["chattr", "-i", priv["path"]], capture_output=True)
+    try:
+        os.rmdir(priv["path"])
+    except OSError:
+        pass
+    if password and not sh.unlocked(s):
+        try:
+            sh.unlock(s, password)
+        except HTTPException as e:
+            print(f"{s['name']} stays locked: {e.detail}", flush=True)
 
 
 def _fail(name: str, msg: str) -> None:
@@ -408,8 +469,18 @@ def encrypt(name: str, body: Encrypt, _=Depends(require_admin)):
     return {"ok": True, "recovery_key": recovery}
 
 
+class Decrypt(BaseModel):
+    password: str
+
+
+def _password_right(cipher: str, password: str) -> bool:
+    r = subprocess.run(["gocryptfs-xray", "-dumpmasterkey", os.path.join(cipher, "gocryptfs.conf")],
+                       input=password + "\n", capture_output=True, text=True, timeout=300)
+    return r.returncode == 0 and len(re.sub(r"[^0-9a-f]", "", r.stdout.lower())) == 64
+
+
 @router.post("/{name}/decrypt")
-def decrypt(name: str, _=Depends(require_admin)):
+def decrypt(name: str, body: Decrypt, _=Depends(require_admin)):
     s = _share(name)
     _busy_check(name, s)
     if not s.get("encrypted"):
@@ -420,12 +491,15 @@ def decrypt(name: str, _=Depends(require_admin)):
     if os.path.exists(f"{mount}/.{name}.plain"):
         raise HTTPException(409, f"{mount}/.{name}.plain already exists - remove it first")
     size = _check_space(s, s["path"]) if not DEV else 0
+    if not DEV and not _password_right(s["cipher"], body.password):
+        raise HTTPException(400, "wrong password")
     _update_share(name, converting="decrypt")
     _close_smb(name)
     _drop(name)
     _set(name, to="decrypt", phase="starting", total=size, done=0, started=time.time())
     try:
-        _start(name, ["decrypt", name])
+        pf = sh._passfile(body.password) if not DEV else ""      # (root-only, removed by the job)
+        _start(name, ["decrypt", name, pf])
     except subprocess.CalledProcessError:
         _discard(name, {"to": "decrypt"})
         _drop(name)
@@ -467,7 +541,7 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:2] == ["encrypt"] and len(sys.argv) == 4:
         run_encrypt(sys.argv[2], sys.argv[3])
-    elif sys.argv[1:2] == ["decrypt"] and len(sys.argv) == 3:
-        run_decrypt(sys.argv[2])
+    elif sys.argv[1:2] == ["decrypt"] and len(sys.argv) == 4:
+        run_decrypt(sys.argv[2], sys.argv[3])
     else:
-        sys.exit("usage: python3 -m cynthology.sharecrypt encrypt <share> <passfile> | decrypt <share>")
+        sys.exit("usage: python3 -m cynthology.sharecrypt encrypt|decrypt <share> <passfile>")

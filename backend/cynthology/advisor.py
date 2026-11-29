@@ -222,6 +222,13 @@ def data() -> list[dict]:
                       "Lock new snapshots for a few days: then even someone with an administrator's password can't "
                       "delete them (Snapshots → Lock).", {"app": "snapshots"}))
     out += encryption(shares_mod.load())
+    web = next((x for x in shares_mod.load() if x["name"] == "web"), None)
+    if web:
+        admins_only = all(e == "@cynthology-admin" for e in web.get("write_users", []))
+        out.append(_c("web-share", "Data protection", "Only administrators can change the websites", "ok" if admins_only else "warning",
+                      "The web shared folder is writable by administrators only." if admins_only else
+                      "Everyone who can write to the web shared folder can put PHP code there, and it runs on the NAS as the "
+                      "web server. Give write access to administrators (@cynthology-admin) only.", {"cp": "shares"}))
     open_links = [x["name"] for x in sharelinks.load() if sharelinks.state(x) == "active" and not x.get("password") and not x.get("expires")]
     if open_links:
         out.append(_c("links", "Data protection", "Sharing links expire or have a password", "info",

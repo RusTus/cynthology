@@ -40,12 +40,14 @@ async function boot() {
           username: document.getElementById("login-user").value,
           password: document.getElementById("login-pass").value,
         });
-        if (r.need_otp) {   // password OK - now the 2-step code
+        if (r.need_otp || r.need_passkey) {   // password OK - now the 2nd step (code, or passkey)
           ticket = r.ticket;
           document.getElementById("login-step1").classList.add("hidden");
-          document.getElementById("login-step2").classList.remove("hidden");
+          const step2 = document.getElementById("login-step2");
+          step2.classList.remove("hidden");
           document.getElementById("pk-login")?.classList.add("hidden");
-          document.getElementById("login-code").focus();
+          if (r.need_passkey) passkeyStep(step2, r.passkey_hosts || []);
+          else document.getElementById("login-code").focus();
           return;
         }
       } else {
@@ -78,6 +80,24 @@ async function boot() {
     document.querySelector("#login-form button[type=submit]").after(b1);
     document.getElementById("login-step2").append(b2);
   }
+}
+
+
+// The account's 2nd step is a passkey (no authenticator app): no code field - the passkey button, or,
+// where passkeys can't work (an IP address, another name), where to open the NAS instead.
+function passkeyStep(step2, hosts) {
+  for (const el of [...step2.children]) if (!el.classList.contains("login-alt")) el.classList.add("hidden");
+  document.querySelector("#login-form button[type=submit]").classList.add("hidden");
+  const here = step2.querySelector(".login-alt") && (!hosts.length || hosts.includes(location.hostname));
+  if (here) {
+    step2.prepend(h("div", {}, t("Confirm it's you with your passkey.")));
+    step2.querySelector(".login-alt").textContent = t("Use your passkey");
+    step2.querySelector(".login-alt").focus();
+    return;
+  }
+  step2.querySelector(".login-alt")?.classList.add("hidden");
+  step2.prepend(h("div", {}, t("Your account signs in with a passkey, which only works at the address it was made for. Open:"),
+    ...hosts.map(x => h("div", {}, h("a", { href: `https://${x}${location.port ? ":" + location.port : ""}/`, translate: "no" }, `https://${x}`)))));
 }
 
 

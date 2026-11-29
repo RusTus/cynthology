@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1642 entries.
+// Generated from the English UI strings (see i18n.js). 1647 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1641,5 +1641,10 @@ i18nAdd("nl", {
 "Change password…": "Wachtwoord wijzigen…",
 "The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "De bestanden worden niet opnieuw versleuteld: de sleutel van de map wordt onder het nieuwe wachtwoord opnieuw opgeslagen (ook met de huidige, sterkere bescherming tegen raden). De herstelsleutel blijft geldig.",
 "Hide this shared folder in “My Network Places” (it still opens at \\NAS\name for those allowed)": "Deze gedeelde map verbergen in 'Mijn netwerklocaties' (opent nog steeds via \\NAS\naam voor wie toegang heeft)",
-"Hide sub-folders and files from users without permissions": "Submappen en bestanden verbergen voor gebruikers zonder toegang"
+"Hide sub-folders and files from users without permissions": "Submappen en bestanden verbergen voor gebruikers zonder toegang",
+"Decrypt": "Ontsleutelen",
+"The folder's password": "Het wachtwoord van de map",
+"Confirm it's you with your passkey.": "Bevestig met uw passkey dat u het bent.",
+"Use your passkey": "Uw passkey gebruiken",
+"Your account signs in with a passkey, which only works at the address it was made for. Open:": "Uw account meldt zich aan met een passkey, die alleen werkt op het adres waarvoor hij is gemaakt. Open:"
 });

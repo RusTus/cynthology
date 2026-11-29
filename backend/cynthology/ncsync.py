@@ -126,9 +126,14 @@ def authenticate(request: Request) -> dict | None:
         return None
     user = _canonical(name)
     if _check_app_password(user, pw):
+        from .auth import account_active
+        if not account_active(user):                  # (disabled, locked or expired accounts: app passwords stop too)
+            return None
         return {"user": user, "admin": _is_admin(user)}
     from . import passkeys, twofa
     if twofa.enabled(user) or passkeys.has(user):
+        import time
+        time.sleep(1)                                 # (as long as a wrong password: timing doesn't tell who has a second factor)
         return None                                   # (a password alone isn't enough for these accounts)
     ip = request.client.host if request.client else "?"
     return webdav.authenticate(header, ip)
@@ -313,6 +318,7 @@ def revoke(aid: str, user: dict = Depends(current_user)):
             raise HTTPException(404, "no such app")
         d["apppw"][user["user"].lower()] = keep
         _save(d)
+    webdav.forget(user["user"])          # (a revoked app password stops now, not when the sign-in cache runs out)
     return {"ok": True}
 
 
@@ -492,8 +498,8 @@ def propfind(user: dict, path: str, depth: str, base: str) -> Response:
 def _set_mtime(user: dict, path: str, request: Request, headers: dict) -> None:
     m = request.headers.get("x-oc-mtime")
     if m and re.fullmatch(r"\d{1,12}", m):
-        _, full = files.resolve(user, path, write=True)
-        fd = os.open(full, os.O_RDONLY | os.O_NOFOLLOW)
+        share, full = files.resolve(user, path, write=True)
+        fd = safepath.open_file(os.path.realpath(share["path"]), full)     # (through its checked folders, no links)
         try:
             os.utime(fd, (time.time(), int(m)))
         finally:

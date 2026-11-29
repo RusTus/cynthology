@@ -60,6 +60,11 @@ def save(d: dict) -> None:
     os.replace(FILE + ".tmp", FILE)
 
 
+def hosts(user: str) -> list[str]:
+    """The addresses (host names) this user's passkeys were made for."""
+    return sorted({k.get("rp_id", "") for k in load().get(user.lower(), {}).get("keys", []) if k.get("rp_id")})
+
+
 def has(user: str) -> bool:
     return bool(load().get(user.lower(), {}).get("keys"))
 
@@ -160,6 +165,11 @@ def register_complete(body: RegisterDone, request: Request, user: dict = Depends
                             "created": int(time.time())})
         save(d)
     auth._log("passkey-added", user["user"], request.client.host if request.client else "?", name)
+    try:                                   # (from now on the password alone stops working for WebDAV/sync too)
+        from .webdav import forget
+        forget(user["user"])
+    except Exception:
+        pass
     return {"ok": True}
 
 
@@ -255,7 +265,7 @@ def login_complete(body: Finish, request: Request):
         auth._log("failed", owner, ip, "passkey not accepted")
         raise HTTPException(401, "The passkey wasn't accepted.")
     user = auth._canonical(owner)
-    if not _account_ok(user):
+    if not _account_ok(user) or not auth.account_active(user):
         auth._log("failed", user, ip, "passkey for an account that is gone or locked")
         raise HTTPException(401, "This account can't sign in.")
     if p["ticket"]:

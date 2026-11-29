@@ -25,7 +25,7 @@ def test_rsyncd_modules_follow_permissions():
 def test_sshd_sftp_only_for_users():
     assert "ForceCommand" not in fileservices.render_sshd(False, "/volume1")
     on = fileservices.render_sshd(True, "/volume1")
-    assert "Match Group users,!cynthology-admin" in on and "ForceCommand internal-sftp -d /volume1" in on
+    assert "Match User *,!root Group *,!cynthology-admin" in on and "ForceCommand internal-sftp -d /volume1" in on
 
 
 @pytest.fixture

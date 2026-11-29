@@ -78,9 +78,11 @@ def setup() -> None:
     pw = root_password()
     # root keeps socket sign-in for the system's root user, and gets the password for packages
     sql = f"ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket OR mysql_native_password USING PASSWORD('{pw}'); FLUSH PRIVILEGES;"
-    r = subprocess.run(["mariadb", "--protocol=socket", "-S", SOCKET, "-u", "root", "-e", sql], capture_output=True, text=True)
+    # (the SQL and the password go in through stdin / the environment: command lines are visible to every account)
+    r = subprocess.run(["mariadb", "--protocol=socket", "-S", SOCKET, "-u", "root"], input=sql, capture_output=True, text=True)
     if r.returncode != 0:
-        r = subprocess.run(["mariadb", "-S", SOCKET, "-u", "root", f"-p{pw}", "-e", "SELECT 1"], capture_output=True, text=True)
+        r = subprocess.run(["mariadb", "-S", SOCKET, "-u", "root"], input="SELECT 1", capture_output=True, text=True,
+                           env={**os.environ, "MYSQL_PWD": pw})
         if r.returncode != 0:
             raise HTTPException(500, "couldn't set the MariaDB root password: " + r.stderr.strip()[-200:])
 

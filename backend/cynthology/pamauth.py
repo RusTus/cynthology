@@ -54,3 +54,21 @@ def authenticate(username: str, password: str, service: str = "login") -> bool:
         return _pam.pam_authenticate(handle, 0) == 0 and _pam.pam_acct_mgmt(handle, 0) == 0
     finally:
         _pam.pam_end(handle, 0)
+
+
+def account_ok(username: str, service: str = "login") -> bool:
+    """The account may sign in now (PAM account management only: expired, disabled in the domain, ...) -
+    for sign-ins that don't involve the password, such as app passwords and passkeys."""
+    @CONV_FUNC
+    def conv(n, msgs, resp, _data):
+        addr = _libc.calloc(n or 1, sizeof(PamResponse))
+        resp[0] = cast(addr, POINTER(PamResponse))
+        return 0
+
+    handle = c_void_p()
+    if _pam.pam_start(service.encode(), username.encode(), byref(PamConv(conv, None)), byref(handle)) != 0:
+        return False
+    try:
+        return _pam.pam_acct_mgmt(handle, 0) == 0
+    finally:
+        _pam.pam_end(handle, 0)

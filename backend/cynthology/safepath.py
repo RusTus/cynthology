@@ -157,6 +157,17 @@ def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result) -
         os.close(src)
 
 
+def listdir_now(fd: int) -> list[str]:
+    """os.listdir of an open folder as it is NOW. Btrfs only lists entries that existed when a folder was
+    opened (a guard against endless listings), so a folder filled after it was opened looks empty through
+    that open fd - this reopens it ("." relative to the fd: still the same folder, no path involved)."""
+    f = os.open(".", DIR_FLAGS, dir_fd=fd)
+    try:
+        return os.listdir(f)
+    finally:
+        os.close(f)
+
+
 def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] | None = None) -> None:
     """cp -a of one entry from one open folder into another; links are copied as links, never followed.
     The copy belongs to owner (uid, gid) when given, else keeps the original owner."""

@@ -71,6 +71,30 @@ def valid_principal(entry: str) -> str:
     return entry
 
 
+def private_state() -> None:
+    """The state folder must stay passable (0711: nginx reads acme/, package users their logs...), but the
+    settings in it (SNMP and directory secrets, users' sign-in details...) are for root only: other local
+    accounts know the file names."""
+    import stat as st_
+    try:
+        names = os.listdir(STATE_DIR)
+    except OSError:
+        return
+    for n in names:
+        try:
+            fd = os.open(os.path.join(STATE_DIR, n), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        except OSError:
+            continue
+        try:
+            st = os.fstat(fd)
+            if st_.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_mode & 0o077:
+                os.fchmod(fd, st.st_mode & 0o700)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+
+
 def write_atomic(path: str, text: str) -> None:
     """Replace a file's content all at once: a reader (or a power cut, or a reboot halfway) sees either the old
     content or the new, never an empty or half-written file. Keeps the file's permissions and owner."""

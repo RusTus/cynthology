@@ -29,7 +29,8 @@ def update(**values) -> dict:
         s = get_all()
         s.update(values)
         tmp = FILE + ".tmp"
-        with open(tmp, "w") as f:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as f:
+            os.fchmod(f.fileno(), 0o600)      # (SNMP and other secrets: root only)
             json.dump(s, f, indent=2)
         os.replace(tmp, FILE)
         return s

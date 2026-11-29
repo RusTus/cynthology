@@ -157,20 +157,35 @@ def _hidden(name: str) -> bool:
     return name.startswith(".") or name in ("#recycle", "@eaDir")
 
 
+def _entry_at(dfd: int, name: str) -> dict | None:
+    try:
+        st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+    except OSError:
+        return None
+    is_dir = stat.S_ISDIR(st.st_mode)
+    return {"name": name, "dir": is_dir, "size": 0 if is_dir else st.st_size, "mtime": int(st.st_mtime),
+            "link": stat.S_ISLNK(st.st_mode)}
+
+
 @router.get("/list")
 def list_dir(path: str, hidden: bool = False, dirs_only: bool = False, user=Depends(FILES_USER)):
     share, full = resolve(user, path)
-    if not os.path.isdir(full):
+    # listed through the folder opened without following links (not by its name, which could be swapped
+    # for a link to somewhere else in between)
+    try:
+        fd = safepath.open_dir(os.path.realpath(share["path"]), full)
+    except HTTPException:
         raise HTTPException(404, "not a folder")
-    items = []
-    for name in os.listdir(full):
-        if not hidden and _hidden(name):
-            continue
-        if dirs_only and not os.path.isdir(os.path.join(full, name)):
-            continue
-        e = _entry(os.path.join(full, name), name)
-        if e:
-            items.append(e)
+    try:
+        items = []
+        for name in os.listdir(fd):
+            if not hidden and _hidden(name):
+                continue
+            e = _entry_at(fd, name)
+            if e and (not dirs_only or e["dir"]):
+                items.append(e)
+    finally:
+        os.close(fd)
     items.sort(key=lambda e: (not e["dir"], e["name"].lower()))
     return {"path": path.strip("/"), "access": access(user, share), "items": items}
 
@@ -469,7 +484,8 @@ def download(ticket: str, inline: bool = False):
 
 @router.get("/search")
 def search(path: str, q: str, hidden: bool = False, user=Depends(FILES_USER)):
-    """Find files and folders whose name contains q, below path (or in every share when path is empty)."""
+    """Find files and folders whose name contains q, below path (or in every share when path is empty).
+    Walked through open folders, never following links (os.fwalk)."""
     q = q.strip().lower()
     if len(q) < 2:
         raise HTTPException(400, "type at least 2 characters")
@@ -478,30 +494,39 @@ def search(path: str, q: str, hidden: bool = False, user=Depends(FILES_USER)):
     for root_path in roots:
         share, full = resolve(user, root_path)
         share_root = os.path.realpath(share["path"])
-        for dirpath, dirs, files in os.walk(full):
-            if not hidden:
-                dirs[:] = [d for d in dirs if not _hidden(d)]
-            for name in dirs + files:
-                if q in name.lower() and (hidden or not _hidden(name)):
-                    e = _entry(os.path.join(dirpath, name), name)
-                    if e:
-                        rel = os.path.relpath(dirpath, share_root)
-                        e["folder"] = share["name"] if rel == "." else f"{share['name']}/{rel}"
-                        out.append(e)
-            if len(out) >= 500 or time.time() > deadline:
-                return {"items": out, "truncated": True}
+        base = os.path.relpath(full, share_root)
+        top = safepath.open_dir(share_root, full)
+        try:
+            for dirpath, dirs, names, dfd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+                if not hidden:
+                    dirs[:] = [d for d in dirs if not _hidden(d)]
+                for name in dirs + names:
+                    if q in name.lower() and (hidden or not _hidden(name)):
+                        e = _entry_at(dfd, name)
+                        if e:
+                            rel = os.path.normpath(os.path.join(base, dirpath))
+                            e["folder"] = share["name"] if rel == "." else f"{share['name']}/{rel}"
+                            out.append(e)
+                if len(out) >= 500 or time.time() > deadline:
+                    return {"items": out, "truncated": True}
+        finally:
+            os.close(top)
     return {"items": out, "truncated": False}
 
 
 @router.get("/usage")
 def usage(path: str, user=Depends(FILES_USER)):
-    _, full = resolve(user, path)
+    share, full = resolve(user, path)
     total, count = 0, 0
-    for dirpath, _dirs, files in os.walk(full):
-        for f in files:
-            try:
-                total += os.lstat(os.path.join(dirpath, f)).st_size
-                count += 1
-            except OSError:
-                pass
+    top = safepath.open_dir(os.path.realpath(share["path"]), full)
+    try:
+        for _dirpath, _dirs, names, dfd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+            for f in names:
+                try:
+                    total += os.stat(f, dir_fd=dfd, follow_symlinks=False).st_size
+                    count += 1
+                except OSError:
+                    pass
+    finally:
+        os.close(top)
     return {"bytes": total, "files": count}

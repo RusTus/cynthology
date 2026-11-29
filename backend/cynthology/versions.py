@@ -45,7 +45,7 @@ def _sig(p: str) -> tuple | None:
 
 
 @router.get("/snapshots")
-def snapshot_versions(path: str, user: dict = Depends(current_user)):
+def snapshot_versions(path: str, user: dict = Depends(files.FILES_USER)):
     share, root, rel = _split(user, path)
     if share["name"] == "home" or not snapshots.supported(share):
         return {"versions": [], "note": "This folder has no snapshots (Snapshots app)."}
@@ -69,7 +69,7 @@ def snapshot_versions(path: str, user: dict = Depends(current_user)):
 
 
 @router.get("/backups")
-def backup_versions(path: str, user: dict = Depends(current_user)):
+def backup_versions(path: str, user: dict = Depends(files.FILES_USER)):
     if not user.get("admin"):
         return {"versions": [], "note": "Only administrators can restore from backups."}
     from . import backup
@@ -130,7 +130,7 @@ def _copy_name(name: str, when: int) -> str:
 
 
 @router.post("/restore")
-def restore(body: RestoreBody, user: dict = Depends(current_user)):
+def restore(body: RestoreBody, user: dict = Depends(files.FILES_USER)):
     if body.mode not in ("copy", "replace"):
         raise HTTPException(400, "mode: copy or replace")
     share, root, rel = _split(user, body.path)
@@ -140,16 +140,17 @@ def restore(body: RestoreBody, user: dict = Depends(current_user)):
     if not os.path.isdir(parent):
         raise HTTPException(409, "its folder doesn't exist any more - restore the folder first")
     # everything below happens in the folder opened now, without following links (proc path = that folder)
+    # The copy is written only through that open folder and folders created under it (never through a path
+    # the user could swap for a link while it runs - cp -a by path would follow it, as root)
     pfd = safepath.open_dir(root, parent)
     tmp_name = f".restoring-{secrets.token_hex(4)}"
-    tmp = os.path.join(safepath.proc_path(pfd), tmp_name)
     try:
         if body.source == "snapshot":
-            when = _from_snapshot(share, root, rel, body.id, tmp)
+            when = _from_snapshot(share, root, rel, body.id, pfd, tmp_name)
         elif body.source == "backup":
             if not user.get("admin"):
                 raise HTTPException(403, "only administrators can restore from backups")
-            when = _from_backup(body, os.path.join(root, rel), tmp)
+            when = _from_backup(body, os.path.join(root, rel), pfd, tmp_name)
         else:
             raise HTTPException(400, "source: snapshot or backup")
         dest_name = name if body.mode == "replace" else _copy_name(name, when)
@@ -165,21 +166,33 @@ def restore(body: RestoreBody, user: dict = Depends(current_user)):
     return {"ok": True, "name": dest_name}
 
 
-def _from_snapshot(share: dict, root: str, rel: str, name: str, tmp: str) -> int:
+def _copy_in(src: str, src_root: str, pfd: int, tmp_name: str) -> None:
+    """Copy src (file or folder, below src_root) into the open folder pfd as tmp_name: owners, permissions and
+    times kept, links copied as links, nothing followed (safepath.copy_at; shares blocks on Btrfs)."""
+    parts = os.path.relpath(src, src_root).split(os.sep)       # (src_root may be a /proc/<pid>/fd path: not resolved)
+    if not parts or any(x in ("", ".", "..") for x in parts):
+        raise HTTPException(400, "path leaves the folder")
+    sfd, sname = safepath._walk(src_root, parts[:-1]), parts[-1]
+    try:
+        safepath.copy_at(sfd, sname, pfd, tmp_name)
+    except OSError as e:
+        raise HTTPException(500, f"copy failed: {e.strerror or e}")
+    finally:
+        os.close(sfd)
+
+
+def _from_snapshot(share: dict, root: str, rel: str, name: str, pfd: int, tmp_name: str) -> int:
     if share["name"] == "home":
         raise HTTPException(400, "no snapshots here")
     with snapshots.snap_dir({**share, "path": root}, name) as snap_root:     # (checked: our own read-only snapshot)
         src = snapshots._inside(snap_root, rel)
         if not os.path.lexists(src):
             raise HTTPException(404, "not in this snapshot")
-        # cp -a keeps owner, permissions and times; --reflink makes it instant (no extra space) on Btrfs
-        r = subprocess.run(["cp", "-a", "--reflink=auto", "--", src, tmp], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise HTTPException(500, "copy failed: " + r.stderr.strip()[-200:])
+        _copy_in(src, snap_root, pfd, tmp_name)
     return int(snapshots.snap_time(name).timestamp())
 
 
-def _from_backup(body: RestoreBody, full: str, tmp: str) -> int:
+def _from_backup(body: RestoreBody, full: str, pfd: int, tmp_name: str) -> int:
     from . import backup
     t = backup.get_task(body.task)
     if not re.fullmatch(r"[0-9a-f]{8,64}", body.id):
@@ -201,9 +214,7 @@ def _from_backup(body: RestoreBody, full: str, tmp: str) -> int:
         r = backup.restic(t, "restore", f"{body.id}:{parent}", "--target", work, "--include", "/" + name, timeout=24 * 3600)
         if r.returncode != 0 or not os.path.lexists(os.path.join(work, name)):
             raise HTTPException(500, "restore failed: " + backup._err(r))
-        c = subprocess.run(["cp", "-a", "--reflink=auto", "--", os.path.join(work, name), tmp], capture_output=True, text=True)
-        if c.returncode != 0:
-            raise HTTPException(500, "copy failed: " + c.stderr.strip()[-200:])
+        _copy_in(os.path.join(work, name), work, pfd, tmp_name)
     finally:
         backup._unmount_if_ours(t)
         shutil.rmtree(work, ignore_errors=True)

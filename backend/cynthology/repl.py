@@ -55,6 +55,17 @@ def replica_root() -> str:
     return os.path.join(STATE_DIR, "root", vol.lstrip("/"), "@cyn-replicas") if DEV else os.path.join(vol, "@cyn-replicas")
 
 
+def _private_root() -> None:
+    """Replicas hold other NASes' files with their original permissions (users here may have the same
+    uids): only root may enter the folder; a restore copies them out with this NAS's permissions."""
+    root = replica_root()
+    os.makedirs(root, mode=0o700, exist_ok=True)
+    st = os.lstat(root)
+    if not os.path.isdir(root) or os.path.islink(root) or st.st_uid != 0 and not DEV:
+        raise RuntimeError(f"{root} is not a folder owned by root")
+    os.chmod(root, 0o700)
+
+
 def _rdir(source: str, share: str) -> str:
     if not SRC_RE.match(source) or not NAME_RE.match(share):
         raise RuntimeError("bad source or share name")
@@ -77,6 +88,7 @@ def serve(source: str, command: str) -> int:
             print(json.dumps(names))
         elif op == "receive" and len(args) == 2:
             d = _rdir(source, args[1])
+            _private_root()
             os.makedirs(d, exist_ok=True)
             before = set(os.listdir(d))
             # btrfs receive reads the stream from stdin and creates the read-only subvolume in d.

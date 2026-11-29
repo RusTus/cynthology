@@ -92,10 +92,7 @@ async function cpShares(p) {
           c && !["done", "failed"].includes(c.phase) ? h("td", {}) : h("td", { style: "display:flex;flex-wrap:wrap;gap:4px;min-width:220px" },
             !s.encrypted && !s.usb && !s.homes ? h("button", { class: "btn", onclick: () => encryptDialog(s, reload) }, "Encrypt…") : null,
             s.encrypted ? h("button", { class: "btn", onclick: () => folderPasswordDialog(s) }, "Change password…") : null,
-            s.encrypted && !locked ? h("button", { class: "btn", onclick: async () => {
-              if (!confirm(t("Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.").replace("{name}", s.name))) return;
-              await act(() => API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/decrypt`), "Started"); reload();
-            } }, "Decrypt…") : null, " ",
+            s.encrypted && !locked ? h("button", { class: "btn", onclick: () => decryptDialog(s, reload) }, "Decrypt…") : null, " ",
             s.encrypted ? (locked
               ? h("button", { class: "btn primary", onclick: () => unlockDialog(s, reload) }, "Unlock")
               : h("button", { class: "btn", onclick: async () => {
@@ -153,6 +150,19 @@ function folderPasswordDialog(s) {
     try { await API.post(`/api/shares/${encodeURIComponent(s.name)}/password`, { old: v.old, new: v.new }); close(); toast(t("Password changed")); }
     catch (e) { err.textContent = e.message; }
   }
+}
+
+function decryptDialog(s, done) {
+  const v = { password: "" };
+  const err = h("div", { class: "err" });
+  const close = modal(`${t("Decrypt")} ${s.name}`, h("div", { class: "form", style: "padding:0" },
+    h("p", {}, t("Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.").replace("{name}", s.name)),
+    h("label", {}, t("The folder's password"), h("input", { type: "password", autocomplete: "off", oninput: (e) => (v.password = e.target.value) })),
+    err), [[t("Cancel"), () => close()], [t("Decrypt"), async (e) => {
+      err.textContent = ""; e.target.disabled = true;
+      try { await API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/decrypt`, { password: v.password }); close(); toast(t("Started")); done(); }
+      catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
+    }, "primary"]]);
 }
 
 function encryptDialog(s, done) {

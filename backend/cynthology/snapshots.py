@@ -5,6 +5,7 @@ shadow_copy2 default, so Windows shows them under "Previous Versions" on the SMB
 A systemd timer runs `python3 -m cynthology.snapshots` hourly to take due snapshots and prune.
 """
 import datetime
+import errno
 import json
 import os
 import time
@@ -13,6 +14,7 @@ import subprocess
 import contextlib
 import stat
 
+from . import safepath
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -69,9 +71,44 @@ def supported(share: dict) -> bool:
     return bool(read_only(["btrfs", "subvolume", "show", share["path"]]))
 
 
+@contextlib.contextmanager
+def _snapdir(folder: str, create: bool = False):
+    """<folder>/.snapshots, opened without following links and only if it is a real folder owned by root
+    (users may write to the folder above it: they could swap .snapshots for a link to another share's
+    snapshots - then pruning would delete those - or to a folder of their own). Yields a /proc/<pid>/fd path
+    that keeps pointing at what was checked, or None when there is none (yet)."""
+    if DEV:
+        d = os.path.join(folder, SNAPDIR)
+        if create:
+            os.makedirs(d, exist_ok=True)
+        yield d if os.path.isdir(d) else None
+        return
+    top = os.open(os.path.realpath(folder), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    fd = None
+    try:
+        try:
+            fd = os.open(SNAPDIR, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=top)
+        except FileNotFoundError:
+            if not create:
+                yield None
+                return
+            os.mkdir(SNAPDIR, 0o755, dir_fd=top)
+            fd = os.open(SNAPDIR, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=top)
+        except OSError:
+            raise HTTPException(409, f"{folder}/{SNAPDIR} isn't a folder (replaced by a link?) - remove it so snapshots can work again")
+        st = os.fstat(fd)
+        if st.st_uid != 0:
+            raise HTTPException(409, f"{folder}/{SNAPDIR} doesn't belong to the system - remove it so snapshots can work again")
+        yield f"/proc/{os.getpid()}/fd/{fd}"
+    finally:
+        if fd is not None:
+            os.close(fd)
+        os.close(top)
+
+
 def list_snaps(share: dict) -> list[str]:
-    d = os.path.join(share["path"], SNAPDIR)
-    return sorted(n for n in os.listdir(d) if NAME_RE.match(n)) if os.path.isdir(d) else []
+    with _snapdir(share["path"]) as d:
+        return sorted(n for n in os.listdir(d) if NAME_RE.match(n)) if d else []
 
 
 def snap_time(name: str) -> datetime.datetime:
@@ -89,12 +126,15 @@ def take(share: dict) -> str:
         if int(share.get("snap_lock_days") or 0) > 0:
             _set_lock(share, name, int(share["snap_lock_days"]))
         return name
-    run(["mkdir", "-p", d])
-    run(["btrfs", "subvolume", "snapshot", "-r", share["path"], os.path.join(d, name)])
+    with _snapdir(share["path"], create=True) as sd:
+        run(["btrfs", "subvolume", "snapshot", "-r", share["path"], os.path.join(sd, name)])
     for sub in _home_subvolumes(share):     # user homes are subvolumes of their own (not in the snapshot above)
-        # (never let one user's full home stop the others' snapshots)
-        run(["mkdir", "-p", os.path.join(sub, SNAPDIR)], check=False)
-        run(["btrfs", "subvolume", "snapshot", "-r", sub, os.path.join(sub, SNAPDIR, name)], check=False)
+        # (never let one user's full home stop the others' snapshots - nor a .snapshots the user replaced)
+        try:
+            with _snapdir(sub, create=True) as sd:
+                run(["btrfs", "subvolume", "snapshot", "-r", sub, os.path.join(sd, name)], check=False)
+        except (HTTPException, OSError) as e:
+            print(f"{sub}: no snapshot: {getattr(e, 'detail', e)}")
     if int(share.get("snap_lock_days") or 0) > 0:
         _set_lock(share, name, int(share["snap_lock_days"]))
     return name
@@ -114,20 +154,26 @@ def _home_subvolumes(share: dict) -> list[str]:
 def delete(share: dict, name: str) -> None:
     if not NAME_RE.match(name):
         raise HTTPException(400, "bad snapshot name")
-    path = os.path.join(share["path"], SNAPDIR, name)
-    if not os.path.isdir(path):
-        raise HTTPException(404, "no such snapshot")
     until = lock_until(share, name)
     if until:
         raise HTTPException(423, "this snapshot is locked (immutable) until " +
                             datetime.datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M") + " - it can't be deleted before then")
-    if DEV:
-        os.rmdir(path)
-    else:
+    with _snapdir(share["path"]) as sd:
+        path = os.path.join(sd, name) if sd else None
+        if not path or not os.path.isdir(path) or os.path.islink(path):
+            raise HTTPException(404, "no such snapshot")
+        if DEV:
+            os.rmdir(path)
+            return
         run(["btrfs", "subvolume", "delete", path])
-        for sub in _home_subvolumes(share):
-            if os.path.isdir(os.path.join(sub, SNAPDIR, name)):
-                run(["btrfs", "subvolume", "delete", os.path.join(sub, SNAPDIR, name)], check=False)
+    for sub in _home_subvolumes(share):
+        try:
+            with _snapdir(sub) as sd:
+                p = os.path.join(sd, name) if sd else None
+                if p and os.path.isdir(p) and not os.path.islink(p):
+                    run(["btrfs", "subvolume", "delete", p], check=False)
+        except (HTTPException, OSError):
+            pass
 
 
 def prune(share: dict) -> int:
@@ -161,10 +207,20 @@ def run_due(now: datetime.datetime | None = None) -> list[str]:
     return done
 
 
+def _visible(user: dict, s: dict) -> bool:
+    """Administrators see every shared folder; others only the ones they may open."""
+    if user.get("admin"):
+        return True
+    from .files import access
+    return access(user, s) is not None
+
+
 @router.get("")
-def overview(_=Depends(current_user)):
+def overview(user=Depends(current_user)):
     out = []
     for s in shares_mod.load():
+        if not _visible(user, s):
+            continue
         snaps = list_snaps(s) if os.path.isdir(s["path"]) else []
         out.append({"share": s["name"], "supported": supported(s), "schedule": s.get("snap_schedule") or "off",
                     "keep": s.get("snap_keep") or 0, "lock_days": s.get("snap_lock_days") or 0,
@@ -197,8 +253,10 @@ def set_policy(share: str, body: Policy, _=Depends(require_admin)):
 
 
 @router.get("/{share}")
-def get_snaps(share: str, _=Depends(current_user)):
+def get_snaps(share: str, user=Depends(current_user)):
     s = _share(share)
+    if not _visible(user, s):
+        raise HTTPException(404, "no such shared folder")
     return [{"name": n, "time": snap_time(n).isoformat(), "locked_until": lock_until(s, n)} for n in reversed(list_snaps(s))]
 
 
@@ -268,23 +326,6 @@ def _inside(root: str, rel: str) -> str:
     return os.path.join(root, os.path.relpath(full, real_root)) if full != real_root else root
 
 
-def _safe_parent(share_path: str, dst: str) -> None:
-    """mkdir -p dirname(dst) inside the live share, refusing to go through links (the live folder may have
-    changed since the snapshot)."""
-    share_real = os.path.realpath(share_path)
-    rel = os.path.relpath(os.path.dirname(dst), share_path)
-    cur = share_real
-    for part in ([] if rel == "." else rel.split(os.sep)):
-        cur = os.path.join(cur, part)
-        try:
-            st = os.lstat(cur)
-        except FileNotFoundError:
-            os.mkdir(cur, 0o775)
-            continue
-        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
-            raise HTTPException(400, f"{os.path.relpath(cur, share_real)} is now a link or a file - move it out of the way first")
-
-
 @router.get("/{share}/{name}/browse")
 def browse(share: str, name: str, path: str = "", _=Depends(require_admin)):
     s = _share(share)
@@ -318,49 +359,155 @@ class Restore(BaseModel):
     to: str = "original"      # original | copy
 
 
+def _top_fd(s: dict) -> int:
+    return os.open(os.path.realpath(s["path"]), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+
+
 @router.post("/{share}/{name}/restore")
 def restore(share: str, name: str, body: Restore, _=Depends(require_admin)):
-    """Copy files/folders back out of a snapshot (copies are instant on Btrfs: reflinks)."""
+    """Copy files/folders back out of a snapshot (instant on Btrfs: shared blocks).
+
+    Everything is written through folders opened without following links (a user may have planted links in
+    the live folder since the snapshot): each item is copied to a temporary name next to its place and then
+    renamed into it. Restoring to the original place keeps what is there now as "<name> (before restore ...)"."""
     s = _share(share)
     if not body.paths:
         raise HTTPException(400, "choose files or folders to restore")
-    if body.to == "copy":
-        stamp = snap_time(name).astimezone().strftime("%Y-%m-%d %H.%M")
-        dest_root = os.path.join(s["path"], f"Restored {stamp}")
-    elif body.to == "original":
-        dest_root = s["path"]
-    else:
+    if body.to not in ("original", "copy"):
         raise HTTPException(400, "to must be original or copy")
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
     restored = 0
-    with snap_dir(s, name) as root:
-        for rel in body.paths:
-            src = _inside(root, rel)
-            if not os.path.lexists(src):
-                raise HTTPException(404, f"{rel} is not in this snapshot")
-            dst = os.path.join(dest_root, rel.strip("/"))
-            _safe_parent(s["path"], dst)
-            # rsync writes each file to a temporary name and renames it into place, and replaces links it finds
-            # in the live folder instead of writing through them (a user may have planted some since)
-            if os.path.isdir(src) and not os.path.islink(src):
-                r = subprocess.run(["rsync", "-a", "--", src + "/", dst + "/"], capture_output=True, text=True)
+    top = _top_fd(s)
+    dest = None
+    try:
+        if body.to == "copy":
+            base = f"Restored {snap_time(name).astimezone().strftime('%Y-%m-%d %H.%M')}"
+            for i in range(1, 100):          # (a new folder - never one that exists already)
+                target = base if i == 1 else f"{base} ({i})"
+                try:
+                    os.mkdir(target, 0o2775, dir_fd=top)
+                    break
+                except FileExistsError:
+                    continue
             else:
-                r = subprocess.run(["rsync", "-a", "--", src, dst], capture_output=True, text=True)
-            if r.returncode != 0:
-                raise HTTPException(500, f"restoring {rel} failed: {r.stderr.strip()[-300:]}")
-            restored += 1
-    return {"ok": True, "restored": restored, "target": dest_root}
+                raise HTTPException(409, "too many restored copies - remove some first")
+            dest = os.open(target, safepath.DIR_FLAGS, dir_fd=top)
+        else:
+            target = ""
+            dest = os.dup(top)
+        with snap_dir(s, name) as root:
+            items = []
+            for rel in body.paths:        # (all checked before anything is copied)
+                parts = [p for p in rel.strip("/").split("/") if p]
+                if not parts or any(p in (".", "..") for p in parts) or parts[0] in (SNAPDIR, "#recycle"):
+                    raise HTTPException(400, f"can't restore {rel}")
+                # the item's folders are walked without following links; the item itself is copied as it is
+                # (a link stays a link)
+                try:
+                    sfd = safepath._walk(root, parts[:-1])
+                except HTTPException:
+                    raise HTTPException(404, f"{rel} is not in this snapshot")
+                try:
+                    if safepath.lstat_at(sfd, parts[-1]) is None:
+                        raise HTTPException(404, f"{rel} is not in this snapshot")
+                finally:
+                    os.close(sfd)
+                items.append((rel, parts))
+            for rel, parts in items:
+                pfd = safepath.makedirs_at(dest, "/".join(parts[:-1]), 0o2775)
+                sfd, sname = safepath._walk(root, parts[:-1]), parts[-1]
+                leaf, tmp = parts[-1], f".restoring-{os.urandom(4).hex()}"
+                try:
+                    safepath.copy_at(sfd, sname, pfd, tmp)
+                    if safepath.lstat_at(pfd, leaf) is not None:
+                        stem, dot, ext = leaf.rpartition(".") if "." in leaf[1:] else (leaf, "", "")
+                        aside = f"{stem} (before restore {now}){dot}{ext}"
+                        os.rename(leaf, aside, src_dir_fd=pfd, dst_dir_fd=pfd)
+                    os.rename(tmp, leaf, src_dir_fd=pfd, dst_dir_fd=pfd)
+                except OSError as e:
+                    raise HTTPException(500, f"restoring {rel} failed: {e.strerror or e}")
+                finally:
+                    safepath.remove_at(pfd, tmp)
+                    os.close(sfd)
+                    os.close(pfd)
+                restored += 1
+    finally:
+        if dest is not None:
+            os.close(dest)
+            if target and not restored:       # (nothing restored: no empty "Restored ..." folder left behind)
+                try:
+                    os.rmdir(target, dir_fd=top)
+                except OSError:
+                    pass
+        os.close(top)
+    return {"ok": True, "restored": restored, "target": os.path.join(s["path"], target) if target else s["path"]}
 
 
 @router.post("/{share}/{name}/revert")
 def revert(share: str, name: str, _=Depends(require_admin)):
-    """Put the whole shared folder back to a snapshot. A safety snapshot of the current state is taken first."""
+    """Put the whole shared folder back to a snapshot. A safety snapshot of the current state is taken first.
+    The snapshot's contents are copied (instantly, shared blocks) into a new hidden folder through open folders
+    - never through links users might have planted - then swapped in for the current top-level items."""
     s = _share(share)
     with snap_dir(s, name) as root:
         safety = take(s)
-        r = subprocess.run(["rsync", "-a", "--delete", "--exclude", f"/{SNAPDIR}", "--exclude", "/#recycle",
-                            root + "/", s["path"] + "/"], capture_output=True, text=True)
-    if r.returncode not in (0, 24):     # 24 = some files vanished meanwhile
-        raise HTTPException(500, f"revert failed: {r.stderr.strip()[-300:]}")
+        top = _top_fd(s)
+        new, old = f".reverting-{os.urandom(4).hex()}", f".reverted-{os.urandom(4).hex()}"
+        done = False
+        try:
+            os.mkdir(new, 0o700, dir_fd=top)
+            os.mkdir(old, 0o700, dir_fd=top)
+            nfd = os.open(new, safepath.DIR_FLAGS, dir_fd=top)
+            sfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)   # (a /proc fd path: itself a link)
+            try:
+                want = sorted(n for n in os.listdir(sfd) if n not in (SNAPDIR, "#recycle"))
+                for n in want:
+                    safepath.copy_at(sfd, n, nfd, n)
+            finally:
+                os.close(sfd)
+            # nothing of the current state is touched unless the copy really holds the snapshot's items
+            got = sorted(safepath.listdir_now(nfd))
+            if got != want:
+                raise OSError(errno.EIO, f"the copy of the snapshot is incomplete ({len(got)} of {len(want)} items)")
+            ofd = os.open(old, safepath.DIR_FLAGS, dir_fd=top)
+            aside, placed = [], []
+            try:
+                for n in safepath.listdir_now(top):    # the current items go aside...
+                    if n not in (SNAPDIR, "#recycle", new, old):
+                        os.rename(n, n, src_dir_fd=top, dst_dir_fd=ofd)
+                        aside.append(n)
+                for n in safepath.listdir_now(nfd):    # ...and the snapshot's take their place
+                    os.rename(n, n, src_dir_fd=nfd, dst_dir_fd=top)
+                    placed.append(n)
+            except OSError:
+                # undo: the snapshot's copies go back out, the current items back in - nothing is lost
+                for n in placed:
+                    os.rename(n, n, src_dir_fd=top, dst_dir_fd=nfd)
+                for n in aside:
+                    os.rename(n, n, src_dir_fd=ofd, dst_dir_fd=top)
+                raise
+            finally:
+                os.close(ofd)
+                os.close(nfd)
+            done = True
+            st = os.stat(root)
+            os.fchmod(top, stat.S_IMODE(st.st_mode))
+        except OSError as e:
+            raise HTTPException(500, f"revert failed: {e.strerror or e} - the safety snapshot {safety} has the state from before")
+        finally:
+            safepath.remove_at(top, new)
+            try:                                   # (after a failed undo, what was there stays in .reverted-...)
+                if not done:
+                    fd = os.open(old, safepath.DIR_FLAGS, dir_fd=top)
+                    try:
+                        done = not safepath.listdir_now(fd)
+                    finally:
+                        os.close(fd)
+                if done:
+                    safepath.remove_at(top, old)
+            except OSError:
+                pass
+            os.close(top)
     return {"ok": True, "safety_snapshot": safety}
 
 

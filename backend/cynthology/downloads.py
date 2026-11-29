@@ -456,7 +456,9 @@ def remove(gid: str, delete_files: bool = False, user=Depends(DL_USER)):
         except HTTPException:
             pass
     if delete_files:          # (what was delivered into the user's folder - by its delivered names)
-        try:
+        from . import files
+        try:                  # (only while the user may still write there - access can change after the download)
+            files.resolve(user, meta["dest"], write=True)
             dfd = safepath.open_dir(meta["root"], meta["real"])
         except (HTTPException, OSError):
             dfd = None

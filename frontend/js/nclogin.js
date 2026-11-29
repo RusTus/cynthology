@@ -52,6 +52,20 @@
       if (!ticket) {
         const r = await API.post("/api/auth/login", { username: user.value, password: pass.value });
         if (r.need_otp) { ticket = r.ticket; user.parentNode.replaceChildren(h("div", {}, t("Enter the 6-digit code from your authenticator app.")), code); code.focus(); return; }
+        if (r.need_passkey) {         // (the 2nd step is a passkey: the button below, at the address it was made for)
+          ticket = r.ticket;
+          const hosts = r.passkey_hosts || [], pk = card.querySelector(".login-alt");
+          form.querySelector("button[type=submit]").classList.add("hidden");
+          if (pk && (!hosts.length || hosts.includes(location.hostname))) {
+            user.parentNode.replaceChildren(h("div", {}, t("Confirm it's you with your passkey.")));
+            pk.textContent = t("Use your passkey");
+          } else {
+            pk?.classList.add("hidden");
+            user.parentNode.replaceChildren(h("div", {}, t("Your account signs in with a passkey, which only works at the address it was made for. Open:"),
+              ...hosts.map(x => h("div", {}, h("a", { href: `https://${x}${location.port ? ":" + location.port : ""}${location.pathname}${location.search}`, translate: "no" }, `https://${x}`)))));
+          }
+          return;
+        }
         signedIn(r);
       } else {
         signedIn(await API.post("/api/auth/otp", { ticket, code: code.value }));

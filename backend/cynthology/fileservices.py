@@ -124,11 +124,11 @@ def render_sshd(users_sftp: bool, start_dir: str, deny: list[str] | None = None,
         lines.append("DenyUsers " + " ".join(deny))
     if users_sftp and networks:
         # from anywhere else, users (not administrators) get a session that ends at once
-        lines += ["Match Group users,!cynthology-admin Address *,!" + ",!".join(networks),
+        lines += ["Match User *,!root Group *,!cynthology-admin Address *,!" + ",!".join(networks),
                   "    ForceCommand /bin/false", "    AllowTcpForwarding no", "    PermitTTY no", "    X11Forwarding no"]
     if users_sftp:
         # (internal-sftp runs inside sshd, so it works although users' login shell is nologin)
-        lines += ["Match Group users,!cynthology-admin",
+        lines += ["Match User *,!root Group *,!cynthology-admin",
                   f"    ForceCommand internal-sftp -d {start_dir}",
                   "    AllowTcpForwarding no", "    PermitTunnel no", "    X11Forwarding no", "    PermitTTY no"]
     return "\n".join(lines) + "\n"

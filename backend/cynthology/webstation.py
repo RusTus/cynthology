@@ -92,7 +92,8 @@ def web_root(create: bool = False) -> str:
         return "/volume1/web"
     if not create:
         return ""
-    path = shares_mod.ensure_share("web", [], "Websites (Web Station)")
+    # only administrators write here (as on DSM): whoever can put PHP in it runs code as the web server
+    path = shares_mod.ensure_share("web", [], "Websites (Web Station)", write_users=["@cynthology-admin"])
     shares_mod.setfacl_tree(["-m", "u:www-data:rwX,d:u:www-data:rwX"], path)
     index = os.path.join(path, "index.html")
     if not os.listdir(path):
@@ -201,12 +202,14 @@ def render(st: dict, root: str, php_ver: str | None, ipv6: bool | None = None, p
                      "    location ~ /\\.(?!well-known) { deny all; }",
                      "    location ~ ^/(@eaDir|#recycle|\\.snapshots)(/|$) { deny all; }"]
             if s["kind"] == "php" and php_ver:
-                body += ["    location / { try_files $uri $uri/ /index.php?$query_string; }",
-                         "    location ~ \\.php$ {", "        include snippets/fastcgi-php.conf;",
+                body += ["    location / { disable_symlinks if_not_owner; try_files $uri $uri/ /index.php?$query_string; }",
+                         "    location ~ \\.php$ {", "        disable_symlinks if_not_owner;", "        include snippets/fastcgi-php.conf;",
                          f"        fastcgi_pass unix:/run/php/php{php_ver}-fpm.sock;",
+                         # PHP may only open files in its own site (plus temp and session files)
+                         f'        fastcgi_param PHP_ADMIN_VALUE "open_basedir={site_root(s, root)}/:/tmp/:/var/lib/php/sessions/";',
                          f"        fastcgi_read_timeout {int(st['php'].get('max_execution_time', '120') or 120) + 30}s;", "    }"]
-            else:
-                body += ["    location / { try_files $uri $uri/ =404; }"]
+            else:      # (links users made don't lead out of the site: only links owned like their target)
+                body += ["    location / { disable_symlinks if_not_owner; try_files $uri $uri/ =404; }"]
         out.append("\n".join(body) + "\n}\n")
     if pkg_lines and not pkg_done:
         # no website on 80/443: a server only for the packages' web services

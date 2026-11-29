@@ -4,6 +4,7 @@ Run (dev, no root, mocked disks):  CYN_DEV=1 uvicorn cynthology.main:app --reloa
 Login in dev mode: admin / admin
 """
 import os
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse
@@ -77,7 +78,14 @@ def regenerate_share_configs():
     threading.Thread(target=_regenerate, name="startup-regenerate", daemon=True).start()
 
 
+_regen_started = False
+
+
 def _regenerate() -> None:
+    global _regen_started
+    if _regen_started:          # (the HTTP and HTTPS servers share this process: startup runs twice)
+        return
+    _regen_started = True
     try:
         for p in storage.load_pools():   # keep each volume's own record up to date (used when importing it later)
             storage.write_pool_meta(p)
@@ -88,10 +96,29 @@ def _regenerate() -> None:
         from . import containers
         containers.secure_projects_share()
         spk.ensure_media_access()        # (media server packages may use the video hardware)
+        from . import vault
+        if os.path.isdir(vault.DIR):      # (older versions gave its settings folder to the service account)
+            try:
+                vault._root_dirs()
+            except (KeyError, OSError) as e:
+                print("vault folder:", e)
         update.after_restart()           # (report how an automatic update went)
-        for sh in shares.load():   # older versions left every folder writable for all users on disk
-            if not sh.get("homes") and not sh.get("usb") and not (sh.get("encrypted") and not shares.unlocked(sh)):
-                shares.sync_group_perms(sh["path"], sh, force=False)
+        def _sync_perms():   # older versions left folders writable for all users / readable for all accounts on disk
+            for sh in shares.load():
+                if not sh.get("homes") and not sh.get("usb") and not (sh.get("encrypted") and not shares.unlocked(sh)):
+                    try:
+                        shares.sync_group_perms(sh["path"], sh, force=False)
+                    except Exception as e:
+                        print(f"permissions of {sh['name']}:", e)
+        import threading      # (in the background: a big folder takes a while, and the web interface must start now)
+        threading.Thread(target=_sync_perms, daemon=True).start()
+
+        def _private():       # (files rewritten with a fresh mode get root-only again soon after)
+            from .util import private_state
+            while True:
+                private_state()
+                time.sleep(600)
+        threading.Thread(target=_private, name="private-state", daemon=True).start()
     except Exception as e:
         print("could not regenerate share configs:", e)
     try:

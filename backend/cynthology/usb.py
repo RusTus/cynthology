@@ -84,12 +84,12 @@ def _number_for(disk: dict) -> int:
 def _mount_opts(fstype: str) -> tuple[str, str]:
     """(fstype to mount with, options). Non-Linux filesystems get users-group write access."""
     if fstype in ("vfat", "exfat"):
-        return fstype, "rw,noatime,uid=0,gid=100,fmask=0002,dmask=0002,iocharset=utf8"
+        return fstype, "rw,noatime,nosuid,nodev,uid=0,gid=100,fmask=0002,dmask=0002,iocharset=utf8"
     if fstype in ("ntfs", "ntfs3"):
-        return "ntfs3", "rw,noatime,uid=0,gid=100,fmask=0002,dmask=0002,iocharset=utf8"
+        return "ntfs3", "rw,noatime,nosuid,nodev,uid=0,gid=100,fmask=0002,dmask=0002,iocharset=utf8"
     if fstype == "hfsplus":
-        return "hfsplus", "ro,noatime"
-    return fstype, "rw,noatime"
+        return "hfsplus", "ro,noatime,nosuid,nodev"
+    return fstype, "rw,noatime,nosuid,nodev"           # (a drive brought from elsewhere: no setuid programs, no device files)
 
 
 def mount_disk(kname: str) -> list[str]:

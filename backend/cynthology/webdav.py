@@ -73,10 +73,14 @@ def authenticate(header: str, ip: str) -> dict | None:
     from . import auth, ncsync, passkeys, twofa
     user = auth._canonical(name)
     if ncsync._check_app_password(user, pw):          # (app passwords: Personal > Security > Connected apps)
+        if not auth.account_active(user):         # (disabled, locked or expired accounts: app passwords stop too)
+            _log("failed", name, ip)
+            return None
         u = {"user": user, "admin": auth._is_admin(user)}
     else:
         if twofa.enabled(user) or passkeys.has(user):
             _log("failed", name, ip)                # (a password alone isn't enough for these accounts: an app password is)
+            time.sleep(1)                           # (as long as a wrong password: timing doesn't tell who has a second factor)
             return None
         keys = auth.attempt_keys(name, ip)            # (the web sign-in's limits, shared)
         try:
@@ -88,6 +92,9 @@ def authenticate(header: str, ip: str) -> dict | None:
             _log("failed", name, ip)
             auth._fail(*keys, counted=True)
             return None
+        if twofa.enforced_for({"admin": auth._is_admin(user)}):
+            _log("failed", name, ip)                # (2-step required for administrators: not with the password alone,
+            return None                             #  also while they haven't set it up yet - an app password works)
         auth.attempt_ok(user, ip, keys)
         u = {"user": user, "admin": auth._is_admin(user)}
     if len(_cache) > 1000:

@@ -640,6 +640,10 @@ def _install_dependencies(info: dict, depth: int) -> None:
         staged = prepare_from_source(offer["source"], dep)
         if staged["problems"]:
             raise HTTPException(400, f"can't install dependency '{dep}': {'; '.join(staged['problems'])}")
+        if staged["runs_as_root"]:               # the administrator never saw (or agreed to) this one
+            shutil.rmtree(os.path.join(STAGING, staged["staging"]), ignore_errors=True)
+            raise HTTPException(400, f"{info.get('package')} needs '{dep}', which runs with full system rights (root). "
+                                     f"Install '{dep}' on its own first if you trust it.")
         install_staged(os.path.join(STAGING, staged["staging"]), _wizard_defaults(staged["wizard"]), depth + 1)
 
 
@@ -851,6 +855,11 @@ def update_all() -> list[dict]:
             staged = prepare_from_source(u["source"], u["package"])
             if staged["problems"]:
                 raise HTTPException(400, "; ".join(staged["problems"]))
+            if staged["runs_as_root"] and not _privilege(_pkg_path(u["package"]), u["package"])[2]:
+                # an update must not grant itself root: that needs the administrator's own install
+                shutil.rmtree(os.path.join(STAGING, staged["staging"]), ignore_errors=True)
+                raise HTTPException(400, "the new version wants to run with full system rights (root); "
+                                         "update it by hand in Package Center if you trust it")
             r = install_staged(os.path.join(STAGING, staged["staging"]), _wizard_defaults(staged["wizard"]))
             results.append({"package": u["package"], "ok": True, "version": r.get("version")})
         except HTTPException as e:

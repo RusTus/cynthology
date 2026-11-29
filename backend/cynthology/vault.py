@@ -61,12 +61,20 @@ def accounts() -> dict[str, str]:
 
 def _write_htpasswd(acc: dict[str, str]) -> None:
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    fd = os.open(HTPASSWD + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.unlink(HTPASSWD + ".new")
+    except FileNotFoundError:
+        pass
+    fd = os.open(HTPASSWD + ".new", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as f:
+        if not DEV:          # (on the open file: never chown through a link the service account placed)
+            try:
+                import pwd
+                os.fchown(f.fileno(), pwd.getpwnam(SVC_USER).pw_uid, -1)
+            except KeyError:
+                pass
         f.writelines(f"{n}:{h}\n" for n, h in sorted(acc.items()))
     os.replace(HTPASSWD + ".new", HTPASSWD)
-    if not DEV:
-        run(["chown", SVC_USER, HTPASSWD], check=False)
 
 
 def _hash(pw: str) -> str:
@@ -99,6 +107,28 @@ def render_env(cfg: dict, path: str) -> str:
     return f"BACKUP_DIR={path}\nLISTEN=:{int(cfg['port'])}\nARGS=\"{' '.join(args)}\"\n"
 
 
+def _root_dirs() -> None:
+    """The settings folder and its tls/ belong to root, readable by the service's group: root copies the
+    certificate in and writes the accounts file there, so the service account (if it were taken over) must
+    not be able to swap anything in them for a link. Older versions gave them to the service account."""
+    import grp
+    import shutil
+    gid = grp.getgrnam(SVC_USER).gr_gid
+    os.makedirs(DIR, mode=0o750, exist_ok=True)
+    for d in (DIR, os.path.join(DIR, "tls")):
+        if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):
+            os.unlink(d)
+        elif d != DIR and os.path.isdir(d) and os.lstat(d).st_uid != 0:
+            shutil.rmtree(d)                   # (only a copy of the NAS certificate in it)
+        os.makedirs(d, mode=0o750, exist_ok=True)
+        os.chown(d, 0, gid, follow_symlinks=False)
+        os.chmod(d, 0o750)
+    for n in os.listdir(DIR):               # anything else the service account placed: not a link
+        p = os.path.join(DIR, n)
+        if os.path.islink(p):
+            os.unlink(p)
+
+
 def apply(cfg: dict) -> None:
     if DEV:
         return
@@ -113,9 +143,7 @@ def apply(cfg: dict) -> None:
     os.makedirs(path, exist_ok=True)
     run(["chown", f"{SVC_USER}:{SVC_USER}", path])
     os.chmod(path, 0o700)
-    os.makedirs(os.path.join(DIR, "tls"), exist_ok=True)
-    run(["chown", SVC_USER, DIR, os.path.join(DIR, "tls")])
-    os.chmod(DIR, 0o700)
+    _root_dirs()
     if not os.path.exists(HTPASSWD):
         _write_htpasswd({})
     write_atomic(ENV_FILE, render_env(cfg, path))
