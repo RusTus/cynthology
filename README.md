@@ -1,11 +1,12 @@
-# Cynthology (release candidate)
+# Cynthology
 
 An open-source NAS operating system for any x86-64 box (BYOB), built around a desktop-style
 web UI with a Synology DSM-like workflow, but with original code and artwork and only open-source
 components. It runs on Debian 13.
 
-> **Release candidate (1.0.0-rc):** feature-complete and being tested before 1.0. Every release is checked by
-> automated tests on real VMs (install, every app, SynoCommunity packages with MariaDB 10 and PHP,
+> **Version 1.0.** Every release is checked by
+> automated tests on real VMs (install, every app, scale tests with 100,000+ files, an hour of use with
+> reboots in between, SynoCommunity packages with MariaDB 10 and PHP,
 > drive failure and rebuild, reboot during a rebuild, expansion, upgrade from the previous release
 > with data), updates are signed and can be
 > undone, and the code had a security review. As with any NAS: keep a backup of anything important.
