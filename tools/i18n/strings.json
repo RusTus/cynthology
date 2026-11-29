@@ -1648,8 +1648,9 @@
 "Where the shared folders are",
 "Help",
 "Contents",
-"The guide is in English.",
 "Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool.",
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.",
-"Containers stop while their data is copied. Continue?"
+"Containers stop while their data is copied. Continue?",
+"This page is in English.",
+"Update all"
 ]

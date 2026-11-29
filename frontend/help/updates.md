@@ -10,8 +10,8 @@
   too - recommended; Security Advisor warns when Debian security updates are waiting.
 - Every update is **signed**; the NAS refuses one that isn't.
 
-Your files and settings are kept. Apps from Package Center are updated separately (Package Center > Updates, or
-automatically every night).
+Your files and settings are kept. Apps from Package Center are updated separately: Package Center > Installed > **Update all**,
+or every night by themselves if you turn on **Auto-update** in Package Center > Settings.
 
 ## If an update goes wrong
 

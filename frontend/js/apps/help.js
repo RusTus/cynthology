@@ -110,18 +110,25 @@ WM.register("help", {
     const history = [];
     async function show(page, push = true) {
       if (!/^[\w-]+\.md$/.test(page)) page = "index.md";
-      let md;
+      let md, translated = false;
       try {
-        const r = await fetch(`/static/help/${page}`, { cache: "no-cache" });
-        if (!r.ok) throw new Error(r.statusText);
-        md = await r.text();
+        // the guide in the interface's language (frontend/help/<lang>/), English where a page isn't translated
+        if (LANG !== "en" && /^[a-z]{2}$/.test(LANG)) {
+          const r = await fetch(`/static/help/${LANG}/${page}`, { cache: "no-cache" });
+          if (r.ok) { md = await r.text(); translated = true; }
+        }
+        if (md === undefined) {
+          const r = await fetch(`/static/help/${page}`, { cache: "no-cache" });
+          if (!r.ok) throw new Error(r.statusText);
+          md = await r.text();
+        }
       } catch (e) { pane.replaceChildren(h("div", { class: "err" }, e.message)); return; }
       if (push) history.push(page);
       pane.replaceChildren(
         h("div", { class: "toolbar" },
           page !== "index.md" ? h("button", { class: "btn", onclick: () => show("index.md") }, "‹ " + t("Contents")) : null,
           history.length > 1 ? h("button", { class: "btn", onclick: () => { history.pop(); show(history.pop() || "index.md"); } }, t("Back")) : null,
-          h("span", { class: "muted", style: "font-size:12px;align-self:center" }, t("The guide is in English."))),
+          LANG !== "en" && !translated ? h("span", { class: "muted", style: "font-size:12px;align-self:center" }, t("This page is in English.")) : null),
         h("article", { class: "help-body" }, HELP.render(md)));
       pane.querySelectorAll("a[data-page]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); show(a.dataset.page); }));
       pane.scrollTop = 0;

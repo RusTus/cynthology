@@ -70,7 +70,7 @@ WM.register("appcenter", {
             const bad = res.filter((r) => !r.ok);
             toast(bad.length ? `${bad.length} update(s) failed: ` + bad.map((b) => `${b.package}: ${b.error}`).join("; ") : `Updated ${res.length} package(s)`);
             st.catalog = null; renderInstalled();
-          } }, `Update all (${ups.length})`) : null),
+          } }, `${t("Update all")} (${ups.length})`) : null),
         list.length ? h("div", { class: "pc-grid" }, list.map((p) => h("div", { class: "pc-tile" },
           pkgIcon(p),
           h("div", {}, h("b", {}, p.dname), h("div", { class: "muted" }, `v${p.version} · `,

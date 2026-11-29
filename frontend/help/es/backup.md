@@ -1,0 +1,53 @@
+# Mantener sus datos a salvo
+
+Piense en tres capas. Use las tres.
+
+## 1. Instantáneas: "deshacer" para los últimos días y semanas
+
+**Instantáneas** (Menú principal): una imagen de solo lectura de una carpeta compartida en un momento dado; se toma en un segundo y solo ocupa espacio
+por lo que cambie después. Active una programación por carpeta (cada hora, día o semana) y cuántas conservar; p. ej., cada hora, conservar las últimas 72.
+
+- Recuperar un solo archivo: File Station > clic derecho > **Versiones anteriores**, o explore una instantánea.
+- Recuperar una carpeta entera tal como estaba: Instantáneas > la instantánea > **Restaurar**.
+- **Instantáneas inmutables**: bloquee las instantáneas nuevas durante N días. Nada puede eliminarlas antes: ni un usuario, ni un
+  error de un administrador, ni un ransomware con la contraseña de un administrador. Úselas para las carpetas importantes.
+
+Las instantáneas están en las mismas unidades que sus datos. No sirven de nada si se pierde el propio NAS.
+
+## 2. Copias de seguridad: una copia en otro lugar
+
+**Copia de seguridad** (Menú principal) > Crear: elija las carpetas compartidas y el destino:
+
+- una **unidad USB** (conéctela; aparece como destino),
+- **otro Cynthology** (su Bóveda de copias, de **solo anexar**, así que un NAS atacado no puede eliminar allí sus propias copias),
+- **otro servidor** por SFTP, una **nube compatible con S3** (Backblaze B2, Wasabi, AWS, MinIO) o un servidor REST de restic.
+
+Las copias de seguridad están cifradas, tienen versiones y solo envían lo que ha cambiado. Defina una programación y cuántas versiones conservar.
+**Anote la contraseña de la copia de seguridad**: sin ella, nadie (ni siquiera usted) puede restaurar.
+
+Para restaurar: Copia de seguridad > la tarea > **Versiones** > explore y restaure archivos o carpetas enteras, en la carpeta o junto
+a ella. También puede restaurar en otra máquina con la herramienta estándar `restic`.
+
+La regla clásica: **3 copias, en 2 tipos de almacenamiento distintos, 1 de ellas en otro lugar** (p. ej., el NAS, una unidad USB
+en casa y la nube o un NAS en casa de un amigo).
+
+**Sincronización en la nube** (Menú principal) es otra cosa: refleja carpetas con Google Drive, OneDrive, Dropbox y otros.
+Una eliminación también se refleja, así que no es una copia de seguridad.
+
+## 3. Active Backup for PCs: sus equipos
+
+**Active Backup** (Menú principal) > Añadir un equipo: descargue el script de instalación para Windows, Mac o Linux y ejecútelo en
+el equipo una vez. A partir de entonces hace una copia diaria (solo de lo que ha cambiado) en el NAS. El equipo no puede eliminar ni modificar sus
+copias antiguas, así que un ransomware en él no puede llevárselas por delante. Restaure archivos de cualquier versión en una carpeta compartida.
+
+## La copia de la configuración
+
+**Panel de control > Actualizar y restaurar > Copia de la configuración**: un archivo con sus ajustes: usuarios, grupos, carpetas
+compartidas y sus permisos, ajustes de las aplicaciones (no sus archivos). Descargue una después de cambios importantes y guárdela fuera
+del NAS. Si alguna vez falla el disco del sistema: vuelva a instalar Cynthology en un disco nuevo, importe el grupo de almacenamiento, restaure este
+archivo, y todo quedará como antes.
+
+## Si falla el disco del sistema
+
+Sus datos están en las unidades de datos, no en el disco del sistema. Instale Debian y Cynthology en un disco de sistema nuevo y, después,
+use **Administrador de almacenamiento > Importar** con el grupo existente (no se borra nada) y restaure la copia de la configuración.

@@ -1,0 +1,53 @@
+# Ihre Daten schützen
+
+Denken Sie in drei Ebenen. Nutzen Sie alle drei.
+
+## 1. Snapshots - "Rückgängig" für die letzten Tage und Wochen
+
+**Snapshots** (Hauptmenü): ein schreibgeschütztes Abbild eines freigegebenen Ordners zu einem Zeitpunkt - in einer Sekunde erstellt, und es belegt Platz nur
+für das, was sich später ändert. Schalten Sie pro Ordner einen Zeitplan ein (stündlich, täglich oder wöchentlich) und legen Sie fest, wie viele behalten werden - z. B. stündlich, die letzten 72 behalten.
+
+- Eine einzelne Datei zurückholen: File Station > Rechtsklick > **Frühere Versionen…**, oder einen Snapshot durchsuchen.
+- Einen ganzen Ordner im früheren Zustand zurückholen: Snapshots > der Snapshot > **Wiederherstellen**.
+- **Unveränderliche Snapshots**: Sperren Sie neue Snapshots für N Tage. Vorher kann sie nichts löschen - kein Benutzer, kein
+  Versehen eines Administrators, keine Ransomware mit einem Administratorpasswort. Nutzen Sie das für wichtige Ordner.
+
+Snapshots liegen auf denselben Laufwerken wie Ihre Daten. Sie helfen nicht, wenn das NAS selbst verloren geht.
+
+## 2. Sicherungen - eine Kopie an einem anderen Ort
+
+**Sicherung** (Hauptmenü) > Erstellen: Wählen Sie freigegebene Ordner und das Ziel:
+
+- ein **USB-Laufwerk** (einstecken; es erscheint als Ziel),
+- **ein anderes Cynthology** (dessen Backup-Tresor - **nur anfügend**, sodass ein gehacktes NAS dort seine eigenen Sicherungen nicht löschen kann),
+- **ein anderer Server** über SFTP, eine **S3-kompatible Cloud** (Backblaze B2, Wasabi, AWS, MinIO) oder ein restic-REST-Server.
+
+Sicherungen sind verschlüsselt, versioniert und übertragen nur Änderungen. Legen Sie einen Zeitplan fest und wie viele Versionen behalten werden.
+**Notieren Sie sich das Sicherungspasswort** - ohne es kann niemand (auch Sie nicht) wiederherstellen.
+
+Wiederherstellen: Sicherung > die Aufgabe > **Versionen** > Dateien oder ganze Ordner durchsuchen und wiederherstellen - in den Ordner oder
+daneben. Sie können auch auf einem anderen Rechner mit dem Standardwerkzeug `restic` wiederherstellen.
+
+Die klassische Regel: **3 Kopien, auf 2 verschiedenen Speicherarten, 1 davon an einem anderen Ort** (z. B. das NAS, ein
+USB-Laufwerk zu Hause und die Cloud oder ein NAS bei Freunden).
+
+**Cloud-Synchronisierung** (Hauptmenü) ist etwas anderes: Sie spiegelt Ordner mit Google Drive, OneDrive, Dropbox und anderen.
+Auch eine Löschung wird gespiegelt - daher ist das keine Sicherung.
+
+## 3. Active Backup for PCs - Ihre Computer
+
+**Active Backup** (Hauptmenü) > Computer hinzufügen: Laden Sie das Einrichtungsskript für Windows, Mac oder Linux herunter und führen Sie es einmal auf
+dem Computer aus. Danach sichert er täglich (nur Änderungen) auf das NAS. Der Computer kann seine alten Sicherungen nicht löschen oder ändern,
+daher kann Ransomware darauf sie nicht mitreißen. Stellen Sie Dateien aus jeder Version in einen freigegebenen Ordner wieder her.
+
+## Die Konfigurationssicherung
+
+**Systemsteuerung > Aktualisieren & Wiederherstellen > Konfigurationssicherung**: eine Datei mit Ihren Einstellungen - Benutzer, Gruppen, freigegebene
+Ordner und ihre Berechtigungen, Einstellungen der Apps (nicht Ihre Dateien). Laden Sie nach größeren Änderungen eine herunter und bewahren Sie sie außerhalb
+des NAS auf. Falls die Systemfestplatte einmal ausfällt: Installieren Sie Cynthology erneut auf einer neuen Festplatte, importieren Sie den Speicherpool, stellen Sie diese
+Datei wieder her - und alles ist wie vorher.
+
+## Wenn die Systemfestplatte ausfällt
+
+Ihre Daten liegen auf den Datenlaufwerken, nicht auf der Systemfestplatte. Installieren Sie Debian und Cynthology auf einer neuen Systemfestplatte, dann
+**Speicher-Manager > Importieren** für den vorhandenen Pool (es wird nichts gelöscht), und stellen Sie die Konfigurationssicherung wieder her.

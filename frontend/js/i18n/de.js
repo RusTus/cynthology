@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1588 entries.
+// Generated from the English UI strings (see i18n.js). 1589 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1584,8 +1584,9 @@ i18nAdd("de", {
 "Where the shared folders are": "Wo die freigegebenen Ordner liegen",
 "Help": "Hilfe",
 "Contents": "Inhalt",
-"The guide is in English.": "Die Anleitung ist auf Englisch.",
 "Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool.": "Images und Containerdaten liegen auf dem Systemlaufwerk, das meist klein ist und kein RAID hat. Verschieben Sie sie auf einen Speicherpool.",
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Ihre Images, Container und deren Daten werden mitkopiert; die Container halten währenddessen an (einige Minuten pro GB) und starten danach wieder.",
-"Containers stop while their data is copied. Continue?": "Die Container halten an, während ihre Daten kopiert werden. Fortfahren?"
+"Containers stop while their data is copied. Continue?": "Die Container halten an, während ihre Daten kopiert werden. Fortfahren?",
+"This page is in English.": "Diese Seite ist auf Englisch.",
+"Update all": "Alle aktualisieren"
 });

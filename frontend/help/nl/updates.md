@@ -1,0 +1,26 @@
+# Updates en teruggaan
+
+## Bijwerken
+
+**Configuratiescherm > Bijwerken en herstellen**: toont de geïnstalleerde versie en of er een nieuwere is, met wat er veranderd is.
+**Nu bijwerken** installeert hem; de webinterface start opnieuw en u meldt u na een minuut opnieuw aan.
+
+- Zet **automatische updates** aan: dagelijks of wekelijks, op een tijd dat niemand de NAS gebruikt (hij wacht zolang er een back-up,
+  herstelopbouw of scan loopt). Vink *Ook Debians systeemupdates installeren* aan om het onderliggende besturingssysteem ook actueel
+  te houden - aanbevolen; Beveiligingsadviseur waarschuwt als er Debian-beveiligingsupdates klaarstaan.
+- Elke update is **ondertekend**; de NAS weigert een update die dat niet is.
+
+Uw bestanden en instellingen blijven behouden. Apps uit Pakketcentrum worden apart bijgewerkt: Pakketcentrum > Geïnstalleerd > **Alles bijwerken**,
+of elke nacht vanzelf als u **Automatisch bijwerken** inschakelt in Pakketcentrum > Instellingen.
+
+## Als een update misgaat
+
+Vóór elke update slaat de NAS een **herstelpunt** van het systeem op (niet van uw bestanden).
+
+- **Automatisch**: als de webinterface na een update niet terugkomt, gaat de NAS uit zichzelf terug naar het herstelpunt
+  en laat u dat weten.
+- **Met de hand**: Configuratiescherm > Bijwerken en herstellen > **Terug naar een eerdere versie**. Of, als u de webinterface
+  niet kunt bereiken, op de console van de NAS: `sudo /usr/lib/cynthology/rollback list`, daarna
+  `sudo /usr/lib/cynthology/rollback restore <point>`.
+
+De twee meest recente herstelpunten worden bewaard.

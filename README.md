@@ -21,7 +21,8 @@ components. It runs on Debian 13.
 **New to this? Follow the step-by-step guide: [INSTALL.md](INSTALL.md).**
 Then the **[user guide](frontend/help/index.md)** (also in Cynthology: Main menu > Help) - getting started, your
 files on computers and phones, the apps, moving from a Synology, backups, drive failures, updates, security and
-troubleshooting.
+troubleshooting. Also in [Deutsch](frontend/help/de/index.md), [Français](frontend/help/fr/index.md),
+[Español](frontend/help/es/index.md) and [Nederlands](frontend/help/nl/index.md) - Help shows the interface's language.
 
 **Requirement: a clean, minimal Debian 13 (trixie) x86-64 install.** This works on any PC,
 server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).

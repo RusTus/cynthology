@@ -1,0 +1,31 @@
+# Beveiligingschecklist
+
+Begin met **Configuratiescherm > Beveiligingsadviseur**: die controleert zo'n twintig zaken en biedt voor de meeste een knop **Oplossen**.
+Hij draait elke dag en meldt nieuwe bevindingen.
+
+## Accounts
+
+- **Aanmelden in 2 stappen** voor elke beheerder: Persoonlijk > Beveiliging > Verificatie in twee stappen (elke authenticator-app).
+- Nog beter: **passkeys / beveiligingssleutels** (Face ID, Windows Hello, een YubiKey) - Persoonlijk > Beveiliging.
+- Eén account per persoon; deel het beheerdersaccount niet. Geef beheerdersrechten alleen aan wie ze nodig heeft.
+- Apps en apparaten (telefoons, Nextcloud-app, agenda's) gebruiken **app-wachtwoorden** - trek er een in als een apparaat kwijt is.
+
+## Toegang van buitenaf
+
+- Kies liever de **VPN Server** (Configuratiescherm) dan poorten op uw router openzetten. Een VPN stelt één kleine, goed geteste
+  dienst bloot; port forwarding stelt de webinterface bloot aan elke scanner op internet.
+- Als u toch poorten doorstuurt: alleen 5001 (HTTPS), nooit 5000, 22 (SSH) of 445 (SMB). Gebruik een vertrouwd certificaat
+  (Configuratiescherm > Beveiliging > Let's Encrypt) en een DDNS-naam (Configuratiescherm > Externe toegang).
+- **Firewall** (Configuratiescherm): beperk diensten tot uw thuisnetwerk; **Automatisch blokkeren** blokkeert adressen na
+  herhaalde mislukte aanmeldingen.
+- **Toepassingsrechten**: beperk apps tot bepaalde gebruikers, of tot uw thuisnetwerk.
+
+## Ransomware
+
+- **Onveranderlijke snapshots** voor belangrijke mappen: niets kan ze verwijderen voordat ze verlopen.
+- Een back-up naar de **Back-upkluis** van een andere Cynthology (alleen toevoegen) of naar een USB-schijf die u daarna loskoppelt.
+- **Antivirus** (Hoofdmenu) scant gedeelde mappen volgens een planning.
+
+## Houd alles actueel
+
+Zet automatische updates aan, ook die van Debian (Configuratiescherm > Bijwerken en herstellen). Verwijder apps en containers die u niet meer gebruikt.

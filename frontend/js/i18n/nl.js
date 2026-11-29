@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1579 entries.
+// Generated from the English UI strings (see i18n.js). 1580 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1575,8 +1575,9 @@ i18nAdd("nl", {
 "Address (name or IP)": "Adres (naam of IP)",
 "Where the shared folders are": "Waar de gedeelde mappen staan",
 "Contents": "Inhoud",
-"The guide is in English.": "De handleiding is in het Engels.",
 "Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool.": "Images en containergegevens staan op de opstartschijf, die meestal klein is en geen RAID heeft. Verplaats ze naar een opslagpool.",
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Uw images, containers en hun gegevens worden meegekopieerd; de containers stoppen zolang dat duurt (enkele minuten per GB) en starten daarna weer.",
-"Containers stop while their data is copied. Continue?": "De containers stoppen terwijl hun gegevens worden gekopieerd. Doorgaan?"
+"Containers stop while their data is copied. Continue?": "De containers stoppen terwijl hun gegevens worden gekopieerd. Doorgaan?",
+"This page is in English.": "Deze pagina is in het Engels.",
+"Update all": "Alles bijwerken"
 });
