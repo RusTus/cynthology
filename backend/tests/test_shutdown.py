@@ -58,3 +58,13 @@ def test_system_disk(monkeypatch):
 def test_svcgssd_dropin_skips_without_nfs_key():
     conf = open(os.path.join(ROOT, "rootfs/etc/systemd/system/rpc-svcgssd.service.d/cynthology.conf")).read()
     assert "ExecCondition=" in conf and "nfs/" in conf
+
+
+def test_smb_visibility():
+    from cynthology import shares
+    base = {"name": "VMX", "path": "/volume1/VMX", "read_users": [], "write_users": ["@users"], "description": ""}
+    plain = shares.smb_block(base)
+    assert "browseable = yes" in plain and "hide unreadable" not in plain and "access based share enum" not in plain
+    hidden = shares.smb_block({**base, "hidden": True, "hide_unreadable": True})
+    assert "browseable = no" in hidden
+    assert "access based share enum = yes" in hidden and "hide unreadable = yes" in hidden

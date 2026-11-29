@@ -93,7 +93,7 @@ def web_root(create: bool = False) -> str:
     if not create:
         return ""
     path = shares_mod.ensure_share("web", [], "Websites (Web Station)")
-    run(["setfacl", "-R", "-m", "u:www-data:rwX,d:u:www-data:rwX", path])
+    shares_mod.setfacl_tree(["-m", "u:www-data:rwX,d:u:www-data:rwX"], path)
     index = os.path.join(path, "index.html")
     if not os.listdir(path):
         with open(index, "w") as f:

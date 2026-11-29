@@ -267,7 +267,7 @@ def _grant_shares(meta: dict) -> None:
     for name, uid in (meta.get("share_uids") or {}).items():
         path = shares_mod.ensure_share(name, [], f"Created for {meta['name']}")
         uid = int(uid)
-        subprocess.run(["setfacl", "-R", "-m", f"u:{uid}:rwX,d:u:{uid}:rwX", path], capture_output=True)
+        shares_mod.setfacl_tree(["-m", f"u:{uid}:rwX,d:u:{uid}:rwX"], path)
 
 
 def _start_cmd(meta: dict) -> list[str]:

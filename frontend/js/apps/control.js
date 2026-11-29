@@ -211,7 +211,8 @@ function recoveryKeyDialog(name, key) {
 }
 
 function shareForm(p, pools, done) {
-  const f = { name: "", description: "", pool_id: pools[0].id, smb: true, nfs: false, recycle_bin: true, quota_gb: 0, encrypted: false, password: "", auto_unlock: false };
+  const f = { name: "", description: "", pool_id: pools[0].id, smb: true, nfs: false, recycle_bin: true, quota_gb: 0, encrypted: false, password: "", auto_unlock: false,
+    hidden: false, hide_unreadable: false };
   const pw2 = { v: "" };
   const enc = h("div", { class: "form", style: "padding:0" });
   const drawEnc = () => enc.replaceChildren(
@@ -231,6 +232,7 @@ function shareForm(p, pools, done) {
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, onchange: (e) => (f.smb = e.target.checked) }), "Share over SMB (Windows / macOS)"),
     h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (f.nfs = e.target.checked) }), "Share over NFS (Linux)"),
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, onchange: (e) => (f.recycle_bin = e.target.checked) }), "Enable recycle bin"),
+    visibilityChecks(f),
     enc,
     h("div", { class: "toolbar" },
       h("button", { class: "btn", onclick: done }, "Cancel"),
@@ -1433,7 +1435,7 @@ function taskEditor(p, t, ctx, done) {
 // Who may use a shared folder: read/write and read-only lists of users and @groups (local or domain).
 async function permsDialog(s, done) {
   const [users, groups] = await Promise.all([API.get("/api/users").catch(() => []), API.get("/api/users/groups").catch(() => [])]);
-  const v = { write: s.write_users.join("\n"), read: s.read_users.join("\n") };
+  const v = { write: s.write_users.join("\n"), read: s.read_users.join("\n"), hidden: !!s.hidden, hide_unreadable: !!s.hide_unreadable };
   const err = h("div", { class: "err" });
   const wTa = h("textarea", { rows: 4, class: "mono", style: "font-size:13px", oninput: (e) => (v.write = e.target.value) }, v.write);
   const rTa = h("textarea", { rows: 3, class: "mono", style: "font-size:13px", oninput: (e) => (v.read = e.target.value) }, v.read);
@@ -1447,12 +1449,26 @@ async function permsDialog(s, done) {
     domainSearch((n) => add(wTa, "write", n)),
     h("label", {}, "Read/write", wTa), chips(wTa, "write"),
     h("label", {}, "Read-only", rTa), chips(rTa, "read"),
+    visibilityChecks(v),
     err), [["Cancel", () => close()], ["Save", async (e) => {
       err.textContent = ""; e.target.disabled = true;
       const split = (x) => x.split("\n").map((y) => y.trim()).filter(Boolean);
-      try { await API.put(`/api/shares/${s.name}/permissions`, { write_users: split(v.write), read_users: split(v.read) }); close(); toast("Permissions saved"); done(); }
+      try {
+        await API.put(`/api/shares/${s.name}/permissions`, { write_users: split(v.write), read_users: split(v.read) });
+        await API.put(`/api/shares/${encodeURIComponent(s.name)}/visibility`, { hidden: v.hidden, hide_unreadable: v.hide_unreadable });
+        close(); toast("Permissions saved"); done();
+      }
       catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
     }, "primary"]]);
+}
+
+// "Hide this shared folder in My Network Places" / "Hide sub-folders and files from users without permissions" (SMB)
+function visibilityChecks(v) {
+  return h("div", { style: "display:grid;gap:6px;margin-top:6px" },
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!v.hidden, onchange: (e) => (v.hidden = e.target.checked) }),
+      t("Hide this shared folder in “My Network Places” (it still opens at \\\\NAS\\name for those allowed)")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!v.hide_unreadable, onchange: (e) => (v.hide_unreadable = e.target.checked) }),
+      t("Hide sub-folders and files from users without permissions")));
 }
 
 // Search domain users/groups (only shown when the NAS is joined to a domain); click adds to read/write.

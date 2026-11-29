@@ -37,6 +37,10 @@ verwijderd omdat ze de bestanden onversleuteld bevatten). Bewaar de herstelsleut
 die sleutel of het wachtwoord kan niemand de bestanden lezen. Kiest u voor ontgrendelen bij het opstarten, dan staat
 de sleutel op de NAS: dat beschermt tegen een gestolen schijf, niet tegen een gestolen NAS.
 
+Om een map uit het zicht te houden: Rechten > **Deze gedeelde map verbergen in 'Mijn netwerklocaties'** (opent
+nog steeds via `\\NAS\name` voor wie toegang heeft) en **Submappen en bestanden verbergen voor gebruikers zonder
+toegang**.
+
 ## Houd alles actueel
 
 Zet automatische updates aan, ook die van Debian (Configuratiescherm > Bijwerken en herstellen). Verwijder apps en containers die u niet meer gebruikt.

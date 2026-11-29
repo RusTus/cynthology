@@ -37,6 +37,9 @@ unencrypted). Keep the recovery key you get somewhere safe - without it or the p
 If you choose to unlock at start-up, the key is stored on the NAS: that protects against a stolen drive, not a
 stolen NAS.
 
+To keep a folder out of sight: Permissions > **Hide this shared folder in “My Network Places”** (it still
+opens at `\\NAS\name` for those allowed), and **Hide sub-folders and files from users without permissions**.
+
 ## Keep it current
 
 Turn on automatic updates, including Debian's (Control Panel > Update & Restore). Remove apps and containers you no longer use.

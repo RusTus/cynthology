@@ -37,6 +37,10 @@ et ses instantanés sont supprimés car ils contiennent les fichiers en clair). 
 sûr - sans elle ni le mot de passe, personne ne peut lire les fichiers. Si vous choisissez le déverrouillage au
 démarrage, la clé est enregistrée sur le NAS : cela protège contre le vol d'un disque, pas contre le vol du NAS.
 
+Pour garder un dossier discret : Autorisations > **Masquer ce dossier partagé dans « Favoris réseau »** (il
+s'ouvre toujours à `\\NAS\name` pour les personnes autorisées) et **Masquer les sous-dossiers et fichiers aux
+utilisateurs sans autorisation**.
+
 ## Restez à jour
 
 Activez les mises à jour automatiques, y compris celles de Debian (Panneau de configuration > Mise à jour et restauration). Supprimez les applications et les conteneurs que vous n'utilisez plus.

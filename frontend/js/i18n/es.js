@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1673 entries.
+// Generated from the English UI strings (see i18n.js). 1675 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1672,5 +1672,7 @@ i18nAdd("es", {
 "New password (12+ characters - several random words are easiest)": "Nueva contraseña (12 caracteres o más; lo más fácil son varias palabras al azar)",
 "The password needs at least 12 characters": "La contraseña necesita al menos 12 caracteres",
 "Change password…": "Cambiar contraseña…",
-"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Los archivos no se vuelven a cifrar: la clave de la carpeta se guarda de nuevo con la nueva contraseña (también con la protección actual, más fuerte, contra adivinarla). La clave de recuperación sigue siendo válida."
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Los archivos no se vuelven a cifrar: la clave de la carpeta se guarda de nuevo con la nueva contraseña (también con la protección actual, más fuerte, contra adivinarla). La clave de recuperación sigue siendo válida.",
+"Hide this shared folder in “My Network Places” (it still opens at \\NAS\name for those allowed)": "Ocultar esta carpeta compartida en «Mis sitios de red» (sigue abriéndose en \\NAS\nombre para quien tenga permiso)",
+"Hide sub-folders and files from users without permissions": "Ocultar subcarpetas y archivos a los usuarios sin permiso"
 });

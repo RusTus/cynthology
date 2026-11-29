@@ -38,6 +38,10 @@ Sie den Wiederherstellungsschlüssel sicher auf - ohne ihn oder das Passwort kan
 Wenn Sie das Entsperren beim Start wählen, liegt der Schlüssel auf dem NAS: Das schützt vor einem gestohlenen
 Laufwerk, nicht vor einem gestohlenen NAS.
 
+Um einen Ordner unauffällig zu halten: Berechtigungen > **Diesen freigegebenen Ordner in der „Netzwerkumgebung“
+ausblenden** (er öffnet sich weiterhin unter `\\NAS\name` für Berechtigte) und **Unterordner und Dateien vor
+Benutzern ohne Berechtigung ausblenden**.
+
 ## Auf dem neuesten Stand bleiben
 
 Schalten Sie automatische Updates ein, auch die von Debian (Systemsteuerung > Aktualisieren & Wiederherstellen). Entfernen Sie Apps und Container, die Sie nicht mehr nutzen.

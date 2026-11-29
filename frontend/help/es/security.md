@@ -37,6 +37,10 @@ eliminan porque contienen los archivos sin cifrar). Guarde la clave de recuperac
 la contraseña nadie puede leer los archivos. Si elige desbloquear al iniciar, la clave se guarda en el NAS: eso
 protege frente al robo de un disco, no del NAS entero.
 
+Para mantener una carpeta fuera de la vista: Permisos > **Ocultar esta carpeta compartida en «Mis sitios de red»**
+(sigue abriéndose en `\\NAS\name` para quien tenga permiso) y **Ocultar subcarpetas y archivos a los usuarios
+sin permiso**.
+
 ## Manténgalo al día
 
 Active las actualizaciones automáticas, también las de Debian (Panel de control > Actualizar y restaurar). Quite las aplicaciones y los contenedores que ya no use.

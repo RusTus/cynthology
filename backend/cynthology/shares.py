@@ -37,6 +37,8 @@ class Share(BaseModel):
     encrypted: bool = False            # gocryptfs; needs password at creation
     password: str = ""                 # only used to create an encrypted folder, never stored
     auto_unlock: bool = False          # store the key on the NAS and unlock at boot
+    hidden: bool = False               # not listed when browsing the NAS (\\nas\<name> still works)
+    hide_unreadable: bool = False      # users only see the folders and files they may open
 
 
 def load() -> list[dict]:
@@ -70,7 +72,7 @@ def smb_block(s: dict) -> str:
     vfs = ["catia", "fruit", streams] + (["btrfs", "shadow_copy2"] if snaps else []) + (["recycle"] if s.get("recycle_bin") else []) + \
         (["full_audit"] if s.get("audit") else [])
     block = [f"[{s['name']}]", f"   path = {s['path']}", f"   comment = {one_line(s.get('description', ''))}",
-             "   browseable = yes", "   read only = yes",
+             f"   browseable = {'no' if s.get('hidden') else 'yes'}", "   read only = yes",
              f"   valid users = {' '.join(_smb_names(s['read_users'] + s['write_users']))}",
              f"   write list = {' '.join(_smb_names(s['write_users']))}",
              "   vfs objects = " + " ".join(vfs), *FRUIT, "   hide dot files = yes"]
@@ -83,6 +85,9 @@ def smb_block(s: dict) -> str:
         block.append("   invalid users = " + " ".join(invalid))
     if hosts:
         block.append("   hosts allow = " + " ".join(hosts))
+    if s.get("hide_unreadable"):
+        # people without access don't see the folder in the share list, nor the items inside they can't open
+        block += ["   access based share enum = yes", "   hide unreadable = yes"]
     if snaps:
         # snapshots (see snapshots.py) appear as Windows "Previous Versions"
         block += ["   shadow:snapdir = .snapshots", "   shadow:sort = desc", "   shadow:format = @GMT-%Y.%m.%d-%H.%M.%S"]
@@ -293,7 +298,7 @@ def ensure_share(name: str, rw_users: list[str], description: str = "Created by 
         share = create_share(Share(name=name, pool_id=pools[0]["id"], description=description))
     for u in rw_users:
         valid_name(u, "user")
-        run(["setfacl", "-R", "-m", f"u:{u}:rwX,d:u:{u}:rwX", share["path"]])
+        setfacl_tree(["-m", f"u:{u}:rwX,d:u:{u}:rwX"], share["path"])
     return share["path"]
 
 
@@ -800,14 +805,26 @@ def apply_acls(path: str, old: dict, new: dict) -> None:
     after = set(new["read_users"]) | set(new["write_users"])
     for e in before - after - {"@users", "@cynthology-admin"}:
         kind, name = ("g", e[1:]) if e.startswith("@") else ("u", e)
-        run(["setfacl", "-R", "-x", f"{kind}:{name},d:{kind}:{name}", path], check=False)
+        setfacl_tree(["-x", f"{kind}:{name},d:{kind}:{name}"], path)
     for e in after - {"@users"}:                       # @users: already the folder's group (2775)
         spec = _acl_spec(e, e in new["write_users"])
-        r = subprocess.run(["setfacl", "-R", "-m", f"{spec},d:{spec}", path], capture_output=True, text=True)
+        r = subprocess.run(["setfacl", "-m", f"{spec},d:{spec}", path], capture_output=True, text=True)   # (the folder itself first: a bad name fails here)
         if r.returncode != 0:
             raise HTTPException(400, f"{e.lstrip('@')}: no such user or group on this NAS" if "Invalid argument" in r.stderr or "invalid" in r.stderr.lower()
                                 else r.stderr.strip().splitlines()[-1])
+        setfacl_tree(["-m", f"{spec},d:{spec}"], path)
     sync_group_perms(path, new)
+
+
+def setfacl_tree(args: list[str], path: str) -> None:
+    """setfacl on a shared folder and everything in it - except its snapshots (read-only: setfacl -R stopped there
+    with an error, so permissions couldn't be changed on folders with snapshots) and links (never followed)."""
+    snaps = os.path.join(path, ".snapshots")
+    find = subprocess.Popen(["find", path, "(", "-path", snaps, "-prune", ")", "-o", "!", "-type", "l", "-print0"],
+                            stdout=subprocess.PIPE)
+    subprocess.run(["xargs", "-0", "-r", "setfacl", *args], stdin=find.stdout, capture_output=True)
+    find.stdout.close()
+    find.wait()
 
 
 def _group_perm(lists: dict) -> str:
@@ -831,7 +848,7 @@ def sync_group_perms(path: str, lists: dict, force: bool = True) -> None:
         if cur and cur.group(1) == want:
             return
     spec = want.replace("x", "X")
-    subprocess.run(["setfacl", "-R", "-m", f"g::{spec},d:g::{spec}", path], capture_output=True)
+    setfacl_tree(["-m", f"g::{spec},d:g::{spec}"], path)
 
 
 @router.put("/{name}/permissions")
@@ -850,6 +867,23 @@ def put_permissions(name: str, body: Permissions, _=Depends(require_admin)):
            "write_users": list(dict.fromkeys(body.write_users))}
     apply_acls(share["path"], share, new)
     share.update(new)
+    write_configs(shares)
+    return {"ok": True}
+
+
+class Visibility(BaseModel):
+    hidden: bool = False
+    hide_unreadable: bool = False
+
+
+@router.put("/{name}/visibility")
+def put_visibility(name: str, body: Visibility, _=Depends(require_admin)):
+    """Like DSM: hide the folder in "My Network Places", and sub-folders and files from users without permissions."""
+    shares = load()
+    share = next((s for s in shares if s["name"] == name), None)
+    if not share or share.get("homes"):
+        raise HTTPException(404, "no such shared folder")
+    share["hidden"], share["hide_unreadable"] = body.hidden, body.hide_unreadable
     write_configs(shares)
     return {"ok": True}
 
