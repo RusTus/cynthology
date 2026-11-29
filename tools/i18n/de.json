@@ -1701,5 +1701,16 @@
 "Stop apps that use this folder first.": "Beenden Sie zuerst Apps, die diesen Ordner nutzen.",
 "The original is only removed after the copy has been checked; until then you can cancel.": "Das Original wird erst entfernt, wenn die Kopie geprüft ist; bis dahin können Sie abbrechen.",
 "Confirm password": "Passwort bestätigen",
-"The password needs at least 8 characters": "Das Passwort braucht mindestens 8 Zeichen"
+"The password needs at least 8 characters": "Das Passwort braucht mindestens 8 Zeichen",
+"Memory isn't swapped to disk unencrypted": "Arbeitsspeicher wird nicht unverschlüsselt auf die Festplatte ausgelagert",
+"No unencrypted swap.": "Keine unverschlüsselte Auslagerung.",
+"Encrypted folders need their password after a restart": "Verschlüsselte Ordner brauchen nach einem Neustart ihr Passwort",
+"File access logs don't name files in encrypted folders": "Dateizugriffsprotokolle nennen keine Dateien aus verschlüsselten Ordnern",
+"Encrypted folders aren't copied to the cloud unencrypted": "Verschlüsselte Ordner werden nicht unverschlüsselt in die Cloud kopiert",
+"Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)": "Schlüssel verschlüsselter Ordner einschließen, die beim Start entsperrt werden (dann öffnen diese Datei und ihr Passwort diese Ordner)",
+"Encryption password (12+ characters - several random words are easiest)": "Verschlüsselungspasswort (mind. 12 Zeichen – mehrere zufällige Wörter sind am einfachsten)",
+"New password (12+ characters - several random words are easiest)": "Neues Passwort (mind. 12 Zeichen – mehrere zufällige Wörter sind am einfachsten)",
+"The password needs at least 12 characters": "Das Passwort braucht mindestens 12 Zeichen",
+"Change password…": "Passwort ändern…",
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Die Dateien werden nicht neu verschlüsselt: Der Schlüssel des Ordners wird unter dem neuen Passwort neu gespeichert (auch mit dem heutigen, stärkeren Schutz gegen Raten). Der Wiederherstellungsschlüssel bleibt gültig."
 }

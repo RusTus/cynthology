@@ -5,12 +5,40 @@
 One process (rather than two) so that logins, caches and package state are shared.
 """
 import asyncio
+import logging
 import os
 
 import uvicorn
 
 from . import settings, tls
 from .main import app
+
+
+# Paths after these prefixes are file paths (sync apps, media links): the access log keeps only the prefix.
+FILE_PATH_PREFIXES = ("/remote.php/dav/files/", "/remote.php/dav/uploads/", "/remote.php/webdav/", "/public.php/",
+                      "/api/preview/s/", "/api/office/internal/", "/dav/")
+
+
+def redact_path(path: str) -> str:
+    """What the access log may show of a request: no query string (File Station sends folder and file names there)
+    and no file path - the journal on the system disk must not collect names from (encrypted) folders."""
+    path = path.split("?", 1)[0]
+    for p in FILE_PATH_PREFIXES:
+        if path.startswith(p):
+            rest = path[len(p):]
+            keep = rest.split("/", 1)[0] if p.startswith("/remote.php/dav/") else ""
+            return p + (keep + "/" if keep else "") + ("…" if rest[len(keep):].strip("/") else "")
+    return path
+
+
+class _RedactAccess(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and isinstance(record.args[2], str):
+            record.args = (*record.args[:2], redact_path(record.args[2]), *record.args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAccess())
 
 
 def configs() -> list[uvicorn.Config]:

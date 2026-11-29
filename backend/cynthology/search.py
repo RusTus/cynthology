@@ -53,6 +53,7 @@ def _db() -> sqlite3.Connection:
     if new:
         os.chmod(DB, 0o600)
     c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA secure_delete=ON")       # (deleted names/text are overwritten, not left in free pages)
     c.execute("CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, share TEXT, rel TEXT, size INTEGER, mtime INTEGER, "
               "is_dir INTEGER, UNIQUE(share, rel))")
     c.execute("CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(name, body, tokenize='unicode61 remove_diacritics 2')")
@@ -289,6 +290,23 @@ def reindex(_=Depends(require_admin)):
              "--setenv=CYN_STATE=" + STATE_DIR, "--working-directory=/opt/cynthology/backend",
              "/usr/bin/python3", "-m", "cynthology.search", "index"])
     return {"ok": True}
+
+
+
+def forget_share(name: str) -> None:
+    """A folder became encrypted: its names and text go from the index now - not at the next run - and the
+    freed pages are overwritten (secure_delete) and the database rewritten, so nothing stays readable on disk."""
+    if not os.path.exists(DB):
+        return
+    c = _db()
+    try:
+        c.execute("DELETE FROM fts WHERE rowid IN (SELECT id FROM files WHERE share=?)", (name,))
+        c.execute("DELETE FROM files WHERE share=?", (name,))
+        c.commit()
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        c.execute("VACUUM")
+    finally:
+        c.close()
 
 
 if __name__ == "__main__":

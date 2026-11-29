@@ -221,11 +221,70 @@ def data() -> list[dict]:
                       "Locked snapshots can't be deleted even with an administrator's password." if locked else
                       "Lock new snapshots for a few days: then even someone with an administrator's password can't "
                       "delete them (Snapshots → Lock).", {"app": "snapshots"}))
+    out += encryption(shares_mod.load())
     open_links = [x["name"] for x in sharelinks.load() if sharelinks.state(x) == "active" and not x.get("password") and not x.get("expires")]
     if open_links:
         out.append(_c("links", "Data protection", "Sharing links expire or have a password", "info",
                       f"{len(open_links)} link(s) work forever for anyone who has them: {', '.join(open_links[:5])}. "
                       "Add an expiry date or delete the ones you don't need (File Station → Shared links).", {"app": "files"}))
+    return out
+
+
+def unencrypted_swap() -> list[str]:
+    """Swap areas on a disk without encryption (zram lives in memory, dm-crypt swap is encrypted)."""
+    out = []
+    try:
+        lines = open("/proc/swaps").read().splitlines()[1:]
+    except OSError:
+        return []
+    for line in lines:
+        dev = line.split()[0]
+        if dev.startswith("/dev/zram"):
+            continue
+        real = os.path.realpath(dev)
+        if real.startswith("/dev/dm-"):
+            try:
+                uuid = open(f"/sys/block/{os.path.basename(real)}/dm/uuid").read()
+                if uuid.startswith("CRYPT-"):
+                    continue
+            except OSError:
+                pass
+        out.append(dev)
+    return out
+
+
+def encryption(shares: list[dict]) -> list[dict]:
+    """Ways the contents or names of encrypted folders could end up unencrypted elsewhere."""
+    enc = [s for s in shares if s.get("encrypted")]
+    if not enc:
+        return []
+    out = []
+    swap = unencrypted_swap() if not DEV else []
+    out.append(_c("enc-swap", "Data protection", "Memory isn't swapped to disk unencrypted", "warning" if swap else "ok",
+                  f"The NAS swaps memory to {', '.join(swap)} without encryption. Pieces of files from encrypted folders - "
+                  "or an unlocked folder's key - could land there. Replace it with compressed memory (zram: sudo apt "
+                  "install zram-tools, then remove the swap line from /etc/fstab) or encrypt it (cryptsetup, a new "
+                  "random key at every start)." if swap else "No unencrypted swap.", None))
+    auto = [s["name"] for s in enc if s.get("auto_unlock")]
+    if auto:
+        out.append(_c("enc-auto", "Data protection", "Encrypted folders need their password after a restart", "info",
+                      f"{', '.join(auto)} unlock by themselves at start-up: the key is kept on the NAS. That protects "
+                      "against stolen drives, not against someone taking the whole NAS.", {"cp": "shares"}))
+    audited = [s["name"] for s in enc if s.get("audit")]
+    if audited:
+        out.append(_c("enc-audit", "Data protection", "File access logs don't name files in encrypted folders", "info",
+                      f"“Log file access” is on for {', '.join(audited)}: the names of the files used are written to "
+                      "the system log, unencrypted.", {"cp": "shares"}))
+    try:
+        from . import cloudsync
+        names = {s["name"] for s in enc}
+        synced = sorted({t["share"] for t in cloudsync.load_tasks() if t.get("share") in names})
+    except Exception:
+        synced = []
+    if synced:
+        out.append(_c("enc-cloud", "Data protection", "Encrypted folders aren't copied to the cloud unencrypted", "warning",
+                      f"Cloud Sync copies {', '.join(synced)} as readable files to the cloud service. Use a Backup "
+                      "task to the cloud instead - backups are encrypted.", {"app": "cloudsync"}))
     return out
 
 

@@ -1701,5 +1701,16 @@
 "Stop apps that use this folder first.": "Detenga primero las apps que usan esta carpeta.",
 "The original is only removed after the copy has been checked; until then you can cancel.": "El original solo se elimina después de comprobar la copia; hasta entonces puede cancelar.",
 "Confirm password": "Confirmar contraseña",
-"The password needs at least 8 characters": "La contraseña necesita al menos 8 caracteres"
+"The password needs at least 8 characters": "La contraseña necesita al menos 8 caracteres",
+"Memory isn't swapped to disk unencrypted": "La memoria no se vuelca al disco sin cifrar",
+"No unencrypted swap.": "No hay swap sin cifrar.",
+"Encrypted folders need their password after a restart": "Las carpetas cifradas piden su contraseña tras un reinicio",
+"File access logs don't name files in encrypted folders": "Los registros de acceso no nombran archivos de carpetas cifradas",
+"Encrypted folders aren't copied to the cloud unencrypted": "Las carpetas cifradas no se copian a la nube sin cifrar",
+"Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)": "Incluir las claves de las carpetas cifradas que se desbloquean al iniciar (entonces este archivo y su contraseña abren esas carpetas)",
+"Encryption password (12+ characters - several random words are easiest)": "Contraseña de cifrado (12 caracteres o más; lo más fácil son varias palabras al azar)",
+"New password (12+ characters - several random words are easiest)": "Nueva contraseña (12 caracteres o más; lo más fácil son varias palabras al azar)",
+"The password needs at least 12 characters": "La contraseña necesita al menos 12 caracteres",
+"Change password…": "Cambiar contraseña…",
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Los archivos no se vuelven a cifrar: la clave de la carpeta se guarda de nuevo con la nueva contraseña (también con la protección actual, más fuerte, contra adivinarla). La clave de recuperación sigue siendo válida."
 }

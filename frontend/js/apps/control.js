@@ -91,6 +91,7 @@ async function cpShares(p) {
             s.recycle_bin ? h("span", { class: "pill" }, "Recycle bin") : null),
           c && !["done", "failed"].includes(c.phase) ? h("td", {}) : h("td", { style: "display:flex;flex-wrap:wrap;gap:4px;min-width:220px" },
             !s.encrypted && !s.usb && !s.homes ? h("button", { class: "btn", onclick: () => encryptDialog(s, reload) }, "Encrypt…") : null,
+            s.encrypted ? h("button", { class: "btn", onclick: () => folderPasswordDialog(s) }, "Change password…") : null,
             s.encrypted && !locked ? h("button", { class: "btn", onclick: async () => {
               if (!confirm(t("Remove the encryption from {name}? Its files are copied back unencrypted; the folder is offline meanwhile.").replace("{name}", s.name))) return;
               await act(() => API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/decrypt`), "Started"); reload();
@@ -135,6 +136,25 @@ function convProgress(s, c, reload) {
       ["done", "failed"].includes(c.phase) ? btn(t("OK"), "dismiss") : null));
 }
 
+function folderPasswordDialog(s) {
+  const v = { old: "", new: "", new2: "" };
+  const err = h("div", { class: "err" });
+  const inp = (k) => h("input", { type: "password", autocomplete: k === "old" ? "current-password" : "new-password", oninput: (e) => (v[k] = e.target.value) });
+  const close = modal(`${t("Change password")} - ${s.name}`, h("div", { class: "form", style: "padding:0" },
+    h("div", { class: "muted", style: "font-size:12px" }, t("The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.")),
+    h("label", {}, t("Current password"), inp("old")),
+    h("label", {}, t("New password (12+ characters - several random words are easiest)"), inp("new")),
+    h("label", {}, t("Confirm password"), inp("new2")),
+    err), [[t("Cancel"), () => close()], [t("Change password"), () => go(), "primary"]]);
+  async function go() {
+    err.textContent = "";
+    if (v.new.length < 12) { err.textContent = t("The password needs at least 12 characters"); return; }
+    if (v.new !== v.new2) { err.textContent = t("The passwords don't match"); return; }
+    try { await API.post(`/api/shares/${encodeURIComponent(s.name)}/password`, { old: v.old, new: v.new }); close(); toast(t("Password changed")); }
+    catch (e) { err.textContent = e.message; }
+  }
+}
+
 function encryptDialog(s, done) {
   const v = { password: "", pw2: "", remember: false };
   const err = h("div", { class: "err" });
@@ -144,14 +164,14 @@ function encryptDialog(s, done) {
       h("li", {}, t("Its snapshots are deleted: they contain the files unencrypted. Copies in backups or on other NAS boxes stay as they are.")),
       h("li", {}, t("Stop apps that use this folder first.")),
       h("li", {}, t("The original is only removed after the copy has been checked; until then you can cancel.")))),
-    h("label", {}, t("Encryption password (8+ characters)"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (v.password = e.target.value) })),
+    h("label", {}, t("Encryption password (12+ characters - several random words are easiest)"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (v.password = e.target.value) })),
     h("label", {}, t("Confirm password"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (v.pw2 = e.target.value) })),
     h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (v.remember = e.target.checked) }),
       t("Unlock automatically when the NAS starts (key stored on the NAS)")),
     err), [[t("Cancel"), () => close()], [t("Encrypt"), () => go(), "primary"]]);
   async function go() {
     err.textContent = "";
-    if (v.password.length < 8) { err.textContent = t("The password needs at least 8 characters"); return; }
+    if (v.password.length < 12) { err.textContent = t("The password needs at least 12 characters"); return; }
     if (v.password !== v.pw2) { err.textContent = t("The passwords don't match"); return; }
     try {
       const r = await API.post(`/api/sharecrypt/${encodeURIComponent(s.name)}/encrypt`, { password: v.password, remember: v.remember });
@@ -198,7 +218,7 @@ function shareForm(p, pools, done) {
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.encrypted, onchange: (e) => { f.encrypted = e.target.checked; drawEnc(); } }), "Encrypt this shared folder"),
     f.encrypted ? [
       h("div", { class: "muted", style: "font-size:12px" }, "Files are stored encrypted. The folder is only readable while unlocked; snapshots and Previous Versions aren't available for encrypted folders. You'll get a recovery key."),
-      h("label", {}, "Encryption password (8+ characters)", h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (f.password = e.target.value) })),
+      h("label", {}, "Encryption password (12+ characters - several random words are easiest)", h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (f.password = e.target.value) })),
       h("label", {}, "Repeat password", h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (pw2.v = e.target.value) })),
       h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (f.auto_unlock = e.target.checked) }), "Unlock automatically when the NAS starts (key stored on the NAS)")] : null);
   drawEnc();
@@ -215,6 +235,7 @@ function shareForm(p, pools, done) {
     h("div", { class: "toolbar" },
       h("button", { class: "btn", onclick: done }, "Cancel"),
       h("button", { class: "btn primary", onclick: async () => {
+        if (f.encrypted && f.password.length < 12) return toast(t("The password needs at least 12 characters"));
         if (f.encrypted && f.password !== pw2.v) return toast("The passwords don't match");
         const r = await act(() => API.post("/api/shares", f), "Shared folder created");
         if (r?.recovery_key) recoveryKeyDialog(r.name, r.recovery_key);
@@ -926,12 +947,13 @@ function configBackupCard() {
   const pw = () => h("input", { type: "password", autocomplete: "new-password" });
   const out = h("div", {});
   const exportPw = pw(), exportPw2 = pw();
+  const withKeys = h("input", { type: "checkbox" });
   const file = h("input", { type: "file", accept: ".cyncfg" }), restorePw = pw();
   const doExport = async () => {
     if (exportPw.value.length < 8) return toast(t("Choose a password of at least 8 characters"));
     if (exportPw.value !== exportPw2.value) return toast(t("The passwords don't match"));
     const res = await fetch("/api/config/backup", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${API.token}` },
-      body: JSON.stringify({ password: exportPw.value }) });
+      body: JSON.stringify({ password: exportPw.value, folder_keys: withKeys.checked }) });
     if (!res.ok) return toast("Error: " + ((await res.json().catch(() => ({}))).detail || res.statusText));
     const blob = await res.blob();
     const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "cynthology.cyncfg";
@@ -968,6 +990,7 @@ function configBackupCard() {
     h("div", { class: "card", style: "max-width:720px" },
       h("div", { class: "muted", style: "font-size:12px" }, "One file with your users and passwords, shared folders and permissions, and the settings of all services - to set up a reinstalled or new NAS in minutes. It is encrypted with the password you choose here."),
       h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, h("label", { style: "display:grid;gap:4px" }, "Password", exportPw), h("label", { style: "display:grid;gap:4px" }, "Repeat password", exportPw2)),
+      h("label", { class: "check", style: "margin-top:6px" }, withKeys, t("Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)")),
       h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => doExport() }, "Download configuration backup"))),
     h("div", { class: "card", style: "max-width:720px;margin-top:10px" },
       h("b", {}, "Restore a configuration"),

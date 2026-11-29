@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1629 entries.
+// Generated from the English UI strings (see i18n.js). 1640 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1628,5 +1628,16 @@ i18nAdd("nl", {
 "Stop apps that use this folder first.": "Stop eerst apps die deze map gebruiken.",
 "The original is only removed after the copy has been checked; until then you can cancel.": "Het origineel wordt pas verwijderd als de kopie is gecontroleerd; tot dan kunt u annuleren.",
 "Confirm password": "Wachtwoord bevestigen",
-"The password needs at least 8 characters": "Het wachtwoord heeft minstens 8 tekens nodig"
+"The password needs at least 8 characters": "Het wachtwoord heeft minstens 8 tekens nodig",
+"Memory isn't swapped to disk unencrypted": "Geheugen wordt niet onversleuteld naar schijf geswapt",
+"No unencrypted swap.": "Geen onversleutelde swap.",
+"Encrypted folders need their password after a restart": "Versleutelde mappen vragen na een herstart om hun wachtwoord",
+"File access logs don't name files in encrypted folders": "Toegangslogboeken noemen geen bestanden uit versleutelde mappen",
+"Encrypted folders aren't copied to the cloud unencrypted": "Versleutelde mappen worden niet onversleuteld naar de cloud gekopieerd",
+"Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)": "Sleutels opnemen van versleutelde mappen die bij het opstarten ontgrendelen (dan openen dit bestand en het wachtwoord die mappen)",
+"Encryption password (12+ characters - several random words are easiest)": "Versleutelingswachtwoord (12+ tekens - een paar willekeurige woorden is het makkelijkst)",
+"New password (12+ characters - several random words are easiest)": "Nieuw wachtwoord (12+ tekens - een paar willekeurige woorden is het makkelijkst)",
+"The password needs at least 12 characters": "Het wachtwoord heeft minstens 12 tekens nodig",
+"Change password…": "Wachtwoord wijzigen…",
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "De bestanden worden niet opnieuw versleuteld: de sleutel van de map wordt onder het nieuwe wachtwoord opnieuw opgeslagen (ook met de huidige, sterkere bescherming tegen raden). De herstelsleutel blijft geldig."
 });

@@ -191,6 +191,39 @@ def _check_encrypted_mount(path: str, cipher: str) -> None:
         raise RuntimeError(f"{path} isn't the encrypted store {cipher} - stopped")
 
 
+def _forget_unencrypted_traces(name: str, root: str) -> None:
+    """What the NAS learned about the folder while it was unencrypted: thumbnails in the cache (keyed by path and
+    file version), search-index and Photos entries. Removed before the original goes."""
+    from . import preview
+    removed = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        if dirpath == root and ".snapshots" in dirnames:
+            dirnames.remove(".snapshots")
+        for fn in filenames:
+            full = os.path.join(dirpath, fn)
+            try:
+                st = os.lstat(full)
+            except OSError:
+                continue
+            for size in (256, 1600):
+                try:
+                    os.remove(preview.cache_path(full, st, size))
+                    removed += 1
+                except OSError:
+                    pass
+    for mod in ("search", "photos"):
+        try:
+            __import__(f"cynthology.{mod}", fromlist=["forget_share"]).forget_share(name)
+        except Exception as e:                 # (never stop the conversion over this - but say so)
+            print(f"{mod}: could not remove {name}'s entries: {e}", flush=True)
+    print(f"removed {removed} cached thumbnails of {name}", flush=True)
+
+
+def _trim(mount: str) -> None:
+    """Tell SSDs the old (unencrypted) blocks are free, so they are erased; on hard disks they stay until overwritten."""
+    subprocess.run(["fstrim", mount], capture_output=True)
+
+
 def run_encrypt(name: str, passfile: str) -> None:
     s = _share(name)
     mount = _pool_mount(s)
@@ -212,6 +245,7 @@ def run_encrypt(name: str, passfile: str) -> None:
         if diff:
             raise RuntimeError(f"the copy differs from the original ({len(diff)}: {diff[0][:120]}) - the original was kept")
         _set(name, phase="switching")             # (from here on there is no cancelling)
+        _forget_unencrypted_traces(name, s["path"])
         sh.lock(tmp)
         subprocess.run(["chattr", "-i", tmp["path"]], capture_output=True)
         os.rmdir(tmp["path"])
@@ -228,6 +262,7 @@ def run_encrypt(name: str, passfile: str) -> None:
         sh.write_configs(sh.load())
         _set(name, phase="cleaning up")
         _delete_tree(old)
+        _trim(mount)
         _set(name, phase="done", finished=time.time(), old=None)
     except Exception as e:
         _fail(name, str(e))
@@ -328,7 +363,7 @@ def _start(name: str, args: list[str]) -> None:
     if DEV:
         return
     subprocess.run(["systemctl", "reset-failed", _unit(name)], capture_output=True)
-    subprocess.run(["systemd-run", f"--unit={_unit(name)}", "--collect", "--description", f"Cynthology: converting shared folder {name}",
+    subprocess.run(["systemd-run", f"--unit={_unit(name)}", "--collect", "--property=LimitCORE=0", "--description", f"Cynthology: converting shared folder {name}",
                     "--working-directory=/opt/cynthology/backend", "--setenv=CYN_STATE=" + STATE_DIR,
                     "python3", "-m", "cynthology.sharecrypt", *args], capture_output=True, check=True)
 
@@ -347,8 +382,7 @@ def encrypt(name: str, body: Encrypt, _=Depends(require_admin)):
     _busy_check(name, s)
     if s.get("encrypted"):
         raise HTTPException(409, "this folder is already encrypted")
-    if len(body.password) < 8:
-        raise HTTPException(400, "the encryption password needs at least 8 characters")
+    sh.check_password(body.password)
     from .snapshots import locked_snaps
     if not DEV and locked_snaps(s):
         raise HTTPException(423, "this folder has locked (immutable) snapshots - they hold the unencrypted data and can't be deleted until the locks run out")

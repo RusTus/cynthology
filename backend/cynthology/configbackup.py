@@ -106,7 +106,7 @@ def collect_users() -> dict:
     }
 
 
-def build(password: str) -> bytes:
+def build(password: str, folder_keys: bool = False) -> bytes:
     from . import shares as shares_mod
     buf = io.BytesIO()
     manifest = {"format": FORMAT, "hostname": socket.gethostname(), "created": int(time.time()),
@@ -137,7 +137,8 @@ def build(password: str) -> bytes:
             add_path(tf, os.path.join(STATE_DIR, f), f"state/{f}")
         add_path(tf, os.path.join(STATE_DIR, "smtp.json"), "state/smtp.json")
         if not DEV:
-            add_path(tf, KEY_DIR, "keys")
+            if folder_keys:      # (opt-in: with them, this file + its password open those encrypted folders)
+                add_path(tf, KEY_DIR, "keys")
             add_path(tf, "/etc/rsyncd.secrets", "etc/rsyncd.secrets")
             kind = open(os.path.join(TLS_DIR, "kind")).read().strip() if os.path.exists(os.path.join(TLS_DIR, "kind")) else ""
             if kind in ("uploaded", "letsencrypt"):
@@ -394,6 +395,7 @@ def _reapply(report: list[str]) -> None:
 
 class Password(BaseModel):
     password: str
+    folder_keys: bool = False     # include the stored keys of encrypted folders that unlock at start-up
 
 
 class Apply(BaseModel):
@@ -405,7 +407,7 @@ class Apply(BaseModel):
 def backup(body: Password, _=Depends(require_admin)):
     if len(body.password) < 8:
         raise HTTPException(400, "choose a password of at least 8 characters - the file holds password hashes and keys")
-    data = build(body.password)
+    data = build(body.password, body.folder_keys)
     name = f"cynthology-{socket.gethostname()}-{time.strftime('%Y-%m-%d')}.cyncfg"
     return Response(data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})

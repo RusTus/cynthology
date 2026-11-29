@@ -4,6 +4,8 @@ After=network-online.target local-fs.target
 Wants=network-online.target
 
 [Service]
+# (no core dumps: memory with passwords and keys never goes to disk)
+LimitCORE=0
 Environment=CYN_STATE=/var/lib/cynthology
 WorkingDirectory=/opt/cynthology/backend
 ExecStart=/usr/bin/python3 -m cynthology.serve

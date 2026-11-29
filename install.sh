@@ -109,6 +109,8 @@ if [ "$CHROOT" = 1 ]; then
   systemctl enable wsdd2 2>/dev/null || systemctl enable wsdd 2>/dev/null || true
 elif [ "$NOSYSTEMD" != 1 ]; then
   systemctl daemon-reload
+  sysctl -q --system >/dev/null 2>&1 || true   # (e.g. no core dumps, /etc/sysctl.d/50-cynthology-nocore.conf)
+  systemctl daemon-reexec 2>/dev/null || true    # (systemd picks up /etc/systemd/system.conf.d)
   systemctl enable --now cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-photos.timer cynthology-autoupdate.timer cynthology-issue cynthology-firewall cynthology-unlock cynthology-power cynthology-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl restart cynthology-ui   # pick up new code when upgrading
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)

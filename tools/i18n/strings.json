@@ -1701,5 +1701,16 @@
 "Stop apps that use this folder first.",
 "The original is only removed after the copy has been checked; until then you can cancel.",
 "Confirm password",
-"The password needs at least 8 characters"
+"The password needs at least 8 characters",
+"Memory isn't swapped to disk unencrypted",
+"No unencrypted swap.",
+"Encrypted folders need their password after a restart",
+"File access logs don't name files in encrypted folders",
+"Encrypted folders aren't copied to the cloud unencrypted",
+"Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)",
+"Encryption password (12+ characters - several random words are easiest)",
+"New password (12+ characters - several random words are easiest)",
+"The password needs at least 12 characters",
+"Change password…",
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid."
 ]

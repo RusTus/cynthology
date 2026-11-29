@@ -1701,5 +1701,16 @@
 "Stop apps that use this folder first.": "Arrêtez d'abord les applications qui utilisent ce dossier.",
 "The original is only removed after the copy has been checked; until then you can cancel.": "L'original n'est supprimé qu'une fois la copie vérifiée ; jusque-là, vous pouvez annuler.",
 "Confirm password": "Confirmer le mot de passe",
-"The password needs at least 8 characters": "Le mot de passe doit contenir au moins 8 caractères"
+"The password needs at least 8 characters": "Le mot de passe doit contenir au moins 8 caractères",
+"Memory isn't swapped to disk unencrypted": "La mémoire n'est pas déchargée sur disque en clair",
+"No unencrypted swap.": "Pas de swap en clair.",
+"Encrypted folders need their password after a restart": "Les dossiers chiffrés demandent leur mot de passe après un redémarrage",
+"File access logs don't name files in encrypted folders": "Les journaux d'accès ne nomment pas les fichiers des dossiers chiffrés",
+"Encrypted folders aren't copied to the cloud unencrypted": "Les dossiers chiffrés ne sont pas copiés en clair dans le cloud",
+"Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)": "Inclure les clés des dossiers chiffrés déverrouillés au démarrage (ce fichier et son mot de passe ouvrent alors ces dossiers)",
+"Encryption password (12+ characters - several random words are easiest)": "Mot de passe de chiffrement (12 caractères ou plus - plusieurs mots au hasard, c'est le plus simple)",
+"New password (12+ characters - several random words are easiest)": "Nouveau mot de passe (12 caractères ou plus - plusieurs mots au hasard, c'est le plus simple)",
+"The password needs at least 12 characters": "Le mot de passe doit contenir au moins 12 caractères",
+"Change password…": "Changer le mot de passe…",
+"The files aren't re-encrypted: the folder's key is stored again under the new password (also with today's stronger protection against guessing). The recovery key stays valid.": "Les fichiers ne sont pas rechiffrés : la clé du dossier est réenregistrée sous le nouveau mot de passe (avec aussi la protection actuelle, plus forte, contre les essais). La clé de récupération reste valable."
 }

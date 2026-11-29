@@ -57,6 +57,7 @@ def _db() -> sqlite3.Connection:
     if new:
         os.chmod(DB, 0o600)
     c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA secure_delete=ON")       # (deleted names/text are overwritten, not left in free pages)
     c.executescript("""
       CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY, space TEXT, rel TEXT, size INTEGER, mtime INTEGER, kind TEXT,
         taken TEXT, w INTEGER, h INTEGER, camera TEXT, lat REAL, lon REAL, duration REAL, UNIQUE(space, rel));
@@ -627,6 +628,26 @@ def _start_index() -> None:
     # (the installed service - also what the hourly timer starts, so two runs never overlap)
     run(["systemctl", "reset-failed", UNIT], check=False)
     run(["systemctl", "start", "--no-block", UNIT + ".service"])
+
+
+
+def forget_share(name: str) -> None:
+    """A folder became encrypted: its pictures' details go from the index now, the freed pages are overwritten
+    (secure_delete) and the database rewritten, so nothing stays readable on disk."""
+    if not os.path.exists(DB):
+        return
+    c = _db()
+    try:
+        ids = [r[0] for r in c.execute("SELECT id FROM items WHERE space=?", ("s:" + name,))]
+        for i in ids:
+            c.execute("DELETE FROM favs WHERE item=?", (i,))
+            c.execute("DELETE FROM album_items WHERE item=?", (i,))
+        c.execute("DELETE FROM items WHERE space=?", ("s:" + name,))
+        c.commit()
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        c.execute("VACUUM")
+    finally:
+        c.close()
 
 
 if __name__ == "__main__":

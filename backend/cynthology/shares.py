@@ -241,8 +241,8 @@ def create_share(body: Share, _=Depends(require_admin)):
         raise HTTPException(400, "no such volume")
     if body.quota_gb < 0:
         raise HTTPException(400, "quota must be 0 (no limit) or more")
-    if body.encrypted and len(body.password) < 8:
-        raise HTTPException(400, "the encryption password needs at least 8 characters")
+    if body.encrypted:
+        check_password(body.password)
     path = f"{pool['mount']}/{body.name}"
     if DEV:  # real folder under the dev state dir so File Station can be tried out
         path = os.path.join(STATE_DIR, "root", pool["mount"].lstrip("/"), body.name)
@@ -459,6 +459,17 @@ def _forget_key(s: dict) -> None:
         os.remove(_keyfile(s))
 
 
+# Password -> key: scrypt with N = 2^17, r = 8, p = 1 (128 MiB of memory and ~0.3 s of CPU per attempt): what makes
+# guessing passwords slow for someone holding the drives. gocryptfs's default is 2^16.
+SCRYPT_LOGN = 17
+MIN_PASSWORD = 12
+
+
+def check_password(pw: str) -> None:
+    if len(pw) < MIN_PASSWORD:
+        raise HTTPException(400, f"the encryption password needs at least {MIN_PASSWORD} characters - several random words are easiest")
+
+
 def init_store(cipher: str, password: str) -> str:
     """Create an empty encrypted store (a Btrfs subvolume when possible) without mounting it; returns the
     recovery (master) key."""
@@ -471,7 +482,7 @@ def init_store(cipher: str, password: str) -> str:
     run(["chmod", "700", cipher])
     pf = _passfile(password)
     try:
-        run(["gocryptfs", "-init", "-q", "-passfile", pf, cipher])
+        run(["gocryptfs", "-init", "-q", "-scryptn", str(SCRYPT_LOGN), "-passfile", pf, cipher])
     finally:
         os.remove(pf)
     # gocryptfs only shows the master key on a terminal; gocryptfs-xray reads it with the password
@@ -542,7 +553,7 @@ def unlock(s: dict, secret: str, remember: bool = False) -> None:
         else:
             cmd = ["gocryptfs", "-fg", "-q", "-allow_other", "-passfile", sf, s["cipher"], s["path"]]
         r = subprocess.run(["systemd-run", f"--unit={unit}", "--description", f"Cynthology: encrypted shared folder {s['name']}",
-                            "--property=Type=simple", *cmd], capture_output=True, text=True)
+                            "--property=Type=simple", "--property=LimitCORE=0", *cmd], capture_output=True, text=True)
         if r.returncode != 0:
             raise HTTPException(500, "could not unlock: " + (r.stderr.strip().splitlines() or ["?"])[-1])
         for _ in range(240):         # (the key derivation is deliberately slow: seconds on small CPUs)
@@ -578,6 +589,35 @@ def lock(s: dict) -> None:
             raise HTTPException(409, "the folder is in use (open files or a connected computer) - close them and try again")
     subprocess.run(["systemctl", "stop", _mount_unit(s)], capture_output=True)
     _guard_mountpoint(s["path"])
+
+
+class NewPassword(BaseModel):
+    old: str
+    new: str
+
+
+@router.post("/{name}/password")
+def change_password(name: str, body: NewPassword, _=Depends(require_admin)):
+    """A new password for an encrypted folder (locked or not). The data isn't re-encrypted: the folder's key is
+    stored again under the new password - with today's stronger key derivation. The recovery key stays valid."""
+    s = next((x for x in load() if x["name"] == name and x.get("encrypted")), None)
+    if not s:
+        raise HTTPException(404, "no such encrypted shared folder")
+    check_password(body.new)
+    if DEV:
+        return {"ok": True}
+    pf = _passfile(body.old)
+    try:
+        r = subprocess.run(["gocryptfs", "-passwd", "-scryptn", str(SCRYPT_LOGN), "-passfile", pf, s["cipher"]],
+                           input=body.new + "\n", capture_output=True, text=True, timeout=300)
+    finally:
+        os.remove(pf)
+    if r.returncode != 0:
+        raise HTTPException(400, "wrong current password" if r.returncode == 12 else
+                            "could not change the password: " + (r.stderr.strip().splitlines() or ["?"])[-1])
+    if os.path.exists(_keyfile(s)):           # (unlocks at start-up: with the new password from now on)
+        remember_key(s, body.new)
+    return {"ok": True}
 
 
 class Unlock(BaseModel):
