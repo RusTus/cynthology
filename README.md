@@ -198,3 +198,10 @@ it, so the Download links above always point at the newest release.
 
 
 SSD cache · i18n.
+
+## License
+
+Cynthology is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License version 3](LICENSE) (GPL-3.0) as published by the Free Software Foundation.
+It comes with ABSOLUTELY NO WARRANTY. Synology and DSM are trademarks of Synology Inc.; Cynthology is not
+affiliated with Synology.
