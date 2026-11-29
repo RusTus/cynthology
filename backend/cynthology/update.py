@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from . import settings
 from .auth import current_user, require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/update", tags=["update"])
 REPO = "RusTus/cynthology"
@@ -224,8 +224,7 @@ def _auto_state() -> dict:
 
 def _save_auto_state(**v) -> None:
     st = {**_auto_state(), **v}
-    with open(AUTO_STATE, "w") as f:
-        json.dump(st, f)
+    write_json(AUTO_STATE, st)
 
 
 def busy() -> str:

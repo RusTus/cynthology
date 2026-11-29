@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from . import storage, tls
 from .auth import current_user, require_admin
-from .util import DEV, STATE_DIR
+from .util import DEV, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/health", tags=["health"])
 SMTP_FILE = os.path.join(STATE_DIR, "smtp.json")
@@ -144,8 +144,7 @@ def _log(entries: list[dict]) -> None:
     except (OSError, ValueError):
         log = []
     log = (entries + log)[:200]
-    with open(LOG_FILE, "w") as f:
-        json.dump(log, f)
+    write_json(LOG_FILE, log)
 
 
 def run_check() -> list[dict]:
@@ -168,8 +167,7 @@ def run_check() -> list[dict]:
         if k not in now:
             changes.append({**v, "key": k, "event": "resolved", "level": "info",
                             "title": f"Resolved: {v['title']}", "time": int(time.time())})
-    with open(STATE_FILE, "w") as f:
-        json.dump(now, f)
+    write_json(STATE_FILE, now)
     if changes:
         _log(changes)
         order = {"info": 0, "warning": 1, "critical": 2}

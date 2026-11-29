@@ -33,7 +33,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic
 
 router = APIRouter(prefix="/api/vms", tags=["vms"])
 public = APIRouter(tags=["vms"])
@@ -432,8 +432,7 @@ def create(body: Create, user=Depends(require_admin)):
         tpm = body.os == "windows" and shutil.which("swtpm") is not None
         xml = render_xml(body, folder, ["disk0.qcow2"], iso, _nic(), kvm(), tpm=tpm)
         path = os.path.join(folder, "domain.xml")
-        with open(path, "w") as f:
-            f.write(xml)
+        write_atomic(path, xml)
         virsh("define", path)
         if body.autostart:
             virsh("autostart", name)
@@ -575,8 +574,7 @@ def take_snapshot(name: str, body: SnapNote, _=Depends(require_admin)):
         virsh("domfsfreeze", name, check=False)
     try:
         if body.note:
-            with open(os.path.join(folder, ".note"), "w") as f:
-                f.write(body.note)
+            write_atomic(os.path.join(folder, ".note"), body.note)
         run(["btrfs", "subvolume", "snapshot", "-r", folder, os.path.join(d, sid)])
     finally:
         if running:
@@ -673,8 +671,7 @@ def migrate_graphics() -> None:
         if "<graphics type='vnc'" in x and "listen='127.0.0.1'" in x and "type='socket'" not in x:
             new = re.sub(r"<graphics type='vnc'[^>]*?(/>|>.*?</graphics>)", "<graphics type='vnc'><listen type='socket'/></graphics>", x, flags=re.S)
             path = f"/run/cyn-vm-{n}.xml"
-            with open(path, "w") as f:
-                f.write(new)
+            write_atomic(path, new)
             virsh("define", path, check=False)
             os.remove(path)
 

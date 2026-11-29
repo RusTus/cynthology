@@ -13,7 +13,7 @@ import time
 from fastapi import APIRouter, Depends
 
 from .auth import ADMIN_GROUPS, require_admin
-from .util import DEV, STATE_DIR
+from .util import DEV, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/security/advisor", tags=["advisor"])
 CACHE = os.path.join(STATE_DIR, "advisor.json")
@@ -241,8 +241,7 @@ def run_all() -> dict:
     counts = {k: sum(c["status"] == k for c in checks) for k in order}
     result = {"time": int(time.time()), "checks": checks, "counts": counts}
     try:
-        with open(CACHE, "w") as f:
-            json.dump(result, f)
+        write_json(CACHE, result)
     except OSError:
         pass
     return result

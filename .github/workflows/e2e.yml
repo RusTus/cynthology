@@ -295,7 +295,7 @@ jobs:
   # how fast Search, File Station, Photos and snapshots answer (tests/scale/test_scale.py); then an hour of
   # everyday activity with reboots in between (test_soak.py). Nightly and by hand - not on every push/release.
   scale:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.workflow == 'End-to-end' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}   # (not when a release calls this file)
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:

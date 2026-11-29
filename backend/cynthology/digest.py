@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from . import settings
 from .auth import require_admin
-from .util import STATE_DIR
+from .util import STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/notify/digest", tags=["notify"])
 STATE = os.path.join(STATE_DIR, "digest-state.json")
@@ -187,8 +187,7 @@ def send(push: bool | None = None) -> dict:
     if push if push is not None else config()["push"]:
         notify.push("info", subject, summary + " - the full report went by email." if sent else body[:900])
         sent.append("push")
-    with open(STATE, "w") as f:
-        json.dump({"last_sent": int(time.time())}, f)
+    write_json(STATE, {"last_sent": int(time.time())})
     if errors and not sent:
         raise RuntimeError("; ".join(errors))
     return {"sent": sent, "subject": subject, "errors": errors}

@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from . import settings
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic
 
 router = APIRouter(prefix="/api/security", tags=["security"])
 TLS_DIR = os.path.join(STATE_DIR, "tls") if DEV else "/etc/cynthology/tls"
@@ -63,8 +63,7 @@ def _install(crt: str, key: str, kind: str) -> None:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.replace(tmp, dst)
-    with open(KIND, "w") as f:
-        f.write(kind)
+    write_atomic(KIND, kind)
 
 
 def ensure_cert() -> bool:
@@ -139,10 +138,8 @@ class Upload(BaseModel):
 def upload(body: Upload, _=Depends(require_admin)):
     with tempfile.TemporaryDirectory() as d:
         crt, key = os.path.join(d, "c.pem"), os.path.join(d, "k.pem")
-        with open(crt, "w") as f:
-            f.write(body.cert.strip() + "\n")
-        with open(key, "w") as f:
-            f.write(body.key.strip() + "\n")
+        write_atomic(crt, body.cert.strip() + "\n")
+        write_atomic(key, body.key.strip() + "\n")
         try:
             ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(crt, key)
         except (ssl.SSLError, OSError) as e:

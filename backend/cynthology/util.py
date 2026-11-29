@@ -69,3 +69,42 @@ def valid_principal(entry: str) -> str:
     if not re.fullmatch(r"@?([A-Za-z0-9][A-Za-z0-9_.-]{0,63}|[A-Za-z0-9][A-Za-z0-9_.-]{0,14}\\[A-Za-z0-9][A-Za-z0-9 _.$-]{0,63})", entry or ""):
         raise HTTPException(400, f"not a user or @group name: {entry!r}")
     return entry
+
+
+def write_atomic(path: str, text: str) -> None:
+    """Replace a file's content all at once: a reader (or a power cut, or a reboot halfway) sees either the old
+    content or the new, never an empty or half-written file. Keeps the file's permissions and owner."""
+    d = os.path.dirname(path) or "."
+    tmp = os.path.join(d, f".{os.path.basename(path)}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    try:
+        try:
+            st = os.stat(path)
+            os.fchmod(fd, st.st_mode & 0o7777)
+            os.fchown(fd, st.st_uid, st.st_gid)
+        except OSError:
+            pass
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    try:
+        dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
+def write_json(path: str, obj, **kw) -> None:
+    import json
+    write_atomic(path, json.dumps(obj, **kw))

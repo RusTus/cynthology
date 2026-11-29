@@ -29,7 +29,7 @@ from . import shares as shares_mod
 from . import spk
 from .auth import current_user, require_admin
 from .storage import load_pools
-from .util import DEV
+from .util import DEV, write_atomic, write_json
 
 router = APIRouter(prefix="/api/apps", tags=["apps"])
 CATALOG_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "catalog")
@@ -265,10 +265,8 @@ def install(app_id: str, body: InstallBody | None = None, _=Depends(require_admi
     compose = fill(meta["compose"], secret, lambda n: shares_mod.ensure_share(n, [], f"Created for {meta['name']}"), fields)
     d = _app_dir(app_id, create=True)
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "compose.yaml"), "w") as f:
-        f.write(compose)
-    with open(os.path.join(d, META), "w") as f:
-        json.dump({"id": app_id, "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data"))}, f)
+    write_atomic(os.path.join(d, "compose.yaml"), compose)
+    write_json(os.path.join(d, META), {"id": app_id, "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data"))})
     os.chmod(os.path.join(d, META), 0o600)
     jid = ct.start_job(f"Install {meta['name']}", ["docker", "compose", "-p", project(app_id), "up", "-d", "--no-recreate"], cwd=d)
     return {"ok": True, "job": jid, "notes": notes}

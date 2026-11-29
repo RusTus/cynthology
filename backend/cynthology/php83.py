@@ -14,7 +14,7 @@ import tempfile
 
 from fastapi import HTTPException
 
-from .util import DEV
+from .util import DEV, write_atomic
 
 FINGERPRINT = "15058500A0235D97F5D10063B188E2B695BD4743"      # DEB.SURY.ORG Automatic Signing Key
 KEY_URL = "https://packages.sury.org/php/apt.gpg"
@@ -62,8 +62,7 @@ def install(extensions: list[str] | None = None) -> None:
     with open(SOURCES, "w") as f:
         f.write(f"# Managed by Cynthology (PHP 8.3)\nTypes: deb\nURIs: https://packages.sury.org/php/\nSuites: {_codename()}\n"
                 f"Components: main\nSigned-By: {KEYRING}\n")
-    with open(PIN, "w") as f:
-        f.write(render_pin())
+    write_atomic(PIN, render_pin())
     subprocess.run(["apt-get", "update", "-q"], capture_output=True, env=APT_ENV, timeout=600)
     pkgs = BASE + [f"php8.3-{e}" for e in (extensions or [])]
     r = subprocess.run(["apt-get", "install", "-y", "-q", "--no-install-recommends", *pkgs], capture_output=True, text=True, env=APT_ENV, timeout=1800)

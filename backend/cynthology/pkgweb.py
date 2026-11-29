@@ -22,7 +22,7 @@ import subprocess
 
 from fastapi import HTTPException
 
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 STATE = os.path.join(STATE_DIR, "pkgweb.json")
 ROOT = os.path.join(STATE_DIR, "root") if DEV else "/"
@@ -198,8 +198,7 @@ def load() -> dict:
 
 
 def save(st: dict) -> None:
-    with open(STATE + ".new", "w") as f:
-        json.dump(st, f, indent=1)
+    write_json(STATE + ".new", st, indent=1)
     os.replace(STATE + ".new", STATE)
 
 
@@ -310,8 +309,7 @@ def setup_apache() -> None:
     # (Debian's default site and port 80 belong to Web Station's nginx)
     run(["a2dissite", "-q", "000-default"], check=False)
     ports = "/etc/apache2/ports.conf"
-    with open(ports, "w") as f:
-        f.write("# Managed by Cynthology: Apache only serves package web services, on localhost (see cyn-packages.conf)\n")
+    write_atomic(ports, "# Managed by Cynthology: Apache only serves package web services, on localhost (see cyn-packages.conf)\n")
     run(["a2enmod", "-q", "proxy_fcgi", "setenvif", "rewrite", "headers", "remoteip", "alias", "ssl"], check=False)
 
 
@@ -453,8 +451,7 @@ def php_mariadb_defaults() -> None:
                 continue
         except OSError:
             pass
-        with open(p, "w") as f:
-            f.write(MARIADB_INI)
+        write_atomic(p, MARIADB_INI)
 
 
 def refresh_php_versions() -> None:
@@ -487,14 +484,12 @@ def reload_all(st: dict | None = None) -> None:
         os.makedirs(d, exist_ok=True)
         ensure_php(mine)
         for s in mine:
-            with open(os.path.join(d, f"cyn-pkg-{s['service']}.conf"), "w") as f:
-                f.write(render_fpm_pool({**s, "php": {**s["php"], "group": _primary_group(s["php"]["user"])}}))
+            write_atomic(os.path.join(d, f"cyn-pkg-{s['service']}.conf"), render_fpm_pool({**s, "php": {**s["php"], "group": _primary_group(s["php"]["user"])}}))
         if not DEV:
             run(["systemctl", "reload-or-restart", f"php{v}-fpm"], check=False)
     if any(s["type"] == "apache_php" for ws in st.values() for s in ws["services"]):
         from . import tls
-        with open(APACHE_SITE, "w") as f:
-            f.write(render_apache(st, *((tls.CERT, tls.KEY) if not DEV and os.path.exists(tls.CERT) else ("", ""))))
+        write_atomic(APACHE_SITE, render_apache(st, *((tls.CERT, tls.KEY) if not DEV and os.path.exists(tls.CERT) else ("", ""))))
         if not DEV:
             run(["a2ensite", "-q", "cyn-packages"], check=False)
             run(["systemctl", "enable", "apache2"], check=False)

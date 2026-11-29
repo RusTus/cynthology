@@ -29,7 +29,7 @@ from . import files, preview, safepath
 from . import shares as shares_mod
 from .auth import require_admin
 from .privileges import require_app
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 APP_USER = require_app("photos")
@@ -600,8 +600,7 @@ class Settings(BaseModel):
 
 @router.put("/settings")
 def put_settings(body: Settings, _=Depends(require_admin)):
-    with open(CFG, "w") as f:
-        json.dump(body.model_dump(), f)
+    write_json(CFG, body.model_dump())
     _start_index()
     return {"ok": True}
 

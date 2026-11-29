@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from . import files, safepath
 from .auth import require_admin
 from .privileges import require_app
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/downloads", tags=["downloads"])
 DL_USER = require_app("download")
@@ -82,8 +82,7 @@ def _tasks() -> dict:
 
 def _save_tasks(t: dict) -> None:
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(TASKS + ".new", "w") as f:
-        json.dump(t, f)
+    write_json(TASKS + ".new", t)
     os.replace(TASKS + ".new", TASKS)
 
 
@@ -149,13 +148,11 @@ def apply() -> None:
     run(["chown", "-R", f"{SVC}:{SVC}", "/var/lib/cyn-download"], check=False)
     import pwd
     os.makedirs(os.path.dirname(NFT), exist_ok=True)
-    with open(NFT, "w") as f:
-        f.write(render_nft(pwd.getpwnam(SVC).pw_uid, bool(c.get("allow_lan"))))
+    write_atomic(NFT, render_nft(pwd.getpwnam(SVC).pw_uid, bool(c.get("allow_lan"))))
     for i in range(1, 17):                # (staging folders on every volume there is, before aria2 starts)
         if os.path.ismount(f"/volume{i}") and not os.path.lexists(f"/volume{i}/{STAGE}"):
             os.mkdir(f"/volume{i}/{STAGE}", 0o711)
-    with open(UNIT_FILE, "w") as f:
-        f.write(render_unit())
+    write_atomic(UNIT_FILE, render_unit())
     run(["systemctl", "daemon-reload"])
     run(["systemctl", "enable", UNIT], check=False)
     run(["systemctl", "restart", UNIT])

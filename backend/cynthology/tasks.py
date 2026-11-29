@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run, valid_name
+from .util import DEV, run, STATE_DIR, valid_name, write_atomic, write_json
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 DIR = os.path.join(STATE_DIR, "tasks")
@@ -62,8 +62,7 @@ def load() -> list[dict]:
 
 
 def save(items: list[dict]) -> None:
-    with open(CFG + ".new", "w") as f:
-        json.dump(items, f, indent=1)
+    write_json(CFG + ".new", items, indent=1)
     os.replace(CFG + ".new", CFG)
 
 
@@ -121,8 +120,7 @@ def install_units(t: dict) -> None:
              f"Unit={unit}.service\n\n[Install]\nWantedBy=timers.target\n")
     os.makedirs(UNIT_DIR, exist_ok=True)
     for name, text in ((f"{unit}.service", service), (f"{unit}.timer", timer)):
-        with open(os.path.join(UNIT_DIR, name), "w") as f:
-            f.write(text)
+        write_atomic(os.path.join(UNIT_DIR, name), text)
     run(["systemctl", "daemon-reload"])
     run(["systemctl", "enable" if t.get("enabled", True) else "disable", "--now", f"{unit}.timer"], check=False)
 
@@ -150,8 +148,7 @@ def history(tid: str) -> list[dict]:
 
 def _record(tid: str, entry: dict) -> None:
     h = ([entry] + history(tid))[:20]
-    with open(_history_file(tid), "w") as f:
-        json.dump(h, f)
+    write_json(_history_file(tid), h)
 
 
 # ---------- the jobs ----------

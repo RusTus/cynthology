@@ -34,7 +34,7 @@ from pydantic import BaseModel
 
 from . import shares as shares_mod
 from .auth import require_admin
-from .util import DEV, STATE_DIR, one_line, run
+from .util import DEV, one_line, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/cloudsync", tags=["cloudsync"])
 DIR = os.path.join(STATE_DIR, "cloudsync")
@@ -112,8 +112,7 @@ def read_status(tid: str) -> dict:
 def write_status(tid: str, **values) -> dict:
     s = read_status(tid)
     s.update(values)
-    with open(_status_file(tid), "w") as f:
-        json.dump(s, f)
+    write_json(_status_file(tid), s)
     return s
 
 

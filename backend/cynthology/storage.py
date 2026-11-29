@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from .auth import current_user, require_admin
 from . import raidplan
-from .util import DEV, STATE_DIR, read_only, run
+from .util import DEV, read_only, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/storage", tags=["storage"])
 POOLS_FILE = os.path.join(STATE_DIR, "pools.json")
@@ -31,8 +31,7 @@ def load_pools() -> list[dict]:
 
 
 def save_pools(pools: list[dict]) -> None:
-    with open(POOLS_FILE, "w") as f:
-        json.dump(pools, f, indent=2)
+    write_json(POOLS_FILE, pools, indent=2)
 
 
 MOCK_DISKS = [
@@ -297,8 +296,7 @@ def _save_mdadm_conf(initramfs: bool = False) -> None:
                 if not ln.startswith("ARRAY") and not ln.startswith("mdadm:")]
     except OSError:
         keep = []
-    with open("/etc/mdadm/mdadm.conf.new", "w") as f:
-        f.write("\n".join(keep + lines) + "\n")
+    write_atomic("/etc/mdadm/mdadm.conf.new", "\n".join(keep + lines) + "\n")
     os.replace("/etc/mdadm/mdadm.conf.new", "/etc/mdadm/mdadm.conf")
     # the plain name must work right now too, not only after the next boot
     for ln in lines:
@@ -780,8 +778,7 @@ def write_pool_meta(pool: dict) -> None:
     if DEV or not os.path.ismount(pool["mount"]):
         return
     try:
-        with open(os.path.join(pool["mount"], POOL_META), "w") as f:
-            json.dump({k: pool.get(k) for k in ("label", "raid", "fs", "tolerance")}, f)
+        write_json(os.path.join(pool["mount"], POOL_META), {k: pool.get(k) for k in ("label", "raid", "fs", "tolerance")})
     except OSError:
         pass
 
@@ -827,8 +824,7 @@ def _guess_raid(arrays: list[dict]) -> str:
 def _fstab_set(uuid: str, mount: str, line: str) -> None:
     lines = open("/etc/fstab").read().splitlines()
     keep = [ln for ln in lines if not (ln.split() and (ln.split()[0] == f"UUID={uuid}" or (len(ln.split()) > 1 and ln.split()[1] == mount)))]
-    with open("/etc/fstab.new", "w") as f:
-        f.write("\n".join(keep + [line]) + "\n")
+    write_atomic("/etc/fstab.new", "\n".join(keep + [line]) + "\n")
     os.replace("/etc/fstab.new", "/etc/fstab")
 
 
@@ -1635,8 +1631,7 @@ def remove_pool(pool_id: int, body: RemovePool, _=Depends(require_admin)):
             if r.returncode != 0:
                 raise HTTPException(409, f"{pool['mount']} is busy: {r.stderr.strip()}")
         lines = open("/etc/fstab").read().splitlines()
-        with open("/etc/fstab.new", "w") as f:
-            f.write("\n".join(ln for ln in lines if not (len(ln.split()) > 1 and ln.split()[1] == pool["mount"])) + "\n")
+        write_atomic("/etc/fstab.new", "\n".join(ln for ln in lines if not (len(ln.split()) > 1 and ln.split()[1] == pool["mount"])) + "\n")
         os.replace("/etc/fstab.new", "/etc/fstab")
         run(["vgchange", "-an", pool["vg"]], check=False)
         run(["vgremove", "-ff", "-y", pool["vg"]], check=False)

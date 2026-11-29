@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import current_user, require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/network", tags=["network"])
 ETC = os.path.join(STATE_DIR, "etc") if DEV else "/etc"
@@ -309,15 +309,12 @@ def apply(body: NetConfig, _=Depends(require_admin)):
     if not DEV:
         run(["systemd-run", f"--on-active={ROLLBACK_SECONDS}", "--timer-property=AccuracySec=1s", "--unit=cyn-net-rollback", "--collect",
              "/usr/lib/cynthology/net-rollback"])
-    with open(os.path.join(STATE_DIR, "network-pending.json"), "w") as f:
-        json.dump({"deadline": time.time() + ROLLBACK_SECONDS, "config": body.model_dump()}, f)
+    write_json(os.path.join(STATE_DIR, "network-pending.json"), {"deadline": time.time() + ROLLBACK_SECONDS, "config": body.model_dump()})
     # 2. write and activate
-    with open(IFACES + ".tmp", "w") as f:
-        f.write(render(body))
+    write_atomic(IFACES + ".tmp", render(body))
     os.replace(IFACES + ".tmp", IFACES)
     if body.dns and not os.path.islink(RESOLV):
-        with open(RESOLV, "w") as f:
-            f.write("# Managed by Cynthology\n" + "".join(f"nameserver {d}\n" for d in body.dns))
+        write_atomic(RESOLV, "# Managed by Cynthology\n" + "".join(f"nameserver {d}\n" for d in body.dns))
     if not DEV:
         # restart networking in 2 s, from systemd, so this HTTP response still reaches the browser
         run(["systemd-run", "--on-active=2", "--unit=cyn-net-apply", "--collect", "/usr/lib/cynthology/net-restart"])
@@ -333,8 +330,7 @@ def confirm(_=Depends(require_admin)):
         raise HTTPException(409, "nothing to confirm (the change was already confirmed or rolled back)")
     if not DEV:
         subprocess.run(["systemctl", "stop", "cyn-net-rollback.timer"], capture_output=True)
-    with open(CFG, "w") as f:
-        json.dump(p["config"], f, indent=2)
+    write_json(CFG, p["config"], indent=2)
     os.remove(os.path.join(STATE_DIR, "network-pending.json"))
     return {"ok": True}
 

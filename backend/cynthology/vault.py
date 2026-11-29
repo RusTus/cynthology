@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/vault", tags=["vault"])
 DIR = os.path.join(STATE_DIR, "vault")
@@ -43,8 +43,7 @@ def load() -> dict:
 
 def save(cfg: dict) -> None:
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(CFG + ".new", "w") as f:
-        json.dump(cfg, f, indent=1)
+    write_json(CFG + ".new", cfg, indent=1)
     os.replace(CFG + ".new", CFG)
 
 
@@ -119,8 +118,7 @@ def apply(cfg: dict) -> None:
     os.chmod(DIR, 0o700)
     if not os.path.exists(HTPASSWD):
         _write_htpasswd({})
-    with open(ENV_FILE, "w") as f:
-        f.write(render_env(cfg, path))
+    write_atomic(ENV_FILE, render_env(cfg, path))
     os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
     with open(DROPIN, "w") as f:
         f.write("# Managed by Cynthology (Control Panel > File Services > Backup Vault)\n[Service]\n"

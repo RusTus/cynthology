@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from . import files, shares as shares_mod
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 DB = os.path.join(STATE_DIR, "search.db")
@@ -272,8 +272,7 @@ class Settings(BaseModel):
 def put_settings(body: Settings, _=Depends(require_admin)):
     if not 1 <= body.max_mb <= 2000:
         raise HTTPException(400, "size limit: 1-2000 MB")
-    with open(CFG, "w") as f:
-        json.dump(body.model_dump(), f)
+    write_json(CFG, body.model_dump())
     reindex(None)
     return {"ok": True}
 

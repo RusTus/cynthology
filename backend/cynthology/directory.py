@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/directory", tags=["directory"])
 CFG = os.path.join(STATE_DIR, "directory.json")
@@ -43,8 +43,7 @@ def load() -> dict:
 
 
 def save(c: dict) -> None:
-    with open(CFG, "w") as f:
-        json.dump(c, f, indent=1)
+    write_json(CFG, c, indent=1)
 
 
 def render_global(domain: str, workgroup: str, homes: str | None) -> str:
@@ -81,8 +80,7 @@ def _set_include(enabled: bool) -> None:
             out.append(ln[len(MARK):])
             continue
         out.append(ln)
-    with open(SMB_CONF + ".new", "w") as f:
-        f.write("\n".join(out) + "\n")
+    write_atomic(SMB_CONF + ".new", "\n".join(out) + "\n")
     os.replace(SMB_CONF + ".new", SMB_CONF)
 
 
@@ -96,8 +94,7 @@ def _nsswitch(enabled: bool) -> None:
                 srcs.append("winbind")
             ln = f"{m.group(1)}:{m.group(2) or ' '}{' '.join(srcs)}"
         out.append(ln)
-    with open(NSSWITCH, "w") as f:
-        f.write("\n".join(out) + "\n")
+    write_atomic(NSSWITCH, "\n".join(out) + "\n")
 
 
 def _restart() -> None:
@@ -168,8 +165,7 @@ def join(body: Join, _=Depends(require_admin)):
     with open(KRB5, "w") as f:
         f.write(f"[libdefaults]\n    default_realm = {domain.upper()}\n    dns_lookup_realm = false\n    dns_lookup_kdc = true\n"
                 "    rdns = false\n")
-    with open(GLOBAL_INC, "w") as f:
-        f.write(render_global(domain, wg, h["path"] if h else None))
+    write_atomic(GLOBAL_INC, render_global(domain, wg, h["path"] if h else None))
     _set_include(True)
     env = {**os.environ, "PASSWD": body.password}          # (not on the command line: ps would show it)
     r = subprocess.run(["net", "ads", "join", "-U", body.username.strip()], capture_output=True, text=True, env=env, timeout=120)
@@ -199,8 +195,7 @@ def _use_dns(ip: str, domain: str) -> None:
     if os.path.islink(path) and "systemd/resolve" in os.path.realpath(path):
         # systemd-resolved: a routing domain - only *.domain goes to the DC, the rest is unchanged
         os.makedirs(os.path.dirname(RESOLVED_DROPIN), exist_ok=True)
-        with open(RESOLVED_DROPIN, "w") as f:
-            f.write(f"# Cynthology: Active Directory domain {domain}\n[Resolve]\nDNS={ip}\nDomains=~{domain}\n")
+        write_atomic(RESOLVED_DROPIN, f"# Cynthology: Active Directory domain {domain}\n[Resolve]\nDNS={ip}\nDomains=~{domain}\n")
         run(["systemctl", "restart", "systemd-resolved"])
         time.sleep(2)
         return
@@ -208,10 +203,8 @@ def _use_dns(ip: str, domain: str) -> None:
         raise HTTPException(400, "DNS on this system is managed by another service - set the DNS server in Control Panel > Network")
     old = open(path).read() if os.path.exists(path) else ""
     rest = [ln for ln in old.splitlines() if not ln.startswith(("nameserver " + ip, "search ", "# Cynthology domain"))]
-    with open(path + ".cyn-before-domain", "w") as f:
-        f.write(old)
-    with open(path, "w") as f:
-        f.write(f"# Cynthology domain DNS\nsearch {domain}\nnameserver {ip}\n" + "\n".join(rest) + "\n")
+    write_atomic(path + ".cyn-before-domain", old)
+    write_atomic(path, f"# Cynthology domain DNS\nsearch {domain}\nnameserver {ip}\n" + "\n".join(rest) + "\n")
 
 
 def _undo_dns() -> None:

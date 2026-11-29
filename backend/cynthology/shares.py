@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from .auth import current_user, require_admin
 from .storage import load_pools
-from .util import DEV, STATE_DIR, one_line, read_only, run, valid_name, valid_nfs_clients, valid_principal
+from .util import DEV, one_line, read_only, run, STATE_DIR, valid_name, valid_nfs_clients, valid_principal, write_atomic, write_json
 
 router = APIRouter(prefix="/api/shares", tags=["shares"])
 SHARES_FILE = os.path.join(STATE_DIR, "shares.json")
@@ -128,13 +128,10 @@ def write_configs(shares: list[dict]) -> None:
             for c in clients.split():
                 nfs.append(f"{s['path']} {c}(rw,sync,no_subtree_check,root_squash)")
     os.makedirs(os.path.dirname(SMB_CONF), exist_ok=True)
-    with open(SMB_CONF, "w") as f:
-        f.write("# Managed by Cynthology - do not edit\n\n" + "\n\n".join(smb) + "\n")
+    write_atomic(SMB_CONF, "# Managed by Cynthology - do not edit\n\n" + "\n\n".join(smb) + "\n")
     os.makedirs(os.path.dirname(NFS_CONF), exist_ok=True)
-    with open(NFS_CONF, "w") as f:
-        f.write("# Managed by Cynthology - do not edit\n" + "\n".join(nfs) + "\n")
-    with open(SHARES_FILE, "w") as f:
-        json.dump(shares, f, indent=2)
+    write_atomic(NFS_CONF, "# Managed by Cynthology - do not edit\n" + "\n".join(nfs) + "\n")
+    write_json(SHARES_FILE, shares, indent=2)
     _save_volume_copies(shares)
     try:
         from .fileservices import write_rsyncd
@@ -165,8 +162,7 @@ def _save_volume_copies(shares: list[dict]) -> None:
         mine = [{k: v for k, v in s.items() if k not in ("path", "pool_id")} for s in shares
                 if s.get("pool_id") == p["id"] and not s.get("usb")]
         try:
-            with open(os.path.join(p["mount"], SHARES_META), "w") as f:
-                json.dump(mine, f, indent=1)
+            write_json(os.path.join(p["mount"], SHARES_META), mine, indent=1)
         except OSError:
             pass
 

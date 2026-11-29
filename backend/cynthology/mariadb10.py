@@ -15,7 +15,7 @@ import subprocess
 
 from fastapi import HTTPException
 
-from .util import DEV, STATE_DIR
+from .util import DEV, STATE_DIR, write_atomic
 
 STATE = os.path.join(STATE_DIR, "mariadb10.json")
 PORT = 3307
@@ -53,8 +53,7 @@ def setup() -> None:
     pol = "/usr/sbin/policy-rc.d"
     made = not os.path.exists(pol)
     if made:                                     # (don't let the package start it on 3306 meanwhile)
-        with open(pol, "w") as f:
-            f.write("#!/bin/sh\nexit 101\n")
+        write_atomic(pol, "#!/bin/sh\nexit 101\n")
         os.chmod(pol, 0o755)
     try:
         r = subprocess.run(["apt-get", "install", "-y", "-q", "--no-install-recommends", "mariadb-server", "mariadb-client"],

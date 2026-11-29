@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from . import shares as shares_mod
 from .auth import current_user, require_admin
-from .util import DEV, STATE_DIR, read_only, run
+from .util import DEV, read_only, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/snapshots", tags=["snapshots"])
 SNAPDIR = ".snapshots"
@@ -52,8 +52,7 @@ def locked_snaps(share: dict) -> list[str]:
 def _set_lock(share: dict, name: str, days: int) -> None:
     locks = {k: v for k, v in _locks().items() if v > time.time()}       # (forget expired ones)
     locks[f"{share['name']}/{name}"] = int(time.time()) + days * 86400
-    with open(LOCKS + ".new", "w") as f:
-        json.dump(locks, f)
+    write_json(LOCKS + ".new", locks)
     os.replace(LOCKS + ".new", LOCKS)
 
 

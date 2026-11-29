@@ -29,7 +29,7 @@ from . import shares as shares_mod
 from . import snapshots
 from .auth import require_admin
 from .storage import load_pools
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/replication", tags=["replication"])
 DIR = os.path.join(STATE_DIR, "repl")
@@ -121,8 +121,7 @@ def _write_auth_keys(entries: list[dict]) -> None:
     lines = [f'command="sudo -n /usr/lib/cynthology/repl-receive {e["source"]} \\"$SSH_ORIGINAL_COMMAND\\"",restrict '
              f'{e["key"]} {e["comment"]}'.rstrip() for e in entries]
     os.makedirs(os.path.dirname(AUTH_KEYS), exist_ok=True)
-    with open(AUTH_KEYS + ".tmp", "w") as f:
-        f.write("\n".join(lines) + ("\n" if lines else ""))
+    write_atomic(AUTH_KEYS + ".tmp", "\n".join(lines) + ("\n" if lines else ""))
     os.replace(AUTH_KEYS + ".tmp", AUTH_KEYS)
     if not DEV:
         run(["chown", f"{RECV_USER}:{RECV_USER}", AUTH_KEYS, os.path.dirname(AUTH_KEYS)])
@@ -289,8 +288,7 @@ def put_watch(source: str, body: Watch, _=Depends(require_admin)):
         raise HTTPException(400, "address: a host name or IP address")
     w = _watch()
     w[source] = {"max_age_h": body.max_age_h, "address": addr, "port": body.port, "down_since": None}
-    with open(WATCH, "w") as f:
-        json.dump(w, f)
+    write_json(WATCH, w)
     return w[source]
 
 
@@ -335,8 +333,7 @@ def health_issues(now: float | None = None) -> dict:
                                   f"If it's down, its shared folders can be brought up here from the latest replica: "
                                   f"Snapshots > Replication > Receive > Use as shared folder (same name)."}
     if changed:
-        with open(WATCH, "w") as f:
-            json.dump(w, f)
+        write_json(WATCH, w)
     return issues
 
 
@@ -370,8 +367,7 @@ def load_tasks() -> list[dict]:
 
 
 def save_tasks(tasks: list[dict]) -> None:
-    with open(TASKS + ".tmp", "w") as f:
-        json.dump(tasks, f, indent=2)
+    write_json(TASKS + ".tmp", tasks, indent=2)
     os.replace(TASKS + ".tmp", TASKS)
 
 
@@ -397,8 +393,7 @@ def read_status(tid: str) -> dict:
 def write_status(tid: str, **v) -> None:
     s = read_status(tid)
     s.update(v)
-    with open(_status_file(tid), "w") as f:
-        json.dump(s, f)
+    write_json(_status_file(tid), s)
 
 
 def ensure_key() -> str:

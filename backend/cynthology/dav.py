@@ -36,7 +36,7 @@ from starlette.routing import Route
 
 from .auth import current_user, require_admin
 from .privileges import allowed, require_app
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/dav", tags=["dav"])
 APP_USER = require_app("dav")
@@ -60,8 +60,7 @@ def config() -> dict:
 
 
 def _save(c: dict) -> None:
-    with open(CONF + ".new", "w") as f:
-        json.dump(c, f)
+    write_json(CONF + ".new", c)
     os.replace(CONF + ".new", CONF)
 
 

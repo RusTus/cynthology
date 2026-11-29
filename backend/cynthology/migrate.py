@@ -33,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run, valid_name
+from .util import DEV, run, STATE_DIR, valid_name, write_atomic, write_json
 
 router = APIRouter(prefix="/api/migrate", tags=["migrate"])
 DIR = os.path.join(STATE_DIR, "migrate")
@@ -59,8 +59,7 @@ def _state() -> dict:
 
 def _save(s: dict) -> None:
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(STATE + ".new", "w") as f:
-        json.dump(s, f)
+    write_json(STATE + ".new", s)
     os.replace(STATE + ".new", STATE)
 
 
@@ -254,8 +253,7 @@ def connect(body: Connect, _=Depends(require_admin)):
     if body.fingerprint not in k["fingerprints"]:
         raise HTTPException(409, "the SSH key changed meanwhile - check the fingerprint again")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(KNOWN, "w") as f:
-        f.write("\n".join(k["lines"]) + "\n")
+    write_atomic(KNOWN, "\n".join(k["lines"]) + "\n")
     out = ssh(body, DISCOVER.replace("{base}", body.base))
     found = parse_discovery(out, {p.pw_name for p in pwd.getpwall()} if not DEV else set())
     if not found["shares"] and not found["homes"]:

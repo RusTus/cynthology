@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from . import containers as ct
 from . import shares as shares_mod
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/webstation", tags=["webstation"])
 STATE = os.path.join(STATE_DIR, "webstation.json")
@@ -66,8 +66,7 @@ def load() -> dict:
 
 
 def save(st: dict) -> None:
-    with open(STATE + ".new", "w") as f:
-        json.dump(st, f, indent=1)
+    write_json(STATE + ".new", st, indent=1)
     os.replace(STATE + ".new", STATE)
 
 
@@ -243,8 +242,7 @@ def apply(st: dict) -> None:
         if s.get("enabled") and s["kind"] != "proxy":
             os.makedirs(site_root(s, root), exist_ok=True)
     old = open(NGINX_CONF).read() if os.path.exists(NGINX_CONF) else None
-    with open(NGINX_CONF, "w") as f:
-        f.write(conf)
+    write_atomic(NGINX_CONF, conf)
     for d in ("/etc/nginx/sites-enabled/default",):
         if os.path.lexists(d):
             os.remove(d)
@@ -295,8 +293,7 @@ def install_now() -> None:
     pol = "/usr/sbin/policy-rc.d"
     made = not os.path.exists(pol)
     if made:
-        with open(pol, "w") as f:
-            f.write("#!/bin/sh\nexit 101\n")
+        write_atomic(pol, "#!/bin/sh\nexit 101\n")
         os.chmod(pol, 0o755)
     try:
         r = subprocess.run(["apt-get", "install", "-y", "-q", "--no-install-recommends", *PACKAGES], capture_output=True,

@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from . import vault
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/pcbackup", tags=["pcbackup"])
 public = APIRouter(tags=["pcbackup"])
@@ -178,8 +178,7 @@ def fetch_agent() -> dict:
         os.replace(out + ".new", out)
         files[plat] = {"file": os.path.basename(out), "sha256": hashlib.sha256(binary).hexdigest()}
     info = {"version": ver, "files": files, "fetched": int(time.time())}
-    with open(os.path.join(AGENT, "agent.json.new"), "w") as f:
-        json.dump(info, f, indent=1)
+    write_json(os.path.join(AGENT, "agent.json.new"), info, indent=1)
     os.replace(os.path.join(AGENT, "agent.json.new"), os.path.join(AGENT, "agent.json"))
     return info
 

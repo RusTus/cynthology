@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/firewall", tags=["firewall"])
 CFG = os.path.join(STATE_DIR, "firewall.json")
@@ -106,8 +106,7 @@ def load() -> dict:
 
 
 def save(cfg: dict) -> None:
-    with open(CFG + ".new", "w") as f:
-        json.dump(cfg, f, indent=1)
+    write_json(CFG + ".new", cfg, indent=1)
     os.replace(CFG + ".new", CFG)
 
 
@@ -267,16 +266,14 @@ def apply(body: Config, request: Request, _=Depends(require_admin)):
         raise HTTPException(409, "a previous change is still waiting for confirmation")
     old = open(NFT).read() if os.path.exists(NFT) else None
     if old is not None:
-        with open(PREV, "w") as f:
-            f.write(old)
+        write_atomic(PREV, old)
     elif os.path.exists(PREV):
         os.remove(PREV)
     text = render(cfg) if needed(cfg) else None
     if not DEV:   # arm the rollback BEFORE the new rules take effect
         run(["systemd-run", f"--on-active={ROLLBACK_SECONDS}", "--timer-property=AccuracySec=1s", "--unit=cyn-fw-rollback", "--collect",
              "/usr/lib/cynthology/fw-rollback"])
-    with open(PENDING, "w") as f:
-        json.dump({"deadline": time.time() + ROLLBACK_SECONDS, "config": cfg}, f)
+    write_json(PENDING, {"deadline": time.time() + ROLLBACK_SECONDS, "config": cfg})
     try:
         _load_rules(text)
     except HTTPException:
@@ -287,8 +284,7 @@ def apply(body: Config, request: Request, _=Depends(require_admin)):
         if os.path.exists(NFT):
             os.remove(NFT)
     else:
-        with open(NFT, "w") as f:
-            f.write(text)
+        write_atomic(NFT, text)
     if os.path.exists(CFG):
         shutil.copy(CFG, CFG + ".previous")
     elif os.path.exists(CFG + ".previous"):

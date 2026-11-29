@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, one_line, run
+from .util import DEV, one_line, run, STATE_DIR, write_atomic, write_json
 
 router = APIRouter(prefix="/api/fileservices", tags=["fileservices"])
 CFG = os.path.join(STATE_DIR, "fileservices.json")
@@ -40,8 +40,7 @@ def load() -> dict:
 
 
 def save(cfg: dict) -> None:
-    with open(CFG + ".new", "w") as f:
-        json.dump(cfg, f, indent=1)
+    write_json(CFG + ".new", cfg, indent=1)
     os.replace(CFG + ".new", CFG)
 
 
@@ -111,8 +110,7 @@ def write_rsyncd() -> None:
         return
     items = [{**s, "_unlocked": not s.get("encrypted") or shares_mod.unlocked(s)} for s in shares_mod.load()]
     homes = next((s for s in items if s.get("homes")), None)
-    with open(RSYNCD_CONF + ".new", "w") as f:
-        f.write(render_rsyncd(items, homes["path"] if homes else None))
+    write_atomic(RSYNCD_CONF + ".new", render_rsyncd(items, homes["path"] if homes else None))
     os.replace(RSYNCD_CONF + ".new", RSYNCD_CONF)
     if not os.path.exists(RSYNCD_SECRETS):
         _write_secrets({})

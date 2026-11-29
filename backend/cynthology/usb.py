@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from . import shares as shares_mod
 from .auth import current_user, require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/usb", tags=["usb"])
 STATE = os.path.join(STATE_DIR, "usb.json")
@@ -35,8 +35,7 @@ def _load() -> dict:
 
 
 def _save(s: dict) -> None:
-    with open(STATE + ".tmp", "w") as f:
-        json.dump(s, f, indent=2)
+    write_json(STATE + ".tmp", s, indent=2)
     os.replace(STATE + ".tmp", STATE)
 
 
@@ -165,7 +164,7 @@ def unmount_disk(kname: str, power_off: bool = False) -> None:
         raise RuntimeError(f"the drive is in use ({', '.join(busy)}). Close files and stop apps/backups using it." +
                            (f"\n{users}" if users else ""))
     if power_off and os.path.exists(f"/sys/block/{kname}/device/delete"):
-        with open(f"/sys/block/{kname}/device/delete", "w") as f:
+        with open(f"/sys/block/{kname}/device/delete", "w") as f:     # (a kernel control file: written in place)
             f.write("1")
 
 

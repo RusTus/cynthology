@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from . import settings
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, run, STATE_DIR, write_atomic
 
 router = APIRouter(prefix="/api/snmp", tags=["snmp"])
 CONF = os.path.join(STATE_DIR, "snmpd.conf") if DEV else "/etc/snmp/snmpd.conf"
@@ -122,8 +122,7 @@ def put(body: Snmp, _=Depends(require_admin)):
 
 def apply(s: dict, old: dict | None = None) -> None:
     if DEV:
-        with open(CONF, "w") as f:
-            f.write(render(s, s["networks"] or _default_networks()))
+        write_atomic(CONF, render(s, s["networks"] or _default_networks()))
         return
     if not s["enabled"]:
         run(["systemctl", "disable", "--now", "snmpd"], check=False)
