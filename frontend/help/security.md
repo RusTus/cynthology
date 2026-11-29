@@ -14,6 +14,9 @@ It runs every day and tells you about new findings.
 
 - Prefer the **VPN Server** (Control Panel) to opening ports on your router. A VPN exposes one small, well-tested
   service; port forwarding exposes the web interface to every scanner on the internet.
+- No public address from your provider, or you'd rather not touch the router: **Tailscale** (Control Panel >
+  External Access). Install the Tailscale app on your phone and laptop; they reach the NAS from anywhere, nothing
+  is opened on the router.
 - If you do forward ports: only 5001 (HTTPS), never 5000, 22 (SSH) or 445 (SMB). Use a trusted certificate
   (Control Panel > Security > Let's Encrypt) and a DDNS name (Control Panel > External Access).
 - **Firewall** (Control Panel): limit services to your home network; its **Auto-block** blocks addresses after

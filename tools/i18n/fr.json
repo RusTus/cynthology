@@ -1664,5 +1664,21 @@
 "Office editing is set up.": "La modification des documents Office est configurée.",
 "Repair / update": "Réparer / mettre à jour",
 "Set up": "Configurer",
-"Office editing is ready": "La modification des documents Office est prête"
+"Office editing is ready": "La modification des documents Office est prête",
+"Remote access without opening ports (Tailscale)": "Accès à distance sans ouvrir de ports (Tailscale)",
+"Your phone and laptop reach the NAS from anywhere through Tailscale - also when your internet provider gives you no public address. Install the Tailscale app on them and sign in with the same account. Free for home use; or use your own Headscale server.": "Votre téléphone et votre ordinateur portable atteignent le NAS de partout via Tailscale - même si votre fournisseur d'accès ne vous donne pas d'adresse publique. Installez-y l'application Tailscale et connectez-vous avec le même compte. Gratuit pour un usage domestique ; ou utilisez votre propre serveur Headscale.",
+"Install Tailscale": "Installer Tailscale",
+"optional": "facultatif",
+"Devices in your Tailscale network may use everything, like your home network (the firewall doesn't limit them)": "Les appareils de votre réseau Tailscale peuvent tout utiliser, comme votre réseau domestique (le pare-feu ne les limite pas)",
+"Open the NAS at": "Ouvrir le NAS à l'adresse",
+"Turn off": "Désactiver",
+"Sign out": "Se déconnecter",
+"Remove this NAS from your Tailscale network? You'll sign in again to turn it back on.": "Retirer ce NAS de votre réseau Tailscale ? Vous devrez vous reconnecter pour le réactiver.",
+"Sign in to add this NAS to your Tailscale network:": "Connectez-vous pour ajouter ce NAS à votre réseau Tailscale :",
+"Login server": "Serveur de connexion",
+"Empty: Tailscale's service. Your own Headscale: its https:// address.": "Vide : le service de Tailscale. Votre propre Headscale : son adresse https://.",
+"Auth key": "Clé d'authentification",
+"Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Rejoint sans connexion (une clé de pré-authentification de la console d'administration Tailscale ou de Headscale).",
+"Try again": "Réessayer",
+"Remote access off": "Accès à distance désactivé"
 }

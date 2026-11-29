@@ -14,6 +14,9 @@ Se ejecuta a diario y le informa de los hallazgos nuevos.
 
 - Prefiera el **VPN Server** (Panel de control) a abrir puertos en su router. Una VPN expone un servicio pequeño y bien probado;
   la redirección de puertos expone la interfaz web a todos los escáneres de Internet.
+- Sin dirección pública de su proveedor, o prefiere no tocar el router: **Tailscale** (Panel de control > Acceso
+  externo). Instale la app de Tailscale en su teléfono y su portátil; llegan al NAS desde cualquier lugar y no se
+  abre nada en el router.
 - Si redirige puertos: solo el 5001 (HTTPS), nunca el 5000, el 22 (SSH) ni el 445 (SMB). Use un certificado de confianza
   (Panel de control > Seguridad > Let's Encrypt) y un nombre DDNS (Panel de control > Acceso externo).
 - **Firewall** (Panel de control): limite los servicios a su red doméstica; su **Bloqueo automático** bloquea direcciones tras

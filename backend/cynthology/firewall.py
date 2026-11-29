@@ -172,6 +172,17 @@ def render(cfg: dict) -> str:
         # files through it, see office.py); nothing else of the NAS
         http = _http_port()
         lines += [f'    iifname "docker0" tcp dport {http} accept', f'    iifname "br-*" tcp dport {http} accept']
+        # remote access (Control Panel > External Access > Tailscale): direct connections, and - if chosen -
+        # devices in your tailnet count as your home network
+        try:
+            from . import remote
+            rc = remote.load()
+        except Exception:
+            rc = {}
+        if rc.get("enabled"):
+            lines.append("    udp dport 41641 accept")
+            if rc.get("trust", True):
+                lines.append(f'    iifname "{remote.INTERFACE}" accept')
         for r in cfg["rules"]:
             if not r.get("enabled", True):
                 continue

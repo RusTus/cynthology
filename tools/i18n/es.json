@@ -1664,5 +1664,21 @@
 "Office editing is set up.": "La edición de documentos de Office está configurada.",
 "Repair / update": "Reparar / actualizar",
 "Set up": "Configurar",
-"Office editing is ready": "La edición de documentos de Office está lista"
+"Office editing is ready": "La edición de documentos de Office está lista",
+"Remote access without opening ports (Tailscale)": "Acceso remoto sin abrir puertos (Tailscale)",
+"Your phone and laptop reach the NAS from anywhere through Tailscale - also when your internet provider gives you no public address. Install the Tailscale app on them and sign in with the same account. Free for home use; or use your own Headscale server.": "Su teléfono y su portátil llegan al NAS desde cualquier lugar a través de Tailscale, también cuando su proveedor de Internet no le da una dirección pública. Instale en ellos la app de Tailscale e inicie sesión con la misma cuenta. Gratis para uso doméstico; o use su propio servidor Headscale.",
+"Install Tailscale": "Instalar Tailscale",
+"optional": "opcional",
+"Devices in your Tailscale network may use everything, like your home network (the firewall doesn't limit them)": "Los dispositivos de su red Tailscale pueden usarlo todo, como su red doméstica (el cortafuegos no los limita)",
+"Open the NAS at": "Abrir el NAS en",
+"Turn off": "Desactivar",
+"Sign out": "Cerrar sesión",
+"Remove this NAS from your Tailscale network? You'll sign in again to turn it back on.": "¿Quitar este NAS de su red Tailscale? Tendrá que volver a iniciar sesión para activarlo de nuevo.",
+"Sign in to add this NAS to your Tailscale network:": "Inicie sesión para añadir este NAS a su red Tailscale:",
+"Login server": "Servidor de inicio de sesión",
+"Empty: Tailscale's service. Your own Headscale: its https:// address.": "Vacío: el servicio de Tailscale. Su propio Headscale: su dirección https://.",
+"Auth key": "Clave de autenticación",
+"Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Se une sin iniciar sesión (una clave de preautenticación de la consola de Tailscale o de Headscale).",
+"Try again": "Reintentar",
+"Remote access off": "Acceso remoto desactivado"
 }

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1592 entries.
+// Generated from the English UI strings (see i18n.js). 1608 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1591,5 +1591,21 @@ i18nAdd("nl", {
 "Office editing is set up.": "Office-documenten bewerken is ingesteld.",
 "Repair / update": "Herstellen / bijwerken",
 "Set up": "Instellen",
-"Office editing is ready": "Office-documenten bewerken is klaar"
+"Office editing is ready": "Office-documenten bewerken is klaar",
+"Remote access without opening ports (Tailscale)": "Toegang op afstand zonder poorten te openen (Tailscale)",
+"Your phone and laptop reach the NAS from anywhere through Tailscale - also when your internet provider gives you no public address. Install the Tailscale app on them and sign in with the same account. Free for home use; or use your own Headscale server.": "Uw telefoon en laptop bereiken de NAS overal via Tailscale - ook als uw internetprovider u geen openbaar adres geeft. Installeer daarop de Tailscale-app en meld u aan met hetzelfde account. Gratis voor thuisgebruik; of gebruik uw eigen Headscale-server.",
+"Install Tailscale": "Tailscale installeren",
+"optional": "optioneel",
+"Devices in your Tailscale network may use everything, like your home network (the firewall doesn't limit them)": "Apparaten in uw Tailscale-netwerk mogen alles gebruiken, net als uw thuisnetwerk (de firewall beperkt ze niet)",
+"Open the NAS at": "Open de NAS op",
+"Turn off": "Uitschakelen",
+"Sign out": "Afmelden",
+"Remove this NAS from your Tailscale network? You'll sign in again to turn it back on.": "Deze NAS uit uw Tailscale-netwerk verwijderen? Om het weer aan te zetten meldt u zich opnieuw aan.",
+"Sign in to add this NAS to your Tailscale network:": "Meld u aan om deze NAS aan uw Tailscale-netwerk toe te voegen:",
+"Login server": "Aanmeldserver",
+"Empty: Tailscale's service. Your own Headscale: its https:// address.": "Leeg: de dienst van Tailscale. Uw eigen Headscale: het https://-adres.",
+"Auth key": "Auth-sleutel",
+"Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Doet mee zonder aan te melden (een pre-auth-sleutel uit de Tailscale-beheerconsole of Headscale).",
+"Try again": "Opnieuw proberen",
+"Remote access off": "Toegang op afstand uit"
 });

@@ -14,6 +14,9 @@ Hij draait elke dag en meldt nieuwe bevindingen.
 
 - Kies liever de **VPN Server** (Configuratiescherm) dan poorten op uw router openzetten. Een VPN stelt één kleine, goed geteste
   dienst bloot; port forwarding stelt de webinterface bloot aan elke scanner op internet.
+- Geen openbaar adres van uw provider, of u wilt de router liever niet aanraken: **Tailscale** (Configuratiescherm >
+  Externe toegang). Installeer de Tailscale-app op uw telefoon en laptop; ze bereiken de NAS overal, op de router
+  wordt niets geopend.
 - Als u toch poorten doorstuurt: alleen 5001 (HTTPS), nooit 5000, 22 (SSH) of 445 (SMB). Gebruik een vertrouwd certificaat
   (Configuratiescherm > Beveiliging > Let's Encrypt) en een DDNS-naam (Configuratiescherm > Externe toegang).
 - **Firewall** (Configuratiescherm): beperk diensten tot uw thuisnetwerk; **Automatisch blokkeren** blokkeert adressen na

@@ -1664,5 +1664,21 @@
 "Office editing is set up.": "Die Bearbeitung von Office-Dokumenten ist eingerichtet.",
 "Repair / update": "Reparieren / aktualisieren",
 "Set up": "Einrichten",
-"Office editing is ready": "Die Bearbeitung von Office-Dokumenten ist bereit"
+"Office editing is ready": "Die Bearbeitung von Office-Dokumenten ist bereit",
+"Remote access without opening ports (Tailscale)": "Fernzugriff ohne offene Ports (Tailscale)",
+"Your phone and laptop reach the NAS from anywhere through Tailscale - also when your internet provider gives you no public address. Install the Tailscale app on them and sign in with the same account. Free for home use; or use your own Headscale server.": "Ihr Telefon und Laptop erreichen das NAS über Tailscale von überall – auch wenn Ihr Internetanbieter Ihnen keine öffentliche Adresse gibt. Installieren Sie die Tailscale-App darauf und melden Sie sich mit demselben Konto an. Für zu Hause kostenlos; oder nutzen Sie Ihren eigenen Headscale-Server.",
+"Install Tailscale": "Tailscale installieren",
+"optional": "optional",
+"Devices in your Tailscale network may use everything, like your home network (the firewall doesn't limit them)": "Geräte in Ihrem Tailscale-Netzwerk dürfen alles nutzen, wie Ihr Heimnetz (die Firewall schränkt sie nicht ein)",
+"Open the NAS at": "NAS öffnen unter",
+"Turn off": "Ausschalten",
+"Sign out": "Abmelden",
+"Remove this NAS from your Tailscale network? You'll sign in again to turn it back on.": "Dieses NAS aus Ihrem Tailscale-Netzwerk entfernen? Zum Wiedereinschalten melden Sie sich erneut an.",
+"Sign in to add this NAS to your Tailscale network:": "Melden Sie sich an, um dieses NAS zu Ihrem Tailscale-Netzwerk hinzuzufügen:",
+"Login server": "Anmeldeserver",
+"Empty: Tailscale's service. Your own Headscale: its https:// address.": "Leer: der Dienst von Tailscale. Ihr eigenes Headscale: seine https://-Adresse.",
+"Auth key": "Auth-Schlüssel",
+"Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).": "Tritt ohne Anmeldung bei (ein Pre-Auth-Schlüssel aus der Tailscale-Verwaltungskonsole oder von Headscale).",
+"Try again": "Erneut versuchen",
+"Remote access off": "Fernzugriff aus"
 }

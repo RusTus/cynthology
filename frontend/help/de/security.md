@@ -14,6 +14,9 @@ Er läuft jeden Tag und informiert Sie über neue Funde.
 
 - Nutzen Sie lieber den **VPN Server** (Systemsteuerung), als Ports am Router zu öffnen. Ein VPN macht einen kleinen, gut getesteten
   Dienst erreichbar; eine Portweiterleitung macht die Weboberfläche für jeden Scanner im Internet erreichbar.
+- Keine öffentliche Adresse vom Anbieter, oder Sie möchten den Router nicht anfassen: **Tailscale** (Systemsteuerung >
+  Externer Zugriff). Installieren Sie die Tailscale-App auf Telefon und Laptop; sie erreichen das NAS von überall,
+  am Router wird nichts geöffnet.
 - Wenn Sie doch Ports weiterleiten: nur 5001 (HTTPS), niemals 5000, 22 (SSH) oder 445 (SMB). Verwenden Sie ein vertrauenswürdiges Zertifikat
   (Systemsteuerung > Sicherheit > Let's Encrypt) und einen DDNS-Namen (Systemsteuerung > Externer Zugriff).
 - **Firewall** (Systemsteuerung): Beschränken Sie Dienste auf Ihr Heimnetz; ihre **Automatische Blockierung** sperrt Adressen nach

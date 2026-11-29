@@ -1124,15 +1124,75 @@ async function cpFirewall(p) {
   draw();
 }
 
+// ---------- External Access: Tailscale (backend remote.py) ----------
+async function cpRemote(box) {
+  let r;
+  try { r = await API.get("/api/remote"); } catch (e) { box.replaceChildren(h("div", { class: "err" }, e.message)); return; }
+  const again = () => cpRemote(box);
+  const jobBox = h("div", { style: "margin-top:8px" });
+  const intro = h("p", { class: "muted" }, "Your phone and laptop reach the NAS from anywhere through Tailscale - also when your internet provider gives you no public address. Install the Tailscale app on them and sign in with the same account. Free for home use; or use your own Headscale server.");
+  if (!r.installed) {
+    box.replaceChildren(intro, h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async (e) => {
+      e.target.disabled = true;
+      try { const j = await API.post("/api/remote/install"); if (j.job && !(await ctJob(jobBox, j.job))) { e.target.disabled = false; return; } again(); }
+      catch (err) { e.target.disabled = false; toast(err.message); }
+    } }, "Install Tailscale")), jobBox);
+    return;
+  }
+  const server = h("input", { value: r.login_server || "", placeholder: "https://headscale.example.com", style: "width:100%" });
+  const key = h("input", { type: "password", placeholder: t("optional"), autocomplete: "off", style: "width:100%" });
+  const trust = h("input", { type: "checkbox", checked: r.trust !== false });
+  const trustRow = h("label", { class: "check" }, trust, t("Devices in your Tailscale network may use everything, like your home network (the firewall doesn't limit them)"));
+  if (r.enabled && r.state === "Running") {
+    trust.onchange = () => act(() => API.put("/api/remote/trust", { trust: trust.checked }), "Saved");
+    box.replaceChildren(
+      h("div", { class: "note" }, "✓ ", t("Connected"), r.tailnet ? h("span", {}, " · ", h("b", { translate: "no" }, r.tailnet)) : null),
+      h("table", {}, h("tr", {}, h("th", {}, "Open the NAS at"), h("td", {}, (r.addresses || []).map((a) => h("div", {}, h("a", { href: a + "/", target: "_blank", rel: "noopener", translate: "no", class: "mono" }, a))))),
+        h("tr", {}, h("th", {}, "Address"), h("td", { class: "mono" }, (r.ips || []).join(", ")))),
+      trustRow,
+      h("div", { class: "toolbar" },
+        h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/remote/disconnect"), "Remote access off"); again(); } }, "Turn off"),
+        h("button", { class: "btn danger", onclick: async () => { if (!confirm(t("Remove this NAS from your Tailscale network? You'll sign in again to turn it back on."))) return; await act(() => API.post("/api/remote/disconnect?logout=true"), "Signed out"); again(); } }, "Sign out")));
+    return;
+  }
+  const waiting = r.enabled && r.auth_url;
+  box.replaceChildren(intro,
+    waiting ? h("div", { class: "note warn" }, t("Sign in to add this NAS to your Tailscale network:"), " ",
+      h("a", { href: r.auth_url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, r.auth_url)) : null,
+    r.enabled && !waiting ? h("div", { class: "muted" }, t("Connecting…"), r.state ? ` (${r.state})` : "") : null,
+    h("div", { class: "form", style: "margin-top:8px" },
+      h("label", {}, "Login server", server, h("span", { class: "muted", style: "font-size:12px" }, "Empty: Tailscale's service. Your own Headscale: its https:// address.")),
+      h("label", {}, "Auth key", key, h("span", { class: "muted", style: "font-size:12px" }, "Joins without signing in (a pre-auth key from Tailscale's admin console or Headscale).")),
+      trustRow,
+      h("div", { class: "toolbar" },
+        h("button", { class: "btn primary", onclick: async (e) => {
+          e.target.disabled = true;
+          try { await API.post("/api/remote/connect", { login_server: server.value.trim(), auth_key: key.value.trim(), trust: trust.checked }); }
+          catch (err) { e.target.disabled = false; toast(err.message); return; }
+          for (let i = 0; i < 40; i++) {             // (the sign-in link or the connection appears within seconds)
+            await new Promise((res) => setTimeout(res, 1500));
+            const s = await API.get("/api/remote").catch(() => null);
+            if (s && (s.auth_url || s.state === "Running")) break;
+          }
+          again();
+        } }, waiting ? "Try again" : "Connect"),
+        r.enabled ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/remote/disconnect"), "Remote access off"); again(); } }, "Cancel") : null)));
+  if (waiting) setTimeout(() => { if (box.isConnected) again(); }, 5000);     // (picks up the sign-in when it's done)
+}
+
 // ---------- External Access: DDNS ----------
 async function cpExternal(p) {
   const d = await API.get("/api/ddns");
   const reload = () => { p.replaceChildren(); cpExternal(p); };
   const when = (t) => (t ? new Date(t * 1000).toLocaleString() : "-");
+  const remoteBox = h("div", {});
+  cpRemote(remoteBox);
   p.append(h("h2", {}, "External Access"),
     h("div", { class: "note" }, "DDNS gives this NAS a fixed name (e.g. mynas.duckdns.org) that follows your internet connection's changing address. ",
       "To reach the NAS from outside, also forward ports on your router - only what you need (e.g. 5001 for this interface, 80 for Let's Encrypt) - and use the Firewall. ",
       "A VPN (e.g. WireGuard on your router) is safer than opening ports."),
+    h("h3", { class: "pc-group", style: "margin-top:16px" }, "Remote access without opening ports (Tailscale)"),
+    remoteBox,
     h("h3", { class: "pc-group", style: "margin-top:16px" }, "DDNS"),
     d.entries.length ? h("table", {},
       h("tr", {}, h("th", {}, "Host name"), h("th", {}, "Provider"), h("th", {}, "Address"), h("th", {}, "Status"), h("th", {})),

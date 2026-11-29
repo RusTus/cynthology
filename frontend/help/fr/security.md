@@ -14,6 +14,9 @@ Il s'exécute chaque jour et vous signale les nouveaux problèmes.
 
 - Préférez le **VPN Server** (Panneau de configuration) à l'ouverture de ports sur votre routeur. Un VPN expose un seul petit service, bien
   éprouvé ; la redirection de ports expose l'interface web à tous les scanners d'Internet.
+- Pas d'adresse publique chez votre fournisseur, ou vous préférez ne pas toucher au routeur : **Tailscale** (Panneau
+  de configuration > Accès externe). Installez l'application Tailscale sur votre téléphone et votre ordinateur
+  portable ; ils atteignent le NAS de partout, rien n'est ouvert sur le routeur.
 - Si vous redirigez quand même des ports : seulement 5001 (HTTPS), jamais 5000, 22 (SSH) ou 445 (SMB). Utilisez un certificat de confiance
   (Panneau de configuration > Sécurité > Let's Encrypt) et un nom DDNS (Panneau de configuration > Accès externe).
 - **Pare-feu** (Panneau de configuration) : limitez les services à votre réseau domestique ; son **Blocage automatique** bloque les adresses après
