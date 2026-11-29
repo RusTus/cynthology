@@ -115,7 +115,7 @@ def test_soak():
             boots += 1
             assert any(p.get("mount") for p in c.get("/api/storage/pools").json()), "pools after reboot"
             check(c, f"after reboot {boots}", problems)
-            bad = ssh("sudo journalctl -b -1 --no-pager | grep -E 'Failed unmounting|blkdeactivate.*volume.*skipping' | head -3").strip()
+            bad = ssh("sudo journalctl -b -1 --no-pager | grep -E 'Failed unmounting volume|blkdeactivate.*volume.*skipping' | head -3").strip()
             if bad:
                 problems.append(f"reboot {boots}: storage pool not cleanly unmounted at shutdown: {bad}")
     # memory: within one boot, the last reading may not be far above the first

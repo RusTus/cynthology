@@ -57,6 +57,7 @@ $RS --keep-dirlinks "$SRC/rootfs/" /
 done
 install -m 755 "$SRC/get.sh" /usr/lib/cynthology/get.sh   # used by "cynthology update" and the Update page
 
+apt-get clean || true   # (downloaded .deb files: 90cynthology stops keeping them from now on)
 echo "==> Configuring services"
 getent group cynthology-admin >/dev/null || groupadd cynthology-admin
 getent group synocommunity >/dev/null || groupadd -r synocommunity

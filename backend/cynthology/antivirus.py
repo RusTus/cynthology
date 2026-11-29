@@ -93,7 +93,7 @@ def install(_=Depends(require_admin)):
         raise HTTPException(409, "already installing")
     script = ("set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -q || true; "
               f"apt-get install -y -q --no-install-recommends {' '.join(PACKAGES)}; "
-              "systemctl enable --now clamav-freshclam; "
+              "systemctl enable --now clamav-freshclam; systemctl disable --now clamav-freshclam-once.timer 2>/dev/null || true; "
               # first download of the signatures (freshclam's service does it too, but we wait for it here)
               f"for i in $(seq 1 120); do ls {DB_DIR}/daily.* >/dev/null 2>&1 && exit 0; sleep 5; done")
     run(["systemd-run", f"--unit={INSTALL_UNIT}", "--collect", f"--property=StandardOutput=file:{LOG}.install",

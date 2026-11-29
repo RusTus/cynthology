@@ -89,11 +89,58 @@ def collect() -> dict[str, dict]:
         issues.update(repl.health_issues())
     except Exception:
         pass
+    issues.update(system_disk_issues())
     c = tls.cert_info()
     if c.get("present") and c.get("kind") == "uploaded" and c.get("days_left", 999) < 14:
         issues["cert-expiry"] = {"level": "warning", "title": "HTTPS certificate expires soon",
                                  "detail": f"The certificate expires on {c['expires']}. Upload a renewed one in Control Panel → Security."}
     return issues
+
+
+SYS_WARN_PCT, SYS_WARN_BYTES = 10, 2 << 30          # warn below 10% or 2 GB free on the boot disk,
+SYS_CRIT_PCT, SYS_CRIT_BYTES = 3, 512 << 20         # critical below 3% or 512 MB (services start failing)
+
+
+def _docker_on_system_disk() -> bool:
+    try:
+        root = json.load(open("/etc/docker/daemon.json")).get("data-root") or "/var/lib/docker"
+    except (OSError, ValueError, AttributeError):
+        root = "/var/lib/docker"
+    try:
+        return os.path.isdir(root) and os.stat(root).st_dev == os.stat("/").st_dev
+    except OSError:
+        return False
+
+
+def system_disk_issues(path: str = "/") -> dict:
+    """The boot disk holds Debian, the settings and - unless moved - Docker. When it runs full, databases,
+    the antivirus and updates stop working, so say so early."""
+    try:
+        st = os.statvfs(path)
+    except OSError:
+        return {}
+    total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+    if not total:
+        return {}
+    pct = free / total * 100
+    if pct >= SYS_WARN_PCT and free >= SYS_WARN_BYTES:
+        return {}
+    crit = pct < SYS_CRIT_PCT or free < SYS_CRIT_BYTES
+    tip = (" Docker keeps its images and container data on it: Container Manager > Settings can move them to a storage pool."
+           if _docker_on_system_disk() else "")
+    return {"system-disk-full": {
+        "level": "critical" if crit else "warning",
+        "title": f"The system disk is {round(100 - pct)}% full",
+        "detail": f"Only {storage_fmt(free)} left on the boot disk (Debian, settings, logs). When it is full, databases, "
+                  f"the antivirus and updates stop working.{tip}"}}
+
+
+def free_system_disk() -> None:
+    """Run by the health timer when the boot disk is getting full: drop what is safe to drop - downloaded
+    Debian packages and the journal beyond 200 MB."""
+    import subprocess
+    subprocess.run(["apt-get", "clean"], capture_output=True, timeout=120)
+    subprocess.run(["journalctl", "--vacuum-size=200M"], capture_output=True, timeout=120)
 
 
 def storage_fmt(b: int) -> str:
@@ -242,6 +289,11 @@ def test_smtp(_=Depends(require_admin)):
 
 
 if __name__ == "__main__":
+    if system_disk_issues():
+        try:
+            free_system_disk()
+        except Exception as e:
+            print("free system disk:", e)
     for c in run_check():
         print(c["event"], c["title"])
     try:

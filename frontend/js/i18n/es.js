@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1609 entries.
+// Generated from the English UI strings (see i18n.js). 1612 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1608,5 +1608,8 @@ i18nAdd("es", {
 "Where the shared folders are": "Dónde están las carpetas compartidas",
 "Help": "Ayuda",
 "Contents": "Contenido",
-"The guide is in English.": "La guía está en inglés."
+"The guide is in English.": "La guía está en inglés.",
+"Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool.": "Las imágenes y los datos de los contenedores están en el disco de arranque, que suele ser pequeño y no tiene RAID. Muévalos a un grupo de almacenamiento.",
+"Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Sus imágenes, contenedores y sus datos se copian; los contenedores se detienen mientras tanto (unos minutos por GB) y luego vuelven a arrancar.",
+"Containers stop while their data is copied. Continue?": "Los contenedores se detienen mientras se copian sus datos. ¿Continuar?"
 });

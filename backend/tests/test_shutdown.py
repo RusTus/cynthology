@@ -34,3 +34,27 @@ def test_generator(tmp_path):
     assert conf.splitlines() == ["[Unit]", "After=volume1.mount", "After=volume2.mount"]
     assert "After=blk-availability.service" in (out / "volume1.mount.d" / "50-cynthology.conf").read_text()
     assert not (out / "volume9.mount.d").exists()
+
+
+def _fake_statvfs(total_gb, free_gb):
+    from types import SimpleNamespace
+    return lambda p: SimpleNamespace(f_blocks=int(total_gb * (1 << 30) / 4096), f_bavail=int(free_gb * (1 << 30) / 4096), f_frsize=4096)
+
+
+def test_system_disk(monkeypatch):
+    from cynthology import health
+    monkeypatch.setattr(health, "_docker_on_system_disk", lambda: True)
+    monkeypatch.setattr(health.os, "statvfs", _fake_statvfs(32, 10))
+    assert health.system_disk_issues() == {}
+    monkeypatch.setattr(health.os, "statvfs", _fake_statvfs(32, 1.5))         # 1.5 GB of 32: warning
+    i = health.system_disk_issues()["system-disk-full"]
+    assert i["level"] == "warning" and "Container Manager" in i["detail"]
+    monkeypatch.setattr(health.os, "statvfs", _fake_statvfs(10, 0.2))         # 200 MB: critical
+    assert health.system_disk_issues()["system-disk-full"]["level"] == "critical"
+    monkeypatch.setattr(health.os, "statvfs", _fake_statvfs(500, 30))         # 6% but 30 GB: warning only by %
+    assert health.system_disk_issues()["system-disk-full"]["level"] == "warning"
+
+
+def test_svcgssd_dropin_skips_without_nfs_key():
+    conf = open(os.path.join(ROOT, "rootfs/etc/systemd/system/rpc-svcgssd.service.d/cynthology.conf")).read()
+    assert "ExecCondition=" in conf and "nfs/" in conf

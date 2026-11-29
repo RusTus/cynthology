@@ -40,6 +40,14 @@ sudo python3 -c "import json,sys; p='/var/lib/cynthology/2fa.json'; d=json.load(
 It's encrypted and wasn't unlocked after a restart: Control Panel > Shared Folders > Unlock, with its password or
 recovery key. Choose *unlock at start-up* there if the NAS is in a safe place.
 
+## "The system disk is full"
+
+The boot disk holds Debian, the settings and logs - and, until you move them, Docker's images and containers.
+When it runs full, databases, the antivirus and updates stop working. Cynthology warns at 90% and clears what is
+safe to clear by itself (downloaded update files, old logs). Most of the space is usually Docker: **Container
+Manager > Settings > Move Docker data** copies images, containers and their data to a storage pool (containers
+pause while it copies, then start again).
+
 ## Something else
 
 - **Log Center** (Main menu): sign-ins, file changes, alerts and the system's own logs.

@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from . import shares as shares_mod
 from .auth import require_admin
 from .storage import load_pools
-from .util import DEV, STATE_DIR, run
+from .util import DEV, STATE_DIR, run, write_atomic, write_json
 
 router = APIRouter(prefix="/api/containers", tags=["containers"])
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
@@ -472,44 +472,144 @@ def delete_project(name: str, delete_files: bool = False, _=Depends(require_admi
 
 # ---------- settings: where Docker keeps its data ----------
 
+DAEMON_JSON = "/etc/docker/daemon.json"
+MOUNT_DROPIN = "/etc/systemd/system/docker.service.d/cynthology-data-root.conf"
+
+
 class DataRoot(BaseModel):
     pool_id: int
 
 
+def _read_daemon_json() -> dict:
+    try:
+        with open(DAEMON_JSON) as f:
+            cfg = json.load(f)
+        return cfg if isinstance(cfg, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _point_docker_at(root: str | None, mount: str | None, driver: str | None = None) -> None:
+    """daemon.json data-root (None: Docker's default), and Docker only starts once that pool is mounted -
+    otherwise it would fill the empty mount point folder on the boot disk."""
+    cfg = _read_daemon_json()
+    if root:
+        cfg["data-root"] = root
+    else:
+        cfg.pop("data-root", None)
+    if driver:
+        cfg["storage-driver"] = driver
+    os.makedirs("/etc/docker", exist_ok=True)
+    write_json(DAEMON_JSON, cfg, indent=2)
+    if mount:
+        os.makedirs(os.path.dirname(MOUNT_DROPIN), exist_ok=True)
+        write_atomic(MOUNT_DROPIN, "[Unit]\n# Docker keeps its data on this storage pool (Container Manager > Settings)\n"
+                                   f"RequiresMountsFor={mount}\n")
+    elif os.path.exists(MOUNT_DROPIN):
+        os.remove(MOUNT_DROPIN)
+    subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+
+
 @router.post("/settings/data-root")
 def set_data_root(body: DataRoot, _=Depends(require_admin)):
-    """Move Docker's storage from the boot disk to a pool. Only while Docker is still empty."""
+    """Move Docker's storage (images, containers, volumes) from the boot disk to a pool. While Docker is
+    empty this is instant; otherwise the data is copied in a background job (containers stop meanwhile)."""
     info = json.loads(docker("info", "--format", "{{json .}}"))
-    if info.get("Containers") or info.get("Images"):
-        raise HTTPException(409, "remove all containers and images first - existing ones are not moved")
     pool = next((p for p in load_pools() if p["id"] == body.pool_id), None)
-    if not pool:
-        raise HTTPException(404, "no such pool")
+    if not pool or not pool.get("mount") or (not DEV and not os.path.ismount(pool["mount"])):
+        raise HTTPException(404, "no such pool, or it isn't available")
     root = os.path.join(pool["mount"], "@docker")
-    path = "/etc/docker/daemon.json"
-    cfg = {}
-    if os.path.exists(path):
-        try:
-            cfg = json.load(open(path))
-        except ValueError:
-            pass
-    cfg["data-root"] = root
+    current = info.get("DockerRootDir") or "/var/lib/docker"
+    if os.path.realpath(current) == os.path.realpath(root):
+        raise HTTPException(409, "Docker already keeps its data there")
+    if info.get("Containers") or info.get("Images"):
+        jid = start_job(f"Move container data to {pool['label']}",
+                        ["python3", "-m", "cynthology.containers", "move-data-root", current, root, pool["mount"]],
+                        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return {"job": jid}
     if not DEV:
-        backup = open(path).read() if os.path.exists(path) else None
+        backup = _read_daemon_json()
         os.makedirs(root, mode=0o710, exist_ok=True)
-        os.makedirs("/etc/docker", exist_ok=True)
-        with open(path, "w") as f:
-            json.dump(cfg, f, indent=2)
+        _point_docker_at(root, pool["mount"])
         if not _restart_docker():
             # put the old configuration back so Docker keeps working
-            if backup is None:
-                os.remove(path)
-            else:
-                with open(path, "w") as f:
-                    f.write(backup)
+            write_json(DAEMON_JSON, backup, indent=2)
+            if os.path.exists(MOUNT_DROPIN):
+                os.remove(MOUNT_DROPIN)
+            subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
             _restart_docker()
             raise HTTPException(500, "Docker did not start with the new location - the change was undone")
     return {"ok": True, "data_root": root}
+
+
+def _tree_size(path: str) -> int:
+    r = subprocess.run(["du", "-sxB1", path], capture_output=True, text=True)
+    try:
+        return int(r.stdout.split()[0])
+    except (IndexError, ValueError):
+        return 0
+
+
+def move_data_root(src: str, dst: str, mount: str) -> int:
+    """Background job: stop Docker, copy its data to dst, start it from there, check that every image and
+    container is still there, start the containers that were running, then delete the old copy. If anything
+    goes wrong, Docker is started from the old location again and nothing is deleted."""
+    def say(msg):
+        print(msg, flush=True)
+
+    def counts():
+        i = json.loads(subprocess.run(["docker", "info", "--format", "{{json .}}"], capture_output=True, text=True).stdout or "{}")
+        return i.get("DockerRootDir"), i.get("Images"), i.get("Containers"), i.get("Driver")
+
+    if not os.path.ismount(mount):
+        say(f"{mount} is not mounted")
+        return 1
+    _, images, containers, driver = counts()
+    running = subprocess.run(["docker", "ps", "-q", "--no-trunc"], capture_output=True, text=True).stdout.split()
+    need = _tree_size(src)
+    st = os.statvfs(mount)
+    if need and st.f_bavail * st.f_frsize < need * 1.1 + (1 << 30):
+        say(f"Not enough space: {need / 1e9:.1f} GB needed, {st.f_bavail * st.f_frsize / 1e9:.1f} GB free on {mount}")
+        return 1
+    say(f"{images} images, {containers} containers, {need / 1e9:.1f} GB. Stopping Docker - containers stop until the move is done.")
+    subprocess.run(["systemctl", "stop", "docker.socket", "docker.service"], capture_output=True)
+    os.makedirs(dst, mode=0o710, exist_ok=True)
+    say(f"Copying {src} to {dst} ...")
+    r = subprocess.run(["rsync", "-aHAX", "--numeric-ids", "--delete", "--info=progress2", "--no-inc-recursive",
+                        src.rstrip("/") + "/", dst.rstrip("/") + "/"])
+    old_cfg = _read_daemon_json()
+    old_dropin = open(MOUNT_DROPIN).read() if os.path.exists(MOUNT_DROPIN) else None
+    ok = r.returncode == 0
+    if ok:
+        _point_docker_at(dst, mount, driver)
+        ok = _restart_docker()
+        if ok:
+            now = counts()
+            ok = os.path.realpath(now[0] or "") == os.path.realpath(dst) and now[1] == images and now[2] == containers
+            if not ok:
+                say(f"After the move Docker reports {now[1]} images and {now[2]} containers in {now[0]} - expected {images} and {containers}")
+    else:
+        say(f"Copying failed (rsync exit code {r.returncode})")
+    if not ok:
+        say("Undoing: Docker keeps using its old location; nothing was deleted there.")
+        subprocess.run(["systemctl", "stop", "docker.socket", "docker.service"], capture_output=True)
+        write_json(DAEMON_JSON, old_cfg, indent=2)
+        if old_dropin is not None:
+            write_atomic(MOUNT_DROPIN, old_dropin)
+        elif os.path.exists(MOUNT_DROPIN):
+            os.remove(MOUNT_DROPIN)
+        subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+        _restart_docker()
+        shutil.rmtree(dst, ignore_errors=True)
+        return 1
+    for cid in running:
+        st = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", cid], capture_output=True, text=True).stdout.strip()
+        if st == "false":
+            subprocess.run(["docker", "start", cid], capture_output=True)
+    say(f"Docker now runs from {dst}. Removing the old copy in {src} ...")
+    shutil.rmtree(src, ignore_errors=True)
+    say("Done.")
+    return 0
 
 
 def _restart_docker() -> bool:
@@ -521,3 +621,10 @@ def _restart_docker() -> bool:
             return True
         time.sleep(1)
     return False
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 5 and sys.argv[1] == "move-data-root":
+        sys.exit(move_data_root(*sys.argv[2:]))
+    sys.exit("usage: python3 -m cynthology.containers move-data-root <from> <to> <pool mount>")

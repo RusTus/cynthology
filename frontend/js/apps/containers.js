@@ -261,13 +261,22 @@ async function ctSettings(p) {
   try { [o, pools] = await Promise.all([API.get("/api/containers/overview"), API.get("/api/storage/pools")]); } catch (e) { return ctError(p, e); }
   const onPool = pools.some((x) => o.data_root.startsWith(x.mount + "/"));
   const sel = h("select", {}, pools.map((x) => h("option", { value: x.id }, `${x.label} (${x.mount})`)));
+  const jobBox = h("div", { style: "margin-top:12px" });
   p.append(h("h2", {}, "Settings"),
     h("table", {}, h("tr", {}, h("th", {}, "Docker version"), h("td", {}, o.version)), h("tr", {}, h("th", {}, "Data stored in"), h("td", { class: "mono" }, o.data_root))),
     onPool ? h("div", { class: "note", style: "margin-top:12px" }, "✓ Images and container data are on a storage pool.")
       : h("div", { class: "form", style: "margin-top:12px" },
-          h("div", { class: "note warn" }, "Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool - this is possible while Docker has no containers or images yet."),
-          pools.length ? h("div", { class: "toolbar" }, sel, h("button", { class: "btn primary", onclick: async () => {
-            await act(() => API.post("/api/containers/settings/data-root", { pool_id: +sel.value }), "Docker now stores its data on the pool");
-            p.replaceChildren(); ctSettings(p);
-          } }, "Move Docker data")) : h("div", { class: "muted" }, "Create a storage pool first.")));
+          h("div", { class: "note warn" }, "Images and container data are on the boot disk, which is usually small and has no RAID. Move them to a storage pool."),
+          (o.running + o.stopped || o.images) ? h("div", { class: "muted" }, "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.") : null,
+          pools.length ? h("div", { class: "toolbar" }, sel, h("button", { class: "btn primary", onclick: async (ev) => {
+            if ((o.running + o.stopped || o.images) && !confirm(t("Containers stop while their data is copied. Continue?"))) return;
+            ev.target.disabled = true;
+            try {
+              const r = await API.post("/api/containers/settings/data-root", { pool_id: +sel.value });
+              if (r.job && !(await ctJob(jobBox, r.job))) { ev.target.disabled = false; return; }
+              toast(t("Docker now stores its data on the pool"));
+              p.replaceChildren(); ctSettings(p);
+            } catch (e) { ev.target.disabled = false; toast(e.message); }
+          } }, "Move Docker data")) : h("div", { class: "muted" }, "Create a storage pool first."),
+          jobBox));
 }
