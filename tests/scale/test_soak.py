@@ -1,5 +1,5 @@
 """Soak test on an e2e VM: everyday activity for a long time, with reboots in between, then checks that nothing
-broke, failed or leaked. Run after test_scale.py (share "scale"). Length: CYN_SOAK_MINUTES (default 60),
+broke, failed or leaked, and that every shutdown unmounted the pools cleanly. Run after test_scale.py (share "scale"). Length: CYN_SOAK_MINUTES (default 60),
 a reboot every CYN_SOAK_REBOOT_EVERY rounds (default 4).
 
 Every round: upload and delete files, take a snapshot, start Search and Photos indexing, list a big folder,
@@ -115,6 +115,9 @@ def test_soak():
             boots += 1
             assert any(p.get("mount") for p in c.get("/api/storage/pools").json()), "pools after reboot"
             check(c, f"after reboot {boots}", problems)
+            bad = ssh("sudo journalctl -b -1 --no-pager | grep -E 'Failed unmounting|blkdeactivate.*volume.*skipping' | head -3").strip()
+            if bad:
+                problems.append(f"reboot {boots}: storage pool not cleanly unmounted at shutdown: {bad}")
     # memory: within one boot, the last reading may not be far above the first
     for b in {b for b, _ in mem}:
         series = [m for bb, m in mem if bb == b]

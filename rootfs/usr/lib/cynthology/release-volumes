@@ -1,0 +1,57 @@
+#!/usr/bin/python3
+"""Runs at shutdown when cynthology-volumes.service stops: after the services that use the storage pools have
+stopped, before the pools are unmounted. Whatever still has files open on a pool (a container, a terminal
+session in a shared folder, a web service stopping at the same time) gets 20 seconds to finish, then is asked
+to quit, then stopped. iSCSI LUN images are detached from their loop devices, and everything is written out."""
+import os, signal, subprocess, time
+
+
+def mounts() -> list[str]:
+    out = []
+    with open("/proc/self/mountinfo") as f:
+        for line in f:
+            target = line.split()[4]
+            target = target.encode().decode("unicode_escape").encode("latin-1").decode(errors="replace")  # (\040 etc.)
+            if target.startswith("/volume") and target.split("/")[1][6:].isdigit():
+                out.append(target)
+    return out
+
+
+def users(ms: list[str]) -> set[int]:
+    r = subprocess.run(["fuser", "-m", *ms], capture_output=True, text=True)
+    return {int(p.rstrip("cefrmn")) for p in r.stdout.split() if p.rstrip("cefrmn").isdigit()} - {1, os.getpid()}
+
+
+def name(pid: int) -> str:
+    try:
+        return open(f"/proc/{pid}/comm").read().strip()
+    except OSError:
+        return "?"
+
+
+ms = mounts()
+if ms:
+    deadline = time.time() + 20
+    while (left := users(ms)) and time.time() < deadline:
+        time.sleep(1)
+    for sig, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, 3)):
+        left = users(ms)
+        if not left:
+            break
+        print(f"still using a storage pool, sending {sig.name}:", ", ".join(f"{name(p)} ({p})" for p in sorted(left)), flush=True)
+        for p in left:
+            try:
+                os.kill(p, sig)
+            except OSError:
+                pass
+        deadline = time.time() + wait
+        while users(ms) and time.time() < deadline:
+            time.sleep(0.5)
+    # iSCSI LUN images (the target is already stopped)
+    r = subprocess.run(["losetup", "-n", "-l", "-O", "NAME,BACK-FILE"], capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        dev, _, back = line.strip().partition(" ")
+        back = back.strip()
+        if any(back == m or back.startswith(m + "/") for m in ms):
+            subprocess.run(["losetup", "-d", dev])
+subprocess.run(["sync"])

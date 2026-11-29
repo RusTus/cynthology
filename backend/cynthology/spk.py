@@ -326,8 +326,27 @@ def _safe_extract(tar_path: str, dest: str) -> None:
         t.extractall(dest)
 
 
+def _clear_old_staging(max_age: int = 86400) -> None:
+    """Packages unpacked for an install dialog that was closed without installing: removed after a day."""
+    try:
+        entries = os.listdir(STAGING)
+    except OSError:
+        return
+    for e in entries:
+        p = os.path.join(STAGING, e)
+        try:
+            if time.time() - os.lstat(p).st_mtime > max_age:
+                if os.path.isdir(p) and not os.path.islink(p):
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    os.remove(p)
+        except OSError:
+            pass
+
+
 def _stage(spk_path: str) -> dict:
     """Unpack an .spk into a staging dir and report what installing it would need."""
+    _clear_old_staging()
     sid = uuid.uuid4().hex
     d = os.path.join(STAGING, sid)
     os.makedirs(d)
