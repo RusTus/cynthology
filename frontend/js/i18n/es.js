@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1613 entries.
+// Generated from the English UI strings (see i18n.js). 1625 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1612,5 +1612,17 @@ i18nAdd("es", {
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Sus imágenes, contenedores y sus datos se copian; los contenedores se detienen mientras tanto (unos minutos por GB) y luego vuelven a arrancar.",
 "Containers stop while their data is copied. Continue?": "Los contenedores se detienen mientras se copian sus datos. ¿Continuar?",
 "This page is in English.": "Esta página está en inglés.",
-"Update all": "Actualizar todo"
+"Update all": "Actualizar todo",
+"Office documents…": "Documentos de Office…",
+"Office documents": "Documentos de Office",
+"Editing documents in the browser isn't set up - ask an administrator. Downloading instead.": "La edición de documentos en el navegador no está configurada: pida ayuda a un administrador. Se descarga el archivo en su lugar.",
+"Open document": "Abrir documento",
+"Open the editor": "Abrir el editor",
+"Opened read-only": "Abierto en solo lectura",
+"Edit Word, Excel and PowerPoint (and OpenDocument) files from File Station in the browser - several people at once. Changes are saved into the shared folder.": "Edite archivos de Word, Excel y PowerPoint (y OpenDocument) de File Station en el navegador, varias personas a la vez. Los cambios se guardan en la carpeta compartida.",
+"This installs ONLYOFFICE Docs (a container, about 3 GB, needs 2 GB of memory) and opens the editor on port 5002 of this NAS. If you use the firewall or a router port forward, allow that port too.": "Esto instala ONLYOFFICE Docs (un contenedor de unos 3 GB que necesita 2 GB de memoria) y abre el editor en el puerto 5002 de este NAS. Si usa el cortafuegos o un reenvío de puertos en el router, permita también ese puerto.",
+"Office editing is set up.": "La edición de documentos de Office está configurada.",
+"Repair / update": "Reparar / actualizar",
+"Set up": "Configurar",
+"Office editing is ready": "La edición de documentos de Office está lista"
 });

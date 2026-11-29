@@ -6,6 +6,15 @@ Envoyez des fichiers en les faisant glisser sur la fenêtre, téléchargez (plus
 compressez et extrayez. Double-cliquez sur une photo, une vidéo, un PDF ou un fichier texte pour l'afficher. Faites un clic droit (ou un appui long sur un
 téléphone) pour tout le reste, y compris **Versions précédentes** et **Partager un lien**.
 
+## Documents Office
+
+Double-cliquez sur un fichier Word, Excel ou PowerPoint (ou OpenDocument) pour le modifier dans un nouvel onglet
+du navigateur - à plusieurs en même temps. Les modifications sont enregistrées dans le dossier partagé quand le
+dernier le ferme. Si quelqu'un a modifié le fichier autrement entre-temps, votre version est enregistrée à côté,
+en copie. Les anciens formats (.doc, .xls, .ppt) et les dossiers en lecture seule s'ouvrent en lecture seule. Un
+administrateur l'active une fois : File Station > Réglages > **Documents Office…** (cela installe ONLYOFFICE
+Docs ; l'éditeur utilise le port 5002).
+
 ## Sous Windows
 
 Explorateur de fichiers > barre d'adresse : `\\<your-nas>` (ou `\\192.168.1.20`). Connectez-vous avec votre nom d'utilisateur et votre mot de passe du NAS,

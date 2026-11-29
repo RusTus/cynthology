@@ -1652,5 +1652,17 @@
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Uw images, containers en hun gegevens worden meegekopieerd; de containers stoppen zolang dat duurt (enkele minuten per GB) en starten daarna weer.",
 "Containers stop while their data is copied. Continue?": "De containers stoppen terwijl hun gegevens worden gekopieerd. Doorgaan?",
 "This page is in English.": "Deze pagina is in het Engels.",
-"Update all": "Alles bijwerken"
+"Update all": "Alles bijwerken",
+"Office documents…": "Office-documenten…",
+"Office documents": "Office-documenten",
+"Editing documents in the browser isn't set up - ask an administrator. Downloading instead.": "Documenten bewerken in de browser is niet ingesteld - vraag het een beheerder. Het bestand wordt in plaats daarvan gedownload.",
+"Open document": "Document openen",
+"Open the editor": "Editor openen",
+"Opened read-only": "Alleen-lezen geopend",
+"Edit Word, Excel and PowerPoint (and OpenDocument) files from File Station in the browser - several people at once. Changes are saved into the shared folder.": "Bewerk Word-, Excel- en PowerPoint-bestanden (en OpenDocument) uit File Station in de browser - met meerdere mensen tegelijk. Wijzigingen worden in de gedeelde map opgeslagen.",
+"This installs ONLYOFFICE Docs (a container, about 3 GB, needs 2 GB of memory) and opens the editor on port 5002 of this NAS. If you use the firewall or a router port forward, allow that port too.": "Hiermee wordt ONLYOFFICE Docs geïnstalleerd (een container van ongeveer 3 GB die 2 GB geheugen nodig heeft) en komt de editor op poort 5002 van deze NAS. Gebruikt u de firewall of een port forward op de router, sta die poort dan ook toe.",
+"Office editing is set up.": "Office-documenten bewerken is ingesteld.",
+"Repair / update": "Herstellen / bijwerken",
+"Set up": "Instellen",
+"Office editing is ready": "Office-documenten bewerken is klaar"
 }

@@ -6,6 +6,15 @@ Cargue archivos arrastrándolos a la ventana, descárguelos (varios elementos ll
 comprímalos y extráigalos. Haga doble clic en una foto, un vídeo, un PDF o un archivo de texto para verlo. Haga clic con el botón derecho (o mantenga pulsado en un
 teléfono) para todo lo demás, incluidos **Versiones anteriores** y **Compartir enlace**.
 
+## Documentos de Office
+
+Haga doble clic en un archivo de Word, Excel o PowerPoint (u OpenDocument) para editarlo en una nueva pestaña
+del navegador, varias personas a la vez. Los cambios se guardan en la carpeta compartida cuando el último lo
+cierra. Si alguien cambió el archivo de otra forma mientras tanto, su versión se guarda al lado como copia. Los
+formatos antiguos (.doc, .xls, .ppt) y las carpetas de solo lectura se abren en solo lectura. Un administrador
+lo activa una vez: File Station > Ajustes > **Documentos de Office…** (instala ONLYOFFICE Docs; el editor usa
+el puerto 5002).
+
 ## En Windows
 
 Explorador de archivos > barra de direcciones: `\\<your-nas>` (o `\\192.168.1.20`). Inicie sesión con su nombre de usuario y contraseña del NAS

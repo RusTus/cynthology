@@ -224,6 +224,30 @@ def answers(meta: dict, given: dict[str, str]) -> dict[str, str]:
     return out
 
 
+def _write_app(meta: dict, secret: str, notes: str, fields: dict) -> str:
+    compose = fill(meta["compose"], secret, lambda n: shares_mod.ensure_share(n, [], f"Created for {meta['name']}"), fields)
+    d = _app_dir(meta["id"], create=True)
+    os.makedirs(d, exist_ok=True)
+    write_atomic(os.path.join(d, "compose.yaml"), compose)
+    write_json(os.path.join(d, META), {"id": meta["id"], "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data"))})
+    os.chmod(os.path.join(d, META), 0o600)
+    return d
+
+
+def prepare_install(app_id: str) -> str:
+    """Write an app's project (compose file, secret) without starting it - for features that install an app
+    as part of their own setup job (e.g. Office in File Station). Returns the project folder."""
+    meta = catalog()[app_id]
+    secret = secrets.token_urlsafe(15).replace("-", "x").replace("_", "y")
+    if DEV:
+        _dev_installed[app_id] = {"notes": "", "secret": secret}
+        return ""
+    busy = host_ports(meta) & (listening_ports() | set(ct.used_host_ports()))
+    if busy:
+        raise HTTPException(409, f"port(s) {', '.join(map(str, sorted(busy)))} already in use on this NAS")
+    return _write_app(meta, secret, fill(meta.get("notes", ""), secret), {})
+
+
 @router.post("/{app_id}/install")
 def install(app_id: str, body: InstallBody | None = None, _=Depends(require_admin)):
     meta = catalog().get(app_id)
@@ -262,12 +286,7 @@ def install(app_id: str, body: InstallBody | None = None, _=Depends(require_admi
         raise HTTPException(409, f"port(s) {', '.join(map(str, sorted(busy)))} already in use on this NAS "
                                  "(another app, Web Station or a system service). Stop it first, or install the app "
                                  "from Container Manager with different ports.")
-    compose = fill(meta["compose"], secret, lambda n: shares_mod.ensure_share(n, [], f"Created for {meta['name']}"), fields)
-    d = _app_dir(app_id, create=True)
-    os.makedirs(d, exist_ok=True)
-    write_atomic(os.path.join(d, "compose.yaml"), compose)
-    write_json(os.path.join(d, META), {"id": app_id, "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data"))})
-    os.chmod(os.path.join(d, META), 0o600)
+    d = _write_app(meta, secret, notes, fields)
     jid = ct.start_job(f"Install {meta['name']}", ["docker", "compose", "-p", project(app_id), "up", "-d", "--no-recreate"], cwd=d)
     return {"ok": True, "job": jid, "notes": notes}
 

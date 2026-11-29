@@ -1652,5 +1652,17 @@
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Ihre Images, Container und deren Daten werden mitkopiert; die Container halten währenddessen an (einige Minuten pro GB) und starten danach wieder.",
 "Containers stop while their data is copied. Continue?": "Die Container halten an, während ihre Daten kopiert werden. Fortfahren?",
 "This page is in English.": "Diese Seite ist auf Englisch.",
-"Update all": "Alle aktualisieren"
+"Update all": "Alle aktualisieren",
+"Office documents…": "Office-Dokumente…",
+"Office documents": "Office-Dokumente",
+"Editing documents in the browser isn't set up - ask an administrator. Downloading instead.": "Das Bearbeiten von Dokumenten im Browser ist nicht eingerichtet – fragen Sie einen Administrator. Die Datei wird stattdessen heruntergeladen.",
+"Open document": "Dokument öffnen",
+"Open the editor": "Editor öffnen",
+"Opened read-only": "Schreibgeschützt geöffnet",
+"Edit Word, Excel and PowerPoint (and OpenDocument) files from File Station in the browser - several people at once. Changes are saved into the shared folder.": "Word-, Excel- und PowerPoint-Dateien (und OpenDocument) aus der File Station im Browser bearbeiten – auch zu mehreren gleichzeitig. Änderungen werden im freigegebenen Ordner gespeichert.",
+"This installs ONLYOFFICE Docs (a container, about 3 GB, needs 2 GB of memory) and opens the editor on port 5002 of this NAS. If you use the firewall or a router port forward, allow that port too.": "Dies installiert ONLYOFFICE Docs (ein Container, etwa 3 GB, braucht 2 GB Arbeitsspeicher) und stellt den Editor auf Port 5002 dieses NAS bereit. Wenn Sie die Firewall oder eine Portweiterleitung im Router nutzen, geben Sie auch diesen Port frei.",
+"Office editing is set up.": "Die Bearbeitung von Office-Dokumenten ist eingerichtet.",
+"Repair / update": "Reparieren / aktualisieren",
+"Set up": "Einrichten",
+"Office editing is ready": "Die Bearbeitung von Office-Dokumenten ist bereit"
 }

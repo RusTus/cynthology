@@ -64,6 +64,9 @@ def _install(crt: str, key: str, kind: str) -> None:
             f.write(data)
         os.replace(tmp, dst)
     write_atomic(KIND, kind)
+    # nginx (Web Station, the Office editor) serves the same certificate
+    if not DEV and subprocess.run(["systemctl", "is-active", "--quiet", "nginx"]).returncode == 0:
+        subprocess.run(["systemctl", "reload", "nginx"], capture_output=True)
 
 
 def ensure_cert() -> bool:

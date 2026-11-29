@@ -6,6 +6,14 @@ Upload by dragging files onto the window, download (several items come as one .z
 compress and extract. Double-click a photo, video, PDF or text file to view it. Right-click (or long-press on a
 phone) for everything else, including **Previous versions** and **Share**.
 
+## Office documents
+
+Double-click a Word, Excel or PowerPoint file (or OpenDocument) to edit it in a new browser tab - several people
+can work on it at once, and the changes are saved into the shared folder when the last one closes it. If
+someone changed the file in another way meanwhile, your version is saved next to it as a copy. Older formats
+(.doc, .xls, .ppt) and folders you may only read open read-only. An administrator turns this on once: File
+Station > Settings > **Office documents…** (it installs ONLYOFFICE Docs; the editor uses port 5002).
+
 ## On Windows
 
 File Explorer > address bar: `\\<your-nas>` (or `\\192.168.1.20`). Sign in with your NAS user name and password,

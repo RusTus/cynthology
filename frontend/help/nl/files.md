@@ -6,6 +6,15 @@ Upload door bestanden naar het venster te slepen, download (meerdere items komen
 comprimeer en pak uit. Dubbelklik op een foto, video, pdf of tekstbestand om het te bekijken. Klik met de rechtermuisknop (of houd op een
 telefoon lang ingedrukt) voor al het andere, waaronder **Vorige versies** en **Link delen**.
 
+## Office-documenten
+
+Dubbelklik op een Word-, Excel- of PowerPoint-bestand (of OpenDocument) om het in een nieuw browsertabblad te
+bewerken - met meerdere mensen tegelijk. De wijzigingen worden in de gedeelde map opgeslagen als de laatste het
+sluit. Heeft iemand het bestand intussen op een andere manier gewijzigd, dan wordt uw versie ernaast als kopie
+opgeslagen. Oudere formaten (.doc, .xls, .ppt) en mappen die u alleen mag lezen, openen alleen-lezen. Een
+beheerder zet dit één keer aan: File Station > Instellingen > **Office-documenten…** (dit installeert ONLYOFFICE
+Docs; de editor gebruikt poort 5002).
+
 ## Op Windows
 
 Verkenner > adresbalk: `\\<your-nas>` (of `\\192.168.1.20`). Meld u aan met uw gebruikersnaam en wachtwoord van de NAS en

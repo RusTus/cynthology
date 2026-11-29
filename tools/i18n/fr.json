@@ -1652,5 +1652,17 @@
 "Your images, containers and their data are copied over; containers stop while that runs (a few minutes per GB) and start again afterwards.": "Vos images, conteneurs et leurs données sont copiés ; les conteneurs s'arrêtent pendant la copie (quelques minutes par Go) puis redémarrent.",
 "Containers stop while their data is copied. Continue?": "Les conteneurs s'arrêtent pendant la copie de leurs données. Continuer ?",
 "This page is in English.": "Cette page est en anglais.",
-"Update all": "Tout mettre à jour"
+"Update all": "Tout mettre à jour",
+"Office documents…": "Documents Office…",
+"Office documents": "Documents Office",
+"Editing documents in the browser isn't set up - ask an administrator. Downloading instead.": "La modification de documents dans le navigateur n'est pas configurée - demandez à un administrateur. Le fichier est téléchargé à la place.",
+"Open document": "Ouvrir le document",
+"Open the editor": "Ouvrir l'éditeur",
+"Opened read-only": "Ouvert en lecture seule",
+"Edit Word, Excel and PowerPoint (and OpenDocument) files from File Station in the browser - several people at once. Changes are saved into the shared folder.": "Modifiez les fichiers Word, Excel et PowerPoint (et OpenDocument) de File Station dans le navigateur - à plusieurs en même temps. Les modifications sont enregistrées dans le dossier partagé.",
+"This installs ONLYOFFICE Docs (a container, about 3 GB, needs 2 GB of memory) and opens the editor on port 5002 of this NAS. If you use the firewall or a router port forward, allow that port too.": "Cela installe ONLYOFFICE Docs (un conteneur d'environ 3 Go, qui demande 2 Go de mémoire) et ouvre l'éditeur sur le port 5002 de ce NAS. Si vous utilisez le pare-feu ou une redirection de port sur le routeur, autorisez aussi ce port.",
+"Office editing is set up.": "La modification des documents Office est configurée.",
+"Repair / update": "Réparer / mettre à jour",
+"Set up": "Configurer",
+"Office editing is ready": "La modification des documents Office est prête"
 }

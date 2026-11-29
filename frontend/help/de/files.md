@@ -6,6 +6,15 @@ Laden Sie Dateien hoch, indem Sie sie ins Fenster ziehen. Herunterladen (mehrere
 komprimieren und entpacken. Doppelklicken Sie auf ein Foto, Video, PDF oder eine Textdatei, um es anzusehen. Mit Rechtsklick (oder langem Tippen auf dem
 Smartphone) erreichen Sie alles andere, auch **Frühere Versionen…** und **Link teilen…**.
 
+## Office-Dokumente
+
+Doppelklicken Sie auf eine Word-, Excel- oder PowerPoint-Datei (oder OpenDocument), um sie in einem neuen
+Browser-Tab zu bearbeiten - auch zu mehreren gleichzeitig. Die Änderungen werden im freigegebenen Ordner
+gespeichert, wenn der Letzte sie schließt. Hat jemand die Datei in der Zwischenzeit auf anderem Weg geändert,
+wird Ihre Fassung als Kopie daneben gespeichert. Ältere Formate (.doc, .xls, .ppt) und Ordner, die Sie nur
+lesen dürfen, öffnen sich schreibgeschützt. Ein Administrator schaltet das einmal ein: File Station >
+Einstellungen > **Office-Dokumente…** (installiert ONLYOFFICE Docs; der Editor nutzt Port 5002).
+
 ## Unter Windows
 
 Datei-Explorer > Adressleiste: `\\<your-nas>` (oder `\\192.168.1.20`). Melden Sie sich mit Ihrem NAS-Benutzernamen und Passwort an und

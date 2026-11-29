@@ -8,6 +8,8 @@ WM.register("files", {
     const st = { path: "", items: [], access: "ro", sel: new Set(), last: null, clip: null, hidden: false,
       view: "list", sort: { key: "name", asc: true }, back: [], fwd: [], search: null };
     try { st.view = localStorage.getItem("cyn-fs-view") || "list"; } catch {}
+    let isAdmin = false;
+    API.get("/api/auth/me").then((m) => (isAdmin = !!m.admin)).catch(() => {});
 
     // ---------- layout ----------
     const tree = h("nav", { class: "side fs-tree" });
@@ -26,7 +28,8 @@ WM.register("files", {
       menuBtn("Action", actionItems),
       h("button", { class: "btn", onclick: () => sharedLinks() }, "Shared links"),
       h("span", { style: "flex:1" }), viewBtn,
-      menuBtn("Settings", () => [[(st.hidden ? "✓ " : "") + "Show hidden files", () => { st.hidden = !st.hidden; go(st.path, true); }]]));
+      menuBtn("Settings", () => [[(st.hidden ? "✓ " : "") + "Show hidden files", () => { st.hidden = !st.hidden; go(st.path, true); }],
+                                 ["Office documents…", () => OFFICE.setupDialog(), !isAdmin]]));
     const list = h("div", { class: "fs-list", tabindex: 0 });
     const status = h("div", { class: "fs-status muted" });
     const fileInput = h("input", { type: "file", multiple: true, style: "display:none", onchange: (e) => { uploadFiles([...e.target.files]); e.target.value = ""; } });
@@ -344,6 +347,7 @@ WM.register("files", {
       if (sel.length > 1 || sel[0]?.dir) toast("Downloading as a .zip file");
     }
     async function openFile(it) {
+      if (OFFICE.isDoc(it.name) && await OFFICE.open(itemPath(it))) return;     // (Word/Excel/PowerPoint: ONLYOFFICE)
       // the viewer steps through the previewable files of this folder (or of the search results)
       const files = sorted().filter((x) => !x.dir && previewKind(x.name));
       const idx = files.findIndex((x) => itemPath(x) === itemPath(it));

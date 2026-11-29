@@ -20,7 +20,9 @@ def test_render_rules():
         fw.Rule(action="deny", source="10.0.0.5"),
         fw.Rule(services=["ssh"], enabled=False)])
     t = fw.render(c)
-    assert "ip saddr 192.168.1.0/24 tcp dport { 5000, 5001, 139, 445 } accept" in t
+    assert "ip saddr 192.168.1.0/24 tcp dport { 5000, 5001, 5002, 139, 445 } accept" in t
+    # containers on the NAS reach only its HTTP port (the Office editor saves files through it)
+    assert 'iifname "docker0" tcp dport 5000 accept' in t and 'iifname "br-*" tcp dport 5000 accept' in t
     assert "ip saddr 192.168.1.0/24 udp dport { 137, 138 } accept" in t
     assert "tcp dport { 8080, 9000-9100 } accept" in t and "udp dport { 8080, 9000-9100 } accept" in t
     assert "ip saddr 10.0.0.5/32 drop" in t
