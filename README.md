@@ -1,5 +1,7 @@
 # Cynthology
 
+**Website: <https://cynthology.github.io>** - features, screenshots, install, and the user guide in five languages.
+
 An open-source NAS operating system for any x86-64 box (BYOB), built around a desktop-style
 web UI with a Synology DSM-like workflow, but with original code and artwork and only open-source
 components. It runs on Debian 13.
