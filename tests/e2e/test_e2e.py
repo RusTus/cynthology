@@ -150,7 +150,7 @@ def test_every_page_opens_without_errors(api):
         page.fill("#login-user", USER)
         page.fill("#login-pass", PASS)
         page.click("button[type=submit]")
-        page.wait_for_function("typeof WM === 'object' && !document.querySelector('#desktop').classList.contains('hidden')",
+        page.wait_for_function("() => typeof WM === 'object' && !document.querySelector('#desktop').classList.contains('hidden')",
                                timeout=60000)
         page.evaluate("document.querySelectorAll('.wiz').forEach(w => w.remove())")
         close_all = "document.querySelectorAll('.wiz').forEach((w) => w.remove()); Object.keys(WM.wins).forEach((k) => WM.close(k))"
