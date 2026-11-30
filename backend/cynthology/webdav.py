@@ -68,10 +68,13 @@ def authenticate(header: str, ip: str) -> dict | None:
         return None
     key = hashlib.sha256(f"{name}\0{pw}".encode()).hexdigest()
     now = time.time()
+    from . import auth, ncsync, passkeys, twofa
     hit = _cache.get(key)
     if hit and hit[0] > now and hit[2] >= _changed_at(hit[1]["user"]):
-        return hit[1]
-    from . import auth, ncsync, passkeys, twofa
+        if auth.account_active(hit[1]["user"]):
+            return hit[1]
+        _cache.pop(key, None)
+        return None
     user = auth._canonical(name)
     if ncsync._check_app_password(user, pw):          # (app passwords: Personal > Security > Connected apps)
         if not auth.account_active(user):         # (disabled, locked or expired accounts: app passwords stop too)

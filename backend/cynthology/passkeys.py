@@ -187,27 +187,6 @@ def delete(kid: str, request: Request, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
-def _account_ok(user: str) -> bool:
-    """The account still exists and isn't locked (passwd -l / usermod -L: '!' in /etc/shadow)."""
-    from .util import DEV
-    if DEV:
-        return True
-    import pwd
-    try:
-        pwd.getpwnam(user)
-    except KeyError:
-        return False
-    try:
-        with open("/etc/shadow") as f:
-            for line in f:
-                name, _, rest = line.partition(":")
-                if name == user:
-                    return not rest.startswith("!")
-    except OSError:
-        pass
-    return True                                   # (domain accounts aren't in /etc/shadow)
-
-
 # ---------- signing in with a passkey (public) ----------
 
 class Begin(BaseModel):
@@ -220,7 +199,7 @@ def login_begin(body: Begin, request: Request):
     allow, user = [], None
     if body.ticket:
         t = auth.PENDING.get(body.ticket)
-        if not t or t["exp"] < time.time():
+        if not t or t["exp"] <= time.time() or not auth.account_active(t["user"]):
             raise HTTPException(401, "Sign-in expired - enter your password again")
         user = t["user"]
         allow = [k for k in load().get(user.lower(), {}).get("keys", []) if k["rp_id"] == host]
@@ -265,11 +244,13 @@ def login_complete(body: Finish, request: Request):
         auth._log("failed", owner, ip, "passkey not accepted")
         raise HTTPException(401, "The passkey wasn't accepted.")
     user = auth._canonical(owner)
-    if not _account_ok(user) or not auth.account_active(user):
+    if not auth.account_active(user):
         auth._log("failed", user, ip, "passkey for an account that is gone or locked")
         raise HTTPException(401, "This account can't sign in.")
     if p["ticket"]:
-        auth.PENDING.pop(p["ticket"], None)
+        ticket = auth.PENDING.pop(p["ticket"], None)
+        if not ticket or ticket["exp"] <= time.time():
+            raise HTTPException(401, "Sign-in expired - enter your password again")
     with _lock:
         d = load()
         for k in d.get(owner, {}).get("keys", []):

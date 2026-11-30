@@ -38,3 +38,13 @@ def test_end_sessions_removes_pending_second_factor(monkeypatch):
 
     assert auth.end_sessions("Alice") == 0
     assert set(pending) == {"other"}
+
+
+def test_saving_sessions_prunes_expired_entries(tmp_path, monkeypatch):
+    sessions = {"old": {"exp": time.time() - 1}, "active": {"exp": time.time() + 60}}
+    monkeypatch.setattr(auth, "SESSIONS", sessions)
+    monkeypatch.setattr(auth, "SESSIONS_FILE", str(tmp_path / "sessions.json"))
+
+    auth._save_sessions()
+
+    assert set(sessions) == {"active"}
