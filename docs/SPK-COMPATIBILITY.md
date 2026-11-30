@@ -18,7 +18,9 @@ Static review found three real-install blockers:
 - The startup logic uses host-wide binary names. Stop removes symlinks by name without checking that their targets belong to this package. Running these hooks as root risks changing Debian-managed Git paths and interfering with native Git Server.
 - Static ELF inspection shows x86-64 Git executables with the standard glibc loader and direct zlib/glibc dependencies. `tool/resetgitshell` and `webapi/SYNO.Git.so` also require DSM libraries including `libsynocore.so.7`, `libsynolocalaccount.so.7` and `libsynosdk.so.7`. The web API plugin also needs `libwebapi-DSM5.so`. The package ships the DSM UI and registration descriptors, but Cynthology has no handlers for its `webapi-desc`, `indexdb` or `start_dep_services` declarations.
 
-**Disposition:** The account and archive compatibility fixes are verified with this artifact in dev mode. The official DSM Git Server package remains unsupported as a complete application. Use Cynthology's native Git Server for Debian Git-over-SSH. Do not elevate the SPK lifecycle scripts to work around the account boundary.
+**VM observation at `70610c9`:** Package Center listed Git Server `2.39.1-1079` as installed and Running. The VM reported `sc-git` with UID/GID 981, package home `/var/packages/Git/home` and shell `/usr/sbin/nologin`. The SPK shell path was absent from `/etc/shells`. The generated unit is oneshot with `RemainAfterExit=yes`, so its active state does not verify Git-over-SSH. The live post-install log and service journal are the next evidence needed to confirm the hook failures.
+
+**Disposition:** The account and archive compatibility fixes are verified with this artifact in dev mode, and account provisioning also passed on the VM. The official DSM Git Server package remains unsupported as a complete application. Use Cynthology's native Git Server for Debian Git-over-SSH. Do not elevate the SPK lifecycle scripts to work around the account boundary.
 
 ## Compatibility surface
 
