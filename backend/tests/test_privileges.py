@@ -69,3 +69,24 @@ def test_require_app_dependency(env):
     assert r.status_code == 403 and "File Station" in r.text
     app.dependency_overrides[auth.current_user] = lambda: {"user": "bob", "admin": False}
     assert TestClient(app).get("/x").status_code == 200
+
+
+@pytest.mark.parametrize("content", ["{", "[]", '{"files":{"mode":"wrong"}}'])
+def test_unreadable_policy_does_not_grant_access(env, content):
+    from pathlib import Path
+    from fastapi import HTTPException
+
+    Path(privileges.FILE).write_text(content)
+
+    with pytest.raises(HTTPException) as exc:
+        privileges.allowed("files", "alice", "192.168.1.20")
+    assert exc.value.status_code == 503
+
+
+def test_smb_preserves_policy_when_configuration_cannot_be_read(env):
+    from pathlib import Path
+    from fastapi import HTTPException
+
+    Path(privileges.FILE).write_text("{")
+    with pytest.raises(HTTPException):
+        shares.smb_block({"name": "x", "path": "/v/x", "read_users": ["@users"], "write_users": []})
