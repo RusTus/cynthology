@@ -51,6 +51,23 @@ PERMISSIONS = ["User.Read.All", "Mail.Read", "Files.Read.All"]
 _lock = threading.Lock()
 
 
+class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """File downloads redirect from Graph to a storage host with a pre-signed address: the access token
+    isn't sent along (urllib would otherwise copy the Authorization header to the new host)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+            if not newurl.startswith("https://"):
+                raise urllib.error.URLError("redirected to a non-https address")
+        return new
+
+
+_OPENER = urllib.request.build_opener(_NoAuthOnRedirect)
+
+
 class GraphError(Exception):
     def __init__(self, status: int, code: str, message: str):
         super().__init__(f"{code or status}: {message}")
@@ -94,7 +111,7 @@ class Graph:
 
     def __init__(self, tenant: str, client_id: str, secret: str, opener=None, sleep=time.sleep):
         self.tenant, self.client_id, self.secret = tenant, client_id, secret
-        self._open = opener or (lambda req, timeout: urllib.request.urlopen(req, timeout=timeout))
+        self._open = opener or (lambda req, timeout: _OPENER.open(req, timeout=timeout))
         self._sleep = sleep
         self._token, self._exp = "", 0.0
 
@@ -121,8 +138,9 @@ class Graph:
     def _request(self, url: str, auth: bool = True, timeout: int = 120):
         if url.startswith("/"):
             url = GRAPH + url
-        if not url.startswith(("https://graph.microsoft.com/", "https://")):
-            raise GraphError(0, "BadUrl", "not an https address")
+        if not url.startswith("https://graph.microsoft.com/"):
+            # (paging/delta links always point back to Graph; the token never goes anywhere else)
+            raise GraphError(0, "BadUrl", "not a Microsoft Graph address")
         refreshed = False
         for attempt in range(8):
             headers = {"User-Agent": "Cynthology-M365-Backup"}

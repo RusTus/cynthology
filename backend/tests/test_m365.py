@@ -329,3 +329,48 @@ def test_schedule(env):
     m365._write_status(started=10**10 - 600)
     assert m365.due(now=10**10) is False                                        # (hourly; 10 minutes ago)
     assert m365.due(now=10**10 + 3000) is True
+
+
+def test_token_never_leaves_graph():
+    import http.server
+    import threading
+    import urllib.request
+    seen = {}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen[self.path] = self.headers.get("Authorization")
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.2:{self.server.server_port}/file")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"data")
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/start", headers={"Authorization": "Bearer secret"})
+        with pytest.raises(urllib.error.URLError):          # (a redirect to plain http is refused outright)
+            m365._OPENER.open(req, timeout=5)
+        assert seen.get("/start") == "Bearer secret" and "/file" not in seen
+    finally:
+        srv.shutdown()
+    g = m365.Graph("t", "c", "s", opener=lambda r, t: pytest.fail("must not be called"))
+    g._token, g._exp = "tok", 10**12
+    with pytest.raises(m365.GraphError):
+        g.get("https://evil.example/users")                 # (only Graph addresses get the token)
+
+
+def test_redirect_to_storage_host_drops_the_token():
+    import urllib.request
+    h = m365._NoAuthOnRedirect()
+    req = urllib.request.Request("https://graph.microsoft.com/v1.0/drives/d/items/i/content", headers={"Authorization": "Bearer secret"})
+    new = h.redirect_request(req, None, 302, "Found", {}, "https://contoso.sharepoint.com/download.aspx?tempauth=x")
+    assert "Authorization" not in new.headers and new.full_url.startswith("https://contoso.sharepoint.com/")
+    same = h.redirect_request(req, None, 302, "Found", {}, "https://graph.microsoft.com/v1.0/other")
+    assert same.headers.get("Authorization") == "Bearer secret"
