@@ -20,6 +20,13 @@ EXCLUDES=(--exclude=./web_packages --exclude=./thumbs --exclude=./thumbnails --e
           --exclude=./media --exclude=./root --exclude='./*.log' --exclude=./metrics.db --exclude=./cache)
 
 cmd=${1:-}
+if [[ "$cmd" = save || "$cmd" = restore ]]; then
+  UPDATE_LOCK=/run/cynthology-update.lock
+  if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
+    exec 9>>"$UPDATE_LOCK"
+    flock -n 9 || { echo "another Cynthology install or rollback is running" >&2; exit 1; }
+  fi
+fi
 case "$cmd" in
 save)
   to=${2:-?}
@@ -46,7 +53,7 @@ restore)
   if [ -f "$p/src.tar.gz" ]; then
     w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
     tar xzf "$p/src.tar.gz" -C "$w"
-    CYN_NO_ROLLBACK=1 bash "$w/install.sh"
+    CYN_NO_ROLLBACK=1 bash "$w/install.sh" 9>&-
   else          # (saved before rollback points kept the source: fetch that release again, signature-checked)
     CYN_NO_ROLLBACK=1 CYN_ALLOW_DOWNGRADE=1 CYN_VERSION="v$from" bash /usr/lib/cynthology/get.sh
   fi
