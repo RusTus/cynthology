@@ -31,6 +31,10 @@ def _save_sessions() -> None:
     """Sessions survive service restarts (e.g. after a certificate change). File is root-only.
     (Requests run in parallel threads: one writer at a time, each with its own temporary file.)"""
     with _SAVE_LOCK:
+        now = time.time()
+        for token, session in list(SESSIONS.items()):
+            if session["exp"] <= now:
+                SESSIONS.pop(token, None)
         data = json.dumps(dict(SESSIONS))
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(SESSIONS_FILE) or ".", prefix=".sessions-")
         try:
@@ -331,8 +335,12 @@ def login(body: Login, request: Request):
     has_code, has_passkey = twofa.enabled(body.username), passkeys.has(body.username)
     if has_code or has_passkey:
         # a second factor is set up: the password alone is never enough - the 6-digit code, or the passkey
+        now = time.time()
+        for token, pending in list(PENDING.items()):
+            if pending["exp"] <= now:
+                PENDING.pop(token, None)
         ticket = secrets.token_urlsafe(24)
-        PENDING[ticket] = {"user": body.username, "exp": time.time() + 300, "keys": keys, "ip": ip,
+        PENDING[ticket] = {"user": body.username, "exp": now + 300, "keys": keys, "ip": ip,
                            "agent": request.headers.get("user-agent", "")}
         out = {"need_otp": has_code, "need_passkey": not has_code, "ticket": ticket}
         if has_passkey:
