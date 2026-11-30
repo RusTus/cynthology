@@ -26,6 +26,7 @@ import uuid
 from email.utils import formatdate
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
+from html import escape as html_escape
 
 from fastapi import HTTPException
 from starlette.applications import Starlette
@@ -238,11 +239,11 @@ def _listing_html(user: dict, path: str) -> Response:
         names = sorted((e.name + ("/" if e.is_dir() else "")) for e in os.scandir(full) if not _hidden(e.name))
     else:
         names = [n + "/" for n in _shares_for(user)]
-    rows = "".join(f'<li><a href="{escape(_href(path + "/" + n, n.endswith("/")))}">{escape(n)}</a></li>' for n in names)
+    rows = "".join(f'<li><a href="{html_escape(_href(path + "/" + n, n.endswith("/")))}">{html_escape(n)}</a></li>' for n in names)
     up = '<li><a href="../">..</a></li>' if path else ""
-    html = (f"<!doctype html><meta charset=utf-8><title>{escape('/' + path)}</title>"
+    html = (f"<!doctype html><meta charset=utf-8><title>{html_escape('/' + path)}</title>"
             "<style>body{font:15px system-ui;background:#111827;color:#e5e7eb;margin:2em}a{color:#93c5fd}</style>"
-            f"<h2>Cynthology WebDAV: /{escape(path)}</h2><ul>{up}{rows}</ul>")
+            f"<h2>Cynthology WebDAV: /{html_escape(path)}</h2><ul>{up}{rows}</ul>")
     return Response(html, media_type="text/html; charset=utf-8",
                     headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 

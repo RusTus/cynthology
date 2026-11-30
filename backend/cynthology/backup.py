@@ -693,7 +693,7 @@ def restore(tid: str, body: Restore, _=Depends(require_admin)):
     includes = [a for p in body.paths for a in ("--include", p)]
     made = None
     if body.to == "original":
-        target = "/"
+        return _restore_original(t, tid, body)
     else:
         share = next((s for s in shares_mod.load() if s["name"] == body.share), None)
         if not share:
@@ -727,6 +727,70 @@ def restore(tid: str, body: Restore, _=Depends(require_admin)):
     if r.returncode != 0:
         raise HTTPException(500, "restore failed: " + (_tail_error(tid) or _err(r)))
     return {"ok": True, "target": target}
+
+
+def _restore_original(t: dict, tid: str, body: "Restore") -> dict:
+    """Put files back where they were. restic itself writes into a new root-only folder on the volume; each
+    item then goes into its place through folders opened without following links - restic, as root, would
+    follow a link a user put somewhere along the original path (to /etc...). What is there now is kept as
+    "<name> (before restore <date>)", as with snapshots."""
+    import shutil
+    from . import safepath
+    shares = sorted(shares_mod.load(), key=lambda x: -len(x["path"]))
+    def share_of(p: str):
+        return next((x for x in shares if p == x["path"] or p.startswith(x["path"].rstrip("/") + "/")), None)
+    wanted = [p.rstrip("/") or "/" for p in body.paths] or source_paths(t)
+    for p in wanted:
+        if not share_of(p):
+            raise HTTPException(400, f"{p} isn't in a shared folder - restore it to a shared folder instead")
+    vol = os.path.dirname(share_of(wanted[0])["path"].rstrip("/"))
+    stage = os.path.join(vol, f"@cyn-restore-{secrets.token_hex(4)}")
+    os.mkdir(stage, 0o700)
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
+    restored = 0
+    try:
+        includes = [a for p in body.paths for a in ("--include", p)]
+        try:
+            r = restic(t, "restore", body.version, "--target", stage, *includes, log=True, timeout=24 * 3600)
+        finally:
+            _unmount_if_ours(t)
+        if r.returncode != 0:
+            raise HTTPException(500, "restore failed: " + (_tail_error(tid) or _err(r)))
+        items = []                                   # (share, path inside it) of each item to put back
+        for p in wanted:
+            sh = share_of(p)
+            rel = os.path.relpath(p, sh["path"])
+            if rel == ".":                           # a whole shared folder: its contents, one by one
+                src = os.path.join(stage, p.lstrip("/"))
+                items += [(sh, n) for n in (os.listdir(src) if os.path.isdir(src) else []) if n not in (".snapshots", "#recycle")]
+            else:
+                items.append((sh, rel))
+        for sh, rel in items:
+            parts = rel.split("/")
+            if any(x in ("", ".", "..") for x in parts):
+                continue
+            src_parent = os.path.join(stage, sh["path"].lstrip("/"), *parts[:-1])
+            if not os.path.lexists(os.path.join(src_parent, parts[-1])):
+                continue
+            sfd = os.open(src_parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)   # (root-only: nobody else is in it)
+            top = safepath.open_dir(sh["path"], sh["path"])
+            try:
+                pfd = safepath.makedirs_at(top, "/".join(parts[:-1]))
+                try:
+                    leaf = parts[-1]
+                    if safepath.lstat_at(pfd, leaf) is not None:
+                        stem, dot, ext = leaf.rpartition(".") if "." in leaf[1:] else (leaf, "", "")
+                        os.rename(leaf, f"{stem} (before restore {now}){dot}{ext}", src_dir_fd=pfd, dst_dir_fd=pfd)
+                    safepath.move_at(sfd, leaf, pfd, leaf)
+                    restored += 1
+                finally:
+                    os.close(pfd)
+            finally:
+                os.close(top)
+                os.close(sfd)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return {"ok": True, "restored": restored, "target": "original location"}
 
 
 if __name__ == "__main__":

@@ -115,6 +115,14 @@ elif [ "$NOSYSTEMD" != 1 ]; then
   systemctl restart cynthology-ui   # pick up new code when upgrading
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)
   systemctl try-restart cynthology-webdav 2>/dev/null || true       # (only if WebDAV is on)
+  # once: running web servers and packages pick up "can't see other accounts' processes" (cynthology-procs.conf)
+  for u in php8.4-fpm php8.3-fpm apache2 nginx $(systemctl list-units --plain --no-legend 'cyn-pkg-*.service' 2>/dev/null | awk '{print $1}'); do
+    [ "$(systemctl show -p ProtectProc --value "$u" 2>/dev/null)" = invisible ] || continue
+    cg=$(systemctl show -p ControlGroup --value "$u" 2>/dev/null)
+    pid=$(head -n1 "/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null)     # (any process of it: packages have no main one)
+    [ -n "$cg" ] && [ -n "$pid" ] || continue                        # (not running: it gets it when it starts)
+    grep -q "hidepid=invisible" "/proc/$pid/mountinfo" 2>/dev/null || systemctl try-restart "$u" 2>/dev/null || true
+  done
   systemctl enable --now wsdd2 2>/dev/null || systemctl enable --now wsdd 2>/dev/null || true
 fi
 # keep this release's own installer (for "go back to this version" after a later update - see rollback)

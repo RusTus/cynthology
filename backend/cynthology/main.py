@@ -23,7 +23,9 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",                       # no clickjacking of the admin UI
     "Referrer-Policy": "same-origin",
-    "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+    # scripts only from the NAS's own files: no inline script, no javascript: links - so text that slipped into a
+    # page (a file name, a package's description...) can never run
+    "Content-Security-Policy": "script-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
