@@ -34,7 +34,7 @@ ALWAYS = ("main", "spk-compatibility")          # (listed even if GitHub can't b
 
 
 def valid_branch(b: str) -> bool:
-    return bool(BRANCH_RE.match(b)) and ".." not in b and "//" not in b and not b.endswith(("/", ".lock"))
+    return bool(BRANCH_RE.fullmatch(b)) and ".." not in b and "//" not in b and not b.endswith(("/", ".lock"))
 
 
 def _read(path: str) -> dict | None:
@@ -66,11 +66,11 @@ def installed() -> dict:
         return {"channel": b["channel"], "branch": b.get("branch") if b["channel"] == "branch" else None,
                 "commit": commit, "version": version or b.get("version") or "", "signed": bool(b.get("signed")),
                 "time": b.get("time")}
-    # installed before builds were recorded: a numbered version is a signed release
+    # A legacy version identifies the release channel but carries no signature verification record.
     rel = bool(re.match(r"^\d+\.\d+", version)) and "-dev." not in version
     m = re.search(r"-dev\.([0-9a-f]{7,40})$", version)
     return {"channel": "stable" if rel else "unknown", "branch": None, "commit": None, "version": version,
-            "signed": rel, "time": None, **({"commit_prefix": m.group(1)} if m else {})}
+            "signed": False, "time": None, **({"commit_prefix": m.group(1)} if m else {})}
 
 
 def _get(url: str, accept: str = "application/vnd.github+json", method: str = "GET"):
@@ -186,26 +186,41 @@ def select(target: str) -> dict:
 
 
 def update() -> None:
-    """Install the newest build of the selected channel (replaces this process with the installer)."""
+    """Resolve the selected target once for a CLI update."""
     if os.geteuid() != 0:
         raise SystemExit("run as root (sudo)")
     c = check()
     if c.get("error"):
         raise SystemExit(c["error"])
-    sel, inst = c["selected"], c["installed"]
+    sel, lat = c["selected"], c["latest"]
+    ref = lat["commit"] if sel["channel"] == "branch" else lat["tag"]
+    update_pinned(sel["channel"], sel["branch"] or "", ref)
+
+
+def update_pinned(kind: str, branch: str, ref: str) -> None:
+    """Pass the approved target to the installer without another network lookup."""
+    if os.geteuid() != 0:
+        raise SystemExit("run as root (sudo)")
+    if kind == "stable":
+        valid = not branch and re.fullmatch(r"v[0-9][0-9A-Za-z.+-]{0,63}", ref)
+    else:
+        valid = kind == "branch" and valid_branch(branch) and re.fullmatch(r"[0-9a-f]{40}", ref)
+    if not valid:
+        raise SystemExit("invalid pinned update target")
+    inst = installed()
     getter = "/usr/lib/cynthology/channel-get.sh"
     if not os.path.exists(getter):
         getter = "/usr/lib/cynthology/get.sh"
     env = {k: v for k, v in os.environ.items() if not k.startswith("CYN_")}
-    if sel["channel"] == "stable":
-        env["CYN_VERSION"] = c["latest"]["tag"]
+    if kind == "stable":
+        env["CYN_VERSION"] = ref
         if inst["channel"] != "stable":
             env["CYN_ALLOW_DOWNGRADE"] = "1"            # (back from a development build to the release it's based on)
-        print(f"==> Channel: stable signed releases - installing {c['latest']['version']}", flush=True)
+        print(f"==> Channel: stable signed releases - installing {ref}", flush=True)
     else:
-        env["CYN_BRANCH"] = sel["branch"]
-        env["CYN_COMMIT"] = c["latest"]["commit"]
-        print(f"==> Channel: development branch {sel['branch']} - installing commit {c['latest']['commit']}", flush=True)
+        env["CYN_BRANCH"] = branch
+        env["CYN_COMMIT"] = ref
+        print(f"==> Channel: development branch {branch} - installing commit {ref}", flush=True)
         print("    EXPERIMENTAL and NOT signed with the Cynthology release key.", flush=True)
     os.execve("/bin/bash", ["bash", getter], env)
 
@@ -229,6 +244,8 @@ def main(argv: list[str]) -> None:
         print(json.dumps(select(argv[1])))
     elif cmd == "update":
         update()
+    elif cmd == "update-pinned" and len(argv) == 4:
+        update_pinned(*argv[1:])
     else:
         raise SystemExit(__doc__)
 

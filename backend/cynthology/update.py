@@ -6,7 +6,9 @@ installer restarts the web UI. Command line: `sudo cynthology update` (see rootf
 import json
 import os
 import re
+import shlex
 import subprocess
+import threading
 import time
 import urllib.request
 
@@ -48,6 +50,8 @@ def vkey(v: str) -> tuple:
 # ---------- update channel (rootfs/usr/lib/cynthology/channel: stable signed releases or a development branch) ----------
 
 CHANNEL = "/usr/lib/cynthology/channel"
+_STATUS_LOCK = threading.Lock()
+_STATUS_CACHE: dict = {"until": 0, "data": None}
 
 
 def channel(*args: str, timeout: int = 60) -> dict | list:
@@ -92,7 +96,23 @@ def unit_active(unit: str) -> bool:
 
 
 @router.get("")
-def status(refresh: bool = False, _=Depends(current_user)):
+def status(refresh: bool = False, user=Depends(current_user)):
+    force = refresh and isinstance(user, dict) and user.get("admin", False)
+    if not _STATUS_LOCK.acquire(blocking=False):
+        return _STATUS_CACHE["data"] or {"current": current_version(), "error": "An update check is already in progress."}
+    try:
+        if not force and time.monotonic() < _STATUS_CACHE["until"]:
+            out = dict(_STATUS_CACHE["data"])
+            out["running"] = not DEV and unit_active("cynthology-update")
+            return out
+        out = _check_status(force)
+        _STATUS_CACHE.update(until=time.monotonic() + 60, data=out)
+        return out
+    finally:
+        _STATUS_LOCK.release()
+
+
+def _check_status(refresh: bool) -> dict:
     cur = current_version()
     out = {"current": cur, "running": not DEV and unit_active("cynthology-update")}
     try:
@@ -136,23 +156,46 @@ def put_channel(body: Channel, _=Depends(require_admin)):
         channel("select", body.branch)
     else:
         raise HTTPException(400, "channel must be stable or branch (with a branch name)")
-    return status(refresh=True)
+    with _STATUS_LOCK:
+        _STATUS_CACHE.update(until=0, data=None)
+    return status(refresh=True, user={"admin": True})
+
+
+class UpdateTarget(BaseModel):
+    channel: str
+    branch: str | None = None
+    ref: str
+
+
+def _target(check: dict) -> UpdateTarget:
+    selected = check["selected"]
+    latest_build = check["latest"]
+    ref = latest_build["commit"] if selected["channel"] == "branch" else latest_build["tag"]
+    return UpdateTarget(channel=selected["channel"], branch=selected["branch"], ref=ref)
 
 
 @router.post("/start")
-def start(_=Depends(require_admin)):
+def start(body: UpdateTarget | None = None, _=Depends(require_admin)):
     if DEV:
         raise HTTPException(400, "not available in dev mode")
-    if unit_active("cynthology-update"):
-        raise HTTPException(409, "an update is already running")
-    ch = channel("check")                          # (the selected channel only: release, or that branch's commit)
+    ch = channel("check")
     if ch.get("error"):
         raise HTTPException(502, ch["error"])
+    target = _target(ch)
+    if body is not None and body != target:
+        raise HTTPException(409, "The update target changed. Check for updates and confirm the new target.")
+    return _start_checked(ch, target)
+
+
+def _start_checked(ch: dict, target: UpdateTarget) -> dict:
+    if unit_active("cynthology-update") or unit_active("cynthology-rollback"):
+        raise HTTPException(409, "an update or rollback is already running")
+    cmd = shlex.join([CHANNEL, "update-pinned", target.channel, target.branch or "", target.ref])
     open(LOG, "w").close()
     run(["systemctl", "reset-failed", "cynthology-update"], check=False)
-    run(["systemd-run", "--unit=cynthology-update", "--collect", "sh", "-c", f"exec {CHANNEL} update >> {LOG} 2>&1"])
+    run(["systemd-run", "--unit=cynthology-update", "--collect", "sh", "-c", f"exec {cmd} >> {shlex.quote(LOG)} 2>&1"])
     lat = ch["latest"]
-    return {"ok": True, "version": lat.get("version") or lat.get("commit", "")[:12]}
+    return {"ok": True, "version": lat.get("version") or target.ref[:12]}
 
 
 @router.get("/log")
@@ -241,7 +284,7 @@ def debian_log(_=Depends(require_admin)):
 
 AUTO_STATE = os.path.join(STATE_DIR, "auto-update.json")
 BUSY_UNITS = ("cyn-backup-*", "cyn-backup-check-*", "cyn-cloudsync-*", "cyn-antivirus-scan", "cynthology-scrub",
-              "cyn-job-*", "cynthology-update", "cynthology-apt-upgrade", "cyn-repl-*")
+              "cyn-job-*", "cynthology-update", "cynthology-rollback", "cynthology-apt-upgrade", "cyn-repl-*")
 
 
 def auto_config() -> dict:
@@ -341,7 +384,7 @@ def auto_run() -> None:
                           "(automatic updates only install signed releases)")
         elif cur != "dev" and ch["update_available"]:
             _save_auto_state(pending=to, pending_since=now, pending_commit=lat.get("commit"))
-            start(None)
+            _start_checked(ch, _target(ch))
             result.append(f"updating Cynthology {cur} -> {to}")
         else:
             result.append(f"Cynthology {cur} is up to date")

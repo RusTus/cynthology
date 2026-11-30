@@ -1056,7 +1056,11 @@ async function cpUpdate(p) {
             ? `${t("Install the development build")} ${target}?\n\n${t("EXPERIMENTAL: it is NOT signed with the Cynthology release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.")}`
             : `Update Cynthology to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`;
           if (!confirm(msg)) return;
-          await act(() => API.post("/api/update/start"), "Update started");
+          await act(() => API.post("/api/update/start", {
+            channel: s.selected.channel,
+            branch: s.selected.branch,
+            ref: onBranch ? lat.commit : lat.tag,
+          }), "Update started");
           follow("/api/update/log", (r) => {
             toast(`Cynthology ${r.current} installed - reloading`);
             setTimeout(() => location.reload(), 2500);

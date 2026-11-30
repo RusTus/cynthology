@@ -132,3 +132,21 @@ def test_automatic_updates_never_install_development_builds(monkeypatch):
         "latest": {"version": "1.7.0", "tag": "v1.7.0"}})
     update.auto_run()
     assert started and saved["pending"] == "1.7.0"
+
+
+def test_pinned_update_passes_exact_commit_without_resolving_again(ch, monkeypatch):
+    def unexpected_lookup():
+        pytest.fail("pinned update must not resolve the branch again")
+
+    calls = []
+    monkeypatch.setattr(ch, "check", unexpected_lookup)
+    monkeypatch.setattr(os, "execve", lambda path, argv, env: calls.append(env))
+    ch.update_pinned("branch", "spk-compatibility", "a" * 40)
+
+    assert calls[0]["CYN_BRANCH"] == "spk-compatibility"
+    assert calls[0]["CYN_COMMIT"] == "a" * 40
+
+
+def test_legacy_metadata_does_not_claim_signature_verification(ch):
+    _installed(ch, "1.5.3")
+    assert ch.installed()["signed"] is False
