@@ -10,6 +10,7 @@
 #                 never touched by updates, so it isn't part of this)
 #   src.tar.gz    the installed release's own source (install.sh included), saved by install.sh
 #   meta.json     {"from": version, "to": version, "time": unix time}
+#   build.json    what was installed (channel, branch, commit, signed) - /etc/cynthology-build.json
 # The newest 2 points are kept.
 set -euo pipefail
 ROOT=/var/lib/cynthology-rollback
@@ -29,6 +30,7 @@ save)
   mkdir "$p"
   tar czf "$p/state.tar.gz" -C "$STATE" "${EXCLUDES[@]}" . 2>/dev/null || [ $? -eq 1 ]     # (1 = files changed while reading)
   [ -f "$SRC_SAVED" ] && cp "$SRC_SAVED" "$p/src.tar.gz"
+  [ -f /etc/cynthology-build.json ] && cp /etc/cynthology-build.json "$p/build.json"
   printf '{"from": "%s", "to": "%s", "time": %s}\n' "$from" "$to" "$(date +%s)" > "$p/meta.json"
   ls -1d "$ROOT"/*/ 2>/dev/null | sort | head -n -2 | xargs -r rm -rf
   echo "==> Rollback point saved: $from ($p)"
@@ -48,6 +50,7 @@ restore)
   else          # (saved before rollback points kept the source: fetch that release again, signature-checked)
     CYN_NO_ROLLBACK=1 CYN_ALLOW_DOWNGRADE=1 CYN_VERSION="v$from" bash /usr/lib/cynthology/get.sh
   fi
+  [ -f "$p/build.json" ] && cp "$p/build.json" /etc/cynthology-build.json     # (back to that channel/branch/commit)
   echo "$from" > "$STATE/rolled-back-to"
   echo "==> Rolled back to $from"
   ;;
@@ -56,7 +59,7 @@ list)
   for d in $(ls -1d "$ROOT"/*/ 2>/dev/null | sort -r); do
     [ -f "$d/meta.json" ] || continue
     [ $first = 1 ] || echo -n ","; first=0
-    echo -n "{\"id\": \"$(basename "$d")\", \"meta\": $(cat "$d/meta.json"), \"has_source\": $([ -f "$d/src.tar.gz" ] && echo true || echo false)}"
+    echo -n "{\"id\": \"$(basename "$d")\", \"meta\": $(cat "$d/meta.json"), \"has_source\": $([ -f "$d/src.tar.gz" ] && echo true || echo false), \"build\": $(cat "$d/build.json" 2>/dev/null || echo null)}"
   done
   echo "]"
   ;;

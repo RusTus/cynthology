@@ -1,0 +1,106 @@
+"""Update channels: stable signed releases (default) or a development branch, updates found by commit."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+
+import pytest
+
+HERE = os.path.dirname(__file__)
+SWITCHER = os.path.join(HERE, "..", "..", "rootfs", "usr", "lib", "cynthology", "channel")
+
+
+@pytest.fixture
+def ch(tmp_path, monkeypatch):
+    loader = importlib.machinery.SourceFileLoader("cyn_channel", SWITCHER)
+    spec = importlib.util.spec_from_loader("cyn_channel", loader)
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    for k, v in {"PREF": "pref.json", "BUILD": "build.json", "RELEASE": "release", "CACHE": "cache.json"}.items():
+        monkeypatch.setattr(m, k, str(tmp_path / v))
+    monkeypatch.setattr(m, "latest_release", lambda: {"version": "1.6.0", "tag": "v1.6.0", "url": "x"})
+    heads = {"main": "a" * 40, "spk-compatibility": "b" * 40}
+    def head(b):
+        if b not in heads:
+            raise m.NoBranch(b)
+        return {"commit": heads[b], "date": "2026-11-30T00:00:00Z", "message": "msg", "url": "u"}
+    monkeypatch.setattr(m, "branch_head", head)
+    monkeypatch.setattr(m, "branches", lambda force=False: [{"name": n, "commit": c} for n, c in heads.items()])
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    m.heads, m.tmp = heads, tmp_path
+    return m
+
+
+def _installed(m, version, **build):
+    (m.tmp / "release").write_text(version + "\n")
+    if build:
+        (m.tmp / "build.json").write_text(json.dumps(build))
+
+
+def test_stable_is_the_default(ch):
+    _installed(ch, "1.6.0", channel="stable", commit="c" * 40, signed=True)
+    c = ch.check()
+    assert c["selected"] == {"channel": "stable", "branch": None}
+    assert c["update_available"] is False and c["installed"]["signed"] is True
+
+
+def test_branch_updates_are_found_by_commit_not_version(ch):
+    _installed(ch, "1.6.0-dev.aaaaaaa", channel="branch", branch="main", commit="a" * 40, signed=False)
+    ch.select("main")
+    assert ch.check()["update_available"] is False                  # (same commit)
+    ch.heads["main"] = "d" * 40                                       # (a new commit, same version number)
+    c = ch.check()
+    assert c["update_available"] is True and c["latest"]["commit"] == "d" * 40 and c["switch"] is False
+
+
+def test_switching_branches_and_back_to_stable(ch):
+    _installed(ch, "1.6.0", channel="stable", signed=True)
+    ch.select("spk-compatibility")
+    c = ch.check()
+    assert c["selected"]["branch"] == "spk-compatibility" and c["switch"] and c["update_available"]
+    _installed(ch, "1.6.0-dev.bbbbbbb", channel="branch", branch="spk-compatibility", commit="b" * 40, signed=False)
+    assert ch.check()["update_available"] is False
+    ch.select("stable")
+    c = ch.check()
+    assert c["switch"] and c["update_available"]                     # (back to the signed 1.6.0, though "older")
+
+
+def test_select_only_existing_valid_branches(ch):
+    for bad in ("../../etc", "nope", "-x", "a..b"):
+        with pytest.raises(SystemExit):
+            ch.select(bad)
+    assert ch.selected()["channel"] == "stable"
+
+
+def test_deleted_branch_is_reported(ch):
+    _installed(ch, "1.6.0", channel="stable", signed=True)
+    ch.select("main")
+    del ch.heads["main"]
+    assert "no longer exists" in ch.check()["error"]
+
+
+def test_old_installs_without_build_record(ch):
+    _installed(ch, "1.5.3")
+    assert ch.installed()["channel"] == "stable"
+    _installed(ch, "Cynthology dev")
+    assert ch.installed()["channel"] == "unknown"
+
+
+def test_update_runs_installer_for_the_selected_channel_only(ch, monkeypatch):
+    calls = []
+    monkeypatch.setattr(os, "execve", lambda path, argv, env: calls.append(env))
+    _installed(ch, "1.6.0", channel="stable", signed=True)
+    ch.select("main")
+    ch.update()
+    env = calls[-1]
+    assert env["CYN_BRANCH"] == "main" and env["CYN_COMMIT"] == "a" * 40 and "CYN_VERSION" not in env
+    _installed(ch, "1.6.0-dev.aaaaaaa", channel="branch", branch="main", commit="a" * 40, signed=False)
+    ch.select("stable")
+    ch.update()
+    env = calls[-1]
+    assert env["CYN_VERSION"] == "v1.6.0" and env["CYN_ALLOW_DOWNGRADE"] == "1" and "CYN_BRANCH" not in env
+
+
+def test_version_order_dev_builds_below_their_release():
+    from cynthology.update import vkey
+    assert vkey("1.6.0-dev.6a2b93a") < vkey("1.6.0") < vkey("1.6.1-dev.0000000") < vkey("1.6.1")

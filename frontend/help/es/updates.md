@@ -24,3 +24,36 @@ Antes de cada actualización, el NAS guarda un **punto de reversión** del siste
   `sudo /usr/lib/cynthology/rollback restore <point>`.
 
 Se conservan los dos puntos de reversión más recientes.
+
+## Canal de actualización: estable o una rama de desarrollo
+
+Las **versiones estables** son la opción predeterminada y recomendada: cada versión está firmada con la clave de
+publicación de Cynthology, y la firma se comprueba antes de instalar nada.
+
+Para pruebas, un administrador puede seguir en su lugar una **rama de desarrollo** del repositorio RusTus/cynthology
+(Panel de control > Actualización y restauración > *Canal de actualización*). La lista de ramas viene en directo de GitHub.
+
+- Las compilaciones de desarrollo son **experimentales y no están firmadas**. Se descargan por HTTPS directamente de
+  GitHub y se comprueba que son exactamente el commit mostrado; nada más las respalda. La página de actualización las
+  marca claramente.
+- En una rama, las actualizaciones se detectan por **commit**: un commit nuevo es una actualización, aunque el número de
+  versión sea el mismo. La compilación instalada muestra su rama y su commit (p. ej. `1.6.0-dev.6a2b93a`).
+- El canal elegido se conserva en actualizaciones, restauraciones y reinicios. No se instala nada hasta que pulse
+  *Instalar compilación de desarrollo* (o ejecute `sudo cynthology update`).
+- Cambiar conserva ajustes, paquetes, grupos de almacenamiento y datos. Antes de cada actualización se guarda un punto de
+  restauración, y una compilación que no arranca se deshace sola, como con las versiones.
+- Volver a estable: elija *Versiones estables* y pulse Actualizar.
+
+En la línea de comandos:
+
+```
+cynthology channel                      # what's installed, the channel, and whether there's an update
+cynthology channel branches             # the branches on GitHub
+sudo cynthology channel branch main     # follow a development branch
+sudo cynthology channel stable          # back to stable signed releases
+sudo cynthology update                  # install the newest build of the channel
+```
+
+Una rama creada antes de que existieran los canales no muestra la elección de canal en su página de actualización. Los
+comandos de arriba funcionan igualmente (también `sudo cynthology-channel stable` y `sudo cynthology-channel update`),
+así que la vuelta a estable siempre es posible.

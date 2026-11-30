@@ -1034,26 +1034,37 @@ async function cpUpdate(p) {
     }
   };
   const lat = s.latest;
+  const onBranch = s.selected?.channel === "branch";
+  const target = onBranch ? `${s.selected.branch} @ ${(lat?.commit || "").slice(0, 7)}` : lat?.version;
   p.append(h("h2", {}, "Update"),
     h("div", { class: "card", style: "max-width:720px" },
       h("div", { style: "display:flex;align-items:center;gap:14px" }, appTile("cp_update", 44),
-        h("div", { style: "flex:1" }, h("div", { style: "font-size:16px;font-weight:600" }, `Cynthology ${s.current}`),
+        h("div", { style: "flex:1;min-width:0" }, h("div", { style: "font-size:16px;font-weight:600" }, `Cynthology ${s.current}`),
+          buildLine(s.installed),
           s.error ? h("div", { class: "err" }, s.error)
-            : s.update_available ? h("div", {}, h("span", { class: "pill info" }, `Version ${lat.version} is available`))
+            : s.update_available ? h("div", {}, h("span", { class: onBranch ? "pill warn" : "pill info" },
+                onBranch ? `${s.switch ? t("Switch to branch") : t("New commit on")} ${s.selected.branch}: ${(lat.commit || "").slice(0, 7)}`
+                  : s.switch ? `${t("Back to the stable release")} ${lat.version}` : `Version ${lat.version} is available`),
+                onBranch && lat.message ? h("div", { class: "muted", translate: "no", style: "font-size:12px;margin-top:4px;overflow-wrap:anywhere" },
+                  `${(lat.date || "").slice(0, 10)} · ${lat.message}`) : null)
             : h("div", { class: "muted" }, "You are up to date."))),
-      s.update_available && lat ? h("details", { open: true }, h("summary", { class: "muted" }, `What's new in ${lat.version}`),
+      s.update_available && lat && !onBranch ? h("details", { open: true }, h("summary", { class: "muted" }, `What's new in ${lat.version}`),
         h("div", { class: "release-notes" }, lat.notes || "(no release notes)")) : null,
       h("div", { class: "toolbar", style: "margin:4px 0 0" },
         s.update_available ? h("button", { class: "btn primary", disabled: s.running, onclick: async () => {
-          if (!confirm(`Update Cynthology to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`)) return;
+          const msg = onBranch
+            ? `${t("Install the development build")} ${target}?\n\n${t("EXPERIMENTAL: it is NOT signed with the Cynthology release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.")}`
+            : `Update Cynthology to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`;
+          if (!confirm(msg)) return;
           await act(() => API.post("/api/update/start"), "Update started");
           follow("/api/update/log", (r) => {
             toast(`Cynthology ${r.current} installed - reloading`);
             setTimeout(() => location.reload(), 2500);
           });
-        } }, s.running ? "Updating…" : "Update now") : null,
+        } }, s.running ? "Updating…" : onBranch ? t("Install development build") : "Update now") : null,
         h("button", { class: "btn", onclick: reload }, "Check again")),
       h("div", { class: "muted", style: "font-size:12px" }, "Command line on the NAS: ", h("span", { class: "mono" }, "sudo cynthology update"))),
+    await channelCard(s, reload),
     logBox,
     await rollbackCard(follow),
     await autoUpdateCard(),
@@ -1082,6 +1093,60 @@ async function cpUpdate(p) {
       : h("div", {}, "✓ All Debian packages are up to date."));
 }
 
+// What is installed: stable signed release or a development build (channel, branch, commit)
+function buildLine(i) {
+  if (!i) return null;
+  const commit = i.commit ? h("a", { href: `https://github.com/RusTus/cynthology/commit/${i.commit}`, target: "_blank", rel: "noopener noreferrer",
+    class: "mono", translate: "no", title: i.commit }, i.commit.slice(0, 12)) : null;
+  if (i.channel === "branch") return h("div", { style: "font-size:12px;margin:2px 0" },
+    h("span", { class: "pill warn" }, t("Development build")), " ", t("branch"), " ", h("b", { translate: "no" }, i.branch), " · ", t("commit"), " ", commit,
+    " · ", h("span", { class: "muted" }, t("not signed")));
+  if (i.channel === "stable") return h("div", { style: "font-size:12px;margin:2px 0" },
+    h("span", { class: "pill ok" }, t("Stable release")), " ", i.signed ? t("signature verified") : t("signature not recorded"),
+    commit ? [" · ", t("commit"), " ", commit] : null);
+  return h("div", { class: "muted", style: "font-size:12px" }, t("Development install (from before builds were recorded)"));
+}
+
+// Update channel: stable signed releases (default) or a development branch of RusTus/cynthology (update.py, channel)
+async function channelCard(s, reload) {
+  if (!s.selected) return null;                       // (the switcher isn't installed)
+  let branches = null, err = "";
+  try { branches = await API.get("/api/update/branches"); } catch (e) { err = e.message; }
+  const f = { channel: s.selected.channel, branch: s.selected.branch || "main" };
+  const names = branches ? branches.map((b) => b.name) : [];
+  if (f.branch && !names.includes(f.branch)) names.unshift(f.branch);
+  const warn = h("div", { class: "note warn", style: "font-size:13px" },
+    h("b", {}, t("Development builds are experimental.")), " ",
+    t("They are NOT signed with the Cynthology release key: the code is downloaded over HTTPS straight from GitHub and checked to be the exact commit shown - nothing more vouches for it. They may have bugs that stable releases don't. Settings, packages, storage pools and data are kept, a rollback point is saved before every update, and you can switch back to stable here at any time."));
+  const branchSel = h("select", { style: "min-width:220px", disabled: !branches, onchange: (e) => (f.branch = e.target.value) },
+    names.map((n) => h("option", { value: n, selected: n === f.branch, translate: "no" }, n)));
+  const sync = () => { branchSel.disabled = f.channel !== "branch" || !branches; warn.style.display = f.channel === "branch" ? "" : "none"; };
+  const radio = (v, label, sub) => h("label", { class: "check", style: "align-items:flex-start" },
+    h("input", { type: "radio", name: "upd-channel", checked: f.channel === v, onchange: () => { f.channel = v; sync(); } }),
+    h("span", {}, h("b", {}, label), h("div", { class: "muted", style: "font-size:12px" }, sub)));
+  const card = h("div", { class: "card", style: "max-width:720px;margin-top:12px;display:grid;gap:10px" },
+    h("b", {}, t("Update channel")),
+    radio("stable", t("Stable releases (recommended)"), t("Signed by the Cynthology release key; the signature is checked before anything is installed.")),
+    radio("branch", t("Development branch"), t("Follows a branch of the RusTus/cynthology repository on GitHub - updates are found by commit, not by version number.")),
+    h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:26px" }, branchSel,
+      h("button", { class: "btn", title: t("Refresh"), onclick: async () => {
+        await act(() => API.get("/api/update/branches?refresh=true")); reload();
+      } }, "⟳"),
+      err ? h("span", { class: "err", style: "font-size:12px" }, err) : null),
+    warn,
+    h("div", { class: "toolbar", style: "margin:0" }, h("button", { class: "btn primary", onclick: async () => {
+      if (f.channel === "stable" && s.selected.channel === "stable") return toast(t("Already on stable releases"));
+      if (f.channel === "branch" && !confirm(`${t("Follow the development branch")} ${f.branch}?\n\n${t("Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.")}`)) return;
+      await act(() => API.put("/api/update/channel", f.channel === "stable" ? { channel: "stable" } : { channel: "branch", branch: f.branch }), "Saved");
+      reload();
+    } }, t("Use this channel"))),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Command line on the NAS:"), " ",
+      h("span", { class: "mono" }, "sudo cynthology channel branch <name>"), " · ", h("span", { class: "mono" }, "sudo cynthology channel stable"), " · ",
+      h("span", { class: "mono" }, "cynthology channel branches")));
+  sync();
+  return card;
+}
+
 // Going back to the version before an update (rollback points saved by the updater; update.py)
 async function rollbackCard(follow) {
   const r = await API.get("/api/update/rollback").catch(() => null);
@@ -1090,7 +1155,9 @@ async function rollbackCard(follow) {
     h("b", {}, t("Go back to an earlier version")),
     h("div", { class: "muted", style: "font-size:12px;margin:2px 0 8px" }, t("Saved automatically before each update: the version that was installed and its settings (your files are not affected). If an update doesn't start properly, Cynthology goes back by itself.")),
     h("table", { class: "kv" }, r.points.map((pt) => h("tr", {},
-      h("td", {}, h("b", {}, `Cynthology ${pt.meta.from}`), h("div", { class: "muted", style: "font-size:12px" },
+      h("td", {}, h("b", {}, `Cynthology ${pt.meta.from}`),
+        pt.build?.channel === "branch" ? h("span", { class: "pill warn", style: "margin-left:6px", translate: "no" }, `${pt.build.branch} @ ${(pt.build.commit || "").slice(0, 7)}`) : null,
+        h("div", { class: "muted", style: "font-size:12px" },
         `${t("saved before updating to")} ${pt.meta.to} · ${new Date(pt.meta.time * 1000).toLocaleString()}`)),
       h("td", { style: "text-align:right" }, h("button", { class: "btn", disabled: r.running, onclick: async () => {
         if (!confirm(t("Go back to Cynthology") + ` ${pt.meta.from}?\n\n` + t("Its settings are put back as they were when it was saved - changes made since then are undone. Your files are not affected. The web interface restarts."))) return;

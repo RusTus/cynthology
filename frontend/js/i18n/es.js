@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1717 entries.
+// Generated from the English UI strings (see i18n.js). 1743 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1716,5 +1716,31 @@ i18nAdd("es", {
 "From a computer with git (replace the user name and path with yours):": "Desde un ordenador con git (sustituya el usuario y la ruta por los suyos):",
 "New repository": "Nuevo repositorio",
 "Folder inside it (optional)": "Carpeta dentro (opcional)",
-"Clone it with:": "Clónelo con:"
+"Clone it with:": "Clónelo con:",
+"Switch to branch": "Cambiar a la rama",
+"New commit on": "Nuevo commit en",
+"Back to the stable release": "Volver a la versión estable",
+"Install the development build": "Instalar la compilación de desarrollo",
+"EXPERIMENTAL: it is NOT signed with the Cynthology release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.": "EXPERIMENTAL: NO está firmada con la clave de publicación de Cynthology; se descarga por HTTPS desde GitHub y se comprueba que es ese commit, nada más. Se conservan ajustes, paquetes, grupos de almacenamiento y datos, y antes se guarda un punto de restauración.",
+"Install development build": "Instalar compilación de desarrollo",
+"Development build": "Compilación de desarrollo",
+"branch": "rama",
+"not signed": "sin firmar",
+"Stable release": "Versión estable",
+"signature verified": "firma verificada",
+"signature not recorded": "firma no registrada",
+"Development install (from before builds were recorded)": "Instalación de desarrollo (de antes de que se registraran las compilaciones)",
+"Development builds are experimental.": "Las compilaciones de desarrollo son experimentales.",
+"They are NOT signed with the Cynthology release key: the code is downloaded over HTTPS straight from GitHub and checked to be the exact commit shown - nothing more vouches for it. They may have bugs that stable releases don't. Settings, packages, storage pools and data are kept, a rollback point is saved before every update, and you can switch back to stable here at any time.": "NO están firmadas con la clave de publicación de Cynthology: el código se descarga por HTTPS directamente de GitHub y se comprueba que es exactamente el commit mostrado; nada más lo respalda. Pueden tener errores que las versiones estables no tienen. Se conservan ajustes, paquetes, grupos de almacenamiento y datos, antes de cada actualización se guarda un punto de restauración y puede volver a la versión estable aquí en cualquier momento.",
+"Update channel": "Canal de actualización",
+"Stable releases (recommended)": "Versiones estables (recomendado)",
+"Signed by the Cynthology release key; the signature is checked before anything is installed.": "Firmadas con la clave de publicación de Cynthology; la firma se comprueba antes de instalar nada.",
+"Development branch": "Rama de desarrollo",
+"Follows a branch of the RusTus/cynthology repository on GitHub - updates are found by commit, not by version number.": "Sigue una rama del repositorio RusTus/cynthology en GitHub; las actualizaciones se detectan por commit, no por número de versión.",
+"Refresh": "Actualizar",
+"Already on stable releases": "Ya está en versiones estables",
+"Follow the development branch": "Seguir la rama de desarrollo",
+"Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.": "Las compilaciones de desarrollo NO están firmadas con la clave de publicación de Cynthology y pueden ser inestables. No se instala nada hasta que pulse Instalar.",
+"Use this channel": "Usar este canal",
+"Command line on the NAS:": "Línea de comandos en el NAS:"
 });
