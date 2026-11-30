@@ -34,3 +34,30 @@ def test_default_account_for_uppercase_package(tmp_path, monkeypatch):
     monkeypatch.setattr(grp, "getgrnam", missing)
     monkeypatch.setattr("pwd.getpwnam", missing)
     assert spk._privilege(str(tmp_path), "Git")[:2] == ("sc-git", "sc-git")
+
+
+def test_generated_account_keeps_case_sensitive_home(tmp_path, monkeypatch):
+    pw = SimpleNamespace(pw_uid=950, pw_gid=951, pw_dir=spk._pkg_path("Git", "home"))
+    monkeypatch.setattr("pwd.getpwnam", lambda name: pw)
+    monkeypatch.setattr(grp, "getgrnam", lambda name: SimpleNamespace(gr_gid=951))
+
+    assert spk._privilege(str(tmp_path), "Git")[:2] == ("sc-git", "sc-git")
+    with pytest.raises(HTTPException, match="existing account"):
+        spk._privilege(str(tmp_path), "git")
+
+
+def test_generated_group_cannot_claim_existing_group(tmp_path, monkeypatch):
+    def missing(name):
+        raise KeyError(name)
+
+    monkeypatch.setattr("pwd.getpwnam", missing)
+    monkeypatch.setattr(grp, "getgrnam", lambda name: SimpleNamespace(gr_gid=951))
+
+    with pytest.raises(HTTPException, match="default group"):
+        spk._privilege(str(tmp_path), "Git")
+
+
+def test_explicit_account_still_requires_lowercase(tmp_path):
+    d = _stage(tmp_path, {"username": "sc-Git"})
+    with pytest.raises(HTTPException, match="not allowed"):
+        spk._privilege(d, "Git")
