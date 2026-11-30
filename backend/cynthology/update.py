@@ -378,7 +378,11 @@ def auto_run() -> None:
             raise RuntimeError(ch["error"])
         lat = ch["latest"]
         to = lat.get("version") or f"{ch['selected']['branch']}@{lat['commit'][:7]}"
-        if cur != "dev" and ch["update_available"]:
+        if ch["selected"]["channel"] != "stable":
+            # never unattended: development builds aren't signed - an administrator installs those by hand
+            result.append(f"Cynthology updates paused: following the development branch {ch['selected']['branch']} "
+                          "(automatic updates only install signed releases)")
+        elif cur != "dev" and ch["update_available"]:
             _save_auto_state(pending=to, pending_since=now, pending_commit=lat.get("commit"))
             _start_checked(ch, _target(ch))
             result.append(f"updating Cynthology {cur} -> {to}")

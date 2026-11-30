@@ -44,6 +44,8 @@ direct de GitHub.
 - Changer de canal conserve paramètres, paquets, pools de stockage et données. Un point de restauration est enregistré
   avant chaque mise à jour, et une version qui ne démarre pas est annulée automatiquement, comme pour les versions.
 - Retour au stable : choisissez *Versions stables* et appuyez sur Mettre à jour.
+- Les mises à jour automatiques n'installent que des versions signées : tant que vous suivez une branche, elles sont
+  suspendues et vous installez vous-même les versions de développement.
 
 En ligne de commande :
 

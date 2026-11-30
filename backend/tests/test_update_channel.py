@@ -129,3 +129,24 @@ def test_stale_build_record_is_ignored(ch):
     _installed(ch, "1.6.0", channel="branch", branch="spk-compatibility", commit="b" * 40, signed=False, version="1.6.0-dev.bbbbbbb")
     i = ch.installed()
     assert i["channel"] == "stable" and i["branch"] is None and i["version"] == "1.6.0"
+
+
+def test_automatic_updates_never_install_development_builds(monkeypatch):
+    from cynthology import update
+    started, saved = [], {}
+    monkeypatch.setattr(update, "auto_due", lambda: True)
+    monkeypatch.setattr(update, "busy", lambda: "")
+    monkeypatch.setattr(update, "auto_config", lambda: {"debian": False})
+    monkeypatch.setattr(update, "start", lambda _: started.append(1))
+    monkeypatch.setattr(update, "_save_auto_state", lambda **v: saved.update(v))
+    monkeypatch.setattr(update, "current_version", lambda: "1.6.0")
+    monkeypatch.setattr(update, "channel", lambda *a, **k: {
+        "selected": {"channel": "branch", "branch": "main"}, "installed": {}, "update_available": True,
+        "latest": {"commit": "d" * 40}})
+    update.auto_run()
+    assert not started and "paused" in saved["last_result"]
+    monkeypatch.setattr(update, "channel", lambda *a, **k: {
+        "selected": {"channel": "stable", "branch": None}, "installed": {}, "update_available": True,
+        "latest": {"version": "1.7.0", "tag": "v1.7.0"}})
+    update.auto_run()
+    assert started and saved["pending"] == "1.7.0"

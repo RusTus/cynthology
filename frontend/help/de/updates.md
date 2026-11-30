@@ -42,6 +42,8 @@ Zum Testen kann ein Administrator stattdessen einem **Entwicklungs-Branch** des 
 - Ein Wechsel behält Einstellungen, Pakete, Speicherpools und Daten. Vor jedem Update wird ein Wiederherstellungspunkt
   gespeichert, und ein Build, der nicht startet, wird von selbst rückgängig gemacht – wie bei Versionen.
 - Zurück zu stabil: *Stabile Versionen* wählen und Update drücken.
+- Automatische Updates installieren nur signierte Versionen: Solange Sie einem Branch folgen, pausieren sie, und
+  Entwicklungs-Builds installieren Sie selbst.
 
 Auf der Befehlszeile:
 
