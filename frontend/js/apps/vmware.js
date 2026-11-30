@@ -5,6 +5,7 @@ WM.register("vmware", {
     let show = null;
     show = sectioned({
       overview: { label: "Overview", render: (p) => vmwOverview(p, (k) => show(k)) },
+      files: { label: "Files", render: (p) => vmwFiles(p, (k) => show(k)) },
       settings: { label: "Settings", render: (p) => vmwSettings(p, () => show("overview")) },
     }, body);
   },
@@ -78,7 +79,7 @@ async function vmwOverview(p, go) {
         h("td", {}, fmtBytes(b.versions[0].size)),
         h("td", {}, h("div", { style: "display:flex;gap:6px" },
           h("button", { class: "btn", onclick: () => vmwRestore(b, b.versions[0], () => vmwOverview(p, go)) }, t("Restore")),
-          h("button", { class: "btn", onclick: () => vmwVersions(b, () => vmwOverview(p, go)) }, t("Versions")))))))
+          h("button", { class: "btn", onclick: () => vmwVersions(b, () => vmwOverview(p, go), go) }, t("Versions")))))))
       : h("p", { class: "muted" }, running ? t("The first backup is running.") : t("No backups yet - press Back up now.")));
   if (running || st.restoring) {
     const tick = async () => {
@@ -90,7 +91,7 @@ async function vmwOverview(p, go) {
   }
 }
 
-function vmwVersions(b, done) {
+function vmwVersions(b, done, go) {
   const list = h("div", { style: "display:grid;gap:8px;max-height:60vh;overflow:auto" },
     b.versions.map((v) => h("div", { class: "card", style: "display:grid;gap:6px" },
       h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
@@ -103,6 +104,15 @@ function vmwVersions(b, done) {
           h("span", { class: "muted" }, `${fmtBytes(f.size)}${f.kind === "extent" ? " · " + t("disk image") : ""}`)))),
       h("div", { class: "toolbar", style: "margin:0" },
         h("button", { class: "btn", onclick: () => { close(); vmwRestore(b, v, done); } }, t("Restore")),
+        [...new Set(v.files.filter((f) => f.kind === "extent").map((f) => f.disk))].map((disk) =>
+          h("button", { class: "btn", onclick: async (e) => {
+            e.target.disabled = true;
+            e.target.textContent = t("Opening…");
+            try {
+              await API.post("/api/vmware/browse", { uuid: b.uuid, version: v.version, disk });
+              close(); go && go("files");
+            } catch (ex) { toast(ex.message); e.target.disabled = false; e.target.textContent = `${t("Browse files")}: ${disk}`; }
+          } }, `${t("Browse files")}: ${disk}`)),
         h("button", { class: "btn danger", onclick: async () => {
           if (!confirm(t("Delete this backup version? Its pieces that no other version uses are removed."))) return;
           await act(() => API.post("/api/vmware/forget", { uuid: b.uuid, version: v.version }), "Deleted"); close(); done();
@@ -206,4 +216,58 @@ async function vmwSettings(p, done) {
           done();
         } }, t("Save")))));
   if (c.has_password) loadVMs();
+}
+
+// single files out of a backed-up disk (opened from Versions > Browse files)
+async function vmwFiles(p, go, part = null, path = "") {
+  let r;
+  try { r = await API.get("/api/vmware/browse"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+  const s = r.session;
+  if (!s) {
+    return p.replaceChildren(h("h2", {}, t("Files")),
+      h("div", { class: "card", style: "max-width:680px" },
+        h("p", { style: "margin:0" }, t("Get single files out of a backup: Overview > Versions > Browse files opens one of the VM's disks here, read-only."))));
+  }
+  const parts = s.parts.filter((x) => x.open);
+  part = part || parts[0]?.name || null;
+  const head = h("div", { class: "card", style: "display:grid;gap:8px" },
+    h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+      h("b", { translate: "no" }, `${s.vm} · ${s.disk}`), h("span", { class: "muted" }, VMW.ver(s.version)),
+      h("button", { class: "btn", style: "margin-left:auto", onclick: async () => { await act(() => API.post("/api/vmware/browse/close"), "Closed"); vmwFiles(p, go); } }, t("Close disk"))),
+    h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" },
+      s.parts.map((x) => h("button", { class: `btn ${x.name === part ? "on" : ""}`, disabled: !x.open, title: x.error || "",
+        onclick: () => vmwFiles(p, go, x.name, "") }, `${t("Partition")} ${x.name}: ${x.fs || "?"}${x.label ? ` (${x.label})` : ""} · ${fmtBytes(x.size || 0)}${x.open ? "" : " - " + (x.error || "")}`))));
+  if (!part) return p.replaceChildren(h("h2", {}, t("Files")), head, h("p", { class: "muted" }, t("None of this disk's partitions could be opened.")));
+  const crumbs = path ? path.split("/") : [];
+  const list = h("div");
+  const sel = new Set();
+  const dl = async (paths) => {
+    const x = await API.post("/api/vmware/browse/download", { part, paths });
+    const a = h("a", { href: x.url, download: "" }); document.body.append(a); a.click(); a.remove();
+    if (paths.length > 1) toast(t("Downloading as a .zip file"));
+  };
+  p.replaceChildren(h("h2", {}, t("Files")), head,
+    h("div", { class: "toolbar", style: "margin:10px 0;justify-content:space-between" },
+      h("div", { style: "display:flex;gap:2px;flex-wrap:wrap;align-items:center" },
+        h("button", { class: "fs-crumb", onclick: () => vmwFiles(p, go, part, "") }, "/"),
+        crumbs.map((c, i) => [h("span", { class: "muted" }, "›"), h("button", { class: "fs-crumb", translate: "no", onclick: () => vmwFiles(p, go, part, crumbs.slice(0, i + 1).join("/")) }, c)])),
+      h("button", { class: "btn primary", onclick: () => (sel.size ? dl([...sel]) : dl([path || "/"])) }, t("Download"))),
+    h("div", { class: "muted", style: "font-size:12px;margin-bottom:6px" }, t("Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).")),
+    list);
+  try {
+    const r2 = await API.get(`/api/vmware/browse/list?part=${encodeURIComponent(part)}&path=${encodeURIComponent(path)}`);
+    list.append(h("table", { class: "fs-table" },
+      h("tr", {}, h("th", { style: "width:44px" }, ""), h("th", {}, t("Name")), h("th", { style: "width:100px" }, t("Size")), h("th", { style: "width:160px" }, t("Date"))),
+      r2.items.map((it) => {
+        const rel = path ? `${path}/${it.name}` : it.name;
+        return h("tr", {},
+          h("td", {}, it.kind === "dir" || it.kind === "file" ? h("input", { type: "checkbox", onchange: (e) => (e.target.checked ? sel.add(rel) : sel.delete(rel)) }) : null),
+          h("td", {}, h("div", { style: "display:flex;gap:8px;align-items:center;min-width:0" }, fsIcon(it, 18),
+            it.dir ? h("button", { class: "fs-crumb", translate: "no", onclick: () => vmwFiles(p, go, part, rel) }, it.name)
+              : h("span", { translate: "no", class: it.kind === "file" ? "" : "muted", title: it.kind === "link" ? t("a link inside the VM - not followed") : "" }, it.name))),
+          h("td", { class: "muted" }, it.kind === "file" ? fmtBytes(it.size) : ""),
+          h("td", { class: "muted" }, DATE_FMT.format(new Date(it.mtime * 1000))));
+      })),
+      r2.total > r2.items.length ? h("p", { class: "muted" }, `${r2.total - r2.items.length} ${t("more not shown - download the folder")}`) : null);
+  } catch (e) { list.replaceChildren(h("div", { class: "note warn" }, e.message)); }
 }

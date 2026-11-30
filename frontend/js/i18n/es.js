@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1879 entries.
+// Generated from the English UI strings (see i18n.js). 1888 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1878,5 +1878,14 @@ i18nAdd("es", {
 "changes only": "solo cambios",
 "full read": "lectura completa",
 "Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Leer solo lo que cambió (seguimiento de bloques modificados de VMware: se activa en las VM; una vez al mes se lee todo)",
-"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Las instantáneas propias de una VM se copian tal cual; al restaurar se fusionan en un solo disco."
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Las instantáneas propias de una VM se copian tal cual; al restaurar se fusionan en un solo disco.",
+"Browse files": "Explorar archivos",
+"Get single files out of a backup: Overview > Versions > Browse files opens one of the VM's disks here, read-only.": "Recupere archivos sueltos de una copia: Resumen > Versiones > Explorar archivos abre aquí uno de los discos de la VM, de solo lectura.",
+"Close disk": "Cerrar disco",
+"Partition": "Partición",
+"None of this disk's partitions could be opened.": "No se pudo abrir ninguna partición de este disco.",
+"Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Marque archivos o carpetas para descargarlos; sin marcar nada, se descarga toda la carpeta (las carpetas como .zip).",
+"a link inside the VM - not followed": "un enlace dentro de la VM: no se sigue",
+"more not shown - download the folder": "más sin mostrar: descargue la carpeta",
+"Closed": "Cerrado"
 });

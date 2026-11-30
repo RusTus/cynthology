@@ -1019,6 +1019,9 @@ def run_backup(vs=None, log=None) -> dict:
         repo = None
         own = vs is None
         try:
+            if not DEV:
+                from . import vmbrowse
+                vmbrowse.close()             # (an open disk is closed: the clean-up may remove its pieces)
             repo = open_repo(cfg)
             vs = vs or connect(cfg)
             st = Backup(vs, repo, cfg, say).all()
@@ -1377,6 +1380,114 @@ def download_file(ticket: str):
                              headers={**files_mod._disposition(f["name"]), "Content-Length": str(f["size"])})
 
 
+# ----- single files out of a backed-up disk -----
+
+class BrowseReq(BaseModel):
+    uuid: str = Field(max_length=100)
+    version: str = Field(max_length=20)
+    disk: str = Field(max_length=200)
+
+
+def _public_browse(st: dict | None) -> dict | None:
+    if not st:
+        return None
+    return {**{k: st[k] for k in ("uuid", "version", "vm", "disk", "opened")},
+            "parts": [{k: p.get(k) for k in ("name", "fs", "label", "size", "error")} | {"open": bool(p.get("mount"))} for p in st.get("parts", [])]}
+
+
+@router.post("/browse")
+def browse_open(b: BrowseReq, _=Depends(require_admin)):
+    import secrets
+
+    from . import vmbrowse
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    try:
+        repo = open_repo()
+    except VMError as e:
+        raise _err(e)
+    try:
+        m = repo.manifest(b.uuid, b.version)
+        if not m:
+            raise HTTPException(404, "no such backup")
+        with _lock:
+            st = vmbrowse.open_disk(repo, _v2(m), b.version, b.disk, secrets.token_hex(6))
+    finally:
+        repo.close()
+    return _public_browse(st)
+
+
+@router.get("/browse")
+def browse_state(_=Depends(require_admin)):
+    from . import vmbrowse
+    return {"session": _public_browse(vmbrowse.state())}
+
+
+@router.post("/browse/close")
+def browse_close(_=Depends(require_admin)):
+    from . import vmbrowse
+    with _lock:
+        vmbrowse.close()
+    return {"ok": True}
+
+
+@router.get("/browse/list")
+def browse_list(part: str, path: str = "", offset: int = 0, _=Depends(require_admin)):
+    from . import vmbrowse
+    return vmbrowse.listing(part, path, offset)
+
+
+class BrowseGet(BaseModel):
+    part: str = Field(max_length=10)
+    paths: list[str] = Field(min_length=1, max_length=1000)
+
+
+_BTICKETS: dict[str, tuple[float, str, list[str]]] = {}
+
+
+@router.post("/browse/download")
+def browse_ticket(b: BrowseGet, _=Depends(require_admin)):
+    import secrets
+
+    from . import vmbrowse
+    for p in b.paths:
+        vmbrowse.target(b.part, p)
+    now = time.time()
+    for k in [k for k, v in _BTICKETS.items() if v[0] < now]:
+        del _BTICKETS[k]
+    t = secrets.token_urlsafe(24)
+    _BTICKETS[t] = (now + 60, b.part, b.paths)
+    return {"url": f"/api/vmware/browse/file?ticket={t}"}
+
+
+@router.get("/browse/file")
+def browse_file(ticket: str):
+    import stat as st_
+
+    from fastapi.responses import StreamingResponse
+
+    from . import files as files_mod
+    from . import vmbrowse
+    exp, part, paths = _BTICKETS.pop(ticket, (0, "", []))
+    if exp < time.time():
+        raise HTTPException(403, "download link expired - try again")
+    items = [vmbrowse.target(part, p) for p in paths]
+    root = items[0][0]
+    if len(items) == 1:
+        pfd, name = safepath.open_parent(root, items[0][1])
+        try:
+            s = safepath.lstat_at(pfd, name)
+        finally:
+            os.close(pfd)
+        if s is None:
+            raise HTTPException(404, "not found")
+        if st_.S_ISREG(s.st_mode):
+            return files_mod.file_response(root, items[0][1], headers=files_mod._disposition(name))
+    label = os.path.basename(items[0][1]) if len(items) == 1 and items[0][1] != root else "files"
+    return StreamingResponse(files_mod.zip_stream([(full, os.path.basename(full) or "files") for _, full in items], root=root),
+                             media_type="application/zip", headers=files_mod._disposition((label or "files") + ".zip"))
+
+
 @router.post("/forget-connection")
 def forget_connection(_=Depends(require_admin)):
     """Disconnect: the host details go (the backups stay in the shared folder)."""
@@ -1400,6 +1511,8 @@ if __name__ == "__main__":
             from .notify import notify
             notify("warning", "VMware restore failed", st.get("restore_error", ""), event="backup")
     elif cmd == "due":
+        from . import vmbrowse
+        vmbrowse.close_if_idle()
         if due():
             _start(UNIT, "run")
             print("started")

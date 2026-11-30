@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1840 entries.
+// Generated from the English UI strings (see i18n.js). 1849 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1839,5 +1839,14 @@ i18nAdd("nl", {
 "changes only": "alleen wijzigingen",
 "full read": "volledig gelezen",
 "Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Alleen lezen wat veranderde (VMware changed block tracking – wordt voor de VM's aangezet; eens per maand wordt alles gelezen)",
-"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigen snapshots van een VM worden zoals ze zijn meegenomen; bij herstel worden ze samengevoegd tot één schijf."
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigen snapshots van een VM worden zoals ze zijn meegenomen; bij herstel worden ze samengevoegd tot één schijf.",
+"Browse files": "Bestanden bekijken",
+"Get single files out of a backup: Overview > Versions > Browse files opens one of the VM's disks here, read-only.": "Losse bestanden uit een back-up halen: Overzicht > Versies > Bestanden bekijken opent hier een van de schijven van de VM, alleen-lezen.",
+"Close disk": "Schijf sluiten",
+"Partition": "Partitie",
+"None of this disk's partitions could be opened.": "Geen van de partities van deze schijf kon worden geopend.",
+"Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Vink bestanden of mappen aan om ze te downloaden; zonder vinkje wordt de hele map gedownload (mappen als .zip).",
+"a link inside the VM - not followed": "een koppeling binnen de VM – niet gevolgd",
+"more not shown - download the folder": "meer niet getoond – download de map",
+"Closed": "Gesloten"
 });

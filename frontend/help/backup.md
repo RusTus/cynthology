@@ -84,6 +84,10 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.
+- **Single files:** *Versions > Browse files* opens one of the VM's disks read-only in the *Files* tab - partitions,
+  LVM inside the VM, ext2/3/4, XFS, NTFS, FAT and btrfs - to download files or whole folders. It closes when you're done
+  or after 30 minutes without use. (Not for a disk that had snapshots of its own when it was backed up: restore the VM
+  for those.)
 - A VM's own snapshots are backed up as they are; a restore merges them into one disk, and thin disks come back thin.
 - **Not yet:** vSAN and vVols datastores.
 - Choose a shared folder **only administrators can open**: the backups hold the VMs' disks.

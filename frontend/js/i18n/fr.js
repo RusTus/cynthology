@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1849 entries.
+// Generated from the English UI strings (see i18n.js). 1857 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1848,5 +1848,13 @@ i18nAdd("fr", {
 "changes only": "modifications seules",
 "full read": "lecture complète",
 "Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Ne lire que ce qui a changé (suivi des blocs modifiés de VMware – activé pour les VM ; une fois par mois, tout est lu)",
-"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Les instantanés propres d'une VM sont sauvegardés tels quels ; une restauration les fusionne en un seul disque."
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Les instantanés propres d'une VM sont sauvegardés tels quels ; une restauration les fusionne en un seul disque.",
+"Browse files": "Parcourir les fichiers",
+"Get single files out of a backup: Overview > Versions > Browse files opens one of the VM's disks here, read-only.": "Récupérer des fichiers isolés d'une sauvegarde : Vue d'ensemble > Versions > Parcourir les fichiers ouvre ici l'un des disques de la VM, en lecture seule.",
+"Close disk": "Fermer le disque",
+"None of this disk's partitions could be opened.": "Aucune partition de ce disque n'a pu être ouverte.",
+"Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Cochez des fichiers ou des dossiers pour les télécharger ; sans coche, tout le dossier est téléchargé (dossiers en .zip).",
+"a link inside the VM - not followed": "un lien dans la VM – non suivi",
+"more not shown - download the folder": "de plus non affichés – téléchargez le dossier",
+"Closed": "Fermé"
 });

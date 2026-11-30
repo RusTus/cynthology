@@ -1922,5 +1922,14 @@
 "changes only": "nur Änderungen",
 "full read": "vollständig gelesen",
 "Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Nur Geändertes lesen (VMware Changed Block Tracking – wird für die VMs eingeschaltet; einmal im Monat wird alles gelesen)",
-"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte zusammen."
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte zusammen.",
+"Browse files": "Dateien durchsuchen",
+"Get single files out of a backup: Overview > Versions > Browse files opens one of the VM's disks here, read-only.": "Einzelne Dateien aus einer Sicherung holen: Übersicht > Versionen > Dateien durchsuchen öffnet hier eine der Festplatten der VM, schreibgeschützt.",
+"Close disk": "Festplatte schließen",
+"Partition": "Partition",
+"None of this disk's partitions could be opened.": "Keine der Partitionen dieser Festplatte konnte geöffnet werden.",
+"Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Haken Sie Dateien oder Ordner an, um sie herunterzuladen; ohne Haken wird der ganze Ordner heruntergeladen (Ordner als .zip).",
+"a link inside the VM - not followed": "ein Link innerhalb der VM – wird nicht verfolgt",
+"more not shown - download the folder": "weitere nicht angezeigt – laden Sie den Ordner herunter",
+"Closed": "Geschlossen"
 }
