@@ -69,6 +69,26 @@ naar een gedeelde map op de NAS – incrementeel (alleen wat sinds de vorige kee
   `NAS user = Microsoft 365 address`, of op gebruikersnaam (het deel van het adres vóór de @). Het e-mailadres dat
   mensen in hun eigen profiel invullen, wordt nooit gebruikt.
 
+## 5. VMware-back-up – virtuele machines op ESXi en vCenter
+
+Maakt back-ups van VM's op VMware ESXi of vCenter naar een gedeelde map op de NAS (hoofdmenu > **VMware-back-up**,
+beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
+
+- **Verbinden:** vul het adres van uw vCenter (of een losse ESXi-host) in en een account dat snapshots mag maken,
+  bestanden op datastores mag lezen en voor herstel VM's mag aanmaken. Het eigen certificaat van ESXi is
+  zelfondertekend: vergelijk de getoonde vingerafdruk met die op de host en bevestig hem één keer – daarna wordt alleen
+  dat certificaat geaccepteerd.
+- **Zo werkt het:** elke VM krijgt een snapshot (applicatieconsistent via VMware Tools als die draaien), de schijven
+  worden via het netwerk gelezen en de snapshot wordt weer verwijderd. Elke back-up is een volledige kopie, maar stukken
+  die al op de NAS staan, worden niet opnieuw opgeslagen (en lege ruimte helemaal niet), dus alleen wijzigingen nemen
+  ruimte in. Kies hoeveel versies per VM bewaard blijven; het dagelijkse schema draait op het gekozen uur.
+- **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
+  nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
+  `-flat.vmdk` van een schijf is de ruwe schijfimage.
+- **Nog niet:** VM's met eigen snapshots (verwijder of consolideer die eerst), vSAN- en vVols-datastores, en losse
+  bestanden uit een VM terugzetten. De schijven worden elke keer volledig gelezen – op een 10-Gbit-netwerk gaat dat snel.
+- Kies een gedeelde map die **alleen beheerders kunnen openen**: de back-ups bevatten de schijven van de VM's.
+
 ## De configuratieback-up
 
 **Configuratiescherm > Bijwerken en herstellen > Configuratieback-up**: een bestand met uw instellingen - gebruikers, groepen, gedeelde

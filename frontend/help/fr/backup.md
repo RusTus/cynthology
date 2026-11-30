@@ -71,6 +71,29 @@ exécution) et selon un planning (menu principal > **Sauvegarde Microsoft 365**,
   qui : une liste `NAS user = Microsoft 365 address`, ou par nom d'utilisateur (la partie de l'adresse avant le @).
   L'adresse e-mail que chacun saisit dans son profil n'est jamais utilisée.
 
+## 5. Sauvegarde VMware – machines virtuelles sur ESXi et vCenter
+
+Sauvegarde les VM de VMware ESXi ou vCenter dans un dossier partagé du NAS (menu principal > **Sauvegarde VMware**,
+administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
+
+- **Connexion :** saisissez l'adresse de votre vCenter (ou d'un hôte ESXi autonome) et un compte autorisé à créer des
+  instantanés, lire les fichiers des banques de données et, pour les restaurations, créer des VM. Le certificat propre
+  à ESXi est auto-signé : comparez l'empreinte affichée avec celle de l'hôte et confirmez-la une fois – ensuite, seul
+  ce certificat est accepté.
+- **Fonctionnement :** chaque VM reçoit un instantané (cohérent au niveau applicatif grâce à VMware Tools s'ils
+  tournent), ses disques sont lus par le réseau, puis l'instantané est supprimé. Chaque sauvegarde est une copie
+  complète, mais les morceaux déjà présents sur le NAS ne sont pas stockés à nouveau (et l'espace vide pas du tout) :
+  seules les modifications prennent de la place. Choisissez combien de versions garder par VM ; le planning quotidien
+  s'exécute à l'heure choisie.
+- **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
+  l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
+  télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
+- **Pas encore :** les VM qui ont leurs propres instantanés (supprimez-les ou consolidez-les d'abord), les banques de
+  données vSAN et vVols, et la restauration de fichiers isolés depuis une VM. Les disques sont lus en entier à chaque
+  fois – sur un réseau 10 Gbit, c'est rapide.
+- Choisissez un dossier partagé que **seuls les administrateurs peuvent ouvrir** : les sauvegardes contiennent les
+  disques des VM.
+
 ## La sauvegarde de la configuration
 
 **Panneau de configuration > Mise à jour et restauration > Sauvegarde de la configuration** : un fichier avec vos réglages - utilisateurs, groupes, dossiers

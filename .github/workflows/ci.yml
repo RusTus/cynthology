@@ -9,6 +9,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pytest fastapi psutil httpx qrcode "fido2==1.2.*" "radicale==3.5.3"
-      - run: cd backend && python -m pytest -q tests
+      - name: VMware's simulator (vcsim) and the Debian 13 VMware library, for the VMware Backup tests
+        run: |
+          set -e
+          mkdir -p /tmp/vmw && cd /tmp/vmw
+          curl -sSfLo vcsim.tgz https://github.com/vmware/govmomi/releases/download/v0.46.3/vcsim_Linux_x86_64.tar.gz
+          echo "bb535e5e21307b65f942d9f8cbd9509977207d38d9fe2f344b2833f76f7ec826  vcsim.tgz" | sha256sum -c
+          tar xzf vcsim.tgz vcsim
+          curl -sSfLO http://deb.debian.org/debian/pool/main/p/python-pyvmomi/python3-pyvmomi_8.0.3.0.1-1_all.deb
+          echo "67dcecfb99c10503824f0c79f8907911f1f59977e3d24546f29c7324bb0275d8  python3-pyvmomi_8.0.3.0.1-1_all.deb" | sha256sum -c
+          dpkg-deb -x python3-pyvmomi_8.0.3.0.1-1_all.deb root
+      - run: cd backend && CYN_VCSIM=/tmp/vmw/vcsim PYTHONPATH=/tmp/vmw/root/usr/lib/python3/dist-packages python -m pytest -q tests
       - run: for f in frontend/js/*.js frontend/js/apps/*.js; do node --check "$f"; done
       - run: bash -n install.sh && bash -n get.sh && bash -n image/build-iso.sh

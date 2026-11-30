@@ -67,6 +67,25 @@ administrators).
   shared folder stays closed to them. You decide who is who: list `NAS user = Microsoft 365 address`, or match by user
   name (the part of the address before the @). The email address people enter in their own profile is never used.
 
+## 5. VMware Backup - virtual machines on ESXi and vCenter
+
+Backs up VMs from VMware ESXi or vCenter to a shared folder on the NAS (main menu > **VMware Backup**,
+administrators). Nothing is installed in the VMs or on the hosts.
+
+- **Connect:** enter the address of your vCenter (or a standalone ESXi host) and an account allowed to take snapshots,
+  read datastore files and, for restores, create VMs. ESXi's own certificate is self-signed: compare the fingerprint
+  shown with the one on the host and confirm it once - from then on only that certificate is accepted.
+- **How it works:** each VM gets a snapshot (application-consistent through VMware Tools when they run), its disks are
+  read over the network, and the snapshot is removed again. Every backup is a complete copy, but pieces already on the
+  NAS aren't stored again (and empty space not at all), so only changes take up room. Choose how many versions to keep
+  per VM; a daily schedule runs at the hour you pick.
+- **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
+  new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
+  disk image.
+- **Not yet:** VMs that have snapshots of their own (delete or consolidate them first), vSAN and vVols datastores, and
+  restoring single files out of a VM. Disks are read in full each time - on a 10 Gbit network that's quick.
+- Choose a shared folder **only administrators can open**: the backups hold the VMs' disks.
+
 ## The configuration backup
 
 **Control Panel > Update & Restore > Configuration backup**: a file with your settings - users, groups, shared

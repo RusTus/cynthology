@@ -71,6 +71,29 @@ freigegebenen Ordner auf dem NAS – inkrementell (nur, was sich seit dem letzte
   fest, wer wer ist: als Liste `NAS user = Microsoft 365 address` oder über den Benutzernamen (Teil der Adresse vor dem
   @). Die E-Mail-Adresse, die Benutzer in ihrem eigenen Profil eintragen, wird nie verwendet.
 
+## 5. VMware Backup – virtuelle Maschinen auf ESXi und vCenter
+
+Sichert VMs von VMware ESXi oder vCenter in einen freigegebenen Ordner auf dem NAS (Hauptmenü > **VMware Backup**,
+Administratoren). In den VMs und auf den Hosts wird nichts installiert.
+
+- **Verbinden:** Geben Sie die Adresse Ihres vCenter (oder eines einzelnen ESXi-Hosts) und ein Konto ein, das Snapshots
+  erstellen, Dateien auf Datenspeichern lesen und für Wiederherstellungen VMs anlegen darf. Das eigene Zertifikat von
+  ESXi ist selbstsigniert: Vergleichen Sie den angezeigten Fingerabdruck mit dem auf dem Host und bestätigen Sie ihn
+  einmal – danach wird nur genau dieses Zertifikat akzeptiert.
+- **So funktioniert es:** Jede VM erhält einen Snapshot (anwendungskonsistent über VMware Tools, wenn sie laufen), ihre
+  Festplatten werden über das Netzwerk gelesen, und der Snapshot wird wieder entfernt. Jede Sicherung ist eine
+  vollständige Kopie, aber Teile, die schon auf dem NAS liegen, werden nicht erneut gespeichert (leerer Platz gar
+  nicht) – nur Änderungen belegen Platz. Legen Sie fest, wie viele Versionen pro VM bleiben; der tägliche Zeitplan
+  läuft zur gewählten Stunde.
+- **Wiederherstellen:** *Wiederherstellen* legt eine Version als **neue** VM neben dem Original auf einem Datenspeicher
+  ab, mit neuer Identität und neuen Netzwerkkarten-Adressen. Unter *Versionen* können Sie auch jede Datei
+  herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.
+- **Noch nicht:** VMs mit eigenen Snapshots (löschen oder konsolidieren Sie diese zuerst), vSAN- und vVols-Datenspeicher
+  und das Wiederherstellen einzelner Dateien aus einer VM. Die Festplatten werden jedes Mal vollständig gelesen – in
+  einem 10-Gbit-Netz geht das schnell.
+- Wählen Sie einen freigegebenen Ordner, den **nur Administratoren öffnen können**: Die Sicherungen enthalten die
+  Festplatten der VMs.
+
 ## Die Konfigurationssicherung
 
 **Systemsteuerung > Aktualisieren & Wiederherstellen > Konfigurationssicherung**: eine Datei mit Ihren Einstellungen - Benutzer, Gruppen, freigegebene

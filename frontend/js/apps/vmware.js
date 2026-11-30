@@ -1,0 +1,206 @@
+// VMware Backup (backend: vmware.py): VMs on ESXi / vCenter, backed up agentless over the network to a shared folder.
+WM.register("vmware", {
+  name: "VMware Backup", icon: "▣", color: "#16a34a", w: 1040, h: 700,
+  open(body) {
+    let show = null;
+    show = sectioned({
+      overview: { label: "Overview", render: (p) => vmwOverview(p, (k) => show(k)) },
+      settings: { label: "Settings", render: (p) => vmwSettings(p, () => show("overview")) },
+    }, body);
+  },
+});
+
+const VMW = {
+  state: { ok: ["ok", "Backed up"], partial: ["warn", "Finished with problems"], failed: ["err", "Failed"],
+    running: ["info", "Backing up…"], stopped: ["warn", "Stopped"] },
+  when: (t) => (t ? new Date(t * 1000).toLocaleString() : "-"),
+  ver: (v) => { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(v); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])).toLocaleString() : v; },
+  async download(uuid, version, name) {
+    const r = await API.post("/api/vmware/download", { uuid, version, name });
+    const a = h("a", { href: r.url, download: "" }); document.body.append(a); a.click(); a.remove();
+  },
+};
+
+async function vmwOverview(p, go) {
+  let d;
+  try { d = await API.get("/api/vmware"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+  const c = d.config, st = d.status;
+  if (!c.has_password || !c.share || !c.vms.length) {
+    return p.replaceChildren(h("h2", {}, t("VMware Backup")),
+      h("div", { class: "card", style: "max-width:720px;display:grid;gap:10px" },
+        h("p", { style: "margin:0" }, t("Back up virtual machines from VMware ESXi or vCenter to this NAS - without installing anything in the VMs or on the hosts. Each backup is a complete copy of the VM; pieces already on the NAS aren't stored again.")),
+        h("p", { class: "muted", style: "margin:0" }, t("To start, connect to your vCenter or ESXi host, choose a shared folder and the VMs.")),
+        h("button", { class: "btn primary", style: "justify-self:start", onclick: () => go("settings") }, t("Set up VMware Backup"))));
+  }
+  const running = st.running;
+  const [cls, label] = VMW.state[running ? "running" : st.state] || ["", t("Not backed up yet")];
+  const logBox = h("pre", { class: "mono update-log hidden" });
+  const g = st.progress;
+  const sum = st.summary;
+  p.replaceChildren(h("h2", {}, t("VMware Backup")),
+    h("div", { class: "card", style: "display:grid;gap:8px" },
+      h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("span", { class: `pill ${cls}` }, t(label)),
+        h("span", { class: "muted" }, `${t("Last run")}: ${VMW.when(st.finished || st.started)}`),
+        h("span", { class: "muted", translate: "no" }, `· ${c.host}`),
+        c.enabled ? h("span", { class: "muted" }, `· ${t("daily at")} ${String(c.hour).padStart(2, "0")}:00 · ${t("keep")} ${c.keep}`)
+          : h("span", { class: "pill warn" }, t("Schedule off"))),
+      running && g ? h("div", { style: "font-size:13px" }, h("span", { class: "muted" }, t("Now") + ": "), h("b", { translate: "no" }, g.vm || ""),
+        g.of ? h("span", { class: "muted" }, ` (${g.index} ${t("of")} ${g.of})`) : null,
+        g.file ? [" · ", h("span", { translate: "no" }, g.file)] : null,
+        h("div", { class: "muted" }, `${fmtBytes(g.read || 0)} ${t("read")} · ${fmtBytes(g.stored || 0)} ${t("new on the NAS")}`)) : null,
+      sum && !running ? h("div", { class: "muted", style: "font-size:13px" },
+        `${sum.ok} ${t("of")} ${sum.vms} ${t("VM(s)")} · ${fmtBytes(sum.read)} ${t("read")} · ${fmtBytes(sum.stored)} ${t("new on the NAS")}`) : null,
+      st.error ? h("div", { class: "err", style: "font-size:13px;white-space:pre-wrap" }, st.error) : null,
+      st.restore_state ? h("div", { style: "font-size:13px" }, h("b", {}, t("Restore") + ": "),
+        st.restoring && st.restore_progress ? `${st.restore_progress.vm} - ${fmtBytes(st.restore_progress.done || 0)} / ${fmtBytes(st.restore_progress.total || 0)}`
+          : st.restore_state === "ok" ? t("finished") : st.restore_state === "failed" ? h("span", { class: "err" }, st.restore_error) : t(st.restore_state)) : null,
+      h("div", { class: "muted", style: "font-size:12px" }, t("Saved to"), " ", h("span", { class: "mono", translate: "no" }, d.path)),
+      h("div", { class: "toolbar", style: "margin:0" },
+        running ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/vmware/stop"), "Stopped"); vmwOverview(p, go); } }, t("Stop"))
+          : h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vmware/run"), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")),
+        h("button", { class: "btn", onclick: async () => {
+          logBox.classList.toggle("hidden");
+          if (!logBox.classList.contains("hidden")) logBox.textContent = (await API.get("/api/vmware/log")).log || t("(nothing yet)");
+        } }, t("Log")),
+        st.restore_state ? h("button", { class: "btn", onclick: async () => { logBox.classList.remove("hidden"); logBox.textContent = (await API.get("/api/vmware/log?which=restore")).log || t("(nothing yet)"); } }, t("Restore log")) : null,
+        h("button", { class: "btn", onclick: () => vmwOverview(p, go) }, "⟳")),
+      logBox),
+    d.share_open_to_users ? h("div", { class: "note warn", style: "margin-top:10px" },
+      t("Everyone who may open this shared folder can read the VMs' disks. Choose a shared folder only administrators can open (Settings).")) : null,
+    h("h3", { class: "section-title" }, t("Backups")),
+    d.backups.length ? h("table", { class: "fs-table" },
+      h("tr", {}, ...["VM", "Versions", "Last backup", "Size", ""].map((x) => h("th", { style: x === "" ? "width:220px" : x === "VM" ? "" : "width:150px" }, x ? t(x) : ""))),
+      d.backups.map((b) => h("tr", {},
+        h("td", { translate: "no" }, b.vm),
+        h("td", {}, String(b.versions.length)),
+        h("td", {}, VMW.ver(b.versions[0].version)),
+        h("td", {}, fmtBytes(b.versions[0].size)),
+        h("td", {}, h("div", { style: "display:flex;gap:6px" },
+          h("button", { class: "btn", onclick: () => vmwRestore(b, b.versions[0], () => vmwOverview(p, go)) }, t("Restore")),
+          h("button", { class: "btn", onclick: () => vmwVersions(b, () => vmwOverview(p, go)) }, t("Versions")))))))
+      : h("p", { class: "muted" }, running ? t("The first backup is running.") : t("No backups yet - press Back up now.")));
+  if (running || st.restoring) {
+    const tick = async () => {
+      if (!p.isConnected) return;
+      if (logBox.classList.contains("hidden")) return vmwOverview(p, go);
+      setTimeout(tick, 4000);
+    };
+    setTimeout(tick, 4000);
+  }
+}
+
+function vmwVersions(b, done) {
+  const list = h("div", { style: "display:grid;gap:8px;max-height:60vh;overflow:auto" },
+    b.versions.map((v) => h("div", { class: "card", style: "display:grid;gap:6px" },
+      h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        h("b", {}, VMW.ver(v.version)), h("span", { class: "muted" }, fmtBytes(v.size)),
+        h("span", { class: `pill ${v.quiesced ? "ok" : ""}` }, v.quiesced ? t("application-consistent") : t("crash-consistent"))),
+      h("div", { style: "display:grid;gap:2px;font-size:12px" },
+        v.files.map((f) => h("div", { style: "display:flex;gap:8px;align-items:center" },
+          h("a", { href: "#", translate: "no", onclick: (e) => { e.preventDefault(); VMW.download(b.uuid, v.version, f.name); } }, f.name),
+          h("span", { class: "muted" }, `${fmtBytes(f.size)}${f.kind === "extent" ? " · " + t("disk image") : ""}`)))),
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: "btn", onclick: () => { close(); vmwRestore(b, v, done); } }, t("Restore")),
+        h("button", { class: "btn danger", onclick: async () => {
+          if (!confirm(t("Delete this backup version? Its pieces that no other version uses are removed."))) return;
+          await act(() => API.post("/api/vmware/forget", { uuid: b.uuid, version: v.version }), "Deleted"); close(); done();
+        } }, t("Delete"))))));
+  const close = modal(`${b.vm}: ${t("versions")}`, h("div", {},
+    h("p", { class: "muted", style: "font-size:12px;margin-top:0" }, t("A disk's -flat.vmdk file is the raw disk image (with its .vmdk descriptor next to it).")), list));
+}
+
+async function vmwRestore(b, v, done) {
+  let inv;
+  try { inv = await API.get("/api/vmware/inventory"); } catch (e) { return toast(e.message); }
+  const f = { name: `${b.vm}-restored`, datastore: inv.datastores.find((x) => x.ok)?.name || "", host: inv.hosts[0]?.id || "", power_on: false };
+  const form = h("div", { class: "form" },
+    h("p", { class: "muted", style: "margin:0;font-size:13px" }, `${t("Version")}: ${VMW.ver(v.version)} · ${fmtBytes(v.size)}`),
+    h("label", {}, t("Name of the restored VM"), h("input", { value: f.name, translate: "no", oninput: (e) => (f.name = e.target.value) })),
+    h("label", {}, t("Datastore"), h("select", { onchange: (e) => (f.datastore = e.target.value) },
+      inv.datastores.filter((x) => x.ok).map((x) => h("option", { value: x.name, selected: x.name === f.datastore, translate: "no" }, `${x.name} (${fmtBytes(x.free)} ${t("free")})`)))),
+    inv.hosts.length > 1 ? h("label", {}, t("Host"), h("select", { onchange: (e) => (f.host = e.target.value) },
+      inv.hosts.map((x) => h("option", { value: x.id, translate: "no" }, x.name)))) : null,
+    h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (f.power_on = e.target.checked) }), t("Start it after restoring")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("The VM is restored as a new VM next to the original (which isn't touched), with a new identity and new network card addresses. Disconnect its network first if the original is still running.")));
+  const close = modal(`${t("Restore")} ${b.vm}`, form, [["Cancel", null], [t("Restore"), async () => {
+    try {
+      await API.post("/api/vmware/restore", { uuid: b.uuid, version: v.version, name: f.name, datastore: f.datastore, host: f.host || null, power_on: f.power_on });
+      toast(t("Restore started")); close(); done();
+    } catch (e) { toast(e.message); }
+  }, "primary"]]);
+}
+
+async function vmwSettings(p, done) {
+  let d;
+  try { d = await API.get("/api/vmware"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+  const c = d.config;
+  const conn = { host: c.host, port: c.port || 443, user: c.user, password: null, fingerprint: "" };
+  const f = { share: c.share, folder: c.folder, vms: new Set(c.vms), names: { ...c.names }, enabled: c.enabled, hour: c.hour, keep: c.keep, quiesce: c.quiesce };
+  const connOut = h("div"), vmBox = h("div", {}, c.has_password ? h("p", { class: "muted" }, t("Loading…")) : h("p", { class: "muted" }, t("Connect first.")));
+  const field = (label, input, help) => h("label", {}, t(label), input, help ? h("div", { class: "muted", style: "font-size:12px" }, help) : null);
+  const loadVMs = async () => {
+    try {
+      const inv = await API.get("/api/vmware/inventory");
+      vmBox.replaceChildren(h("div", { class: "muted", style: "font-size:12px;margin-bottom:6px" }, `${inv.about.name}`),
+        h("table", { class: "fs-table" },
+          h("tr", {}, h("th", { style: "width:56px" }, ""), ...["VM", "State", "Guest", "Size", ""].map((x) => h("th", {}, x ? t(x) : ""))),
+          inv.vms.map((v) => h("tr", {},
+            h("td", {}, h("input", { type: "checkbox", checked: f.vms.has(v.id), onchange: (e) => { if (e.target.checked) { f.vms.add(v.id); f.names[v.id] = v.name; } else f.vms.delete(v.id); } })),
+            h("td", { translate: "no" }, v.name),
+            h("td", {}, v.power === "poweredOn" ? t("running") : t("off")),
+            h("td", { class: "muted", translate: "no" }, v.guest),
+            h("td", {}, fmtBytes(v.used)),
+            h("td", {}, v.snapshots.filter((s) => s !== "Cynthology backup").length ? h("span", { class: "pill warn", title: v.snapshots.join(", ") }, t("has snapshots"))
+              : !v.tools && v.power === "poweredOn" ? h("span", { class: "pill", title: t("Without VMware Tools the backup is crash-consistent") }, t("no VMware Tools")) : null)))));
+    } catch (e) { vmBox.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+  };
+  const connect = async (btn) => {
+    btn.disabled = true;
+    const hp = /^([^:\[\]]+):(\d{1,5})$/.exec(conn.host || "");          // (host:port - not an IPv6 address)
+    if (hp) { conn.host = hp[1]; conn.port = +hp[2]; }
+    try {
+      const pr = await API.post("/api/vmware/probe", { host: conn.host, port: +conn.port });
+      if (!pr.trusted && !confirm(`${t("This host's certificate isn't from an authority this NAS trusts (normal for ESXi). Check that this fingerprint matches the one on the host (ESXi: Host > Manage > Security > Certificate), then confirm:")}\n\n${pr.fingerprint}\n${pr.subject}`)) { btn.disabled = false; return; }
+      const r = await API.put("/api/vmware/connection", { ...conn, port: +conn.port, fingerprint: pr.trusted ? "" : pr.fingerprint });
+      connOut.replaceChildren(h("div", { class: "note" }, "✓ ", t("Connected"), ": ", h("span", { translate: "no" }, r.about.name)));
+      loadVMs();
+    } catch (e) { connOut.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+    btn.disabled = false;
+  };
+  p.replaceChildren(h("h2", {}, t("Settings")),
+    h("div", { class: "card form", style: "max-width:820px" },
+      h("b", {}, t("vCenter or ESXi host")),
+      field("Address", h("input", { class: "mono", value: conn.port && conn.port !== 443 ? `${conn.host}:${conn.port}` : conn.host, placeholder: "vcenter.example.lan", translate: "no", oninput: (e) => (conn.host = e.target.value.trim()) })),
+      field("User", h("input", { value: conn.user, placeholder: "backup@vsphere.local", translate: "no", autocomplete: "off", oninput: (e) => (conn.user = e.target.value) }),
+        t("An account allowed to take snapshots, read datastore files and, for restores, create VMs. The administrator role works; a dedicated role is better.")),
+      field("Password", h("input", { type: "password", autocomplete: "new-password", placeholder: c.has_password ? t("(saved - leave empty to keep it)") : "", oninput: (e) => (conn.password = e.target.value || null) })),
+      c.fingerprint ? h("div", { class: "muted", style: "font-size:12px" }, t("Pinned certificate"), ": ", h("span", { class: "mono", translate: "no" }, c.fingerprint)) : null,
+      h("div", { class: "toolbar", style: "margin:0" }, h("button", { class: "btn", onclick: (e) => connect(e.target) }, t("Connect")),
+        c.has_password ? h("button", { class: "btn danger", onclick: async () => {
+          if (!confirm(t("Disconnect from this host? The backups stay in the shared folder."))) return;
+          await act(() => API.post("/api/vmware/forget-connection"), "Disconnected"); done();
+        } }, t("Disconnect")) : null),
+      connOut),
+    h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
+      h("b", {}, t("Virtual machines")), vmBox,
+      h("div", { class: "muted", style: "font-size:12px" }, t("VMs with snapshots of their own can't be backed up yet: delete or consolidate their snapshots first."))),
+    h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
+      h("b", {}, t("Where and when")),
+      field("Shared folder", h("select", { onchange: (e) => (f.share = e.target.value) },
+        h("option", { value: "" }, "-"), d.shares.map((n) => h("option", { value: n, selected: n === f.share, translate: "no" }, n))),
+        t("Choose a shared folder only administrators can open: the backups hold the VMs' disks.")),
+      field("Folder inside it", h("input", { value: f.folder, translate: "no", oninput: (e) => (f.folder = e.target.value) })),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.quiesce, onchange: (e) => (f.quiesce = e.target.checked) }),
+        t("Application-consistent snapshots (VMware Tools quiesce the guest first)")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("Back up every day")),
+      field("At", h("select", { onchange: (e) => (f.hour = +e.target.value) },
+        [...Array(24).keys()].map((x) => h("option", { value: x, selected: x === f.hour }, `${String(x).padStart(2, "0")}:00`)))),
+      field("Versions to keep per VM", h("input", { type: "number", min: 1, max: 365, value: f.keep, oninput: (e) => (f.keep = +e.target.value) })),
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: "btn primary", onclick: async () => {
+          await act(() => API.put("/api/vmware/settings", { ...f, vms: [...f.vms], names: Object.fromEntries([...f.vms].map((id) => [id, f.names[id] || id])) }), "Saved");
+          done();
+        } }, t("Save")))));
+  if (c.has_password) loadVMs();
+}

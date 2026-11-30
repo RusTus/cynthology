@@ -1,0 +1,1180 @@
+"""VMware Backup: virtual machines on VMware ESXi / vCenter, backed up to a shared folder - agentless (nothing is
+installed in the VMs or on the hosts).
+
+Our own implementation on VMware's public vSphere API (python3-pyvmomi, Apache-licensed, a Debian package) - no
+VMware binaries (VDDK) and nothing of Synology's.
+
+How a backup works ("network mode"): the VM gets a snapshot (application-consistent through VMware Tools when they
+run), so its disks stop changing; their files are read over HTTPS from the datastore (the /folder file service of
+ESXi or vCenter), cut into 4 MiB pieces and stored once each (pieces already on the NAS aren't stored again, empty
+ones not at all); then the snapshot is removed - also when something fails. Each backup reads the whole disks (the
+transfer is full, the storage is incremental through the deduplication).
+
+In <share>/<folder>/:
+  chunks/ab/<sha256>                            - the pieces
+  vms/<VM uuid>/<UTC time>/manifest.json         - one per backup: which pieces make up which file, the VM's settings
+A backup without manifest.json didn't finish (its pieces go with the next clean-up).
+
+Restore: the files are put back on a datastore (into a new folder, as a new VM: the original is never touched) and
+the VM is registered. Disks can also be downloaded as files.
+
+Certificates: a host with a certificate from a trusted authority is checked normally; a self-signed one (ESXi's
+default) is pinned - its SHA-256 fingerprint is shown once for the administrator to confirm, and from then on only
+that exact certificate is accepted. Certificate checking is never switched off.
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from . import safepath
+from . import shares as shares_mod
+from .auth import require_admin
+from .m365 import Store, safe_name
+from .util import DEV, STATE_DIR, run
+
+router = APIRouter(prefix="/api/vmware", tags=["vmware"])
+
+DIR = os.path.join(STATE_DIR, "vmware")
+CFG = os.path.join(DIR, "config.json")
+STATUS = os.path.join(DIR, "status.json")
+LOG = os.path.join(DIR, "run.log")
+UNIT = "cyn-vmware"
+RUNIT = "cyn-vmware-restore"
+CHUNK = 4 << 20
+ZERO = bytes(CHUNK)
+SNAP_NAME = "Cynthology backup"
+HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$|^\[?[0-9a-fA-F:.]+\]?$")
+_lock = threading.Lock()
+
+
+class VMError(Exception):
+    pass
+
+
+# ---------- settings ----------
+
+def config() -> dict:
+    try:
+        with open(CFG) as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    return {"host": c.get("host", ""), "port": int(c.get("port", 443)), "user": c.get("user", ""),
+            "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
+            "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "vms": list(c.get("vms", [])),
+            "names": dict(c.get("names", {})), "enabled": bool(c.get("enabled", False)), "hour": int(c.get("hour", 1)),
+            "keep": int(c.get("keep", 7)), "quiesce": bool(c.get("quiesce", True))}
+
+
+def _save_config(c: dict) -> None:
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    os.chmod(DIR, 0o700)
+    tmp = CFG + ".tmp"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as f:
+        os.fchmod(f.fileno(), 0o600)
+        json.dump(c, f)
+    os.replace(tmp, CFG)
+
+
+def _public(c: dict) -> dict:
+    return {**{k: v for k, v in c.items() if k not in ("password", "cert")}, "has_password": bool(c["password"])}
+
+
+# ---------- certificates ----------
+
+def fingerprint(pem: str) -> str:
+    h = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
+    return ":".join(h[i:i + 2] for i in range(0, len(h), 2))
+
+
+def ssl_context(cert: str = "") -> ssl.SSLContext:
+    """cert: a pinned certificate (PEM) - exactly that certificate is trusted (its name isn't checked: a host's
+    self-signed certificate rarely names it the way it's reached). Without one: the system's authorities, by name."""
+    if not cert:
+        return ssl.create_default_context()
+    ctx = ssl.create_default_context(cadata=cert)
+    ctx.check_hostname = False
+    ctx.verify_flags |= getattr(ssl, "VERIFY_X509_PARTIAL_CHAIN", 0)
+    ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)      # (ESXi's own certificates miss some extensions)
+    return ctx
+
+
+def probe(host: str, port: int = 443) -> dict:
+    """The certificate the host presents (fetched without trusting it - only to show its fingerprint), and whether
+    the system's authorities vouch for it."""
+    try:
+        pem = ssl.get_server_certificate((host, port), timeout=15)
+    except (OSError, ssl.SSLError) as e:
+        raise VMError(f"can't reach {host}:{port}: {e}")
+    trusted = True
+    try:
+        with socket.create_connection((host, port), timeout=15) as s, ssl.create_default_context().wrap_socket(s, server_hostname=host):
+            pass
+    except (OSError, ssl.SSLError):
+        trusted = False
+    subject = ""
+    try:
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".pem") as f:
+            f.write(pem)
+            f.flush()
+            d = ssl._ssl._test_decode_cert(f.name)
+        subject = ", ".join(f"{k}={v}" for rdn in d.get("subject", ()) for k, v in rdn)
+    except Exception:  # noqa: BLE001 - (only for display)
+        pass
+    return {"pem": pem, "fingerprint": fingerprint(pem), "trusted": trusted, "subject": subject}
+
+
+# ---------- vSphere ----------
+
+class VSphere:
+    """The handful of vSphere operations a backup needs, on pyVmomi (python3-pyvmomi)."""
+
+    def __init__(self, host: str, user: str, password: str, cert: str = "", port: int = 443):
+        try:
+            from pyVim.connect import SmartConnect
+            from pyVmomi import vim, vmodl
+        except ImportError:
+            raise VMError("the VMware library isn't installed - run: sudo apt install python3-pyvmomi")
+        self.vim, self.vmodl = vim, vmodl
+        self.host, self.port, self.ctx = host, port, ssl_context(cert)
+        try:
+            self.si = SmartConnect(host=host, port=port, user=user, pwd=password, sslContext=self.ctx, connectionPoolTimeout=60)
+        except vim.fault.InvalidLogin:
+            raise VMError("the user name or password was refused")
+        except ssl.SSLCertVerificationError as e:
+            raise VMError(f"the host's certificate isn't the one you confirmed ({e.verify_message}) - check it again under Settings")
+        except (OSError, ssl.SSLError) as e:
+            raise VMError(f"can't connect to {host}: {e}")
+        self.content = self.si.RetrieveContent()
+
+    def close(self):
+        try:
+            from pyVim.connect import Disconnect
+            Disconnect(self.si)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def about(self) -> dict:
+        a = self.content.about
+        return {"name": a.fullName, "type": a.apiType, "version": a.version}
+
+    # --- reading the inventory (all properties of a kind in one call) ---
+    def _all(self, kind, paths: list[str]) -> list[tuple]:
+        P = self.vmodl.query.PropertyCollector
+        view = self.content.viewManager.CreateContainerView(self.content.rootFolder, [kind], True)
+        try:
+            spec = P.FilterSpec(objectSet=[P.ObjectSpec(obj=view, skip=True, selectSet=[P.TraversalSpec(name="v", path="view", skip=False, type=self.vim.view.ContainerView)])],
+                                propSet=[P.PropertySpec(type=kind, pathSet=paths)])
+            out, res = [], self.content.propertyCollector.RetrievePropertiesEx([spec], P.RetrieveOptions())
+            while res:
+                out += [(o.obj, {p.name: p.val for p in o.propSet}) for o in res.objects]
+                res = self.content.propertyCollector.ContinueRetrievePropertiesEx(res.token) if res.token else None
+            return out
+        finally:
+            view.Destroy()
+
+    def _props(self, obj, paths: list[str]) -> dict:
+        P = self.vmodl.query.PropertyCollector
+        spec = P.FilterSpec(objectSet=[P.ObjectSpec(obj=obj)], propSet=[P.PropertySpec(type=type(obj), pathSet=paths)])
+        r = self.content.propertyCollector.RetrievePropertiesEx([spec], P.RetrieveOptions())
+        return {p.name: p.val for p in r.objects[0].propSet} if r and r.objects else {}
+
+    def vms(self) -> list[dict]:
+        out = []
+        for obj, d in self._all(self.vim.VirtualMachine, ["name", "runtime.powerState", "config.template", "config.instanceUuid",
+                                                           "guest.toolsRunningStatus", "snapshot", "config.hardware.numCPU",
+                                                           "config.hardware.memoryMB", "config.guestFullName", "summary.storage.committed"]):
+            if d.get("config.template"):
+                continue
+            out.append({"id": obj._moId, "name": d.get("name", obj._moId), "uuid": d.get("config.instanceUuid") or obj._moId,
+                        "power": d.get("runtime.powerState", ""), "tools": d.get("guest.toolsRunningStatus") == "guestToolsRunning",
+                        "snapshots": [s for s in self._snapshots(d.get("snapshot"))],
+                        "cpu": d.get("config.hardware.numCPU"), "memory_mb": d.get("config.hardware.memoryMB"),
+                        "guest": d.get("config.guestFullName") or "", "used": d.get("summary.storage.committed") or 0})
+        return sorted(out, key=lambda v: v["name"].lower())
+
+    def _snapshots(self, info) -> list[str]:
+        out = []
+
+        def walk(lst):
+            for s in lst or []:
+                out.append(s.name)
+                walk(s.childSnapshotList)
+        walk(getattr(info, "rootSnapshotList", None))
+        return out
+
+    def _vm(self, vm_id: str):
+        return self.vim.VirtualMachine(vm_id, self.si._stub)
+
+    def snapshot_names(self, vm_id: str) -> list[str]:
+        return self._snapshots(self._props(self._vm(vm_id), ["snapshot"]).get("snapshot"))
+
+    def vm_datacenter(self, vm_id: str) -> tuple:
+        return self.datacenter_of(self._vm(vm_id))
+
+    def datastore_datacenter(self, name: str) -> tuple:
+        """(datacenter, its path) holding the datastore of that name."""
+        for dc, d in self._all(self.vim.Datacenter, ["datastore"]):
+            for ds in d.get("datastore") or []:
+                if self._props(ds, ["summary.name"]).get("summary.name") == name:
+                    return dc, self._dc_path(dc)
+        raise VMError(f"datastore '{name}' not found")
+
+    def _dc_path(self, dc) -> str:
+        parts, p = [], dc
+        while p is not None and p != self.content.rootFolder:
+            d = self._props(p, ["name", "parent"])
+            parts.insert(0, d.get("name"))
+            p = d.get("parent")
+        return "/".join(parts)
+
+    def hosts(self) -> list[dict]:
+        return [{"id": o._moId, "name": d.get("name"), "state": d.get("runtime.connectionState")}
+                for o, d in self._all(self.vim.HostSystem, ["name", "runtime.connectionState"])]
+
+    def datastores(self) -> list[dict]:
+        return sorted(({"name": d.get("summary.name"), "type": d.get("summary.type"), "free": d.get("summary.freeSpace") or 0,
+                        "capacity": d.get("summary.capacity") or 0, "ok": bool(d.get("summary.accessible"))}
+                       for _, d in self._all(self.vim.Datastore, ["summary.name", "summary.type", "summary.freeSpace", "summary.capacity", "summary.accessible"])),
+                      key=lambda x: x["name"].lower())
+
+    def datacenter_of(self, obj) -> tuple:
+        """(the datacenter, its inventory path - for the file service's dcPath)."""
+        cur = self._props(obj, ["parent"]).get("parent")
+        while cur is not None and not isinstance(cur, self.vim.Datacenter):
+            cur = self._props(cur, ["parent"]).get("parent")
+        if cur is None:
+            raise VMError("couldn't find the VM's datacenter")
+        return cur, self._dc_path(cur)
+
+    # --- snapshots ---
+    def _wait(self, task, what: str):
+        while True:
+            info = self._props(task, ["info.state", "info.error", "info.result"])
+            st = info.get("info.state")
+            if st == "success":
+                return info.get("info.result")
+            if st == "error":
+                err = info.get("info.error")
+                raise VMError(f"{what}: {getattr(err, 'msg', None) or err}")
+            time.sleep(1)
+
+    def snapshot(self, vm_id: str, quiesce: bool) -> str:
+        t = self._vm(vm_id).CreateSnapshot_Task(name=SNAP_NAME, description="Made by Cynthology for a backup - removed when it ends",
+                                                memory=False, quiesce=quiesce)
+        return self._wait(t, "snapshot")._moId
+
+    def remove_snapshot(self, snap_id: str) -> None:
+        self._wait(self.vim.vm.Snapshot(snap_id, self.si._stub).RemoveSnapshot_Task(removeChildren=False, consolidate=True), "removing the snapshot")
+
+    def our_snapshots(self, vm_id: str) -> list[str]:
+        """Snapshots this backup left behind (e.g. the NAS restarted mid-backup)."""
+        out = []
+
+        def walk(lst):
+            for s in lst or []:
+                if s.name == SNAP_NAME:
+                    out.append(s.snapshot._moId)
+                walk(s.childSnapshotList)
+        walk(getattr(self._props(self._vm(vm_id), ["snapshot"]).get("snapshot"), "rootSnapshotList", None))
+        return out
+
+    def layout(self, vm_id: str) -> dict:
+        """The VM's files as they are with our snapshot in place: the disks' base files (frozen now), not the
+        snapshot's delta files (where the running VM writes meanwhile)."""
+        d = self._props(self._vm(vm_id), ["layoutEx", "config.files.vmPathName", "config.hardware.device", "name"])
+        lx = d["layoutEx"]
+        files = {f.key: f for f in lx.file}
+        labels = {dev.key: (dev.deviceInfo.label if dev.deviceInfo else str(dev.key), getattr(dev, "capacityInBytes", 0))
+                  for dev in d.get("config.hardware.device") or [] if isinstance(dev, self.vim.vm.device.VirtualDisk)}
+        disks = []
+        for dk in lx.disk:
+            base = [files[k] for k in dk.chain[0].fileKey if k in files]
+            cur = [files[k] for k in dk.chain[-1].fileKey if k in files]
+            desc = next((f.name for f in base if f.type == "diskDescriptor"), None)
+            ext = [f.name for f in base if f.type == "diskExtent"]
+            if not desc:
+                continue
+            label, cap = labels.get(dk.key, (str(dk.key), 0))
+            disks.append({"label": label, "capacity": cap, "descriptor": desc, "extents": ext,
+                          "current": next((f.name for f in cur if f.type == "diskDescriptor"), desc)})
+        vmx = d["config.files.vmPathName"]
+        vmdir = vmx.rsplit("/", 1)[0] if "/" in vmx else vmx.split("]")[0] + "]"
+        extra = [f.name for f in lx.file if f.type in ("nvram", "extendedConfig") and f.name.startswith(vmdir + "/")]
+        return {"vmx": vmx, "extra": extra, "disks": disks}
+
+    # --- files on datastores (the /folder file service) ---
+    def _url(self, ds_path: str, dc_path: str) -> str:
+        m = re.match(r"^\[([^\]]+)\]\s*(.*)$", ds_path)
+        if not m:
+            raise VMError(f"not a datastore path: {ds_path}")
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        return (f"https://{host}:{self.port}/folder/{urllib.parse.quote(m.group(2))}?"
+                + urllib.parse.urlencode({"dcPath": dc_path, "dsName": m.group(1)}))
+
+    def _cookie(self) -> str:
+        return (self.si._stub.cookie or "").split(";")[0]
+
+    def download(self, ds_path: str, dc_path: str, write) -> int:
+        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cynthology-VMware-Backup"})
+        n = 0
+        try:
+            with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
+                while True:
+                    b = r.read(1 << 20)
+                    if not b:
+                        return n
+                    write(b)
+                    n += len(b)
+        except urllib.error.HTTPError as e:
+            raise VMError(f"reading {ds_path}: {e.code} {e.reason}")
+        except (OSError, ssl.SSLError) as e:
+            raise VMError(f"reading {ds_path}: {e}")
+
+    def upload(self, ds_path: str, dc_path: str, size: int, blocks) -> None:
+        req = urllib.request.Request(self._url(ds_path, dc_path), data=blocks, method="PUT",
+                                     headers={"Cookie": self._cookie(), "Content-Length": str(size), "Content-Type": "application/octet-stream",
+                                              "User-Agent": "Cynthology-VMware-Backup"})
+        try:
+            with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
+                r.read()
+        except urllib.error.HTTPError as e:
+            raise VMError(f"writing {ds_path}: {e.code} {e.reason}")
+        except (OSError, ssl.SSLError) as e:
+            raise VMError(f"writing {ds_path}: {e}")
+
+    def mkdir(self, ds_path: str, dc) -> None:
+        try:
+            self.content.fileManager.MakeDirectory(name=ds_path, datacenter=dc, createParentDirectories=False)
+        except self.vim.fault.FileAlreadyExists:
+            raise VMError(f"{ds_path} already exists on the datastore - choose another name")
+
+    def register(self, vmx_path: str, name: str, dc, host_id: str | None) -> str:
+        hosts = self._all(self.vim.HostSystem, ["name", "parent"])
+        if not hosts:
+            raise VMError("no hosts")
+        host = next((o for o, _ in hosts if o._moId == host_id), hosts[0][0])
+        pool = self._props(self._props(host, ["parent"])["parent"], ["resourcePool"])["resourcePool"]
+        folder = self._props(dc, ["vmFolder"])["vmFolder"]
+        return self._wait(folder.RegisterVM_Task(path=vmx_path, name=name, asTemplate=False, pool=pool, host=host), "registering the VM")._moId
+
+    def power_on(self, vm_id: str) -> None:
+        self._wait(self._vm(vm_id).PowerOnVM_Task(), "starting the VM")
+
+
+def connect(c: dict | None = None) -> VSphere:
+    c = c or config()
+    if not (c["host"] and c["user"] and c["password"]):
+        raise VMError("connect to your vCenter or ESXi host first (Settings)")
+    return VSphere(c["host"], c["user"], c["password"], c["cert"], c["port"])
+
+
+# ---------- the store: pieces (once each) + one manifest per backup ----------
+
+def _ds_split(ds_path: str) -> tuple[str, str]:
+    m = re.match(r"^\[([^\]]+)\]\s*(.*)$", ds_path)
+    return (m.group(1), m.group(2)) if m else ("", ds_path)
+
+
+class Repo:
+    def __init__(self, root: str, base: str):
+        self.root = os.path.realpath(root)
+        self.base = base
+        self.store = Store(self.root, base)
+
+    def close(self):
+        self.store.close()
+
+    def has(self, h: str) -> bool:
+        try:
+            fd = safepath.open_dir(self.root, os.path.join(self.root, self.base, "chunks", h[:2]))
+        except Exception:  # noqa: BLE001 - (not there yet)
+            return False
+        try:
+            return safepath.lstat_at(fd, h) is not None
+        finally:
+            os.close(fd)
+
+    def put(self, data: bytes) -> tuple[str, int]:
+        """-> (the piece's name, bytes newly stored)."""
+        if data == ZERO[:len(data)]:
+            return f"0:{len(data)}", 0
+        h = hashlib.sha256(data).hexdigest()
+        if self.has(h):
+            return h, 0
+        self.store.write(f"chunks/{h[:2]}/{h}", lambda w: (w(data), len(data))[1])
+        return h, len(data)
+
+    def get(self, h: str) -> bytes:
+        if h.startswith("0:"):
+            return bytes(int(h[2:]))
+        if not re.fullmatch(r"[0-9a-f]{64}", h):
+            raise VMError("damaged backup (bad piece name)")
+        fd = safepath.open_file(self.root, os.path.join(self.root, self.base, "chunks", h[:2], h))
+        with os.fdopen(fd, "rb") as f:
+            data = f.read()
+        if hashlib.sha256(data).hexdigest() != h:
+            raise VMError(f"damaged backup: piece {h[:12]}… doesn't match its checksum")
+        return data
+
+    def blocks(self, chunks: list[str]):
+        for h in chunks:
+            yield self.get(h)
+
+    # --- manifests ---
+    def vm_dir(self, uuid: str) -> str:
+        return f"vms/{safe_name(uuid)}"
+
+    def save_manifest(self, uuid: str, ver: str, m: dict) -> None:
+        data = json.dumps(m, indent=1).encode()
+        self.store.write(f"{self.vm_dir(uuid)}/{ver}/manifest.json", lambda w: (w(data), len(data))[1])
+
+    def _listdir(self, rel: str) -> list[str]:
+        try:
+            fd = safepath.open_dir(self.root, os.path.join(self.root, self.base, *[p for p in rel.split("/") if p]))
+        except Exception:  # noqa: BLE001
+            return []
+        try:
+            return sorted(n for n in safepath.listdir_now(fd) if not n.startswith("."))
+        finally:
+            os.close(fd)
+
+    def manifest(self, uuid: str, ver: str) -> dict | None:
+        if not re.fullmatch(r"\d{8}-\d{6}", ver or ""):
+            return None
+        try:
+            fd = safepath.open_file(self.root, os.path.join(self.root, self.base, self.vm_dir(uuid), ver, "manifest.json"))
+        except Exception:  # noqa: BLE001
+            return None
+        with os.fdopen(fd) as f:
+            try:
+                return json.load(f)
+            except ValueError:
+                return None
+
+    def backups(self) -> dict[str, list[tuple[str, dict]]]:
+        """uuid -> [(version, manifest)], oldest first; unfinished backups left out."""
+        out = {}
+        for u in self._listdir("vms"):
+            vers = [(v, m) for v in self._listdir(f"vms/{u}") if (m := self.manifest(u, v))]
+            if vers:
+                out[vers[0][1].get("uuid", u)] = vers
+        return out
+
+    def forget(self, uuid: str, ver: str) -> None:
+        self.store.remove(f"{self.vm_dir(uuid)}/{ver}")
+
+    def gc(self) -> tuple[int, int]:
+        """Remove pieces no finished backup uses, and unfinished backups. -> (pieces removed, bytes freed)."""
+        used = set()
+        for u in self._listdir("vms"):
+            for v in self._listdir(f"vms/{u}"):
+                m = self.manifest(u, v)
+                if m is None:
+                    self.store.remove(f"vms/{u}/{v}")            # (a backup that never finished)
+                    continue
+                for f in m.get("files", []):
+                    used.update(f.get("chunks", []))
+        n = freed = 0
+        for d in self._listdir("chunks"):
+            if not re.fullmatch(r"[0-9a-f]{2}", d):
+                continue
+            for h in self._listdir(f"chunks/{d}"):
+                if h not in used:
+                    try:
+                        fd = safepath.open_dir(self.root, os.path.join(self.root, self.base, "chunks", d))
+                        try:
+                            st = safepath.lstat_at(fd, h)
+                            freed += st.st_size if st else 0
+                            safepath.remove_at(fd, h)
+                        finally:
+                            os.close(fd)
+                        n += 1
+                    except Exception:  # noqa: BLE001
+                        pass
+        return n, freed
+
+
+# ---------- backing up ----------
+
+class Backup:
+    def __init__(self, vs, repo: Repo, cfg: dict, log=print):
+        self.vs, self.repo, self.cfg, self.log = vs, repo, cfg, log
+        self.stats = {"vms": 0, "ok": 0, "read": 0, "stored": 0, "errors": []}
+        self._shown = 0.0
+        self.now = {}
+
+    def progress(self, force=False, **kw):
+        self.now.update(kw)
+        if force or time.monotonic() - self._shown > 3:
+            self._shown = time.monotonic()
+            _write_status(progress={**self.now, "read": self.stats["read"], "stored": self.stats["stored"]})
+
+    def file(self, ds_path: str, dc_path: str, label: str) -> dict:
+        chunks, buf, size = [], bytearray(), 0
+
+        def flush(final=False):
+            nonlocal buf
+            while len(buf) >= CHUNK or (final and buf):
+                piece, buf = bytes(buf[:CHUNK]), buf[CHUNK:]
+                h, new = self.repo.put(piece)
+                chunks.append(h)
+                self.stats["stored"] += new
+
+        def write(b):
+            nonlocal size
+            buf.extend(b)
+            size += len(b)
+            self.stats["read"] += len(b)
+            if len(buf) >= CHUNK:
+                flush()
+                self.progress(file=label, file_done=size)
+        self.vs.download(ds_path, dc_path, write)
+        flush(final=True)
+        return {"name": _ds_split(ds_path)[1].rsplit("/", 1)[-1], "path": ds_path, "size": size, "chunks": chunks}
+
+    def vm(self, v: dict) -> None:
+        vid, name = v["id"], v["name"]
+        for s in self.vs.our_snapshots(vid):            # (left behind by an interrupted backup)
+            self.log(f"{name}: removing a snapshot an earlier backup left behind")
+            self.vs.remove_snapshot(s)
+        others = [s for s in self.vs.snapshot_names(vid) if s != SNAP_NAME]
+        if others:
+            raise VMError(f"it has snapshots ({', '.join(others[:3])}) - delete or consolidate them first (VMs with snapshots can't be backed up yet)")
+        quiesced = False
+        if self.cfg["quiesce"] and v.get("tools") and v.get("power") == "poweredOn":
+            try:
+                snap = self.vs.snapshot(vid, True)
+                quiesced = True
+            except VMError as e:
+                self.log(f"{name}: an application-consistent snapshot failed ({e}) - taking a crash-consistent one")
+                snap = self.vs.snapshot(vid, False)
+        else:
+            snap = self.vs.snapshot(vid, False)
+        try:
+            lay = self.vs.layout(vid)
+            _, dc_path = self.vs.vm_datacenter(vid)
+            files, disks = [], []
+            for p in [lay["vmx"], *lay["extra"]]:
+                self.progress(True, vm=name, file=p.rsplit("/", 1)[-1], file_done=0)
+                files.append({**self.file(p, dc_path, p), "kind": "config" if p == lay["vmx"] else "extra"})
+            for d in lay["disks"]:
+                if not d["extents"]:
+                    raise VMError(f"{d['label']}: this kind of disk (vSAN / vVols) can't be read over the network yet")
+                self.progress(True, vm=name, file=d["label"], file_done=0, file_size=d["capacity"])
+                files.append({**self.file(d["descriptor"], dc_path, d["label"]), "kind": "descriptor", "disk": d["label"]})
+                for e in d["extents"]:
+                    files.append({**self.file(e, dc_path, d["label"]), "kind": "extent", "disk": d["label"]})
+                disks.append({"label": d["label"], "capacity": d["capacity"], "descriptor": d["descriptor"], "current": d["current"]})
+        finally:
+            try:
+                self.vs.remove_snapshot(snap)
+            except VMError as e:
+                self.log(f"{name}: removing the backup snapshot failed: {e} - it is retried with the next backup")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        ver = now.strftime("%Y%m%d-%H%M%S")
+        while self.repo.manifest(v["uuid"], ver):                 # (two backups within a second: never overwrite one)
+            now += datetime.timedelta(seconds=1)
+            ver = now.strftime("%Y%m%d-%H%M%S")
+        self.repo.save_manifest(v["uuid"], ver, {
+            "version": 1, "vm": name, "uuid": v["uuid"], "id": vid, "time": int(time.time()), "quiesced": quiesced,
+            "power": v.get("power"), "cpu": v.get("cpu"), "memory_mb": v.get("memory_mb"), "guest": v.get("guest"),
+            "vmx": lay["vmx"], "disks": disks, "files": files, "source": self.cfg["host"]})
+        size = sum(f["size"] for f in files)
+        self.log(f"{name}: backed up ({_fmt(size)}, {'application-consistent' if quiesced else 'crash-consistent'})")
+
+    def all(self) -> dict:
+        wanted = set(self.cfg["vms"])
+        vms = [v for v in self.vs.vms() if v["id"] in wanted]
+        missing = wanted - {v["id"] for v in vms}
+        for vid in missing:
+            msg = f"{self.cfg['names'].get(vid, vid)}: not found on {self.cfg['host']} any more"
+            self.log(msg)
+            self.stats["errors"].append(msg)
+        self.stats["vms"] = len(vms)
+        for n, v in enumerate(vms, 1):
+            self.progress(True, vm=v["name"], index=n, of=len(vms), file="", file_done=0, file_size=0)
+            try:
+                self.vm(v)
+                self.stats["ok"] += 1
+            except VMError as e:
+                self.log(f"{v['name']}: {e}")
+                self.stats["errors"].append(f"{v['name']}: {e}")
+        self.prune()
+        return self.stats
+
+    def prune(self) -> None:
+        keep = max(1, self.cfg["keep"])
+        for uuid, vers in self.repo.backups().items():
+            for ver, _ in vers[:-keep]:
+                self.repo.forget(uuid, ver)
+        n, freed = self.repo.gc()
+        if n:
+            self.log(f"clean-up: {n} piece(s) no longer needed, {_fmt(freed)} freed")
+
+
+def _fmt(n: float) -> str:
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1024
+    return str(n)
+
+
+# ---------- restoring ----------
+
+_VMX_DROP = re.compile(r"^(uuid\.bios|uuid\.location|vc\.uuid|sched\.swap\.derivedName|ethernet\d+\.generatedAddress(Offset)?|"
+                       r"migrate\.hostLog|checkpoint\.vmState)\s*=", re.I)
+
+
+def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str]) -> str:
+    """The VM's settings for the copy: its new name, the disks' (base) files in its own folder, and a new identity
+    (BIOS UUID, MAC addresses: the original may still be running)."""
+    out = []
+    for line in vmx.splitlines():
+        if _VMX_DROP.match(line.strip()):
+            continue
+        m = re.match(r'^(\s*displayName\s*=\s*)"', line)
+        if m:
+            out.append(f'displayName = "{name}"')
+            continue
+        m = re.match(r'^(\s*[\w:.]+\.fileName\s*=\s*)"(.*)"\s*$', line)
+        if m and m.group(2).lower().endswith(".vmdk"):
+            base = m.group(2).replace("\\", "/").rsplit("/", 1)[-1]
+            out.append(f'{m.group(1)}"{disk_names.get(base, base)}"')
+            continue
+        out.append(line)
+    out.append('uuid.action = "create"')
+    return "\n".join(out) + "\n"
+
+
+def rewrite_descriptor(text: str, extents: dict[str, str]) -> str:
+    def sub(m):
+        return f'{m.group(1)}"{extents.get(m.group(2), m.group(2))}"'
+    return re.sub(r'^(\s*(?:RW|RDONLY|NOACCESS)\s+\d+\s+\S+\s+)"([^"]+)"', sub, text, flags=re.M)
+
+
+def plan_restore(m: dict) -> dict:
+    """Where each backed-up file goes in the new VM's folder (names made unique: disks may come from several folders)."""
+    used, names = set(), {}
+    current_of = {d["current"].rsplit("/", 1)[-1]: d["descriptor"] for d in m.get("disks", [])}
+
+    def unique(n):
+        stem, ext, i = n, "", 2
+        if "." in n:
+            stem, ext = n.rsplit(".", 1)
+            ext = "." + ext
+        while n.lower() in used:
+            n, i = f"{stem}_{i}{ext}", i + 1
+        used.add(n.lower())
+        return n
+    for f in m["files"]:
+        if f["kind"] in ("config", "extra"):
+            names[f["path"]] = unique(f["name"])
+    for f in m["files"]:
+        if f["kind"] == "descriptor":
+            names[f["path"]] = unique(f["name"])
+    for f in m["files"]:
+        if f["kind"] == "extent":
+            names[f["path"]] = unique(f["name"])
+    disk_names = {}
+    for d in m.get("disks", []):
+        new = names.get(d["descriptor"])
+        if new:
+            disk_names[d["descriptor"].rsplit("/", 1)[-1]] = new
+            disk_names[d["current"].rsplit("/", 1)[-1]] = new           # (the VM's settings point at the snapshot's file)
+    for cur, desc in current_of.items():
+        disk_names.setdefault(cur, names.get(desc, cur))
+    return {"names": names, "disk_names": disk_names}
+
+
+def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print) -> str:
+    plan = plan_restore(m)
+    dc, dc_path = vs.datastore_datacenter(datastore)
+    folder = f"[{datastore}] {safe_name(name)}"
+    vs.mkdir(folder, dc)
+    extents_by_disk = {}
+    for f in m["files"]:
+        if f["kind"] == "extent":
+            extents_by_disk.setdefault(f["disk"], {})[f["name"]] = plan["names"][f["path"]]
+    total = sum(f["size"] for f in m["files"])
+    done = 0
+    for f in m["files"]:
+        target = f"{folder}/{plan['names'][f['path']]}"
+        if f["kind"] in ("config", "descriptor"):
+            text = b"".join(repo.blocks(f["chunks"])).decode("utf-8", "replace")
+            text = rewrite_vmx(text, name, plan["disk_names"]) if f["kind"] == "config" else rewrite_descriptor(text, extents_by_disk.get(f["disk"], {}))
+            data = text.encode()
+            vs.upload(target, dc_path, len(data), [data])
+        else:
+            log(f"uploading {f['name']} ({_fmt(f['size'])})")
+            vs.upload(target, dc_path, f["size"], repo.blocks(f["chunks"]))
+        done += f["size"]
+        _write_status(restore_progress={"vm": name, "done": done, "total": total, "file": f["name"]})
+    vmx_new = f"{folder}/{plan['names'][m['vmx']]}"
+    vid = vs.register(vmx_new, name, dc, host_id)
+    log(f"registered as {name}")
+    if power_on:
+        vs.power_on(vid)
+    return vid
+
+
+# ---------- runs ----------
+
+def _write_status(**v) -> dict:
+    try:
+        with open(STATUS) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        st = {}
+    st.update(v)
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(STATUS + ".tmp", "w") as f:
+        json.dump(st, f)
+    os.replace(STATUS + ".tmp", STATUS)
+    return st
+
+
+def read_status() -> dict:
+    try:
+        with open(STATUS) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def backup_root(cfg: dict) -> str:
+    s = next((x for x in shares_mod.load() if x["name"] == cfg["share"]), None)
+    if not s:
+        raise VMError(f"the shared folder '{cfg['share']}' doesn't exist")
+    if s.get("encrypted") and not shares_mod.unlocked(s):
+        raise VMError(f"the shared folder '{cfg['share']}' is locked")
+    return s["path"]
+
+
+def _base(cfg: dict) -> str:
+    return "/".join(safe_name(p) for p in cfg["folder"].split("/") if p) or "VMware"
+
+
+def open_repo(cfg: dict | None = None) -> Repo:
+    cfg = cfg or config()
+    return Repo(backup_root(cfg), _base(cfg))
+
+
+def _logger(lf, extra=None):
+    def say(msg):
+        line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+        print(line, file=lf, flush=True)
+        if extra:
+            extra(line)
+    return say
+
+
+def run_backup(vs=None, log=None) -> dict:
+    cfg = config()
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(LOG, "w") as lf:
+        say = _logger(lf, log)
+        _write_status(state="running", started=int(time.time()), finished=None, error="", progress={"vm": "", "file": "connecting"})
+        repo = None
+        own = vs is None
+        try:
+            repo = open_repo(cfg)
+            vs = vs or connect(cfg)
+            st = Backup(vs, repo, cfg, say).all()
+            state = "partial" if st["errors"] else "ok"
+            say(f"done: {st['ok']} of {st['vms']} VM(s), {_fmt(st['read'])} read, {_fmt(st['stored'])} new on the NAS")
+            return _write_status(state=state, finished=int(time.time()), progress=None,
+                                 last_ok=int(time.time()) if state == "ok" else read_status().get("last_ok"),
+                                 summary={k: st[k] for k in ("vms", "ok", "read", "stored")}, error="; ".join(st["errors"])[:2000])
+        except (VMError, OSError, HTTPException) as e:
+            msg = getattr(e, "detail", None) or str(e)
+            say(f"failed: {msg}")
+            return _write_status(state="failed", finished=int(time.time()), error=str(msg)[:2000], progress=None)
+        finally:
+            if repo:
+                repo.close()
+            if own and vs:
+                vs.close()
+
+
+def run_restore(params: dict, vs=None, log=None) -> dict:
+    cfg = config()
+    with open(LOG + ".restore", "w") as lf:
+        say = _logger(lf, log)
+        _write_status(restore_state="running", restore_error="", restore_started=int(time.time()), restore_progress={"vm": params["name"], "done": 0, "total": 0})
+        repo = None
+        own = vs is None
+        try:
+            repo = open_repo(cfg)
+            m = repo.manifest(params["uuid"], params["version"])
+            if not m:
+                raise VMError("that backup doesn't exist (any more)")
+            vs = vs or connect(cfg)
+            say(f"restoring {m['vm']} ({params['version']}) as {params['name']} to {params['datastore']}")
+            restore(vs, repo, m, params["name"], params["datastore"], params.get("host"), params.get("power_on", False), say)
+            say("done")
+            return _write_status(restore_state="ok", restore_finished=int(time.time()), restore_progress=None)
+        except (VMError, OSError, HTTPException) as e:
+            msg = getattr(e, "detail", None) or str(e)
+            say(f"failed: {msg}")
+            return _write_status(restore_state="failed", restore_error=str(msg)[:2000], restore_finished=int(time.time()), restore_progress=None)
+        finally:
+            if repo:
+                repo.close()
+            if own and vs:
+                vs.close()
+
+
+def _active(unit: str) -> bool:
+    if DEV:
+        return False
+    return subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0
+
+
+def _start(unit: str, *args: str) -> None:
+    if _active(unit):
+        raise HTTPException(409, "already running")
+    run(["systemctl", "reset-failed", unit], check=False)
+    run(["systemd-run", f"--unit={unit}", "--collect", "--property=Nice=10", "--property=IOSchedulingClass=idle",
+         f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
+         "/usr/bin/python3", "-m", "cynthology.vmware", *args])
+
+
+def due(now: float | None = None) -> bool:
+    c = config()
+    if not (c["enabled"] and c["password"] and c["share"] and c["vms"]) or _active(UNIT) or _active(RUNIT):
+        return False
+    now = now or time.time()
+    t = time.localtime(now)
+    if t.tm_hour != c["hour"]:
+        return False
+    return now - (read_status().get("started") or 0) > 3 * 3600
+
+
+def after_run(st: dict) -> None:
+    from .notify import notify
+    if st.get("state") == "failed":
+        notify("warning", "VMware backup failed", st.get("error", ""), event="backup")
+    elif st.get("state") == "partial":
+        notify("warning", "VMware backup finished with problems", st.get("error", "")[:500], event="backup")
+
+
+# ---------- API ----------
+
+def _err(e: VMError) -> HTTPException:
+    return HTTPException(400, str(e))
+
+
+class Probe(BaseModel):
+    host: str = Field(max_length=255)
+    port: int = 443
+
+
+class Connection(BaseModel):
+    host: str = Field(max_length=255)
+    port: int = 443
+    user: str = Field(max_length=200)
+    password: str | None = Field(None, max_length=500)       # None: keep the stored one
+    fingerprint: str = Field("", max_length=200)              # the one the administrator confirmed ('' : trusted by an authority)
+
+
+class Settings(BaseModel):
+    share: str = Field("", max_length=100)
+    folder: str = Field("VMware", max_length=200)
+    vms: list[str] = Field([], max_length=2000)
+    names: dict[str, str] = Field({}, max_length=2000)
+    enabled: bool = False
+    hour: int = Field(1, ge=0, le=23)
+    keep: int = Field(7, ge=1, le=365)
+    quiesce: bool = True
+
+
+def _host(h: str) -> str:
+    h = h.strip().removeprefix("https://").split("/")[0]
+    if not HOST_RE.match(h):
+        raise HTTPException(400, "enter the host name or address of your vCenter or ESXi host")
+    return h
+
+
+@router.get("")
+def overview(_=Depends(require_admin)):
+    c = config()
+    backups = []
+    if c["share"]:
+        try:
+            repo = open_repo(c)
+            try:
+                for uuid, vers in repo.backups().items():
+                    last = vers[-1][1]
+                    backups.append({"uuid": uuid, "vm": last["vm"], "id": last.get("id"), "versions": [
+                        {"version": v, "time": m["time"], "size": sum(f["size"] for f in m["files"]), "quiesced": m.get("quiesced"),
+                         "files": [{"name": f["name"], "kind": f["kind"], "size": f["size"], "disk": f.get("disk")} for f in m["files"]]}
+                        for v, m in reversed(vers)]})
+            finally:
+                repo.close()
+        except (VMError, HTTPException, OSError):
+            pass
+    st = read_status()
+    running, restoring = _active(UNIT), _active(RUNIT)
+    if st.get("state") == "running" and not running and not DEV:
+        st = {**st, "state": "stopped", "progress": None}
+    if st.get("restore_state") == "running" and not restoring and not DEV:
+        st = {**st, "restore_state": "stopped", "restore_progress": None}
+    s = next((x for x in shares_mod.load() if x["name"] == c["share"]), None)
+    return {"config": _public(c), "status": {**st, "running": running, "restoring": restoring},
+            "backups": sorted(backups, key=lambda b: b["vm"].lower()),
+            "shares": [x["name"] for x in shares_mod.load() if not x.get("usb") and not x.get("homes")],
+            "share_open_to_users": bool(s and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
+            "path": f"{c['share']}/{c['folder']}" if c["share"] else ""}
+
+
+@router.post("/probe")
+def post_probe(b: Probe, _=Depends(require_admin)):
+    try:
+        p = probe(_host(b.host), b.port)
+    except VMError as e:
+        raise _err(e)
+    return {k: p[k] for k in ("fingerprint", "trusted", "subject")}
+
+
+@router.put("/connection")
+def put_connection(b: Connection, _=Depends(require_admin)):
+    old = config()
+    host = _host(b.host)
+    password = old["password"] if b.password is None else b.password
+    if not (b.user.strip() and password):
+        raise HTTPException(400, "enter the user name and password")
+    try:
+        p = probe(host, b.port)
+    except VMError as e:
+        raise _err(e)
+    cert = ""
+    if not p["trusted"]:
+        if not b.fingerprint:
+            raise HTTPException(400, "the host's certificate isn't from a trusted authority - check its fingerprint and confirm it")
+        if b.fingerprint.replace(":", "").upper() != p["fingerprint"].replace(":", ""):
+            raise HTTPException(400, "the host now presents a different certificate than the one you confirmed - check it again")
+        cert = p["pem"]
+    try:
+        vs = VSphere(host, b.user.strip(), password, cert, b.port)
+    except VMError as e:
+        raise _err(e)
+    try:
+        about = vs.about()
+    finally:
+        vs.close()
+    with _lock:
+        c = config()
+        c.update(host=host, port=b.port, user=b.user.strip(), password=password, cert=cert, fingerprint=p["fingerprint"] if cert else "")
+        _save_config(c)
+    return {"ok": True, "about": about}
+
+
+@router.get("/inventory")
+def inventory(_=Depends(require_admin)):
+    try:
+        vs = connect()
+    except VMError as e:
+        raise _err(e)
+    try:
+        return {"about": vs.about(), "vms": vs.vms(), "datastores": vs.datastores(), "hosts": vs.hosts()}
+    finally:
+        vs.close()
+
+
+@router.put("/settings")
+def put_settings(b: Settings, _=Depends(require_admin)):
+    if b.share:
+        s = next((x for x in shares_mod.load() if x["name"] == b.share), None)
+        if not s or s.get("usb"):
+            raise HTTPException(400, "choose a shared folder for the backups")
+    folder = "/".join(safe_name(p) for p in b.folder.split("/") if p.strip() and p.strip() not in (".", ".."))
+    if b.enabled and not b.share:
+        raise HTTPException(400, "choose a shared folder to turn backups on")
+    for v in b.vms:
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", v):
+            raise HTTPException(400, "bad VM id")
+    with _lock:
+        c = config()
+        c.update(share=b.share, folder=folder or "VMware", vms=sorted(set(b.vms)),
+                 names={k: v[:200] for k, v in b.names.items() if k in b.vms}, enabled=b.enabled, hour=b.hour, keep=b.keep, quiesce=b.quiesce)
+        _save_config(c)
+    return overview(None)
+
+
+@router.post("/run")
+def run_now(_=Depends(require_admin)):
+    c = config()
+    if not (c["password"] and c["share"] and c["vms"]):
+        raise HTTPException(400, "connect, choose a shared folder and the VMs first")
+    if DEV:
+        run_backup()
+    else:
+        _start(UNIT, "run")
+    return {"ok": True}
+
+
+@router.post("/stop")
+def stop(_=Depends(require_admin)):
+    if not DEV and _active(UNIT):
+        run(["systemctl", "stop", UNIT], check=False)
+        _write_status(state="stopped", finished=int(time.time()), progress=None)
+        # (the snapshot is removed by the next backup - see Backup.vm)
+    return {"ok": True}
+
+
+@router.get("/log")
+def get_log(which: str = "backup", _=Depends(require_admin)):
+    p = LOG + (".restore" if which == "restore" else "")
+    try:
+        with open(p, errors="replace") as f:
+            return {"log": f.read()[-60000:], "running": _active(UNIT if which != "restore" else RUNIT)}
+    except FileNotFoundError:
+        return {"log": "", "running": False}
+
+
+class RestoreReq(BaseModel):
+    uuid: str = Field(max_length=100)
+    version: str = Field(max_length=20)
+    name: str = Field(min_length=1, max_length=80)
+    datastore: str = Field(min_length=1, max_length=200)
+    host: str | None = Field(None, max_length=80)
+    power_on: bool = False
+
+
+@router.post("/restore")
+def post_restore(b: RestoreReq, _=Depends(require_admin)):
+    if not re.fullmatch(r"\d{8}-\d{6}", b.version) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", b.uuid):
+        raise HTTPException(400, "bad backup")
+    if safe_name(b.name) != b.name.strip() or not b.name.strip():
+        raise HTTPException(400, "the new VM's name can't contain / \\ : * ? \" < > |")
+    if re.search(r"[\[\]\x00-\x1f]", b.datastore):
+        raise HTTPException(400, "bad datastore")
+    params = {**b.model_dump(), "name": b.name.strip()}
+    if DEV:
+        run_restore(params)
+        return {"ok": True}
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(os.path.join(DIR, "restore.json"), "w") as f:
+        json.dump(params, f)
+    _start(RUNIT, "restore")
+    return {"ok": True}
+
+
+class Forget(BaseModel):
+    uuid: str = Field(max_length=100)
+    version: str = Field(max_length=20)
+
+
+@router.post("/forget")
+def forget_version(b: Forget, _=Depends(require_admin)):
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    try:
+        repo = open_repo()
+    except VMError as e:
+        raise _err(e)
+    try:
+        if not repo.manifest(b.uuid, b.version):
+            raise HTTPException(404, "no such backup")
+        repo.forget(b.uuid, b.version)
+        n, freed = repo.gc()
+    finally:
+        repo.close()
+    return {"ok": True, "freed": freed}
+
+
+_TICKETS: dict[str, tuple[float, str, str, str]] = {}
+
+
+class FileReq(BaseModel):
+    uuid: str = Field(max_length=100)
+    version: str = Field(max_length=20)
+    name: str = Field(max_length=300)
+
+
+@router.post("/download")
+def download_ticket(b: FileReq, _=Depends(require_admin)):
+    import secrets
+    now = time.time()
+    for k in [k for k, v in _TICKETS.items() if v[0] < now]:
+        del _TICKETS[k]
+    t = secrets.token_urlsafe(24)
+    _TICKETS[t] = (now + 60, b.uuid, b.version, b.name)
+    return {"url": f"/api/vmware/file?ticket={t}"}
+
+
+@router.get("/file")
+def download_file(ticket: str):
+    """A backed-up file (a disk's -flat.vmdk is the raw disk image), put together from its pieces as it's sent."""
+    from fastapi.responses import StreamingResponse
+
+    from . import files as files_mod
+    exp, uuid, ver, name = _TICKETS.pop(ticket, (0, "", "", ""))
+    if exp < time.time():
+        raise HTTPException(403, "download link expired - try again")
+    try:
+        repo = open_repo()
+    except VMError as e:
+        raise _err(e)
+    m = repo.manifest(uuid, ver)
+    f = next((x for x in (m or {}).get("files", []) if x["name"] == name), None)
+    if not f:
+        repo.close()
+        raise HTTPException(404, "not found")
+
+    def gen():
+        try:
+            yield from repo.blocks(f["chunks"])
+        finally:
+            repo.close()
+    return StreamingResponse(gen(), media_type="application/octet-stream",
+                             headers={**files_mod._disposition(f["name"]), "Content-Length": str(f["size"])})
+
+
+@router.post("/forget-connection")
+def forget_connection(_=Depends(require_admin)):
+    """Disconnect: the host details go (the backups stay in the shared folder)."""
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    with _lock:
+        c = config()
+        c.update(host="", user="", password="", cert="", fingerprint="", enabled=False)
+        _save_config(c)
+    return {"ok": True}
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "run":
+        after_run(run_backup())
+    elif cmd == "restore":
+        with open(os.path.join(DIR, "restore.json")) as f:
+            st = run_restore(json.load(f))
+        if st.get("restore_state") == "failed":
+            from .notify import notify
+            notify("warning", "VMware restore failed", st.get("restore_error", ""), event="backup")
+    elif cmd == "due":
+        if due():
+            _start(UNIT, "run")
+            print("started")
+    else:
+        print("usage: python3 -m cynthology.vmware run|restore|due")

@@ -69,6 +69,26 @@ principal > **Copia de seguridad de Microsoft 365**, administradores).
   lista `NAS user = Microsoft 365 address` o por nombre de usuario (la parte de la dirección antes de la @). Nunca se usa
   la dirección de correo que cada uno escribe en su propio perfil.
 
+## 5. Copia de seguridad de VMware: máquinas virtuales en ESXi y vCenter
+
+Copia las VM de VMware ESXi o vCenter en una carpeta compartida del NAS (menú principal > **Copia de seguridad de
+VMware**, administradores). No se instala nada en las VM ni en los hosts.
+
+- **Conectar:** introduzca la dirección de su vCenter (o de un host ESXi independiente) y una cuenta que pueda crear
+  instantáneas, leer archivos de los almacenes de datos y, para restaurar, crear VM. El certificado propio de ESXi es
+  autofirmado: compare la huella que se muestra con la del host y confírmela una vez; desde entonces solo se acepta
+  ese certificado.
+- **Cómo funciona:** cada VM recibe una instantánea (coherente con las aplicaciones mediante VMware Tools si están en
+  marcha), sus discos se leen por la red y la instantánea se elimina de nuevo. Cada copia es completa, pero los
+  fragmentos que ya están en el NAS no se vuelven a guardar (y el espacio vacío, en absoluto), así que solo los cambios
+  ocupan sitio. Elija cuántas versiones conservar por VM; la programación diaria se ejecuta a la hora elegida.
+- **Restaurar:** *Restaurar* devuelve una versión a un almacén de datos como una VM **nueva** junto a la original, con una
+  identidad nueva y direcciones de tarjeta de red nuevas. En *Versiones* también puede descargar cada archivo: el
+  `-flat.vmdk` de un disco es la imagen de disco sin procesar.
+- **Todavía no:** VM con instantáneas propias (elimínelas o consolídelas primero), almacenes vSAN y vVols, y restaurar
+  archivos sueltos de una VM. Los discos se leen completos cada vez; en una red de 10 Gbit es rápido.
+- Elija una carpeta compartida que **solo puedan abrir los administradores**: las copias contienen los discos de las VM.
+
 ## La copia de la configuración
 
 **Panel de control > Actualizar y restaurar > Copia de la configuración**: un archivo con sus ajustes: usuarios, grupos, carpetas
