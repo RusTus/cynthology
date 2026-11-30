@@ -476,3 +476,83 @@ def test_flat_descriptor():
     out = vmware.flat_descriptor(d, 1 << 20, "web-flat.vmdk")
     assert 'RW 2048 VMFS "web-flat.vmdk"' in out and out.count("RW ") == 1 and "parentFileNameHint" not in out
     assert "parentCID=ffffffff" in out and 'createType="vmfs"' in out and 'ddb.adapterType = "lsilogic"' in out
+
+
+def _sesparse(capacity: int, grains: dict[int, bytes], zeroed=(), unmapped=(), reserved1=0x200) -> bytes:
+    """A SE-sparse delta as ESXi 8 writes it (header field reserved1 set): grains {virtual grain number: 4 KiB data}."""
+    import struct
+    G = 4096
+    gd_entries = max(1, -(-capacity // (16 << 20)))
+    tables = {}
+    for g in list(grains) + list(zeroed) + list(unmapped):
+        tables.setdefault(g // 4096, None)
+    gd_off, gd_size = 2, max(1, -(-gd_entries * 8 // 512))
+    gt_off = gd_off + gd_size
+    gt_count = len(tables)
+    grains_off = gt_off + gt_count * 64
+    header = struct.pack("<26Q", 0xCAFEBABE, 0x0000000200000001, capacity // 512, 8, 64, 0, reserved1, 0, 0, 0,
+                         1, 1, 0, 0, 0, 0, gd_off, gd_size, gt_off, gt_count * 64, 0, 0, 0, 0, grains_off, len(grains) * 8)
+    header += bytes(512 - len(header))
+    volatile = struct.pack("<4Q", 0xCAFECAFE, 0, 1, 0) + bytes(480)
+    gd = [0] * gd_entries
+    gts = {}
+    for n, t in enumerate(sorted(tables)):
+        gd[t] = 0x1000000000000000 | n
+        gts[t] = [0] * 4096
+    data = b""
+    order = sorted(grains)
+    order = order[1::2] + order[0::2]               # (physical order differs from virtual order)
+    for idx, g in enumerate(order):
+        enc = 0x3000000000000000 | ((idx & 0xFFF) << 48) | (idx >> 12)
+        gts[g // 4096][g % 4096] = enc
+        data += grains[g]
+    for g in zeroed:
+        gts[g // 4096][g % 4096] = 0x2000000000000000
+    for g in unmapped:
+        gts[g // 4096][g % 4096] = 0x1000000000000000
+    out = header + volatile
+    out += struct.pack(f"<{gd_entries}Q", *gd).ljust(gd_size * 512, b"\0")
+    for t in sorted(gts):
+        out += struct.pack("<4096Q", *gts[t])
+    return out + data
+
+
+def test_sesparse_chain_merged_here(share):
+    from cynthology import vmbrowse
+    cap = 40 << 20                                   # (3 grain tables' worth)
+    base = os.urandom(cap)
+    d1 = {5: b"A" * 4096, 6: b"B" * 4096, 7: b"C" * 4096, 5000: b"D" * 4096}
+    d2 = {6: b"E" * 4096, 9000: b"F" * 4096}
+    expect = bytearray(base)
+    for g, b in d1.items():
+        expect[g * 4096:(g + 1) * 4096] = b
+    for g in (100, 4200):
+        expect[g * 4096:(g + 1) * 4096] = bytes(4096)                       # (zeroed / unmapped in the first delta)
+    for g, b in d2.items():
+        expect[g * 4096:(g + 1) * 4096] = b
+    repo = vmware.Repo(str(share), "VMware")
+    blobs = {"web.vmdk": f'createType="vmfs"\nRW {cap // 512} VMFS "web-flat.vmdk"\nddb.thinProvisioned = "1"\n'.encode(),
+             "web-flat.vmdk": base,
+             "web-000001.vmdk": f'createType="seSparse"\nparentFileNameHint="web.vmdk"\nRW {cap // 512} SESPARSE "web-000001-sesparse.vmdk"\n'.encode(),
+             "web-000001-sesparse.vmdk": _sesparse(cap, d1, zeroed=[100], unmapped=[4200]),
+             "web-000002.vmdk": f'createType="seSparse"\nparentFileNameHint="web-000001.vmdk"\nRW {cap // 512} SESPARSE "web-000002-sesparse.vmdk"\n'.encode(),
+             "web-000002-sesparse.vmdk": _sesparse(cap, d2)}
+    files = [{"name": n, "path": f"[ds1] web/{n}", "size": len(b), "kind": "extent" if "flat" in n or "sesparse" in n else "descriptor",
+              "chunks": [repo.put(b[i:i + vmware.CHUNK])[0] for i in range(0, len(b), vmware.CHUNK)], "disk": "Hard disk 1"} for n, b in blobs.items()]
+    m = {"files": files, "disks": [{"label": "Hard disk 1", "chain": [
+        {"descriptor": "[ds1] web/web.vmdk", "extents": ["[ds1] web/web-flat.vmdk"]},
+        {"descriptor": "[ds1] web/web-000001.vmdk", "extents": ["[ds1] web/web-000001-sesparse.vmdk"]},
+        {"descriptor": "[ds1] web/web-000002.vmdk", "extents": ["[ds1] web/web-000002-sesparse.vmdk"]}]}]}
+    notes = []
+    img = vmbrowse.flatten(repo, m, m["disks"][0], ".restore/s.img", notes.append)
+    assert open(img, "rb").read() == bytes(expect)
+    assert any("newer fields" in n for n in notes)
+    assert not (share / "VMware/.restore/s.img.delta").exists()
+    # a damaged delta is refused, and nothing is left behind
+    bad = bytearray(blobs["web-000001-sesparse.vmdk"])
+    bad[0] ^= 0xFF
+    files[3]["chunks"] = [repo.put(bytes(bad[i:i + vmware.CHUNK]))[0] for i in range(0, len(bad), vmware.CHUNK)]
+    with pytest.raises(RuntimeError, match="SE-sparse"):
+        vmbrowse.flatten(repo, m, m["disks"][0], ".restore/s2.img")
+    assert not (share / "VMware/.restore/s2.img").exists()
+    repo.close()

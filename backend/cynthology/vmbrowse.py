@@ -109,11 +109,115 @@ def assemble(repo, chunks: list[str], size: int, rel: str) -> str:
     return full
 
 
+# ---------- VMFS6 snapshot deltas (SE-sparse) ----------
+# Read-only, after QEMU's reader (block/vmdk.c). ESXi 8 sets a header field QEMU calls reserved and refuses; it
+# doesn't change where the data is, so it's accepted here (and noted in the log).
+SE_CONST, SE_VOLATILE = 0xCAFEBABE, 0xCAFECAFE
+GRAIN = 4096                       # (8 sectors)
+GT_ENTRIES = 4096                  # (64 sectors of 8-byte entries: a grain table covers 16 MiB)
+
+
+def sesparse_apply(src: int, out: int, capacity: int, log=lambda x: None) -> int:
+    """Write the grains a SE-sparse delta holds (src: its open file) over the image (out). Grains it doesn't hold
+    stay as they are (they come from the disks below it). -> bytes written."""
+    import struct
+    h = struct.unpack("<26Q", os.pread(src, 208, 0))
+    (magic, version, cap_sectors, grain_size, gt_size, flags, r1, r2, r3, r4, vol_off, _vs, _jho, _jhs, _jo, _js,
+     gd_off, gd_size, gt_off, _gts, _fbo, _fbs, _bmo, _bms, grains_off, _gs) = h
+    if magic != SE_CONST:
+        raise RuntimeError("not a SE-sparse file (bad header)")
+    if version != 0x0000000200000001 or grain_size != 8 or gt_size != 64 or flags != 0:
+        raise RuntimeError(f"unsupported SE-sparse variant (version {version:#x}, grain {grain_size}, table {gt_size}, flags {flags:#x})")
+    if r1 or r2 or r3 or r4:
+        log(f"note: SE-sparse header has newer fields set ({r1:#x} {r2:#x} {r3:#x} {r4:#x}) - read as usual")
+    vmagic, _free, _txn, replay = struct.unpack("<4Q", os.pread(src, 32, vol_off * 512))
+    if vmagic != SE_VOLATILE:
+        raise RuntimeError("SE-sparse: bad volatile header")
+    if replay:
+        raise RuntimeError("SE-sparse: the file has an unfinished journal (the VM wasn't shut down cleanly in its snapshot)")
+    if cap_sectors * 512 > capacity:
+        raise RuntimeError("SE-sparse: larger than the disk")
+    n_gd = gd_size * 512 // 8
+    gd = struct.unpack(f"<{n_gd}Q", os.pread(src, n_gd * 8, gd_off * 512))
+    written = 0
+    zero = bytes(GRAIN)
+    for i, e in enumerate(gd):
+        if e == 0:
+            continue
+        if (e & 0xFFFFFFFF00000000) != 0x1000000000000000:
+            raise RuntimeError(f"SE-sparse: bad grain directory entry {i}")
+        gt_pos = (gt_off + (e & 0xFFFFFFFF) * gt_size) * 512
+        gt = struct.unpack(f"<{GT_ENTRIES}Q", os.pread(src, GT_ENTRIES * 8, gt_pos))
+        run = None                                   # (virtual start, physical start, count): contiguous grains in one read
+        for j, v in enumerate(gt + (0,)):
+            kind = v & 0xF000000000000000
+            vpos = (i * GT_ENTRIES + j) * GRAIN
+            phys = None
+            if j < GT_ENTRIES and kind == 0x3000000000000000:
+                idx = ((v & 0x0FFF000000000000) >> 48) | ((v & 0x0000FFFFFFFFFFFF) << 12)
+                phys = (grains_off + idx * 8) * 512
+            if run and phys is not None and phys == run[1] + run[2] * GRAIN and vpos == run[0] + run[2] * GRAIN and run[2] < 4096:
+                run[2] += 1
+                continue
+            if run:
+                data = os.pread(src, run[2] * GRAIN, run[1])
+                if len(data) != run[2] * GRAIN:
+                    raise RuntimeError("SE-sparse: file shorter than its tables say")
+                os.pwrite(out, data, run[0])
+                written += len(data)
+                run = None
+            if j == GT_ENTRIES:
+                break
+            if phys is not None:
+                if vpos + GRAIN > capacity:
+                    raise RuntimeError("SE-sparse: grain beyond the disk's end")
+                run = [vpos, phys, 1]
+            elif kind in (0x1000000000000000, 0x2000000000000000):          # (unmapped / zeroed)
+                os.pwrite(out, zero, vpos)
+                written += GRAIN
+            elif v != 0:
+                raise RuntimeError(f"SE-sparse: bad grain table entry ({v:#x})")
+    return written
+
+
+def _extent_kind(text: str) -> str:
+    m = re.search(r'^\s*(?:RW|RDONLY)\s+\d+\s+(\S+)\s+"', text, re.M)
+    return m.group(1).upper() if m else ""
+
+
 def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None) -> str:
-    """A disk with a snapshot chain (its base file and the deltas of the VM's own snapshots - VMFS sparse or
-    SE-sparse) as one plain raw image, read by qemu-img from the chain's files (put next to each other, reflinked
-    where possible). -> the image's full path (<repo>/<rel>)."""
+    """A disk with a snapshot chain (its base file and the deltas of the VM's own snapshots) as one plain raw image.
+    VMFS6 deltas (SE-sparse) are applied here over the base disk; other kinds are read by qemu-img from the chain's
+    files (put next to each other, reflinked where possible). -> the image's full path (<repo>/<rel>)."""
     from .vmware import rewrite_descriptor
+    by_path = {f["path"]: f for f in m["files"]}
+    texts = [b"".join(repo.blocks(by_path[link["descriptor"]]["chunks"])).decode("utf-8", "replace") for link in d["chain"]]
+    if (len(d["chain"][0]["extents"]) == 1 and _extent_kind(texts[0]) in ("VMFS", "FLAT")
+            and all(_extent_kind(t) == "SESPARSE" and len(link["extents"]) == 1 for t, link in zip(texts[1:], d["chain"][1:]))):
+        base = by_path[d["chain"][0]["extents"][0]]
+        log("merging the disk's snapshot files")
+        full = assemble(repo, base["chunks"], base["size"], rel)
+        work = f"{rel}.delta"
+        try:
+            out = os.open(full, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            try:
+                for link in d["chain"][1:]:
+                    f = by_path[link["extents"][0]]
+                    dpath = assemble(repo, f["chunks"], f["size"], work)
+                    src = os.open(dpath, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                    try:
+                        sesparse_apply(src, out, base["size"], log)
+                    finally:
+                        os.close(src)
+                os.fsync(out)
+            finally:
+                os.close(out)
+        except BaseException:
+            repo.store.remove(rel)
+            raise
+        finally:
+            repo.store.remove(work)
+        return full
     if not shutil.which("qemu-img"):
         raise RuntimeError("qemu-img isn't installed (sudo apt install qemu-utils)")
     by_path = {f["path"]: f for f in m["files"]}

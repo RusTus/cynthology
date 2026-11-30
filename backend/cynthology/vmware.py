@@ -888,8 +888,7 @@ def _counting(blocks, start: int, total: int, vm: str, fname: str):
 
 def _flatten_here(vs) -> bool:
     """Merge snapshot chains on the NAS (qemu-img) - vCenter's own merge keeps VMFS6's SE-sparse format ("Flex-SE")."""
-    import shutil
-    return not DEV and shutil.which("qemu-img") is not None and not getattr(vs, "no_local_merge", False)
+    return not DEV and not getattr(vs, "no_local_merge", False)      # (SE-sparse is merged by our own code; other kinds need qemu-img)
 
 
 def flat_descriptor(text: str, size: int, flat: str) -> str:
