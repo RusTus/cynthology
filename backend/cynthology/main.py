@@ -39,6 +39,10 @@ async def security_headers(request: Request, call_next):
             resp.headers[k] = v
     if request.url.path.startswith("/api/"):
         resp.headers.setdefault("Cache-Control", "no-store")
+    else:
+        # the interface's own files: always asked again (a quick "not modified" when unchanged) - otherwise a
+        # browser can keep running the old Control Panel after an update
+        resp.headers.setdefault("Cache-Control", "no-cache")
     hsts = portal.hsts_header(request)          # (Control Panel > Login Portal)
     if hsts:
         resp.headers["Strict-Transport-Security"] = hsts
