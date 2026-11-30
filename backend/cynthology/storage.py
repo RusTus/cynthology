@@ -1101,10 +1101,18 @@ def _dismantle(dev: str) -> None:
             mounts.append(n["mountpoint"])
         if n.get("type") == "lvm":
             lvs.append(n["path"])
-        elif (n.get("type") or "").startswith("raid") or n.get("type") == "linear":
+        elif (n.get("type") or "").startswith("raid") or n.get("type") in ("linear", "md"):     # ("md": inactive - e.g. half of another system's array)
             mds.append(n["path"])
     for n in tree:
         walk(n)
+    # (and whatever the kernel says holds its partitions - an array lsblk doesn't show is stopped too)
+    name = os.path.basename(os.path.realpath(dev))
+    if os.path.isdir(f"/sys/class/block/{name}"):
+        for p in [name] + [x for x in os.listdir(f"/sys/class/block/{name}") if x.startswith(name)]:
+            hd = f"/sys/class/block/{p}/holders"
+            for h in (os.listdir(hd) if os.path.isdir(hd) else []):
+                if h.startswith("md"):
+                    mds.append(f"/dev/{h}")
     for m in mounts:
         if m in ("/", "/boot", "/boot/efi") or m.startswith("[SWAP]"):
             raise HTTPException(400, f"{dev} is used by the system ({m})")
@@ -1114,9 +1122,23 @@ def _dismantle(dev: str) -> None:
         if vg:
             run(["vgchange", "-an", vg], check=False)
         run(["dmsetup", "remove", "--retry", lv], check=False)
+    failed = []
     for md in dict.fromkeys(mds):
-        run(["mdadm", "--stop", md], check=False)
-    _scrub_disk(dev)
+        r = subprocess.run(["mdadm", "--stop", md], capture_output=True, text=True)
+        if r.returncode != 0 and os.path.exists(md):
+            failed.append(f"{md}: {(r.stderr or r.stdout).strip()[-200:]}")
+    # (at once, before udev can put the array together again from this drive: its RAID markers go)
+    parts = read_only(["lsblk", "-ln", "-o", "PATH,TYPE", dev]) if not DEV else ""
+    for line in parts.splitlines():
+        path, typ = (line.split() + [""])[:2]
+        if typ == "part":
+            subprocess.run(["mdadm", "--zero-superblock", "--force", path], capture_output=True)
+    try:
+        _scrub_disk(dev)
+    except HTTPException as e:
+        if failed:
+            raise HTTPException(e.status_code, f"{e.detail} (stopping it failed: {'; '.join(failed)})")
+        raise
 
 
 @router.post("/disks/erase")
