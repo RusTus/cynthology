@@ -29,6 +29,7 @@ import os
 import re
 import socket
 import ssl
+import stat
 import subprocess
 import sys
 import threading
@@ -449,9 +450,36 @@ def connect(c: dict | None = None) -> VSphere:
 
 # ---------- the store: pieces (once each) + one manifest per backup ----------
 
+def _work_store(share_root: str) -> Store:
+    """The work folder for disk images: on the same volume as the shared folder (so pieces can be reflinked), but
+    outside every shared folder and root-only - nobody else can plant links in it or read what's there."""
+    top = os.path.dirname(share_root)
+    if not DEV:
+        mnt = subprocess.run(["findmnt", "-n", "-o", "TARGET", "--target", share_root], capture_output=True, text=True).stdout.strip()
+        if not mnt or mnt == share_root or top in ("/", "") or not (top == mnt or top.startswith(mnt.rstrip("/") + "/")):
+            raise VMError("the backups' shared folder must be a folder inside a volume (e.g. /volume1/Backups) - "
+                          "the work folder for disk images goes next to it, outside the shared folder")
+    fd = os.open(top, safepath.DIR_FLAGS)
+    try:
+        for part in (".cynthology-work", WORK):
+            d = safepath.makedirs_at(fd, part, 0o700)
+            try:
+                if not DEV:
+                    os.fchown(d, 0, 0)
+                os.fchmod(d, 0o700)
+            finally:
+                os.close(d)
+    finally:
+        os.close(fd)
+    return Store(top, WORK)
+
+
 def _ds_split(ds_path: str) -> tuple[str, str]:
     m = re.match(r"^\[([^\]]+)\]\s*(.*)$", ds_path)
     return (m.group(1), m.group(2)) if m else ("", ds_path)
+
+
+WORK = ".cynthology-work/vmware"
 
 
 class Repo:
@@ -459,9 +487,16 @@ class Repo:
         self.root = os.path.realpath(root)
         self.base = base
         self.store = Store(self.root, base)
+        self.work = _work_store(self.root)
+        for old in (".browse", ".restore", ".instant"):         # (1.12-1.13 kept them in the shared folder)
+            self.store.remove(old)
+
+    def work_path(self, rel: str) -> str:
+        return os.path.join(self.work.root, WORK, rel)
 
     def close(self):
         self.store.close()
+        self.work.close()
 
     def has(self, h: str) -> bool:
         try:
@@ -485,12 +520,17 @@ class Repo:
 
     def get(self, h: str) -> bytes:
         if h.startswith("0:"):
+            if not re.fullmatch(r"0:\d{1,8}", h) or int(h[2:]) > CHUNK:
+                raise VMError("damaged backup (bad piece name)")
             return bytes(int(h[2:]))
         if not re.fullmatch(r"[0-9a-f]{64}", h):
             raise VMError("damaged backup (bad piece name)")
-        fd = safepath.open_file(self.root, os.path.join(self.root, self.base, "chunks", h[:2], h))
+        fd = safepath.open_file(self.root, os.path.join(self.root, self.base, "chunks", h[:2], h), os.O_RDONLY | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as f:
-            data = f.read()
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > CHUNK:
+                raise VMError(f"damaged backup: piece {h[:12]}… isn't a piece")
+            data = f.read(CHUNK)
         if hashlib.sha256(data).hexdigest() != h:
             raise VMError(f"damaged backup: piece {h[:12]}… doesn't match its checksum")
         return data
@@ -836,6 +876,7 @@ class _Names:
 
     def take(self, n: str, disk: bool = False) -> str:
         """disk: a final disk name - its copy's -flat.vmdk is reserved too."""
+        n = safe_name(n)
         stem, ext, i = n, "", 2
         if "." in n:
             stem, ext = n.rsplit(".", 1)
@@ -921,12 +962,12 @@ def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> 
     import secrets as _s
 
     from . import vmbrowse
-    rel = f".restore/{_s.token_hex(6)}.img"
+    rel = f"restore/{_s.token_hex(6)}.img"
     try:
-        img = vmbrowse.flatten(repo, m, md, rel, log)
+        img = vmbrowse.flatten(repo, m, md, rel, log, verify=True)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         log(f"{d['label']}: merging the snapshot files here failed ({e}) - vCenter merges them")
-        repo.store.remove(rel)
+        repo.work.remove(rel)
         return None
     try:
         by_path = {f["path"]: f for f in m["files"]}
@@ -948,7 +989,7 @@ def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> 
         text = flat_descriptor(base_desc, size, flat).encode()
         vs.upload(f"{folder}/{final}", dc_path, len(text), [text])
     finally:
-        repo.store.remove(rel)
+        repo.work.remove(rel)
     if thin:
         tmp = f"{folder}/{final[:-5]}-cynthin.vmdk"
         try:

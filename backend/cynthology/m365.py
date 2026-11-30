@@ -268,6 +268,7 @@ def _db(path: str | None = None) -> sqlite3.Connection:
       CREATE TABLE IF NOT EXISTS deltas (user TEXT, key TEXT, link TEXT, PRIMARY KEY (user, key));
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, upn TEXT, name TEXT, mail INTEGER DEFAULT 0, files INTEGER DEFAULT 0,
         bytes INTEGER DEFAULT 0, last_ok INTEGER, error TEXT DEFAULT '', mail_on INTEGER DEFAULT 1, drive_on INTEGER DEFAULT 1);
+      CREATE TABLE IF NOT EXISTS dirs (key TEXT PRIMARY KEY, parent TEXT, name TEXT);
       CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, name TEXT, url TEXT, files INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0,
         last_ok INTEGER, error TEXT DEFAULT '');
     """)
@@ -275,6 +276,8 @@ def _db(path: str | None = None) -> sqlite3.Connection:
     for col in ("events", "contacts"):
         if col not in cols:
             c.execute(f"ALTER TABLE users ADD COLUMN {col} INTEGER DEFAULT 0")
+    if "dir" not in cols:
+        c.execute("ALTER TABLE users ADD COLUMN dir TEXT")
     return c
 
 
@@ -382,6 +385,40 @@ class Store:
 
     def mkdir(self, rel: str) -> None:
         os.close(safepath.makedirs_at(self.fd, rel, 0o2770))
+
+    def read(self, rel: str, limit: int = 4096) -> bytes | None:
+        """A small file's contents (None if it isn't there), through folders opened without following links."""
+        parts = [p for p in rel.split("/") if p]
+        fd = os.dup(self.fd)
+        try:
+            for p in parts[:-1]:
+                nfd = os.open(p, safepath.DIR_FLAGS, dir_fd=fd)
+                os.close(fd)
+                fd = nfd
+            f = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd)
+            try:
+                return os.read(f, limit)
+            finally:
+                os.close(f)
+        except OSError:
+            return None
+        finally:
+            os.close(fd)
+
+    def exists(self, rel: str) -> bool:
+        parts = [p for p in rel.split("/") if p]
+        try:
+            fd = os.dup(self.fd)
+            try:
+                for p in parts[:-1]:
+                    nfd = os.open(p, safepath.DIR_FLAGS, dir_fd=fd)
+                    os.close(fd)
+                    fd = nfd
+                return safepath.lstat_at(fd, parts[-1]) is not None
+            finally:
+                os.close(fd)
+        except OSError:
+            return False
 
 
 # ---------- backing up ----------
@@ -724,15 +761,11 @@ class Run:
     def sharepoint(self) -> None:
         sites = self.site_list()
         self.log(f"SharePoint: {len(sites)} site(s)")
-        used = set()
         for n, s in enumerate(sites, 1):
             sid = s["id"]
             name = s.get("displayName") or s.get("name") or sid[:12]
             self.progress(True, user=f"SharePoint: {name}", index=n, of=len(sites), part="SharePoint", folder="")
-            sdir = safe_name(name)
-            if sdir.lower() in used:
-                sdir = f"{sdir} [{hashlib.sha1(sid.encode()).hexdigest()[:6]}]"
-            used.add(sdir.lower())
+            sdir = self.stable_dir("site:" + sid, "", name)
             self.db.execute("INSERT INTO sites (id, name, url) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, url=excluded.url",
                             (sid, name, s.get("webUrl") or ""))
             err, done = [], 0
@@ -741,7 +774,8 @@ class Run:
                     if d.get("driveType") != "documentLibrary":
                         continue
                     try:
-                        done += self.drive("site:" + sid, d["id"], f"SharePoint/{sdir}/{safe_name(d.get('name') or d['id'][:12])}",
+                        lib = self.stable_dir("lib:" + d["id"], sdir, d.get("name") or d["id"][:12])
+                        done += self.drive("site:" + sid, d["id"], f"SharePoint/{sdir}/{lib}",
                                            "drive:" + d["id"], "SharePoint")
                     except GraphError as e:
                         err.append(f"{d.get('name')}: {e}")
@@ -757,6 +791,53 @@ class Run:
             self.stats["errors"] += [f"SharePoint {name}: {e}" for e in err]
         self.stats["sites"] = len(sites)
 
+    def stable_dir(self, key: str, parent: str, name: str) -> str:
+        """A folder name for a site or library that stays the same from run to run: the first name it got (by its
+        id), unique among its neighbours - two sites called the same never swap or mix their files."""
+        row = self.db.execute("SELECT name FROM dirs WHERE key=?", (key,)).fetchone()
+        if row:
+            return row[0]
+        want = safe_name(name)
+        taken = {r[0].lower() for r in self.db.execute("SELECT name FROM dirs WHERE parent=?", (parent,))}
+        if want.lower() in taken:
+            want = safe_name(f"{name} [{hashlib.sha1(key.encode()).hexdigest()[:6]}]")
+        self.db.execute("INSERT INTO dirs (key, parent, name) VALUES (?,?,?)", (key, parent, want))
+        self.db.commit()
+        return want
+
+    # ----- whose folder is whose -----
+
+    OWNER = ".cyn-owner"
+
+    def user_dir(self, uid: str, upn: str) -> str:
+        """A person's folder: named after their address, but tied to their account id (kept in the folder as
+        .cyn-owner). An address that is given to someone else later never leads them into the old folder; a renamed
+        address renames the folder."""
+        want = safe_name(upn.lower())
+        row = self.db.execute("SELECT dir FROM users WHERE id=?", (uid,)).fetchone()
+        have = row[0] if row and row[0] else None
+
+        def free(name):
+            other = self.db.execute("SELECT 1 FROM users WHERE dir=? AND id<>?", (name, uid)).fetchone()
+            if other:
+                return False
+            mark = self.store.read(f"{name}/{self.OWNER}")
+            if mark is not None:
+                return mark.decode("utf-8", "replace").strip() == uid
+            return not self.store.exists(name) or have is None     # (an unmarked folder from before 1.14: its address's)
+        if have and have != want and free(want) and not self.store.exists(want):
+            self.store.move(have, want)                             # (the address was renamed: the folder follows)
+            have = want
+        if not have:
+            have = want if free(want) else safe_name(f"{upn.lower()} [{hashlib.sha1(uid.encode()).hexdigest()[:6]}]")
+        self.store.mkdir(have)
+        if (self.store.read(f"{have}/{self.OWNER}") or b"").decode("utf-8", "replace").strip() != uid:
+            data = uid.encode()
+            self.store.write(f"{have}/{self.OWNER}", lambda w: (w(data), len(data))[1])
+        self.db.execute("UPDATE users SET dir=? WHERE id=?", (have, uid))
+        self.db.commit()
+        return have
+
     # ----- everything -----
 
     def all(self) -> dict:
@@ -768,7 +849,7 @@ class Run:
             self.progress(True, user=u.get("displayName") or upn, index=n, of=len(users), part="", folder="")
             self.db.execute("INSERT INTO users (id, upn, name) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET upn=excluded.upn, name=excluded.name",
                             (uid, upn, u.get("displayName") or upn))
-            udir = safe_name(upn.lower())
+            udir = self.user_dir(uid, upn)
             err = []
             for what, on, fn in (("mail", self.cfg["mail"], self.mail), ("OneDrive", self.cfg["onedrive"], self.onedrive),
                                  ("calendar", self.cfg.get("calendars"), self.calendars), ("contacts", self.cfg.get("contacts"), self.contacts)):
@@ -1093,20 +1174,27 @@ def owner_of(user: str, c: dict | None = None) -> dict | None:
     user = user.lower()
     db = _db()
     try:
-        cols = "id, upn, name, mail, files, events, contacts, bytes, last_ok"
+        cols = "id, upn, name, mail, files, events, contacts, bytes, last_ok, dir, rowid"
         if user in c["portal_map"]:
             rows = db.execute(f"SELECT {cols} FROM users WHERE lower(upn)=?", (c["portal_map"][user],)).fetchall()
         elif c["portal_match"]:
-            # (unique only: the same name in two of the tenant's domains matches no one)
-            rows = [r for r in db.execute(f"SELECT {cols} FROM users").fetchall() if (r[1] or "").lower().split("@")[0] == user]
+            # (unique only: the same name in two of the tenant's domains matches no one; an address given to someone
+            # in the list is theirs alone)
+            taken = set(c["portal_map"].values())
+            rows = [r for r in db.execute(f"SELECT {cols} FROM users").fetchall()
+                    if (r[1] or "").lower().split("@")[0] == user and (r[1] or "").lower() not in taken]
         else:
             rows = []
     finally:
         db.close()
+    if len(rows) > 1 and user in c["portal_map"]:
+        # (an address given to someone new: the account backed up most recently has it now - each account keeps its
+        # own folder, so the earlier one's files stay out of reach)
+        rows = [max(rows, key=lambda r: (r[8] or 0, r[10]))]
     if len(rows) != 1:
         return None
     r = rows[0]
-    return dict(zip(("id", "upn", "name", "mail", "files", "events", "contacts", "bytes", "last_ok"), r))
+    return dict(zip(("id", "upn", "name", "mail", "files", "events", "contacts", "bytes", "last_ok", "dir"), r))
 
 
 def _own_dir(user: str, rel: str = "") -> tuple[str, str]:
@@ -1123,7 +1211,7 @@ def _own_dir(user: str, rel: str = "") -> tuple[str, str]:
     if any(p in (".", "..") or p.startswith(".") or "\x00" in p for p in parts):
         raise HTTPException(400, "bad path")
     base = [safe_name(p) for p in c["folder"].split("/") if p] or ["Microsoft 365"]
-    return root, os.path.join(root, *base, safe_name((who["upn"] or who["id"]).lower()), *parts)
+    return root, os.path.join(root, *base, who.get("dir") or safe_name((who["upn"] or who["id"]).lower()), *parts)
 
 
 @router.get("/me")
@@ -1134,7 +1222,7 @@ def me(user=Depends(current_user)):
     who = owner_of(user["user"], c)
     if not who:
         return {"enabled": True, "linked": False}
-    return {"enabled": True, "linked": True, **{k: v for k, v in who.items() if k != "id"},
+    return {"enabled": True, "linked": True, **{k: v for k, v in who.items() if k not in ("id", "dir")},
             "last_run": read_status().get("finished")}
 
 

@@ -1,6 +1,7 @@
 """Instant VM Recovery (VMware Backup): a VM runs straight from a backup in seconds, before anything is copied back.
 
-The NAS puts the backup version's files together in <share>/<folder>/.instant/<id>/ - reflinked on btrfs, so it takes
+The NAS puts the backup version's files together in its root-only work folder (<volume>/.cynthology-work/vmware/
+instant/<id>, outside every shared folder) - reflinked on btrfs, so it takes
 no time and no space, and the running VM's writes never touch the backup itself (a snapshot chain is merged first, see
 vmbrowse.flatten). That folder is exported over NFS to the chosen ESXi host only, mounted there as a datastore
 (cyn-instant-<id>), and the VM is registered and started from it - as a new VM, with its network cards
@@ -151,11 +152,12 @@ def build_folder(repo, m: dict, name: str, rel: str, network: bool, log=print) -
     """The VM's files from the backup, ready to run: settings for the copy, every disk one plain disk.
     -> {"vmx": its file name}."""
     from . import vmbrowse
+    from .m365 import safe_name
     from .vmware import _v2, flat_descriptor, plan_restore, rewrite_vmx
     m = _v2(m)
     plan = plan_restore(m)
     by_path = {f["path"]: f for f in m["files"]}
-    repo.store.mkdir(rel)
+    repo.work.mkdir(rel)
     disk_names = {}
     for di, d in enumerate(plan["disks"]):
         md = m["disks"][di]
@@ -171,13 +173,13 @@ def build_folder(repo, m: dict, name: str, rel: str, network: bool, log=print) -
             size = f["size"]
         desc = b"".join(repo.blocks(by_path[md["chain"][0]["descriptor"]]["chunks"])).decode("utf-8", "replace")
         data = flat_descriptor(desc, size, flat).encode()
-        repo.store.write(f"{rel}/{d['final']}", lambda w, x=data: (w(x), len(x))[1])
+        repo.work.write(f"{rel}/{d['final']}", lambda w, x=data: (w(x), len(x))[1])
         disk_names[d["current"]] = d["final"]
         disk_names[d["links"][0]["descriptor"].rsplit("/", 1)[-1]] = d["final"]
     for f in m["files"]:
         if f["kind"] == "extra":
             data = b"".join(repo.blocks(f["chunks"]))
-            repo.store.write(f"{rel}/{plan['files'][f['path']]}", lambda w, x=data: (w(x), len(x))[1])
+            repo.work.write(f"{rel}/{safe_name(plan['files'][f['path']])}", lambda w, x=data: (w(x), len(x))[1])
     cfg = next(f for f in m["files"] if f["kind"] == "config")
     text = rewrite_vmx(b"".join(repo.blocks(cfg["chunks"])).decode("utf-8", "replace"), name, disk_names)
     if not network:
@@ -186,7 +188,7 @@ def build_folder(repo, m: dict, name: str, rel: str, network: bool, log=print) -
         text += "".join(f'{n}.startConnected = "FALSE"\n' for n in nics)
     data = text.encode()
     vmx = plan["files"][cfg["path"]]
-    repo.store.write(f"{rel}/{vmx}", lambda w, x=data: (w(x), len(x))[1])
+    repo.work.write(f"{rel}/{vmx}", lambda w, x=data: (w(x), len(x))[1])
     return {"vmx": vmx}
 
 
@@ -201,8 +203,8 @@ def start(params: dict, vs=None, repo=None, log=print) -> dict:
         m = repo.manifest(params["uuid"], params["version"])
         if not m:
             raise RuntimeError("that backup doesn't exist (any more)")
-        rel = f".instant/{sid}"
-        path = os.path.join(repo.root, repo.base, rel)
+        rel = f"instant/{sid}"
+        path = repo.work_path(rel)
         _update(sid, state="preparing", path=path, rel=rel, fsid=str(uuid_mod.uuid4()))
         log(f"putting {m['vm']} ({params['version']}) together")
         built = build_folder(repo, _v2(m), params["name"], rel, params.get("network", False), log)
@@ -251,7 +253,7 @@ def cleanup(sid: str, vs, repo, log=print) -> None:
     _update(sid, path="", state="cleaning")
     apply_exports()
     if s.get("rel") and repo is not None:
-        repo.store.remove(s["rel"])
+        repo.work.remove(s["rel"])
     _remove(sid)
     log("cleaned up")
 

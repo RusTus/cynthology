@@ -42,7 +42,7 @@ def test_runs_from_the_backup_then_moves_away(env):
     s = instant.new_session({"uuid": "u-web", "version": ver, "name": "web-instant", "host": "host-1"})
     st = instant.start({"id": s["id"], "uuid": "u-web", "version": ver, "name": "web-instant", "host": "host-1"}, vs=vs, repo=repo, log=lambda x: None)
     assert st["state"] == "running", st
-    folder = share / "VMware/.instant" / s["id"]
+    folder = share.parent / ".cynthology-work/vmware/instant" / s["id"]
     assert (folder / "web-flat.vmdk").read_bytes() == disk                    # (the disk, from the backup's pieces)
     vmx = (folder / "web.vmx").read_text()
     assert 'displayName = "web-instant"' in vmx and 'ethernet0.startConnected = "FALSE"' in vmx and '"TRUE"\nethernet0.startConnected' not in vmx
@@ -73,13 +73,13 @@ def test_stop_and_failed_start_clean_up(env):
     s = instant.new_session({"uuid": "u-web", "version": ver, "name": "a", "host": "h"})
     instant.start({"id": s["id"], "uuid": "u-web", "version": ver, "name": "a", "host": "h"}, vs=vs, repo=repo, log=lambda x: None)
     instant.stop(s["id"], vs=vs, repo=repo, log=lambda x: None)
-    assert ("remove", "vm-2") in calls and instant.sessions() == [] and not (share / "VMware/.instant" / s["id"]).exists()
+    assert ("remove", "vm-2") in calls and instant.sessions() == [] and not (share.parent / ".cynthology-work/vmware/instant" / s["id"]).exists()
     # a host that can't mount: everything is released again, the failure is kept for the page
     instant.add_nfs_datastore = lambda *a: (_ for _ in ()).throw(RuntimeError("the host couldn't mount the NAS over NFS"))
     s2 = instant.new_session({"uuid": "u-web", "version": ver, "name": "b", "host": "h"})
     st = instant.start({"id": s2["id"], "uuid": "u-web", "version": ver, "name": "b", "host": "h"}, vs=vs, repo=repo, log=lambda x: None)
     assert st["state"] == "failed" and "NFS" in st["error"]
-    assert not (share / "VMware/.instant" / s2["id"]).exists() and "rw" not in open(instant.EXPORTS).read()
+    assert not (share.parent / ".cynthology-work/vmware/instant" / s2["id"]).exists() and "rw" not in open(instant.EXPORTS).read()
     repo.close()
 
 

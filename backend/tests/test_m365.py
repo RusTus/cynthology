@@ -247,7 +247,7 @@ def env(tmp_path, monkeypatch):
 
 
 def _tree(base):
-    return sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file())
+    return sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file() and not p.name.startswith("."))
 
 
 def test_first_run_then_nothing_new(env):
@@ -622,3 +622,35 @@ def test_missing_permission_is_named(env):
     t.route = deny
     st = m365.run_backup(g)
     assert st["state"] == "partial" and "add the application permission Calendars.Read" in st["error"]
+
+
+def test_reused_address_gets_its_own_folder(env, monkeypatch):
+    t, g, base, _ = env
+    t.put_item("d-alice", "fi1", "secret.txt", "d-alice-root", content=b"old alice's file")
+    m365.run_backup(g)
+    assert (base / "alice@contoso.com/.cyn-owner").read_text() == "u-alice"
+    # alice leaves; her address goes to someone new (another account id)
+    t.users[0] = {"id": "u-new", "userPrincipalName": "alice@contoso.com", "displayName": "New Alice"}
+    t.drive["u-new"] = "d-bob"
+    m365.run_backup(g)
+    db = m365._db()
+    new_dir = db.execute("SELECT dir FROM users WHERE id='u-new'").fetchone()[0]
+    assert new_dir != "alice@contoso.com" and new_dir.startswith("alice@contoso.com [")
+    c, who, _ = None, None, None
+    cfg = m365.config()
+    cfg.update(portal=True, portal_map={"newalice": "alice@contoso.com"})
+    m365._save_config(cfg)
+    root, full = m365._own_dir("newalice")
+    assert full.endswith(new_dir) and "secret.txt" not in os.listdir(full + "/OneDrive" if os.path.isdir(full + "/OneDrive") else full)
+
+
+def test_a_mapped_address_is_not_also_matched_by_name(env):
+    t, g, base, _ = env
+    t.users.append({"id": "u-john", "userPrincipalName": "john@contoso.com", "displayName": "John Doe"})
+    t.drive["u-john"] = "d-bob"
+    m365.run_backup(g)
+    cfg = m365.config()
+    cfg.update(portal=True, portal_match=True, portal_map={"jdoe": "john@contoso.com"})
+    m365._save_config(cfg)
+    assert m365.owner_of("jdoe")["upn"] == "john@contoso.com"
+    assert m365.owner_of("john") is None                      # (the NAS user 'john' is someone else)

@@ -27,6 +27,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from . import safepath
 from . import shares as shares_mod
 from .auth import require_admin
 from .m365 import safe_name
@@ -103,7 +104,16 @@ def datastore_path(c: dict) -> str:
     if s.get("encrypted") and not shares_mod.unlocked(s):
         raise RuntimeError(f"the shared folder '{c['share']}' is locked")
     folder = "/".join(safe_name(p) for p in c["folder"].split("/") if p) or "Proxmox Backup"
-    return os.path.join(os.path.realpath(s["path"]), folder)
+    root = os.path.realpath(s["path"])
+    fd = safepath.open_dir(root, root)
+    try:
+        os.close(safepath.makedirs_at(fd, folder, 0o2770))    # (created through folders opened without following links)
+    finally:
+        os.close(fd)
+    path = os.path.join(root, folder)
+    if os.path.realpath(path) != path:
+        raise RuntimeError("the datastore folder is a link - refusing to use it")
+    return path
 
 
 def fingerprint() -> str:
@@ -121,15 +131,21 @@ def fingerprint() -> str:
 
 def start_container(c: dict) -> None:
     path = datastore_path(c)
-    os.makedirs(path, exist_ok=True)
     for d in (ETC, LIB, VLOG):
         os.makedirs(d, mode=0o700, exist_ok=True)
     _docker("rm", "-f", NAME, check=False)
     _docker("run", "-d", "--name", NAME, "--restart", "unless-stopped", "--hostname", "pbs",
             "--network", "host", "--stop-timeout", "60",          # (host network: port 8007 is under the NAS's firewall)
+            "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER",
+            "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL", "--cap-add", "NET_BIND_SERVICE",   # (its API listens on local port 82)
+            "--security-opt", "no-new-privileges",
             "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",                   # (it keeps shared memory there)
             "-v", f"{ETC}:/etc/proxmox-backup", "-v", f"{LIB}:/var/lib/proxmox-backup", "-v", f"{VLOG}:/var/log/proxmox-backup",
             "-v", f"{path}:/datastore", IMAGE)
+    src = _docker("inspect", "-f", '{{range .Mounts}}{{if eq .Destination "/datastore"}}{{.Source}}{{end}}{{end}}', NAME, check=False).strip()
+    if src != path or os.path.realpath(path) != path:          # (swapped for a link in between: stop at once)
+        _docker("rm", "-f", NAME, check=False)
+        raise RuntimeError("the datastore folder changed while starting - refusing to use it")
     for _ in range(90):
         if manager("datastore", "list", check=False) != "" or _docker("exec", NAME, "test", "-S", "/run/proxmox-backup/api.sock", check=False) == "":
             if subprocess.run(["docker", "exec", NAME, "proxmox-backup-manager", "datastore", "list"], capture_output=True).returncode == 0:
@@ -348,6 +364,26 @@ def new_token(_=Depends(require_admin)):
     return {"username": f"{USER}!{name}", "secret": secret, "datastore": c["store"], "fingerprint": fingerprint(), "port": c["port"]}
 
 
+def set_password(user: str, password: str) -> None:
+    """A Proxmox Backup Server (pbs realm) password: hashed here (SHA-512 crypt, the password given to openssl on
+    stdin) and written to its shadow.json - never on a command line, where other processes could read it."""
+    r = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", capture_output=True, text=True, timeout=30)
+    h = r.stdout.strip()
+    if r.returncode != 0 or not h.startswith("$6$"):
+        raise RuntimeError("couldn't hash the password")
+    path = os.path.join(ETC, "shadow.json")
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    d[user] = h
+    tmp = path + ".tmp"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as f:
+        json.dump(d, f)
+    os.replace(tmp, path)
+
+
 class AdminPw(BaseModel):
     password: str = Field(min_length=10, max_length=200)
 
@@ -357,17 +393,13 @@ def admin_password(b: AdminPw, _=Depends(require_admin)):
     """A login for Proxmox Backup Server's own web interface (admin@pbs, full rights)."""
     if not running():
         raise HTTPException(400, "set up Proxmox Backup Server first")
-    # (this version sets passwords only when a user is created: the user is made again, with its rights)
     try:
         users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
-        if any(u.get("userid") == "admin@pbs" for u in users):
-            manager("user", "remove", "admin@pbs")
-        r = subprocess.run(["docker", "exec", NAME, "proxmox-backup-manager", "user", "create", "admin@pbs", "--password", b.password,
-                            "--comment", "Administrator (password set in Cynthology)"], capture_output=True, text=True, timeout=60)
-        if r.returncode != 0:
-            raise RuntimeError(r.stderr.strip()[-300:])
+        if not any(u.get("userid") == "admin@pbs" for u in users):
+            manager("user", "create", "admin@pbs", "--comment", "Administrator (password set in Cynthology)")
         manager("acl", "update", "/", "Admin", "--auth-id", "admin@pbs")
-    except (RuntimeError, ValueError) as e:
+        set_password("admin", b.password)
+    except (RuntimeError, ValueError, OSError) as e:
         raise HTTPException(500, str(e))
     return {"ok": True}
 

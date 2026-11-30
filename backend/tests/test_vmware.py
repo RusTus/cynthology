@@ -454,9 +454,10 @@ def _qemu_chain(tmp, share):
 def test_snapshot_chain_merged_on_the_nas(share, tmp_path, monkeypatch):
     from cynthology import vmbrowse
     repo, m, expect = _qemu_chain(tmp_path, share)
-    img = vmbrowse.flatten(repo, m, m["disks"][0], ".restore/t.img")
+    img = vmbrowse.flatten(repo, m, m["disks"][0], "restore/t.img")
     assert open(img, "rb").read() == expect                                      # (the delta's writes on top of the base)
-    assert not (share / "VMware/.restore/t.img.chain").exists()                  # (the chain's copies are gone)
+    assert not (share.parent / ".cynthology-work/vmware/restore/t.img.chain").exists()      # (the chain's copies are gone)
+    assert img.startswith(str(share.parent / ".cynthology-work")) and oct(os.stat(share.parent / ".cynthology-work").st_mode & 0o777) == "0o700"
     os.remove(img)
     # a restore uploads it as one plain disk and makes it thin (not vCenter's merge, which kept SE-sparse "Flex-SE")
     vs = FakeVS(b"x" * 512)
@@ -544,15 +545,59 @@ def test_sesparse_chain_merged_here(share):
         {"descriptor": "[ds1] web/web-000001.vmdk", "extents": ["[ds1] web/web-000001-sesparse.vmdk"]},
         {"descriptor": "[ds1] web/web-000002.vmdk", "extents": ["[ds1] web/web-000002-sesparse.vmdk"]}]}]}
     notes = []
-    img = vmbrowse.flatten(repo, m, m["disks"][0], ".restore/s.img", notes.append)
+    img = vmbrowse.flatten(repo, m, m["disks"][0], "restore/s.img", notes.append)
     assert open(img, "rb").read() == bytes(expect)
     assert any("newer fields" in n for n in notes)
-    assert not (share / "VMware/.restore/s.img.delta").exists()
+    assert not (share.parent / ".cynthology-work/vmware/restore/s.img.delta").exists()
     # a damaged delta is refused, and nothing is left behind
     bad = bytearray(blobs["web-000001-sesparse.vmdk"])
     bad[0] ^= 0xFF
     files[3]["chunks"] = [repo.put(bytes(bad[i:i + vmware.CHUNK]))[0] for i in range(0, len(bad), vmware.CHUNK)]
     with pytest.raises(RuntimeError, match="SE-sparse"):
-        vmbrowse.flatten(repo, m, m["disks"][0], ".restore/s2.img")
-    assert not (share / "VMware/.restore/s2.img").exists()
+        vmbrowse.flatten(repo, m, m["disks"][0], "restore/s2.img")
+    assert not (share.parent / ".cynthology-work/vmware/restore/s2.img").exists()
     repo.close()
+
+
+def test_hostile_descriptors_and_pieces_refused(share):
+    from cynthology import vmbrowse
+    with pytest.raises(RuntimeError, match="isn't part of the backup"):
+        vmbrowse.chain_descriptor('RW 8 FLAT "/dev/md0" 0\n', {"web-flat.vmdk": "0-web-flat.vmdk"}, None)
+    with pytest.raises(RuntimeError, match="isn't part of the backup"):
+        vmbrowse.chain_descriptor('RW 8 FLAT "../../etc/shadow" 0\n', {}, None)
+    out = vmbrowse.chain_descriptor('CID=1\nparentCID=5\nparentFileNameHint="/etc/shadow"\nRW 8 VMFS "a-flat.vmdk"\n', {"a-flat.vmdk": "0-a"}, None)
+    assert "/etc/shadow" not in out and "parentCID=ffffffff" in out          # (the base has no parent)
+    repo = vmware.Repo(str(share), "VMware")
+    big = share / "VMware/chunks" / ("ab" * 32)[:2]
+    big.mkdir(parents=True, exist_ok=True)
+    with open(big / ("ab" * 32), "wb") as f:
+        f.truncate(vmware.CHUNK + 1)                                       # (planted: larger than any piece)
+    with pytest.raises(vmware.VMError, match="isn't a piece"):
+        repo.get("ab" * 32)
+    with pytest.raises(vmware.VMError):
+        repo.get("0:99999999999")
+    with pytest.raises(RuntimeError, match="isn't a piece"):
+        vmbrowse.assemble(repo, ["ab" * 32], vmware.CHUNK, "t/x.img")
+    good, _ = repo.put(os.urandom(4096))
+    (share / "VMware/chunks" / good[:2] / good).write_bytes(os.urandom(4096))   # (tampered)
+    with pytest.raises(RuntimeError, match="checksum"):
+        vmbrowse.assemble(repo, [good], 4096, "t/y.img", verify=True)
+    assert not (share.parent / ".cynthology-work/vmware/t/y.img").exists()
+    repo.close()
+
+
+def test_sesparse_cannot_write_past_the_disk(tmp_path):
+    from cynthology import vmbrowse
+    cap = 40 << 20                                        # (its last grain table covers 32-48 MiB: 40-48 is outside)
+    delta = _sesparse(cap, {}, zeroed=[(45 << 20) // 4096])
+    src, out = tmp_path / "d", tmp_path / "o"
+    src.write_bytes(delta)
+    out.write_bytes(bytes(cap))
+    s, o = os.open(src, os.O_RDONLY), os.open(out, os.O_WRONLY)
+    try:
+        with pytest.raises(RuntimeError, match="beyond the disk"):
+            vmbrowse.sesparse_apply(s, o, cap)
+    finally:
+        os.close(s)
+        os.close(o)
+    assert os.path.getsize(out) == cap

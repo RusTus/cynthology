@@ -1089,6 +1089,41 @@ def _pooled_disks() -> dict[str, str]:
     return out
 
 
+OWN_ARRAY = re.compile(r"(?:^|:)cyn(\d+)(?:t\d+|c)$")
+
+
+def _guard_own_pools(dev: str, mounts: list[str], lvs: list[str]) -> None:
+    """Before anything is stopped: nothing on this drive may belong to a storage pool of this NAS - judged by what's
+    on the drive itself (its RAID markers, volume groups, mount points), not by drive names, which change between
+    boots."""
+    if DEV:
+        return
+    pools = load_pools()
+    ids = {str(p["id"]) for p in pools}
+    labels = {str(p["id"]): p["label"] for p in pools}
+    own_mounts = {p.get("mount") for p in pools if p.get("mount")}
+    own_vgs = {p.get("vg") for p in pools if p.get("vg")}
+    for m in mounts:
+        if m in own_mounts:
+            raise HTTPException(409, f"refusing to erase {dev}: it holds {m}, a storage pool of this NAS")
+    for lv in lvs:
+        vg = read_only(["lvs", "--noheadings", "-o", "vg_name", lv]).strip()
+        if vg in own_vgs:
+            raise HTTPException(409, f"refusing to erase {dev}: it holds volume group {vg} of a storage pool of this NAS")
+    out = read_only(["lsblk", "-ln", "-o", "PATH,TYPE", dev])
+    for line in out.splitlines():
+        path, typ = (line.split() + [""])[:2]
+        if typ != "part":
+            continue
+        ex = subprocess.run(["mdadm", "--examine", "--export", path], capture_output=True, text=True).stdout
+        name = next((x.split("=", 1)[1] for x in ex.splitlines() if x.startswith("MD_NAME=")), "")
+        m = OWN_ARRAY.search(name)
+        if m and m.group(1) in ids:
+            raise HTTPException(409, f"refusing to erase {dev}: {path} is a member of an array of storage pool "
+                                     f"'{labels[m.group(1)]}' ({name}). If these drives come from another Cynthology NAS, "
+                                     "import their pool instead, or erase them on that NAS")
+
+
 def _dismantle(dev: str) -> None:
     """Unmount and stop everything stacked on a drive (LVM, md arrays), then wipe it."""
     tree = json.loads(read_only(["lsblk", "-J", "-o", "PATH,TYPE,MOUNTPOINT", dev]) or '{"blockdevices":[]}')["blockdevices"]
@@ -1105,6 +1140,7 @@ def _dismantle(dev: str) -> None:
             mds.append(n["path"])
     for n in tree:
         walk(n)
+    _guard_own_pools(dev, mounts, lvs)
     # (and whatever the kernel says holds its partitions - an array lsblk doesn't show is stopped too)
     name = os.path.basename(os.path.realpath(dev))
     if os.path.isdir(f"/sys/class/block/{name}"):

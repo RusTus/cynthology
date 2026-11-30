@@ -53,3 +53,29 @@ Validate on a disposable Debian 13 VM. Select `spk-compatibility`, record the SH
 - Matched expanded environment with Pillow, NumPy and workspace-extracted Debian utilities: baseline had 363 passed, one skipped and the uppercase SPK failure. The reviewed branch had 393 passed, one skipped and zero failures.
 - The remaining test checks for rsync at a fixed system path. Its assertion passed in a separate test copy using the workspace rsync from PATH. Nothing was installed globally.
 - Frontend JavaScript syntax, installer and rollback shell syntax, and Git whitespace checks passed. No NAS, disks, live directory or third-party SPK scripts were used.
+
+## Review of 1.9-1.13 (Microsoft 365 phase 2, VMware Backup, Browse files, Proxmox Backup Server, drive erase) - fixed in 1.13.3
+
+Two independent read-only reviews, every finding checked against the code before fixing.
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Critical | Disk images for Browse files / restores were built in `.browse`/`.restore` inside the backup share; a share writer could plant a link there and qemu-img (root) would write through it | All work images, chains and Instant Recovery folders live in `<volume>/.cynthology-work/vmware` (root-only 0700, outside every share, same volume so reflinks still work); old in-share folders are removed |
+| High | Root read images and chain files by path in that share (link swap -> a NAS file or device uploaded/mounted) | Same root-only work folder |
+| High | VMDK descriptors (from vSphere or a planted manifest) could name absolute extents / parents for qemu-img | `chain_descriptor`: extents must be the chain's own files, offsets only 0, no parent on the base, the parent hint set by us |
+| High | Mounted guest filesystems readable by other NAS users (SFTP) | `/run/cynthology/vmbrowse` 0700 root; NTFS/FAT mounted uid=0,gid=0,umask=077 |
+| High | Drive erase stopped arrays/unmounted before its last safety check | `_guard_own_pools` first: refuses if a partition carries this NAS's array name (from the drive's own RAID marker), a pool VG or mount |
+| Medium | A reused Microsoft 365 address could inherit a former employee's OneDrive files in the portal | Folders tied to the account id (`.cyn-owner`), new accounts with a taken address get their own folder; newest account wins a reused address |
+| Medium | A mapping line didn't stop name matching for the same address | Mapped addresses are excluded from name matching |
+| Medium | Proxmox datastore folder created/bind-mounted by path (link in the share) | Created via safepath, checked not a link, mount source re-checked after start |
+| Medium | SE-sparse parser: unbounded writes/allocations from a crafted delta | Grain directory limited to the disk, every grain checked against disk size and file size |
+| Medium | udev could assemble/activate a guest's md/LVM from a browsed image | udev rule clears the fs type for loop devices backed by the work folder; close deactivates any group found on the image |
+| Low-Med | Proxmox admin password on a command line | Hashed here (openssl on stdin) into shadow.json |
+| Low-Med | Proxmox container had default capabilities | `--cap-drop ALL` + CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL, NET_BIND_SERVICE; no-new-privileges |
+| Low | Pieces not size-checked; "0:N" unbounded | Pieces <= 4 MiB, regular files only; restore merges verify checksums |
+| Low | Names from a manifest used on datastores | Passed through safe_name |
+| Low | ICS ORGANIZER/ATTENDEE parameter injection | CN quoted, addresses with separators dropped |
+| Low | SharePoint folders could swap between same-named sites | Folder names kept per site/library id |
+| Low | A FIFO in a share could hang a download worker | Files opened O_NONBLOCK and checked to be regular |
+
+Accepted for now: fuse2fs/ntfs-3g run as root without a sandbox (read-only, admin-triggered); the debian base image is pulled by tag.

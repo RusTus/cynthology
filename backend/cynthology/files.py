@@ -380,7 +380,7 @@ def file_response(root: str, full: str, **kw) -> FileResponse:
     """FileResponse for a checked path, served from the file opened without following links (the name
     could be swapped for a link to a system file between the check and the read)."""
     from starlette.background import BackgroundTask
-    fd = safepath.open_file(root, full)
+    fd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)      # (a FIFO planted there doesn't hang the worker)
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise HTTPException(404, "not a file")
@@ -421,8 +421,11 @@ def zip_stream(items: list[tuple[str, str]], root: str | None = None):
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
         def add_file(dfd: int, name: str, arc: str):
             try:
-                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=dfd)
             except OSError:
+                return
+            if not stat.S_ISREG(os.fstat(fd).st_mode):          # (swapped for something else after the check)
+                os.close(fd)
                 return
             with os.fdopen(fd, "rb") as src, zf.open(arc, "w", force_zip64=True) as dst:
                 while True:

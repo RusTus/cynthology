@@ -1017,7 +1017,11 @@ async function cpUpdate(p) {
   const logBox = h("pre", { class: "mono update-log hidden" });
   const reload = () => { p.replaceChildren(); cpUpdate(p); };
   const follow = async (logUrl, done) => {
-    logBox.classList.remove("hidden");
+    if (logBox.classList.contains("hidden")) {
+      logBox.classList.remove("hidden");
+      logBox.textContent = logBox.textContent || "Starting…";
+      logBox.scrollIntoView({ behavior: "smooth", block: "center" });   // (where it can be seen - not below the fold)
+    }
     for (;;) {
       let r = null;
       try { r = await API.get(logUrl); }
@@ -1051,25 +1055,36 @@ async function cpUpdate(p) {
       s.update_available && lat && !onBranch ? h("details", { open: true }, h("summary", { class: "muted" }, `What's new in ${lat.version}`),
         h("div", { class: "release-notes" }, lat.notes || "(no release notes)")) : null,
       h("div", { class: "toolbar", style: "margin:4px 0 0" },
-        s.update_available ? h("button", { class: "btn primary", disabled: s.running, onclick: async () => {
+        s.update_available ? h("button", { class: "btn primary", disabled: s.running, onclick: async (ev) => {
+          const btn = ev.currentTarget;
           const msg = onBranch
             ? `${t("Install the development build")} ${target}?\n\n${t("EXPERIMENTAL: it is NOT signed with the Cynthology release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.")}`
             : `Update Cynthology to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`;
           if (!confirm(msg)) return;
-          await act(() => API.post("/api/update/start", {
-            channel: s.selected.channel,
-            branch: s.selected.branch,
-            ref: onBranch ? lat.commit : lat.tag,
-          }), "Update started");
+          btn.disabled = true;                       // (no second click while it runs)
+          btn.textContent = t("Updating…");
+          try {
+            await API.post("/api/update/start", {
+              channel: s.selected.channel,
+              branch: s.selected.branch,
+              ref: onBranch ? lat.commit : lat.tag,
+            });
+            toast(t("Update started"));
+          } catch (e) {
+            toast(e.message);
+            btn.disabled = false;
+            btn.textContent = onBranch ? t("Install development build") : t("Update now");
+            return;
+          }
           follow("/api/update/log", (r) => {
             toast(`Cynthology ${r.current} installed - reloading`);
             setTimeout(() => location.reload(), 2500);
           });
         } }, s.running ? "Updating…" : onBranch ? t("Install development build") : "Update now") : null,
         h("button", { class: "btn", onclick: reload }, "Check again")),
+      logBox,
       h("div", { class: "muted", style: "font-size:12px" }, "Command line on the NAS: ", h("span", { class: "mono" }, "sudo cynthology update"))),
     await channelCard(s, reload),
-    logBox,
     await rollbackCard(follow),
     await autoUpdateCard(),
     h("h3", { class: "section-title", style: "max-width:720px" }, "Debian system updates"),

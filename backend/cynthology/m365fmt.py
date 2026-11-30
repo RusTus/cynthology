@@ -72,8 +72,17 @@ def rrule(rec: dict | None) -> str:
 
 
 def _person(p: dict | None) -> tuple[str, str]:
+    """(display name, address) - cleaned: neither can break out of its iCalendar line."""
     e = (p or {}).get("emailAddress") or {}
-    return e.get("name") or "", e.get("address") or ""
+    addr = e.get("address") or ""
+    if re.search(r"[\x00-\x20\x7f\",:;<>\\]", addr):
+        addr = ""                                   # (not an address: left out)
+    return e.get("name") or "", addr
+
+
+def _param(v: str) -> str:
+    """A parameter value (CN=...) in DQUOTEs - which it may not contain - without control characters."""
+    return '"' + re.sub(r'[\x00-\x1f\x7f"]', "", v) + '"'
 
 
 def ics(events: list[dict], name: str) -> str:
@@ -105,14 +114,14 @@ def ics(events: list[dict], name: str) -> str:
             lines.append(f"DESCRIPTION:{_esc(body.strip())}")
         oname, oaddr = _person(ev.get("organizer"))
         if oaddr:
-            lines.append(f"ORGANIZER;CN={_esc(oname) or oaddr}:mailto:{oaddr}")
+            lines.append(f"ORGANIZER;CN={_param(oname or oaddr)}:mailto:{oaddr}")
         for a in ev.get("attendees") or []:
             aname, aaddr = _person(a)
             if aaddr:
                 role = "OPT-PARTICIPANT" if a.get("type") == "optional" else "REQ-PARTICIPANT"
                 resp = {"accepted": "ACCEPTED", "declined": "DECLINED", "tentativelyAccepted": "TENTATIVE"}.get(
                     (a.get("status") or {}).get("response"), "NEEDS-ACTION")
-                lines.append(f"ATTENDEE;CN={_esc(aname) or aaddr};ROLE={role};PARTSTAT={resp}:mailto:{aaddr}")
+                lines.append(f"ATTENDEE;CN={_param(aname or aaddr)};ROLE={role};PARTSTAT={resp}:mailto:{aaddr}")
         if ev.get("categories"):
             lines.append("CATEGORIES:" + ",".join(_esc(c) for c in ev["categories"]))
         if ev.get("isCancelled"):
