@@ -126,7 +126,7 @@ def start_container(c: dict) -> None:
         os.makedirs(d, mode=0o700, exist_ok=True)
     _docker("rm", "-f", NAME, check=False)
     _docker("run", "-d", "--name", NAME, "--restart", "unless-stopped", "--hostname", "pbs",
-            "-p", f"{c['port']}:8007", "--stop-timeout", "60", "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",   # (it keeps shared memory there)
+            "--network", "host", "--stop-timeout", "60",          # (host network: port 8007 is under the NAS's firewall) "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",   # (it keeps shared memory there)
             "-v", f"{ETC}:/etc/proxmox-backup", "-v", f"{LIB}:/var/lib/proxmox-backup", "-v", f"{VLOG}:/var/log/proxmox-backup",
             "-v", f"{path}:/datastore", IMAGE)
     for _ in range(90):
@@ -201,6 +201,9 @@ def setup(log=print) -> None:
     users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
     if not any(u.get("userid") == USER for u in users):
         manager("user", "create", USER, "--comment", "Managed by Cynthology")
+    # (a token gets only what both it and its user have: the user may back up and read; each token gets its part)
+    for role in ("DatastoreBackup", "DatastoreAudit"):
+        manager("acl", "update", f"/datastore/{c['store']}", role, "--auth-id", USER)
     if c["monitor"]:                                         # (a re-run: is the token still there?)
         toks = manager("user", "list-tokens", USER, "--output-format", "json", check=False)
         if "cynmonitor" not in toks:

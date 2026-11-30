@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1849 entries.
+// Generated from the English UI strings (see i18n.js). 1879 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1848,5 +1848,35 @@ i18nAdd("nl", {
 "Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Vink bestanden of mappen aan om ze te downloaden; zonder vinkje wordt de hele map gedownload (mappen als .zip).",
 "a link inside the VM - not followed": "een koppeling binnen de VM – niet gevolgd",
 "more not shown - download the folder": "meer niet getoond – download de map",
-"Closed": "Gesloten"
+"Closed": "Gesloten",
+"Let your Proxmox VE hosts back up their VMs and containers to this NAS: incremental and deduplicated, with file-level and live restore from Proxmox. Proxmox Backup Server is Proxmox's own open-source software; it runs in a container on the NAS and keeps its backups in a shared folder.": "Laat uw Proxmox VE-hosts back-ups van hun VM's en containers maken naar deze NAS: incrementeel en gededupliceerd, met herstel van losse bestanden en live-herstel vanuit Proxmox. Proxmox Backup Server is de eigen opensourcesoftware van Proxmox; hij draait in een container op de NAS en bewaart zijn back-ups in een gedeelde map.",
+"Container Manager (Docker) is needed - it isn't installed.": "Container Manager (Docker) is nodig – die is niet geïnstalleerd.",
+"Setting up…": "Bezig met instellen…",
+"Building the container from Proxmox's repository takes a few minutes.": "De container bouwen vanuit de Proxmox-repository duurt een paar minuten.",
+"Choose where to keep the backups": "Kies waar de back-ups komen",
+"used": "gebruikt",
+"Open Proxmox Backup Server": "Proxmox Backup Server openen",
+"Connect Proxmox VE": "Proxmox VE koppelen",
+"Nothing backed up yet. Connect Proxmox VE, then back up from Proxmox (Datacenter > Backup, or a VM's Backup tab).": "Nog niets geback-upt. Koppel Proxmox VE en maak dan back-ups vanuit Proxmox (Datacenter > Back-up, of het tabblad Back-up van een VM).",
+"In Proxmox VE: Datacenter > Storage > Add > Proxmox Backup Server, and enter what's below. Each host or cluster gets its own token; it may back up and restore what it backed up itself.": "In Proxmox VE: Datacenter > Opslag > Toevoegen > Proxmox Backup Server, en vul het onderstaande in. Elke host of cluster krijgt een eigen token; dat mag back-ups maken en terugzetten van wat het zelf geback-upt heeft.",
+"Copy the password now - it isn't shown again (make a new token if you lose it).": "Kopieer het wachtwoord nu – het wordt niet opnieuw getoond (maak een nieuw token als u het kwijtraakt).",
+"Make a token for a Proxmox VE host": "Token maken voor een Proxmox VE-host",
+"Tip: in the storage's Encryption tab Proxmox VE can encrypt the backups before they leave the host - keep that key safe, without it nothing can be restored.": "Tip: op het tabblad Versleuteling van de opslag kan Proxmox VE de back-ups versleutelen voordat ze de host verlaten – bewaar die sleutel goed, zonder kan niets worden teruggezet.",
+"Choose a shared folder only administrators can open. Turn on snapshots for it, or Backup to another NAS, to keep a second copy.": "Kies een gedeelde map die alleen beheerders kunnen openen. Zet er snapshots voor aan, of back-up naar een andere NAS, voor een tweede kopie.",
+"Older backups are pruned every day and their space freed by garbage collection.": "Oudere back-ups worden elke dag opgeschoond en hun ruimte vrijgemaakt door garbage collection.",
+"Verify the backups every week": "De back-ups elke week controleren",
+"Login for Proxmox Backup Server's web interface": "Aanmelding voor de webinterface van Proxmox Backup Server",
+"User admin@pbs (realm: Proxmox Backup authentication server), full rights.": "Gebruiker admin@pbs (realm: Proxmox Backup authentication server), alle rechten.",
+"Setting up": "Bezig met instellen",
+"Restarted": "Herstart",
+"Password set": "Wachtwoord ingesteld",
+"Datastore name (as Proxmox VE sees it)": "Naam van de datastore (zoals Proxmox VE hem ziet)",
+"Username": "Gebruikersnaam",
+"Fingerprint": "Vingerafdruk",
+"Owner": "Eigenaar",
+"last": "laatste",
+"daily": "dagelijks",
+"weekly": "wekelijks",
+"monthly": "maandelijks",
+"yearly": "jaarlijks"
 });

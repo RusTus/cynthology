@@ -95,6 +95,23 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
 - **Todavía no:** almacenes vSAN y vVols.
 - Elija una carpeta compartida que **solo puedan abrir los administradores**: las copias contienen los discos de las VM.
 
+## 6. Proxmox Backup Server: para hosts Proxmox VE
+
+Los hosts Proxmox VE copian sus VM y contenedores en el NAS (menú principal > **Proxmox Backup Server**,
+administradores): de forma incremental y deduplicada, con restauración desde Proxmox (VM completas, archivos sueltos
+o en vivo). Es el software libre Proxmox Backup Server de Proxmox, que se ejecuta en un contenedor en el NAS creado
+desde el repositorio de Proxmox (se comprueba su clave de firma); las copias se guardan en una carpeta compartida.
+
+- **Configurar:** Ajustes: elija una carpeta compartida que solo puedan abrir los administradores y luego *Configurar*
+  (unos minutos).
+- **Conectar Proxmox VE:** *Crear un token para un host Proxmox VE* muestra qué introducir en Centro de datos >
+  Almacenamiento > Añadir > Proxmox Backup Server (servidor, usuario, contraseña, almacén de datos, huella). Después,
+  haga copias desde Proxmox como siempre.
+- **Limpieza:** las reglas de conservación podan las copias antiguas cada día; la recolección de basura libera su
+  espacio; las copias se verifican cada semana.
+- La interfaz web de Proxmox Backup Server (puerto 8007) sirve para todo lo demás: establezca una contraseña para
+  admin@pbs en Ajustes. Permita el puerto 8007 en el cortafuegos si está activado.
+
 ## La copia de la configuración
 
 **Panel de control > Actualizar y restaurar > Copia de la configuración**: un archivo con sus ajustes: usuarios, grupos, carpetas

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1857 entries.
+// Generated from the English UI strings (see i18n.js). 1887 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1856,5 +1856,35 @@ i18nAdd("fr", {
 "Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Cochez des fichiers ou des dossiers pour les télécharger ; sans coche, tout le dossier est téléchargé (dossiers en .zip).",
 "a link inside the VM - not followed": "un lien dans la VM – non suivi",
 "more not shown - download the folder": "de plus non affichés – téléchargez le dossier",
-"Closed": "Fermé"
+"Closed": "Fermé",
+"Let your Proxmox VE hosts back up their VMs and containers to this NAS: incremental and deduplicated, with file-level and live restore from Proxmox. Proxmox Backup Server is Proxmox's own open-source software; it runs in a container on the NAS and keeps its backups in a shared folder.": "Laissez vos hôtes Proxmox VE sauvegarder leurs VM et conteneurs sur ce NAS : de façon incrémentielle et dédupliquée, avec restauration de fichiers et restauration à chaud depuis Proxmox. Proxmox Backup Server est le logiciel libre de Proxmox ; il tourne dans un conteneur sur le NAS et garde ses sauvegardes dans un dossier partagé.",
+"Container Manager (Docker) is needed - it isn't installed.": "Container Manager (Docker) est nécessaire – il n'est pas installé.",
+"Setting up…": "Configuration…",
+"Building the container from Proxmox's repository takes a few minutes.": "Construire le conteneur depuis le dépôt de Proxmox prend quelques minutes.",
+"Choose where to keep the backups": "Choisir où garder les sauvegardes",
+"used": "utilisés",
+"Open Proxmox Backup Server": "Ouvrir Proxmox Backup Server",
+"Connect Proxmox VE": "Connecter Proxmox VE",
+"Nothing backed up yet. Connect Proxmox VE, then back up from Proxmox (Datacenter > Backup, or a VM's Backup tab).": "Rien n'est encore sauvegardé. Connectez Proxmox VE, puis sauvegardez depuis Proxmox (Centre de données > Sauvegarde, ou l'onglet Sauvegarde d'une VM).",
+"In Proxmox VE: Datacenter > Storage > Add > Proxmox Backup Server, and enter what's below. Each host or cluster gets its own token; it may back up and restore what it backed up itself.": "Dans Proxmox VE : Centre de données > Stockage > Ajouter > Proxmox Backup Server, puis saisissez ce qui suit. Chaque hôte ou cluster reçoit son propre jeton ; il peut sauvegarder et restaurer ce qu'il a lui-même sauvegardé.",
+"Copy the password now - it isn't shown again (make a new token if you lose it).": "Copiez le mot de passe maintenant – il n'est plus affiché (créez un nouveau jeton si vous le perdez).",
+"Make a token for a Proxmox VE host": "Créer un jeton pour un hôte Proxmox VE",
+"Tip: in the storage's Encryption tab Proxmox VE can encrypt the backups before they leave the host - keep that key safe, without it nothing can be restored.": "Astuce : dans l'onglet Chiffrement du stockage, Proxmox VE peut chiffrer les sauvegardes avant qu'elles quittent l'hôte – gardez cette clé en lieu sûr, sans elle rien ne peut être restauré.",
+"Choose a shared folder only administrators can open. Turn on snapshots for it, or Backup to another NAS, to keep a second copy.": "Choisissez un dossier partagé que seuls les administrateurs peuvent ouvrir. Activez ses instantanés, ou la sauvegarde vers un autre NAS, pour garder une seconde copie.",
+"Older backups are pruned every day and their space freed by garbage collection.": "Les anciennes sauvegardes sont élaguées chaque jour et leur espace libéré par le ramasse-miettes.",
+"Verify the backups every week": "Vérifier les sauvegardes chaque semaine",
+"Login for Proxmox Backup Server's web interface": "Connexion à l'interface web de Proxmox Backup Server",
+"User admin@pbs (realm: Proxmox Backup authentication server), full rights.": "Utilisateur admin@pbs (domaine : Proxmox Backup authentication server), tous les droits.",
+"Setting up": "Configuration",
+"Restarted": "Redémarré",
+"Password set": "Mot de passe défini",
+"Datastore name (as Proxmox VE sees it)": "Nom de la banque de données (tel que Proxmox VE le voit)",
+"Username": "Nom d'utilisateur",
+"Fingerprint": "Empreinte",
+"Owner": "Propriétaire",
+"last": "dernières",
+"daily": "quotidiennes",
+"weekly": "hebdomadaires",
+"monthly": "mensuelles",
+"yearly": "annuelles"
 });

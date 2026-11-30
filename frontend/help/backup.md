@@ -92,6 +92,21 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - **Not yet:** vSAN and vVols datastores.
 - Choose a shared folder **only administrators can open**: the backups hold the VMs' disks.
 
+## 6. Proxmox Backup Server - for Proxmox VE hosts
+
+Proxmox VE hosts back up their VMs and containers to the NAS (main menu > **Proxmox Backup Server**, administrators):
+incremental and deduplicated, restored from Proxmox (whole VMs, single files, or live). It's Proxmox's own
+open-source Proxmox Backup Server, running in a container on the NAS, built from Proxmox's repository (its signing key
+is checked); the backups are kept in a shared folder.
+
+- **Set up:** Settings - choose a shared folder only administrators can open, then *Set up* (a few minutes).
+- **Connect Proxmox VE:** *Make a token for a Proxmox VE host* shows what to enter under Datacenter > Storage > Add >
+  Proxmox Backup Server (server, username, password, datastore, fingerprint). Then back up from Proxmox as usual.
+- **Clean-up:** the keep rules prune old backups every day; garbage collection frees their space; the backups are
+  verified every week.
+- Proxmox Backup Server's own web interface (port 8007) is there for everything else - set a password for admin@pbs
+  under Settings. Allow port 8007 in the firewall if it's on.
+
 ## The configuration backup
 
 **Control Panel > Update & Restore > Configuration backup**: a file with your settings - users, groups, shared

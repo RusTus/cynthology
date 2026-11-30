@@ -99,6 +99,23 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
 - Wählen Sie einen freigegebenen Ordner, den **nur Administratoren öffnen können**: Die Sicherungen enthalten die
   Festplatten der VMs.
 
+## 6. Proxmox Backup Server – für Proxmox-VE-Hosts
+
+Proxmox-VE-Hosts sichern ihre VMs und Container auf dem NAS (Hauptmenü > **Proxmox Backup Server**, Administratoren):
+inkrementell und dedupliziert, wiederhergestellt aus Proxmox (ganze VMs, einzelne Dateien oder live). Es ist der
+Open-Source-Proxmox-Backup-Server von Proxmox selbst, der in einem Container auf dem NAS läuft und aus dem Proxmox-
+Repository erstellt wird (sein Signaturschlüssel wird geprüft); die Sicherungen liegen in einem freigegebenen Ordner.
+
+- **Einrichten:** Einstellungen – wählen Sie einen freigegebenen Ordner, den nur Administratoren öffnen können, dann
+  *Einrichten* (einige Minuten).
+- **Proxmox VE verbinden:** *Token für einen Proxmox-VE-Host erstellen* zeigt, was unter Rechenzentrum > Storage >
+  Hinzufügen > Proxmox Backup Server einzugeben ist (Server, Benutzername, Passwort, Datenspeicher, Fingerabdruck).
+  Dann sichern Sie wie gewohnt aus Proxmox.
+- **Aufräumen:** Die Aufbewahrungsregeln dünnen alte Sicherungen täglich aus; die Speicherbereinigung gibt ihren
+  Platz frei; die Sicherungen werden wöchentlich geprüft.
+- Die eigene Weboberfläche von Proxmox Backup Server (Port 8007) ist für alles Weitere da – setzen Sie unter
+  Einstellungen ein Passwort für admin@pbs. Erlauben Sie Port 8007 in der Firewall, wenn sie eingeschaltet ist.
+
 ## Die Konfigurationssicherung
 
 **Systemsteuerung > Aktualisieren & Wiederherstellen > Konfigurationssicherung**: eine Datei mit Ihren Einstellungen - Benutzer, Gruppen, freigegebene
