@@ -21,6 +21,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -150,13 +151,11 @@ SYNOLOGY_CATALOG_PROFILE = {
 _synology_catalog_cache: tuple[float, list[dict]] = (0, [])
 
 
-@router.get("/synology-catalog")
-def synology_catalog(_=Depends(current_user)):
-    """Browse vendor applications without adding an installation or update source."""
+def _synology_offers() -> list[dict]:
     global _synology_catalog_cache
     expires, packages = _synology_catalog_cache
     if time.monotonic() < expires:
-        return {"packages": packages}
+        return packages
 
     url = f"{SYNOLOGY_CATALOG}?{urllib.parse.urlencode(SYNOLOGY_CATALOG_PROFILE)}"
     req = urllib.request.Request(url, headers={"User-Agent": "Cynthology-PackageCenter/0.1"})
@@ -182,10 +181,37 @@ def synology_catalog(_=Depends(current_user)):
         name, version = entry.get("dname") or entry.get("package"), entry.get("version")
         if not isinstance(name, str) or not isinstance(version, str):
             continue
-        packages.append({"name": name, "version": version, "publisher": publisher})
+        package = entry.get("package")
+        if not isinstance(package, str) or not package:
+            continue
+        packages.append({"name": name, "version": version, "publisher": publisher, "package": package,
+                         "link": entry.get("link"), "sha256": entry.get("sha256"), "size": entry.get("size")})
     packages.sort(key=lambda p: p["name"].casefold())
     _synology_catalog_cache = (time.monotonic() + 900, packages)
-    return {"packages": packages}
+    return packages
+
+
+def _synology_cdn_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return (parsed.scheme == "https" and parsed.netloc == "global.synologydownload.com"
+            and parsed.path.startswith("/download/Package/spk/") and parsed.path.endswith(".spk"))
+
+
+def _synology_downloadable(offer: dict) -> bool:
+    return (isinstance(offer["link"], str) and _synology_cdn_url(offer["link"])
+            and isinstance(offer["sha256"], str) and bool(re.fullmatch(r"[a-fA-F0-9]{64}", offer["sha256"]))
+            and type(offer["size"]) is int and offer["size"] > 0)
+
+
+@router.get("/synology-catalog")
+def synology_catalog(_=Depends(current_user)):
+    return {"packages": [
+        {**{key: p[key] for key in ("name", "version", "publisher", "package")}, "downloadable": _synology_downloadable(p)}
+        for p in _synology_offers()
+    ]}
 
 
 # ---------- versions ----------
@@ -379,13 +405,16 @@ def _clear_old_staging(max_age: int = 86400) -> None:
             pass
 
 
-def _stage(spk_path: str) -> dict:
+def _stage(spk_path: str, *, expected: tuple[str, str] | None = None) -> dict:
     """Unpack an .spk into a staging dir and report what installing it would need."""
     _clear_old_staging()
     with open(spk_path, "rb") as f:
         magic = f.read(4)
     if magic[1:4] == b"\xad\xbe\xef":         # (Synology's own packages: an encrypted format only DSM can open)
         os.remove(spk_path)
+        if expected:
+            raise HTTPException(400, "Synology distributes this package in an encrypted SPK format that Cynthology cannot install. "
+                                     "If the vendor offers a standard SPK, use Manual Install.")
         raise HTTPException(400, "This is one of Synology's own packages. They're encrypted so that only DSM can open them, "
                                  "so Cynthology can't install it. Look in Package Center > Synology alternatives for an "
                                  "open-source app that does the same job (Node.js, PHP, Apache and MariaDB are built in).")
@@ -403,6 +432,9 @@ def _stage(spk_path: str) -> dict:
         raise HTTPException(400, "not a valid .spk package (no INFO file)")
     with open(os.path.join(d, "INFO")) as f:
         info = parse_info(f.read())
+    if expected and (info.get("package"), info.get("version")) != expected:
+        shutil.rmtree(d, ignore_errors=True)
+        raise HTTPException(502, "Downloaded SPK metadata does not match the selected catalog package.")
     problems = _platform_problems(info)
     deps = _deps_list(info)
     missing = [x for x in deps if x not in DSM_ONLY and x not in STANDINS and not os.path.isdir(_pkg_path(x))]
@@ -510,6 +542,49 @@ def _data_shares(base: str, wizard: dict) -> None:
 class Prepare(BaseModel):
     source: str
     package: str
+
+
+class SynologyPrepare(BaseModel):
+    package: str
+    version: str
+
+
+class _SynologyCDNRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _synology_cdn_url(newurl):
+            raise urllib.error.URLError("package download redirected outside the Synology catalog CDN")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+@router.post("/synology-catalog/prepare")
+def prepare_synology(body: SynologyPrepare, _=Depends(require_admin)):
+    offer = next((p for p in _synology_offers() if p["package"] == body.package and p["version"] == body.version), None)
+    if not offer:
+        raise HTTPException(404, "Catalog package version is unavailable. Refresh the catalog and try again.")
+    if not _synology_downloadable(offer):
+        raise HTTPException(400, "This catalog entry has no supported download with a SHA-256 checksum.")
+    os.makedirs(STAGING, exist_ok=True)
+    fd, path = tempfile.mkstemp(suffix=".spk", dir=STAGING)
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        req = urllib.request.Request(offer["link"], headers={"User-Agent": "Cynthology-PackageCenter/0.1"})
+        opener = urllib.request.build_opener(_SynologyCDNRedirect())
+        with os.fdopen(fd, "wb") as file, opener.open(req, timeout=60) as response:
+            while chunk := response.read(1 << 20):
+                size += len(chunk)
+                if size > offer["size"]:
+                    raise HTTPException(502, "Package download exceeded its advertised size.")
+                digest.update(chunk)
+                file.write(chunk)
+        if size != offer["size"] or digest.hexdigest() != offer["sha256"].lower():
+            raise HTTPException(502, "Package download failed size or SHA-256 verification.")
+        return _stage(path, expected=(body.package, body.version))
+    except OSError as e:
+        raise HTTPException(502, f"Package download failed: {e}") from e
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
 
 
 @router.post("/prepare")

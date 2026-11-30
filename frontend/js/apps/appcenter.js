@@ -59,12 +59,16 @@ WM.register("appcenter", {
       if (st.contributors !== request || st.view !== "contributors") return;
       const packages = catalog.packages.filter((p) => (p.name + " " + p.publisher).toLowerCase().includes(st.q));
       pane.replaceChildren(
-        h("p", { class: "muted" }, "Third-party apps for the Synology DS920+ catalog profile. Cynthology installation is unavailable from this catalog."),
+        h("p", { class: "muted" }, "Third-party apps for the Synology DS920+ catalog profile. Try install checks whether the download can be staged on Cynthology."),
         packages.length ? h("div", { class: "pc-grid" }, packages.map((p) =>
           h("div", { class: "pc-tile" },
             h("div", { class: "pc-noimg app-initial" }, appInitial(p.name)),
             h("div", { style: "min-width:0" }, h("b", {}, p.name),
-              h("div", { class: "muted" }, p.publisher), h("div", { class: "muted" }, `v${p.version}`)))))
+              h("div", { class: "muted" }, p.publisher), h("div", { class: "muted" }, `v${p.version}`),
+              p.downloadable ? h("button", { class: "pc-install", onclick: () => installFlow(() =>
+                API.post("/api/packages/synology-catalog/prepare", { package: p.package, version: p.version })) }, "Try install") : null,
+              p.package === "GoodSync" ? h("a", { class: "btn", href: "https://www.goodsync.com/for-nas-synology",
+                target: "_blank", rel: "noopener noreferrer" }, "Vendor download") : null))))
           : h("p", { class: "muted" }, "No packages match."));
     }
 
