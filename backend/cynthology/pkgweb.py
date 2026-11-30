@@ -50,8 +50,9 @@ STANDINS = {
                "links": {"usr/local/bin/php82": "/usr/bin/php8.4"}},
     "Apache2.4": {"display": "Apache HTTP Server 2.4", "version": "2.4.0-0001", "apt": ["apache2"]},
     "Perl": {"display": "Perl", "version": "5.40.0-0001", "apt": ["perl"], "links": {"usr/local/bin/perl": "/usr/bin/perl"}},
-    "Node.js_v20": {"display": "Node.js v20", "version": "20.0.0-0001", "apt": ["nodejs"],
-                    "links": {"usr/local/bin/node": "/usr/bin/node"}},
+    "Node.js_v18": {"display": "Node.js v18", "version": "18.20.8-0001", "apt": [], "node": "18"},
+    "Node.js_v20": {"display": "Node.js v20", "version": "20.20.2-0001", "apt": [], "node": "20"},
+    "Node.js_v22": {"display": "Node.js v22", "version": "22.23.5-0001", "apt": [], "node": "22"},
     "MariaDB10": {"display": "MariaDB 10", "version": "10.11.0-0001", "apt": []},
     "ContainerManager": {"display": "Container Manager (Docker)", "version": "24.0.0-0001", "apt": []},
     "Docker": {"display": "Docker", "version": "24.0.0-0001", "apt": []},
@@ -66,7 +67,9 @@ STANDIN_ICONS = {
     "PHP8.2": ("PHP", "#a78bfa", "#4f46e5"),
     "Apache2.4": ("Ap", "#f87171", "#b91c1c"),
     "Perl": ("Pl", "#60a5fa", "#1e40af"),
+    "Node.js_v18": ("JS", "#4ade80", "#15803d"),
     "Node.js_v20": ("JS", "#4ade80", "#15803d"),
+    "Node.js_v22": ("JS", "#4ade80", "#15803d"),
     "MariaDB10": ("Ma", "#60a5fa", "#1d4ed8"),
     "ContainerManager": ("CM", "#38bdf8", "#0369a1"),
     "Docker": ("D", "#38bdf8", "#0369a1"),
@@ -153,6 +156,61 @@ def _pkgdir(name: str) -> str:
     return os.path.join(ROOT, "var/packages", name)
 
 
+# Official Node.js builds (nodejs.org, MIT), pinned: (version, {arch: sha256 of node-v<version>-linux-<arch>.tar.xz})
+NODE = {
+    "18": ("18.20.8", {"x64": "5467ee62d6af1411d46b6a10e3fb5cacc92734dbcef465fea14e7b90993001c9",
+                       "arm64": "224e569dbe7b0ea4628ce383d9d482494b57ee040566583f1c54072c86d1116b"}),
+    "20": ("20.20.2", {"x64": "df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d",
+                       "arm64": "73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71"}),
+    "22": ("22.23.5", {"x64": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8",
+                       "arm64": "2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09"}),
+}
+NODE_DIR = "/usr/lib/cynthology/node"
+
+
+def install_node(major: str) -> str:
+    """The pinned official Node.js build for this major version, in /usr/lib/cynthology/node/<major> (root's,
+    read-only for everyone else). Returns that folder."""
+    import hashlib
+    import platform
+    import tempfile
+    import urllib.request
+    ver, sums = NODE[major]
+    arch = {"x86_64": "x64", "aarch64": "arm64"}.get(platform.machine())
+    if not arch:
+        raise HTTPException(400, f"Node.js isn't available for {platform.machine()}")
+    dest = os.path.join(NODE_DIR, major)
+    try:
+        if open(os.path.join(dest, ".version")).read().strip() == ver:
+            return dest
+    except OSError:
+        pass
+    name = f"node-v{ver}-linux-{arch}.tar.xz"
+    os.makedirs(NODE_DIR, mode=0o755, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=NODE_DIR) as tmp:
+        tar = os.path.join(tmp, name)
+        h = hashlib.sha256()
+        with urllib.request.urlopen(f"https://nodejs.org/dist/v{ver}/{name}", timeout=300) as r, open(tar, "wb") as f:
+            for b in iter(lambda: r.read(1 << 20), b""):
+                h.update(b)
+                f.write(b)
+        if h.hexdigest() != sums[arch]:
+            raise HTTPException(500, f"the Node.js {ver} download isn't the expected file - not used")
+        out = os.path.join(tmp, "node")
+        os.mkdir(out)
+        subprocess.run(["tar", "-xJf", tar, "-C", out, "--strip-components=1", "--no-same-owner", "--no-same-permissions"],
+                       check=True)
+        subprocess.run(["chmod", "-R", "u+rwX,go+rX,go-w", out], check=True)
+        open(os.path.join(out, ".version"), "w").write(ver + "\n")
+        old = dest + ".old"
+        shutil.rmtree(old, ignore_errors=True)
+        if os.path.exists(dest):
+            os.rename(dest, old)
+        os.rename(out, dest)
+        shutil.rmtree(old, ignore_errors=True)
+    return dest
+
+
 def ensure_standin(name: str) -> None:
     """Install what a DSM package name stands for and register it under /var/packages."""
     s = STANDINS[name]
@@ -180,6 +238,13 @@ def ensure_standin(name: str) -> None:
             os.symlink(target, path)
     d = _pkgdir(name)
     os.makedirs(os.path.join(d, "target"), exist_ok=True)
+    if s.get("node"):          # (DSM packages run /var/packages/Node.js_vNN/target/usr/local/bin/node)
+        home = os.path.join(NODE_DIR, s["node"]) if DEV else install_node(s["node"])
+        bindir = os.path.join(d, "target", "usr", "local", "bin")
+        os.makedirs(bindir, exist_ok=True)
+        for b in ("node", "npm", "npx"):
+            if not os.path.lexists(os.path.join(bindir, b)):
+                os.symlink(os.path.join(home, "bin", b), os.path.join(bindir, b))
     with open(os.path.join(d, "INFO"), "w") as f:
         f.write(f'package="{name}"\nversion="{s["version"]}"\ndisplayname="{s["display"]}"\n'
                 f'maintainer="Cynthology (stand-in for the DSM package)"\narch="noarch"\n'

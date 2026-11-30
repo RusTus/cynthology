@@ -44,7 +44,7 @@ X86_ARCHES = {"x86_64", "x64", "noarch", "apollolake", "avoton", "braswell", "br
               "purley", "r1000", "r1000nk", "v1000", "v1000nk", "x86"}
 # Synology-made packages that only exist on real DSM
 DSM_ONLY = {"WebStation", "PHP7.4", "PHP8.0", "PHP8.1", "PHP8.2", "PHP8.3", "PHP8.4", "Apache2.2", "Apache2.4",
-            "MariaDB10", "Node.js_v18", "Node.js_v20", "ContainerManager", "Docker", "PythonModule", "Perl"}
+            "MariaDB10", "ContainerManager", "Docker", "PythonModule", "Perl"}
 
 ROOT = os.path.join(STATE_DIR, "root") if DEV else "/"
 from . import pkgweb                                    # noqa: E402
@@ -347,6 +347,13 @@ def _clear_old_staging(max_age: int = 86400) -> None:
 def _stage(spk_path: str) -> dict:
     """Unpack an .spk into a staging dir and report what installing it would need."""
     _clear_old_staging()
+    with open(spk_path, "rb") as f:
+        magic = f.read(4)
+    if magic[1:4] == b"\xad\xbe\xef":         # (Synology's own packages: an encrypted format only DSM can open)
+        os.remove(spk_path)
+        raise HTTPException(400, "This is one of Synology's own packages. They're encrypted so that only DSM can open them, "
+                                 "so Cynthology can't install it. Look in Package Center > Synology alternatives for an "
+                                 "open-source app that does the same job (Node.js, PHP, Apache and MariaDB are built in).")
     sid = uuid.uuid4().hex
     d = os.path.join(STAGING, sid)
     os.makedirs(d)
@@ -627,7 +634,8 @@ def _install_dependencies(info: dict, depth: int) -> None:
             for x in re.split(r"[:,]", info.get("install_dep_packages", "")) if x.strip()]
     for dep in deps:
         if dep in STANDINS:                       # Synology's PHP/Apache/WebStation...: provided by Cynthology
-            if not os.path.exists(_pkg_path(dep, "cynthology-standin")):
+            if not os.path.exists(_pkg_path(dep, "cynthology-standin")) or \
+                    (STANDINS[dep].get("node") and not os.path.exists(_pkg_path(dep, "target", "usr", "local", "bin", "node"))):
                 pkgweb.ensure_standin(dep)
             continue
         if dep in DSM_ONLY or os.path.isdir(_pkg_path(dep)):
