@@ -1784,5 +1784,6 @@
 "Follow the development branch",
 "Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.",
 "Use this channel",
-"Command line on the NAS:"
+"Command line on the NAS:",
+"Automatic updates are paused while you follow a branch: they only ever install signed releases."
 ]

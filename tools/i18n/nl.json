@@ -1784,5 +1784,6 @@
 "Follow the development branch": "De ontwikkelbranch volgen",
 "Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.": "Ontwikkelversies zijn NIET ondertekend met de releasesleutel van Cynthology en kunnen instabiel zijn. Er wordt niets geïnstalleerd totdat u op Installeren drukt.",
 "Use this channel": "Dit kanaal gebruiken",
-"Command line on the NAS:": "Opdrachtregel op de NAS:"
+"Command line on the NAS:": "Opdrachtregel op de NAS:",
+"Automatic updates are paused while you follow a branch: they only ever install signed releases.": "Automatische updates zijn gepauzeerd zolang u een branch volgt: ze installeren alleen ondertekende versies."
 }

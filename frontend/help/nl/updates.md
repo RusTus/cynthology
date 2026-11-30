@@ -42,6 +42,8 @@ Om te testen kan een beheerder in plaats daarvan een **ontwikkelbranch** van de 
 - Wisselen behoudt instellingen, pakketten, opslagpools en gegevens. Voor elke update wordt een herstelpunt opgeslagen,
   en een versie die niet start wordt vanzelf teruggedraaid, net als bij gewone versies.
 - Terug naar stabiel: kies *Stabiele versies* en druk op Bijwerken.
+- Automatische updates installeren alleen ondertekende versies: zolang u een branch volgt, zijn ze gepauzeerd en
+  installeert u ontwikkelversies zelf.
 
 Op de opdrachtregel:
 

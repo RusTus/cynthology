@@ -42,6 +42,8 @@ For testing, an administrator can follow a **development branch** of the RusTus/
 - Switching keeps your settings, packages, storage pools and data. A rollback point is saved before each update,
   and a build that doesn't start is undone by itself, as with releases.
 - Back to stable: choose *Stable releases* and press Update.
+- Automatic updates only ever install signed releases: while you follow a branch they pause, and you install
+  development builds yourself.
 
 On the command line:
 

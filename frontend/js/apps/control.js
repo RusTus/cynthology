@@ -1117,7 +1117,8 @@ async function channelCard(s, reload) {
   if (f.branch && !names.includes(f.branch)) names.unshift(f.branch);
   const warn = h("div", { class: "note warn", style: "font-size:13px" },
     h("b", {}, t("Development builds are experimental.")), " ",
-    t("They are NOT signed with the Cynthology release key: the code is downloaded over HTTPS straight from GitHub and checked to be the exact commit shown - nothing more vouches for it. They may have bugs that stable releases don't. Settings, packages, storage pools and data are kept, a rollback point is saved before every update, and you can switch back to stable here at any time."));
+    t("They are NOT signed with the Cynthology release key: the code is downloaded over HTTPS straight from GitHub and checked to be the exact commit shown - nothing more vouches for it. They may have bugs that stable releases don't. Settings, packages, storage pools and data are kept, a rollback point is saved before every update, and you can switch back to stable here at any time."),
+    " ", t("Automatic updates are paused while you follow a branch: they only ever install signed releases."));
   const branchSel = h("select", { style: "min-width:220px", disabled: !branches, onchange: (e) => (f.branch = e.target.value) },
     names.map((n) => h("option", { value: n, selected: n === f.branch, translate: "no" }, n)));
   const sync = () => { branchSel.disabled = f.channel !== "branch" || !branches; warn.style.display = f.channel === "branch" ? "" : "none"; };

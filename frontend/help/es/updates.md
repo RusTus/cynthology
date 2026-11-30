@@ -43,6 +43,8 @@ Para pruebas, un administrador puede seguir en su lugar una **rama de desarrollo
 - Cambiar conserva ajustes, paquetes, grupos de almacenamiento y datos. Antes de cada actualización se guarda un punto de
   restauración, y una compilación que no arranca se deshace sola, como con las versiones.
 - Volver a estable: elija *Versiones estables* y pulse Actualizar.
+- Las actualizaciones automáticas solo instalan versiones firmadas: mientras sigue una rama quedan en pausa, y las
+  compilaciones de desarrollo las instala usted.
 
 En la línea de comandos:
 

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1719 entries.
+// Generated from the English UI strings (see i18n.js). 1720 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1718,5 +1718,6 @@ i18nAdd("fr", {
 "Follow the development branch": "Suivre la branche de développement",
 "Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.": "Les versions de développement ne sont PAS signées avec la clé de publication de Cynthology et peuvent être instables. Rien n'est installé tant que vous n'appuyez pas sur Installer.",
 "Use this channel": "Utiliser ce canal",
-"Command line on the NAS:": "Ligne de commande sur le NAS :"
+"Command line on the NAS:": "Ligne de commande sur le NAS :",
+"Automatic updates are paused while you follow a branch: they only ever install signed releases.": "Les mises à jour automatiques sont suspendues tant que vous suivez une branche : elles n'installent que des versions signées."
 });
