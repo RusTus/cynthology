@@ -356,13 +356,8 @@ def _stage(spk_path: str) -> dict:
         raise HTTPException(400, "not a valid .spk package (no INFO file)")
     with open(os.path.join(d, "INFO")) as f:
         info = parse_info(f.read())
-    problems = []
-    arches = set(info.get("arch", "noarch").split())
-    if not arches & X86_ARCHES:
-        problems.append(f"built for {info.get('arch')}, not x86-64")
-    deps = [x.split(">")[0].strip() for x in re.split(r"[:,]", info.get("install_dep_packages", "")) if x.strip()]
-    if set(deps) & DSM_ONLY - set(STANDINS):
-        problems.append(f"needs DSM-only package(s): {', '.join(sorted(set(deps) & DSM_ONLY - set(STANDINS)))}")
+    problems = _platform_problems(info)
+    deps = _deps_list(info)
     missing = [x for x in deps if x not in DSM_ONLY and x not in STANDINS and not os.path.isdir(_pkg_path(x))]
     auto_deps = []
     for x in missing:
@@ -395,6 +390,17 @@ def _stage(spk_path: str) -> dict:
         runs_as_root = False
     return {"staging": sid, "info": info, "wizard": wizard, "problems": problems, "mode": kind,
             "installed_version": installed, "dependencies": auto_deps, "runs_as_root": runs_as_root}
+
+
+def _platform_problems(info: dict) -> list[str]:
+    problems = []
+    arches = set(info.get("arch", "noarch").split())
+    if not arches & X86_ARCHES:
+        problems.append(f"built for {info.get('arch')}, not x86-64")
+    dsm_only = set(_deps_list(info)) & (DSM_ONLY - STANDINS.keys())
+    if dsm_only:
+        problems.append(f"needs DSM-only package(s): {', '.join(sorted(dsm_only))}")
+    return problems
 
 
 def _deps_list(info: dict) -> list[str]:
@@ -601,7 +607,9 @@ def _script(name: str, script: str, env: dict, user: str | None, scripts_dir: st
 
 @router.post("/install")
 def install(body: Install, _=Depends(require_admin)):
-    d = os.path.join(STAGING, re.sub(r"[^a-f0-9]", "", body.staging))
+    if not re.fullmatch(r"[0-9a-f]{32}", body.staging):
+        raise HTTPException(400, "invalid staging identifier")
+    d = os.path.join(STAGING, body.staging)
     if not os.path.isdir(d):
         raise HTTPException(404, "staged package expired - start again")
     return install_staged(d, body.wizard)
@@ -612,7 +620,10 @@ def install_staged(d: str, wizard: dict, depth: int = 0) -> dict:
     try:
         with open(os.path.join(d, "INFO")) as f:
             info = parse_info(f.read())
-        name = info.get("package")
+        name = info.get("package", "")
+        problems = _platform_problems(info)
+        if problems:
+            raise HTTPException(400, "; ".join(problems))
         wizard = {**_static_wizard_defaults(d, os.path.exists(_pkg_path(name, "INFO"))), **(wizard or {})}
         if "MariaDB10" in _deps_list(info):
             from . import mariadb10
