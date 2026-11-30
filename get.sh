@@ -147,11 +147,12 @@ fi
 printf '%s\n' "$BUILD_JSON" > "$TMP/src/BUILD"
 
 ADMIN="${SUDO_USER:-}"
+# (tee -a: stderr is often the update log - without -a, tee would open it anew and empty it)
 # Rollback point: the installed release and its settings are saved first (the newest 2 are kept). If the
 # new version doesn't come up, the previous one is put back by itself; the Update page can also go back.
 POINT=""
 if [ -x /usr/lib/cynthology/rollback ] && [ "${CYN_NO_ROLLBACK:-0}" != 1 ] && [ -e /etc/cynthology-release ]; then
-  POINT=$(/usr/lib/cynthology/rollback save "${SIGNED:-new}" | tee /dev/stderr | sed -n 's/^POINT=//p') || POINT=""
+  POINT=$(/usr/lib/cynthology/rollback save "${SIGNED:-new}" | tee -a /dev/stderr | sed -n 's/^POINT=//p') || POINT=""
 fi
 rc=0
 SUDO_USER="$ADMIN" bash "$TMP/src/install.sh" 9>&- || rc=$?

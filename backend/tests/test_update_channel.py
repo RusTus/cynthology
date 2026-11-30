@@ -122,3 +122,10 @@ def test_pinned_update_passes_exact_commit_without_resolving_again(ch, monkeypat
 def test_legacy_metadata_does_not_claim_signature_verification(ch):
     _installed(ch, "1.5.3")
     assert ch.installed()["signed"] is False
+
+
+def test_stale_build_record_is_ignored(ch):
+    # an older branch's own updater installed the stable release without recording it
+    _installed(ch, "1.6.0", channel="branch", branch="spk-compatibility", commit="b" * 40, signed=False, version="1.6.0-dev.bbbbbbb")
+    i = ch.installed()
+    assert i["channel"] == "stable" and i["branch"] is None and i["version"] == "1.6.0"
