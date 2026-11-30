@@ -545,9 +545,11 @@ def _env(name: str, info: dict, status: str, extra: dict | None = None) -> dict:
     return env
 
 
-def _privilege(stage_or_pkg: str, name: str) -> tuple[str, str, bool]:
+def _privilege(stage_or_pkg: str, name: str, *, provision: bool = False) -> tuple[str, str, bool]:
     priv = _read_json(os.path.join(stage_or_pkg, "conf", "privilege"))
-    user = priv.get("username") or f"sc-{name}"
+    generated_user = not priv.get("username")
+    generated_group = generated_user and not priv.get("groupname")
+    user = priv.get("username") or f"sc-{name.lower()}"
     group = priv.get("groupname") or user
     as_root = priv.get("defaults", {}).get("run-as") == "root"
     # The package's own account: a plain new name - never root, a real user or a privileged group
@@ -556,6 +558,7 @@ def _privilege(stage_or_pkg: str, name: str) -> tuple[str, str, bool]:
     for n in (user, group):
         if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", n or "") or n in _PRIV_GROUPS:
             raise HTTPException(400, f"the package asks for the account {n!r}, which is not allowed")
+    pw = None
     try:
         pw = pwd.getpwnam(user)
         if pw.pw_uid < 100 or pw.pw_uid >= 1000 or pw.pw_dir != _pkg_path(name, "home"):
@@ -564,13 +567,18 @@ def _privilege(stage_or_pkg: str, name: str) -> tuple[str, str, bool]:
         pass
     try:
         g = grp.getgrnam(group)
+        if generated_group and (pw is None or pw.pw_gid != g.gr_gid):
+            raise HTTPException(400, f"the package's default group {group!r} is already in use")
         # an existing group only when it's a package group (SynoCommunity's shared synocommunity and sc-download,
         # ...): never
         # mysql, http, users or a NAS user's group - the package would get their files
         if g.gr_gid < 100 or g.gr_gid >= 1000 or not (group.startswith("sc-") or group in (user, "synocommunity")):
             raise HTTPException(400, f"the package wants the existing group {group!r}, which is not allowed")
     except KeyError:
-        pass
+        if provision:
+            run(["groupadd", "-r", group])
+    if provision and pw is None:
+        run(["useradd", "-r", "-g", group, "-d", _pkg_path(name, "home"), "-s", "/usr/sbin/nologin", user])
     return user, group, as_root
 
 
@@ -713,8 +721,8 @@ def ensure_media_access() -> None:
         if name.lower() in MEDIA_PKGS:
             try:
                 user = _privilege(_pkg_path(name), name)[0]
-            except Exception:
-                user = f"sc-{name}"
+            except HTTPException:
+                continue
             if subprocess.run(["id", user], capture_output=True).returncode == 0:
                 media_access(name, user)
 
@@ -723,11 +731,7 @@ def _fresh_install(d: str, info: dict, wizard: dict) -> dict:
     name = info["package"]
     base = _pkg_path(name)
     vol = _volume()
-    user, group, as_root = _privilege(d, name)
-
-    # 1. package user/group (conf/privilege)
-    run(["sh", "-c", f"getent group {group} >/dev/null || groupadd -r {group}"])
-    run(["sh", "-c", f"id -u {user} >/dev/null 2>&1 || useradd -r -g {group} -d {base}/home -s /usr/sbin/nologin {user}"])
+    user, group, as_root = _privilege(d, name, provision=not DEV)
     media_access(name, user)
 
     # 2. DSM 7 layout
