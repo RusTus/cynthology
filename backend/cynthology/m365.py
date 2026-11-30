@@ -143,7 +143,8 @@ class Graph:
             raise GraphError(0, "BadUrl", "not a Microsoft Graph address")
         refreshed = False
         for attempt in range(8):
-            headers = {"User-Agent": "Cynthology-M365-Backup"}
+            # (delta queries return only 10 messages a page unless asked for more)
+            headers = {"User-Agent": "Cynthology-M365-Backup", "Prefer": "odata.maxpagesize=200"}
             if auth:
                 headers["Authorization"] = "Bearer " + self.token()
             try:
