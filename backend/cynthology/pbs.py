@@ -155,10 +155,32 @@ def _jobs(c: dict) -> None:
         manager("verify-job", "remove", "cyn-verify")
 
 
+KEY_URL = "https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg"
+KEY_SHA256 = "136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45"     # (as published in Proxmox's documentation)
+
+
+def build_context(dest: str) -> None:
+    """The Dockerfile, the entrypoint and Proxmox's signing key - downloaded here (HTTPS, checked) and checked
+    against its published checksum."""
+    import shutil
+    for n in ("Dockerfile", "entrypoint.sh"):
+        shutil.copy(os.path.join(SRC, n), os.path.join(dest, n))
+    key = os.path.join(dest, "proxmox-archive-keyring.gpg")
+    r = subprocess.run(["curl", "-fsSL", "--proto", "=https", "--max-time", "60", "-o", key, KEY_URL], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("couldn't download Proxmox's signing key: " + r.stderr.strip()[-200:])
+    with open(key, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != KEY_SHA256:
+            raise RuntimeError("Proxmox's signing key isn't the expected one - not installing")
+
+
 def setup(log=print) -> None:
+    import tempfile
     c = config()
     log("building the Proxmox Backup Server container (from Proxmox's repository - this takes a few minutes)…")
-    r = subprocess.run(["docker", "build", "--pull", "-t", IMAGE, SRC], capture_output=True, text=True, timeout=3600)
+    with tempfile.TemporaryDirectory() as ctxdir:
+        build_context(ctxdir)
+        r = subprocess.run(["docker", "build", "--pull", "-t", IMAGE, ctxdir], capture_output=True, text=True, timeout=3600)
     for line in (r.stdout + r.stderr).splitlines()[-40:]:
         log("  " + line)
     if r.returncode != 0:
