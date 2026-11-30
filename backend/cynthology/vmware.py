@@ -703,6 +703,17 @@ def plan_restore(m: dict) -> dict:
     return {"names": names, "disk_names": disk_names}
 
 
+def _counting(blocks, start: int, total: int, vm: str, fname: str):
+    """Pass the pieces on, showing how far the upload is (every few seconds - not only when a whole disk is done)."""
+    sent, shown = start, 0.0
+    for b in blocks:
+        yield b
+        sent += len(b)
+        if time.monotonic() - shown > 3:
+            shown = time.monotonic()
+            _write_status(restore_progress={"vm": vm, "done": sent, "total": total, "file": fname})
+
+
 def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print) -> str:
     plan = plan_restore(m)
     dc, dc_path = vs.datastore_datacenter(datastore)
@@ -723,7 +734,7 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
             vs.upload(target, dc_path, len(data), [data])
         else:
             log(f"uploading {f['name']} ({_fmt(f['size'])})")
-            vs.upload(target, dc_path, f["size"], repo.blocks(f["chunks"]))
+            vs.upload(target, dc_path, f["size"], _counting(repo.blocks(f["chunks"]), done, total, name, f["name"]))
         done += f["size"]
         _write_status(restore_progress={"vm": name, "done": done, "total": total, "file": f["name"]})
     vmx_new = f"{folder}/{plan['names'][m['vmx']]}"
