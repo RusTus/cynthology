@@ -43,3 +43,24 @@ def test_text(tmp_path):
     p = tmp_path / "smb.conf"
     write_atomic(str(p), "[global]\n")
     assert p.read_text() == "[global]\n"
+
+
+def test_new_top_level_state_is_private(tmp_path, monkeypatch):
+    from cynthology import util
+
+    monkeypatch.setattr(util, "STATE_DIR", str(tmp_path))
+    path = tmp_path / "credentials.json"
+    write_json(path, {"secret": "example"})
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_concurrent_writers_publish_complete_documents(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "config.json"
+    configs = [{"data": str(n) * 10000} for n in range(8)]
+    with ThreadPoolExecutor(max_workers=len(configs)) as pool:
+        list(pool.map(lambda config: write_json(path, config), configs))
+
+    assert json.loads(path.read_text()) in configs
+    assert list(tmp_path.iterdir()) == [path]

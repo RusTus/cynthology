@@ -1,5 +1,6 @@
 """Shared helpers: command execution, dev-mode switch, simple errors."""
 import os
+import secrets
 import shlex
 import subprocess
 
@@ -99,13 +100,15 @@ def write_atomic(path: str, text: str) -> None:
     """Replace a file's content all at once: a reader (or a power cut, or a reboot halfway) sees either the old
     content or the new, never an empty or half-written file. Keeps the file's permissions and owner."""
     d = os.path.dirname(path) or "."
-    tmp = os.path.join(d, f".{os.path.basename(path)}.{os.getpid()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    private = os.path.abspath(d) == STATE_DIR
+    tmp = os.path.join(d, f".{os.path.basename(path)}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600 if private else 0o644)
     try:
         try:
             st = os.stat(path)
-            os.fchmod(fd, st.st_mode & 0o7777)
             os.fchown(fd, st.st_uid, st.st_gid)
+            mode = st.st_mode & (0o700 if private and st.st_uid == 0 else 0o7777)
+            os.fchmod(fd, mode)
         except OSError:
             pass
         with os.fdopen(fd, "w") as f:
