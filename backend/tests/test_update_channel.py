@@ -119,7 +119,7 @@ def test_automatic_updates_never_install_development_builds(monkeypatch):
     monkeypatch.setattr(update, "auto_due", lambda: True)
     monkeypatch.setattr(update, "busy", lambda: "")
     monkeypatch.setattr(update, "auto_config", lambda: {"debian": False})
-    monkeypatch.setattr(update, "start", lambda _: started.append(1))
+    monkeypatch.setattr(update, "_start_checked", lambda check, target: started.append(target))
     monkeypatch.setattr(update, "_save_auto_state", lambda **v: saved.update(v))
     monkeypatch.setattr(update, "current_version", lambda: "1.6.0")
     monkeypatch.setattr(update, "channel", lambda *a, **k: {
@@ -131,7 +131,8 @@ def test_automatic_updates_never_install_development_builds(monkeypatch):
         "selected": {"channel": "stable", "branch": None}, "installed": {}, "update_available": True,
         "latest": {"version": "1.7.0", "tag": "v1.7.0"}})
     update.auto_run()
-    assert started and saved["pending"] == "1.7.0"
+    assert started == [update.UpdateTarget(channel="stable", ref="v1.7.0")]
+    assert saved["pending"] == "1.7.0"
 
 
 def test_pinned_update_passes_exact_commit_without_resolving_again(ch, monkeypatch):
