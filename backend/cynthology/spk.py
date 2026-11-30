@@ -307,23 +307,11 @@ def _volume() -> str:
 
 
 def _safe_extract(tar_path: str, dest: str) -> None:
-    """Extract refusing absolute paths, '..' and links escaping dest (CVE-2007-4559)."""
+    """Extract package data without applying archived ownership or special file modes."""
+    if not hasattr(tarfile, "data_filter"):
+        raise tarfile.TarError("safe package extraction requires Python tarfile.data_filter")
     with tarfile.open(tar_path) as t:
-        try:
-            t.extractall(dest, filter="tar")
-            return
-        except TypeError:  # Python without extraction filters
-            pass
-        root = os.path.realpath(dest)
-        for m in t.getmembers():
-            target = os.path.realpath(os.path.join(dest, m.name))
-            if not (target == root or target.startswith(root + os.sep)) or m.isdev():
-                raise tarfile.TarError(f"unsafe path in archive: {m.name}")
-            if m.issym() or m.islnk():
-                lt = os.path.realpath(os.path.join(os.path.dirname(target), m.linkname))
-                if not lt.startswith(root + os.sep):
-                    raise tarfile.TarError(f"unsafe link in archive: {m.name}")
-        t.extractall(dest)
+        t.extractall(dest, filter="data")
 
 
 def _clear_old_staging(max_age: int = 86400) -> None:
