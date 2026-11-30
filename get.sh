@@ -30,6 +30,12 @@ vkey() {
 older() { [ "$(vkey "$1")" \< "$(vkey "$2")" ]; }
 
 [ "$(id -u)" = 0 ] || die "run as root:  wget -qO- https://raw.githubusercontent.com/$REPO/main/get.sh | sudo bash"
+# The matching rollback script reuses this descriptor for nested save/restore calls.
+UPDATE_LOCK=/run/cynthology-update.lock
+if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
+  exec 9>>"$UPDATE_LOCK"
+  flock -n 9 || die "another Cynthology install or rollback is running"
+fi
 [ "$(uname -m)" = x86_64 ] || die "Cynthology needs an x86-64 (amd64) machine."
 . /etc/os-release
 if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
@@ -148,7 +154,7 @@ if [ -x /usr/lib/cynthology/rollback ] && [ "${CYN_NO_ROLLBACK:-0}" != 1 ] && [ 
   POINT=$(/usr/lib/cynthology/rollback save "${SIGNED:-new}" | tee /dev/stderr | sed -n 's/^POINT=//p') || POINT=""
 fi
 rc=0
-SUDO_USER="$ADMIN" bash "$TMP/src/install.sh" || rc=$?
+SUDO_USER="$ADMIN" bash "$TMP/src/install.sh" 9>&- || rc=$?
 if [ -n "$POINT" ]; then
   up=0
   if [ $rc = 0 ]; then
