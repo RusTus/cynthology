@@ -111,7 +111,7 @@ WM.register("files", {
       try { r = await API.get(`/api/files/list?path=${encodeURIComponent(path)}&hidden=${st.hidden}`); }
       catch (e) { return toast("Error: " + e.message); }
       if (!fromHistory && !keepHistory && st.path && st.path !== r.path) { st.back.push(st.path); st.fwd = []; }
-      Object.assign(st, { path: r.path, items: r.items, access: r.access, search: null, last: null });
+      Object.assign(st, { path: r.path, items: r.items, access: r.access, search: null, last: null, limit: BATCH });
       st.sel.clear();
       searchBox.value = "";
       searchBox.placeholder = `Search in ${r.path.split("/").pop()}`;
@@ -132,7 +132,7 @@ WM.register("files", {
       try { r = await API.get(`/api/files/search?path=${encodeURIComponent(base)}&q=${encodeURIComponent(q)}&hidden=${st.hidden}`); }
       catch (e) { return toast(e.message); }
       st.search = { q, truncated: r.truncated, base };
-      st.items = r.items; st.sel.clear(); st.last = null;
+      st.items = r.items; st.sel.clear(); st.last = null; st.limit = BATCH;
       render();
     }
     function closeSearch() { if (st.search) go(st.search.base, true); }
@@ -185,9 +185,16 @@ WM.register("files", {
       } else {
         st.sel.clear(); st.sel.add(p); st.last = idx;
       }
-      render();
+      paintSel();
     }
+    // (a big folder: changing the selection repaints the highlights, not thousands of rows)
+    function paintSel() {
+      for (const el of list.querySelectorAll("[data-p]")) el.classList.toggle("sel", st.sel.has(el.dataset.p));
+      renderStatus();
+    }
+    let moreObs = null;
     function render() {
+      if (moreObs) { moreObs.disconnect(); moreObs = null; }
       renderPath();
       bBack.disabled = !st.back.length; bFwd.disabled = !st.fwd.length;
       viewBtn.textContent = st.view === "list" ? "▦" : "☰";
@@ -195,37 +202,58 @@ WM.register("files", {
       const open = (it) => (it.dir ? go(itemPath(it)) : openFile(it));
       const ctx = (e, it, idx) => {
         e.preventDefault(); e.stopPropagation();
-        if (it && !st.sel.has(itemPath(it))) { st.sel.clear(); st.sel.add(itemPath(it)); st.last = idx; render(); }
-        if (!it && st.sel.size) { st.sel.clear(); render(); }
+        if (it && !st.sel.has(itemPath(it))) { st.sel.clear(); st.sel.add(itemPath(it)); st.last = idx; paintSel(); }
+        if (!it && st.sel.size) { st.sel.clear(); paintSel(); }
         popup(null, it ? actionItems() : [["New folder", newFolder, !rw()], ["Upload files…", () => fileInput.click(), !rw()],
           ["Paste", paste, !rw() || !st.clip], null, ["Refresh", () => go(st.path, true)], ["Properties", properties, !!st.search]], e.clientX, e.clientY);
       };
-      let content;
-      if (!rows.length) {
-        content = h("div", { class: "fs-empty muted" }, st.search ? "Nothing found." : rw() ? "This folder is empty. Drop files here to upload them." : "This folder is empty.");
-      } else if (st.view === "grid") {
-        content = h("div", { class: "fs-grid" }, rows.map((it, i) => h("div", {
-          class: "fs-tile" + (st.sel.has(itemPath(it)) ? " sel" : ""), title: it.folder ? `${it.folder}/${it.name}` : it.name,
+      let content, more = null;
+      const shown = rows.slice(0, st.limit || BATCH);
+      const tile = (it, i) => h("div", {
+          class: "fs-tile" + (st.sel.has(itemPath(it)) ? " sel" : ""), "data-p": itemPath(it), title: it.folder ? `${it.folder}/${it.name}` : it.name,
           onclick: (e) => { e.stopPropagation(); clickItem(e, it, i, rows); }, ondblclick: () => open(it), oncontextmenu: (e) => ctx(e, it, i) },
           !it.dir && THUMBABLE.has(previewKind(it.name)) ? lazyThumb(itemPath(it), fsIcon(it, 56)) : fsIcon(it, 56),
-          h("div", { class: "fs-tile-name" }, it.name))));
-      } else {
-        const col = (key, label, style) => h("th", { style, class: "fs-sortable", onclick: () => { st.sort = { key, asc: st.sort.key === key ? !st.sort.asc : true }; render(); } },
-          label, st.sort.key === key ? h("span", { class: "fs-caret" }, st.sort.asc ? " ▲" : " ▼") : null);
-        content = h("table", { class: "fs-table" },
-          h("tr", {}, col("name", "Name"), st.search ? col("folder", "Folder", "width:200px") : null, col("size", "Size", "width:100px"),
-            col("type", "File Type", "width:160px"), col("mtime", "Modified Date", "width:150px")),
-          rows.map((it, i) => h("tr", { class: st.sel.has(itemPath(it)) ? "sel" : "",
+          h("div", { class: "fs-tile-name" }, it.name));
+      const row = (it, i) => h("tr", { class: st.sel.has(itemPath(it)) ? "sel" : "", "data-p": itemPath(it),
             onclick: (e) => { e.stopPropagation(); clickItem(e, it, i, rows); }, ondblclick: () => open(it), oncontextmenu: (e) => ctx(e, it, i) },
             h("td", {}, h("div", { class: "fs-name" }, fsIcon(it, 20), h("span", {}, it.name))),
             st.search ? h("td", { class: "muted fs-ellipsis" }, h("a", { href: "#", translate: "no", onclick: (e) => { e.preventDefault(); go(it.folder); } }, it.folder)) : null,
             h("td", { class: "muted" }, it.dir ? "" : fmtBytes(it.size)),
             h("td", { class: "muted" }, fileType(it)),
-            h("td", { class: "muted" }, new Date(it.mtime * 1000).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })))));
+            h("td", { class: "muted" }, DATE_FMT.format(new Date(it.mtime * 1000))));
+      if (!rows.length) {
+        content = h("div", { class: "fs-empty muted" }, st.search ? "Nothing found." : rw() ? "This folder is empty. Drop files here to upload them." : "This folder is empty.");
+      } else if (st.view === "grid") {
+        content = h("div", { class: "fs-grid" }, shown.map(tile));
+      } else {
+        const col = (key, label, style) => h("th", { style, class: "fs-sortable", onclick: () => { st.sort = { key, asc: st.sort.key === key ? !st.sort.asc : true }; st.limit = BATCH; render(); } },
+          label, st.sort.key === key ? h("span", { class: "fs-caret" }, st.sort.asc ? " ▲" : " ▼") : null);
+        content = h("table", { class: "fs-table" },
+          h("tr", {}, col("name", "Name"), st.search ? col("folder", "Folder", "width:200px") : null, col("size", "Size", "width:100px"),
+            col("type", "File Type", "width:160px"), col("mtime", "Modified Date", "width:150px")),
+          shown.map(row));
       }
-      list.replaceChildren(content);
+      if (rows.length > shown.length) {
+        // the rest comes in batches as you scroll near the end (a folder of 10 000 mails opens at once)
+        more = h("div", { class: "muted", style: "padding:10px;text-align:center;font-size:12px" }, `${shown.length.toLocaleString()} / ${rows.length.toLocaleString()} …`);
+        moreObs = "IntersectionObserver" in window ? new IntersectionObserver((ent) => {
+          if (!ent[0].isIntersecting) return;
+          const from = st.limit || BATCH, to = Math.min(rows.length, from + BATCH * 2);
+          st.limit = to;
+          const add = rows.slice(from, to).map((it, j) => (st.view === "grid" ? tile : row)(it, from + j));
+          content.append(...add);
+          more.textContent = `${to.toLocaleString()} / ${rows.length.toLocaleString()} …`;
+          if (to >= rows.length) { moreObs.disconnect(); more.remove(); }
+        }, { rootMargin: "600px" }) : null;
+        moreObs?.observe(more);
+        if (!moreObs) { st.limit = rows.length; return render(); }
+      }
+      list.replaceChildren(content, ...(more ? [more] : []));
       list.oncontextmenu = (e) => ctx(e, null);
-      list.onclick = () => { if (st.sel.size) { st.sel.clear(); render(); } };
+      list.onclick = () => { if (st.sel.size) { st.sel.clear(); paintSel(); } };
+      renderStatus();
+    }
+    function renderStatus() {
       const n = st.sel.size;
       const bytes = (n ? selected() : st.items).filter((i) => !i.dir).reduce((a, i) => a + i.size, 0);
       status.replaceChildren(h("span", {}, `${st.items.length} item${st.items.length === 1 ? "" : "s"}` + (st.search?.truncated ? " (first results only)" : "")),
@@ -472,7 +500,7 @@ WM.register("files", {
     // keyboard shortcuts (when the file list has focus)
     list.addEventListener("keydown", (e) => {
       const mod = e.ctrlKey || e.metaKey, sel = selected(), canWrite = st.access === "rw" || st.search;
-      if (mod && e.key === "a") { st.items.forEach((i) => st.sel.add(itemPath(i))); render(); }
+      if (mod && e.key === "a") { st.items.forEach((i) => st.sel.add(itemPath(i))); paintSel(); }
       else if (mod && e.key === "c" && sel.length) clip(false);
       else if (mod && e.key === "x" && sel.length && canWrite) clip(true);
       else if (mod && e.key === "v" && rw() && st.clip) paste();
@@ -546,7 +574,24 @@ function fileType(it) {
   return FS_TYPES[k][0].length === 1 ? t(FS_TYPES[k][2]) : `${t(FS_TYPES[k][2])} (${ext.toUpperCase()})`;
 }
 // SVG folder / file icon; files get a coloured badge with their extension.
+// Rows in a big folder are drawn in batches (BATCH, then more while scrolling); dates with one shared formatter
+const BATCH = 300;
+const DATE_FMT = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+const FS_ICONS = new Map();          // (one icon per kind and size, copied - not drawn again for every row)
+
 function fsIcon(it, size = 20) {
+  const [k, ext] = it.dir ? ["dir", ""] : fsKind(it.name);
+  const key = `${size}|${k}|${it.dir ? "" : (ext || "").slice(0, 4)}`;
+  let tpl = FS_ICONS.get(key);
+  if (!tpl) {
+    tpl = fsIconDraw(it, size);
+    if (FS_ICONS.size < 500) FS_ICONS.set(key, tpl);
+    else return tpl;
+  }
+  return tpl.cloneNode(true);
+}
+
+function fsIconDraw(it, size) {
   const span = document.createElement("span");
   span.className = "fs-icon";
   if (it.dir) {
