@@ -42,3 +42,9 @@ Use this checklist only after a compatibility implementation addresses the host-
 2. Confirm that the VM is running the intended `spk-compatibility` SHA. In Package Center, use Manual Install with the repacked archive. Record the staging summary, root privilege indication and dependency warnings.
 3. If staging is clean and the package is trusted, install. Check that `getent passwd sc-git` reports `/var/packages/Git/home`, record the package unit journal, and check start, stop and restart. Verify an actual Git clone, push and pull using a dedicated test user.
 4. Check any failure against the exact script, missing library or DSM resource. Exercise upgrade and uninstall with disposable repository data, then examine leftovers and whether native Git setup can still be configured cleanly. The first successful install should be recorded separately from verified runtime compatibility.
+
+## Synology contributor catalog
+
+Package Center → Synology contributors browses the stable catalog using a fixed DS920+ / DSM 7.2.2 profile. The service prefers the listed distributor and falls back to the maintainer if no distributor is listed. It skips records without publisher metadata and entries published by Synology, including Synology-distributed packages marked third-party. Availability reflects the selected catalog profile.
+
+This is a discovery view. It does not add a package source, provide installation or upgrade actions, resolve dependencies, or download SPKs. Live verification returned 19 vendor listings, including GoodSync, Emby Server and Domotz.

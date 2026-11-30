@@ -10,10 +10,10 @@ WM.register("appcenter", {
     const pane = h("div", { class: "pane" });
     const search = h("input", { placeholder: "Search", style: "flex:1", oninput: (e) => { st.q = e.target.value.toLowerCase(); render(); } });
     const top = h("div", { class: "pc-top" },
-      h("button", { class: "btn", title: "Refresh", onclick: () => { st.catalog = null; render(); } }, "⟳"), search,
+      h("button", { class: "btn", title: "Refresh", onclick: () => { st.catalog = null; st.contributors = null; render(); } }, "⟳"), search,
       h("button", { class: "btn", onclick: manualInstall }, "Manual Install"),
       h("button", { class: "btn", onclick: settings }, "Settings"));
-    const views = { installed: "Installed", all: "All Packages", alternatives: "Synology alternatives", community: "Community", containers: "Containers" };
+    const views = { installed: "Installed", all: "All Packages", alternatives: "Synology alternatives", community: "Community", contributors: "Synology contributors", containers: "Containers" };
     const nav = () => side.replaceChildren(...Object.entries(views).map(([k, v]) =>
       h("button", { class: st.view === k ? "on" : "", onclick: () => { st.view = k; nav(); render(); } }, v,
         k === "installed" && st.updates?.length ? h("span", { class: "pc-badge" }, String(st.updates.length)) : null)));
@@ -27,7 +27,9 @@ WM.register("appcenter", {
       if (st.view === "containers") return renderContainers();
       if (st.view === "alternatives") return renderAlternatives();
       if (st.view === "installed") return renderInstalled();
+      if (st.view === "contributors") return renderContributors();
       if (!st.catalog) st.catalog = await API.get("/api/packages/catalog");
+      if (st.view !== "all" && st.view !== "community") return;
       const { packages, errors } = st.catalog;
       const match = (p) => !st.q || (p.dname + " " + p.desc + " " + p.package).toLowerCase().includes(st.q);
       const groups = {};
@@ -41,6 +43,29 @@ WM.register("appcenter", {
           h("h3", { class: "pc-group" }, src, h("span", { class: "muted" }, ` · ${list.length}`)),
           h("div", { class: "pc-grid" }, list.map(pkgTile)))));
       if (!Object.keys(groups).length) pane.append(h("p", { class: "muted" }, "No packages match."));
+    }
+
+    async function renderContributors() {
+      const request = st.contributors ||= API.get("/api/packages/synology-catalog");
+      let catalog;
+      try {
+        catalog = await request;
+      } catch (e) {
+        if (st.contributors !== request || st.view !== "contributors") return;
+        st.contributors = null;
+        pane.replaceChildren(h("p", { class: "note warn" }, e.message));
+        return;
+      }
+      if (st.contributors !== request || st.view !== "contributors") return;
+      const packages = catalog.packages.filter((p) => (p.name + " " + p.publisher).toLowerCase().includes(st.q));
+      pane.replaceChildren(
+        h("p", { class: "muted" }, "Third-party apps for the Synology DS920+ catalog profile. Cynthology installation is unavailable from this catalog."),
+        packages.length ? h("div", { class: "pc-grid" }, packages.map((p) =>
+          h("div", { class: "pc-tile" },
+            h("div", { class: "pc-noimg app-initial" }, appInitial(p.name)),
+            h("div", { style: "min-width:0" }, h("b", {}, p.name),
+              h("div", { class: "muted" }, p.publisher), h("div", { class: "muted" }, `v${p.version}`)))))
+          : h("p", { class: "muted" }, "No packages match."));
     }
 
     function pkgTile(p) {

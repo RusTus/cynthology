@@ -141,6 +141,53 @@ def catalog(_=Depends(current_user)):
     return {"packages": sorted(result, key=lambda p: (p["dname"] or "").lower()), "errors": errors}
 
 
+SYNOLOGY_CATALOG = "https://pkgupdate7.synology.com/packagecenter/v3/getList"
+# A fixed x86-64 DSM profile for catalog discovery.
+SYNOLOGY_CATALOG_PROFILE = {
+    "package_update_channel": "stable", "unique": "synology_geminilake_920+", "build": 72806,
+    "language": "enu", "major": 7, "minor": 2, "micro": 2, "nano": 0, "arch": "geminilake", "timezone": "UTC",
+}
+_synology_catalog_cache: tuple[float, list[dict]] = (0, [])
+
+
+@router.get("/synology-catalog")
+def synology_catalog(_=Depends(current_user)):
+    """Browse vendor applications without adding an installation or update source."""
+    global _synology_catalog_cache
+    expires, packages = _synology_catalog_cache
+    if time.monotonic() < expires:
+        return {"packages": packages}
+
+    url = f"{SYNOLOGY_CATALOG}?{urllib.parse.urlencode(SYNOLOGY_CATALOG_PROFILE)}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Cynthology-PackageCenter/0.1"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            payload = json.loads(response.read(4 * 1024 * 1024))
+        entries = payload["packages"]
+        if not isinstance(entries, list):
+            raise ValueError("expected a package list")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise HTTPException(502, "Could not load the Synology catalog.") from e
+
+    packages = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        publisher = entry.get("distributor") or entry.get("maintainer")
+        if not isinstance(publisher, str) or not publisher.strip():
+            continue
+        publisher = publisher.strip()
+        if re.match(r"^synology\b", publisher, re.IGNORECASE):
+            continue
+        name, version = entry.get("dname") or entry.get("package"), entry.get("version")
+        if not isinstance(name, str) or not isinstance(version, str):
+            continue
+        packages.append({"name": name, "version": version, "publisher": publisher})
+    packages.sort(key=lambda p: p["name"].casefold())
+    _synology_catalog_cache = (time.monotonic() + 900, packages)
+    return {"packages": packages}
+
+
 # ---------- versions ----------
 
 def vkey(v: str | None) -> tuple:
