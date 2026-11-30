@@ -148,11 +148,11 @@ def apply_sshd(users_sftp: bool) -> None:
     if not re.fullmatch(r"/[A-Za-z0-9/_-]*", start):
         start = "/"
     old = open(SSHD_DROPIN).read() if os.path.exists(SSHD_DROPIN) else None
-    with open(SSHD_DROPIN, "w") as f:
-        from .privileges import denied_people, rule
-        from .gitserver import allowed_users, sftp_flag
-        sftp_flag(users_sftp)
-        f.write(render_sshd(users_sftp, start, denied_people("sftp"), rule("sftp")["networks"], allowed_users()))
+    from .privileges import denied_people, rule
+    from .gitserver import allowed_users, sftp_flag
+    config = render_sshd(users_sftp, start, denied_people("sftp"), rule("sftp")["networks"], allowed_users())
+    sftp_flag(users_sftp)
+    write_atomic(SSHD_DROPIN, config)
     if DEV:
         return
     r = subprocess.run(["sshd", "-t"], capture_output=True, text=True)

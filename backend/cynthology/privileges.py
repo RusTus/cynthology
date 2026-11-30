@@ -45,15 +45,25 @@ def load() -> dict:
     try:
         with open(FILE) as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        if not isinstance(d, dict):
+            raise ValueError("expected an object")
+        return d
+    except FileNotFoundError:
+        return {}                        # initial configuration
+    except (OSError, ValueError) as e:
+        raise HTTPException(503, "Application privileges are unavailable.") from e
 
 
 def rule(app: str) -> dict:
-    r = load().get(app) or {}
-    return {"mode": r.get("mode", "all"), "users": r.get("users", []), "groups": r.get("groups", []),
-            "networks": r.get("networks", [])}
+    try:
+        r = Rule.model_validate(load().get(app, {}))
+        return _clean(r)
+    except ValueError as e:
+        raise HTTPException(503, "Application privileges are unavailable.") from e
+    except HTTPException as e:
+        if e.status_code != 400:
+            raise
+        raise HTTPException(503, "Application privileges are unavailable.") from e
 
 
 def _groups_of(user: str) -> set[str]:
