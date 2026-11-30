@@ -151,3 +151,12 @@ def test_pinned_update_passes_exact_commit_without_resolving_again(ch, monkeypat
 def test_legacy_metadata_does_not_claim_signature_verification(ch):
     _installed(ch, "1.5.3")
     assert ch.installed()["signed"] is False
+
+
+def test_other_pages_still_get_the_update_status(monkeypatch):
+    # Security Advisor, Info Center and the digest call update.status() directly (no signed-in user)
+    from cynthology import advisor, update
+    monkeypatch.setattr(update, "_STATUS_CACHE", {"until": 0, "data": None})
+    monkeypatch.setattr(advisor, "_out", lambda *a, **k: "")          # (no real apt/system commands)
+    assert "current" in update.status(refresh=False, user=None)
+    assert any(c["id"] == "update" for c in advisor.system())

@@ -68,7 +68,7 @@ def details(_=Depends(require_admin)):
     ntp = _cmd(["timedatectl", "show", "-p", "NTPSynchronized", "--value"]) if not DEV else "yes"
     # (the slow parts - the update check may ask GitHub - run side by side)
     pool = concurrent.futures.ThreadPoolExecutor(4)
-    upd_f = pool.submit(lambda: update.status(refresh=False, _=None))
+    upd_f = pool.submit(lambda: update.status(refresh=False, user=None))
     services = pool.submit(_services_running, DEV)
     versions_f = pool.submit(_versions)
     stor_f = pool.submit(_storage_summary)

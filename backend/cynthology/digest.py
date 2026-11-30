@@ -116,7 +116,7 @@ def build(since: int) -> tuple[str, str, str]:
 
     def updates():
         from . import update
-        s = update.status(refresh=False, _=None)
+        s = update.status(refresh=False, user=None)
         if s.get("update_available"):
             lines.append(f"  ↑ Cynthology {s['latest']['version']} is available (you have {s['current']}).")
         else:
