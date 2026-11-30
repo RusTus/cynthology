@@ -1,8 +1,7 @@
 #!/bin/sh
 # Starts Proxmox Backup Server's two daemons (normally systemd units) in the container.
 set -e
-[ -e /etc/proxmox-backup/.cyn-init ] || { cp -an /etc/proxmox-backup.dist/. /etc/proxmox-backup/; touch /etc/proxmox-backup/.cyn-init; }
-mkdir -p /run/proxmox-backup /var/log/proxmox-backup/api /var/log/proxmox-backup/tasks /var/lib/proxmox-backup
+mkdir -p /etc/proxmox-backup /run/proxmox-backup /var/log/proxmox-backup/api /var/log/proxmox-backup/tasks /var/lib/proxmox-backup
 chown -R backup:backup /run/proxmox-backup /var/log/proxmox-backup /var/lib/proxmox-backup /etc/proxmox-backup
 chmod 0700 /etc/proxmox-backup
 LIB=/usr/lib/x86_64-linux-gnu/proxmox-backup

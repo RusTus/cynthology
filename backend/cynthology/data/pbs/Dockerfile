@@ -10,8 +10,7 @@ RUN set -e; export DEBIAN_FRONTEND=noninteractive; \
     echo "postfix postfix/main_mailer_type select Local only" | debconf-set-selections; \
     echo "postfix postfix/mailname string pbs.localdomain" | debconf-set-selections; \
     apt-get update -q; apt-get install -y -q --no-install-recommends proxmox-backup-server proxmox-backup-client; \
-    rm -rf /var/lib/apt/lists/*; \
-    cp -a /etc/proxmox-backup /etc/proxmox-backup.dist
+    rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /entrypoint.sh
 EXPOSE 8007
 ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]
