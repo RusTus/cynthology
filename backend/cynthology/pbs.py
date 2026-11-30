@@ -80,6 +80,13 @@ def manager(*args: str, check: bool = True) -> str:
     return _docker("exec", NAME, "proxmox-backup-manager", *args, check=check)
 
 
+def token(name: str) -> str:
+    """A new API token of our user -> its secret (the command prints 'Result: {...}')."""
+    out = manager("user", "generate-token", USER, name)
+    data = json.loads(out[out.index("{"):out.rindex("}") + 1])
+    return data["value"]
+
+
 def running() -> bool:
     if DEV:
         return False
@@ -119,7 +126,8 @@ def start_container(c: dict) -> None:
         os.makedirs(d, mode=0o700, exist_ok=True)
     _docker("rm", "-f", NAME, check=False)
     _docker("run", "-d", "--name", NAME, "--restart", "unless-stopped", "--hostname", "pbs",
-            "-p", f"{c['port']}:8007", "--stop-timeout", "60",
+            "--network", "host", "--stop-timeout", "60",          # (host network: port 8007 is under the NAS's firewall)
+            "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",                   # (it keeps shared memory there)
             "-v", f"{ETC}:/etc/proxmox-backup", "-v", f"{LIB}:/var/lib/proxmox-backup", "-v", f"{VLOG}:/var/log/proxmox-backup",
             "-v", f"{path}:/datastore", IMAGE)
     for _ in range(90):
@@ -133,7 +141,7 @@ def start_container(c: dict) -> None:
 def _jobs(c: dict) -> None:
     """The clean-up: prune with the keep rules (daily), garbage collection (daily), verification (weekly)."""
     store = c["store"]
-    keep = [f"--keep-{k}" for k in ()]
+    keep = []
     for k in ("last", "daily", "weekly", "monthly", "yearly"):
         n = c[f"keep_{k}"]
         if n:
@@ -155,10 +163,32 @@ def _jobs(c: dict) -> None:
         manager("verify-job", "remove", "cyn-verify")
 
 
+KEY_URL = "https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg"
+KEY_SHA256 = "136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45"     # (as published in Proxmox's documentation)
+
+
+def build_context(dest: str) -> None:
+    """The Dockerfile, the entrypoint and Proxmox's signing key - downloaded here (HTTPS, checked) and checked
+    against its published checksum."""
+    import shutil
+    for n in ("Dockerfile", "entrypoint.sh"):
+        shutil.copy(os.path.join(SRC, n), os.path.join(dest, n))
+    key = os.path.join(dest, "proxmox-archive-keyring.gpg")
+    r = subprocess.run(["curl", "-fsSL", "--proto", "=https", "--max-time", "60", "-o", key, KEY_URL], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("couldn't download Proxmox's signing key: " + r.stderr.strip()[-200:])
+    with open(key, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != KEY_SHA256:
+            raise RuntimeError("Proxmox's signing key isn't the expected one - not installing")
+
+
 def setup(log=print) -> None:
+    import tempfile
     c = config()
     log("building the Proxmox Backup Server container (from Proxmox's repository - this takes a few minutes)…")
-    r = subprocess.run(["docker", "build", "--pull", "-t", IMAGE, SRC], capture_output=True, text=True, timeout=3600)
+    with tempfile.TemporaryDirectory() as ctxdir:
+        build_context(ctxdir)
+        r = subprocess.run(["docker", "build", "--pull", "-t", IMAGE, ctxdir], capture_output=True, text=True, timeout=3600)
     for line in (r.stdout + r.stderr).splitlines()[-40:]:
         log("  " + line)
     if r.returncode != 0:
@@ -172,9 +202,15 @@ def setup(log=print) -> None:
     users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
     if not any(u.get("userid") == USER for u in users):
         manager("user", "create", USER, "--comment", "Managed by Cynthology")
+    # (a token gets only what both it and its user have: the user may back up and read; each token gets its part)
+    for role in ("DatastoreBackup", "DatastoreAudit"):
+        manager("acl", "update", f"/datastore/{c['store']}", role, "--auth-id", USER)
+    if c["monitor"]:                                         # (a re-run: is the token still there?)
+        toks = manager("user", "list-tokens", USER, "--output-format", "json", check=False)
+        if "cynmonitor" not in toks:
+            c["monitor"] = ""
     if not c["monitor"]:
-        tok = json.loads(manager("user", "generate-token", USER, "cynmonitor", "--output-format", "json"))
-        c["monitor"] = tok["value"]
+        c["monitor"] = token("cynmonitor")
         manager("acl", "update", f"/datastore/{c['store']}", "DatastoreAudit", "--auth-id", f"{USER}!cynmonitor")
     _jobs(c)
     c["installed"] = True
@@ -305,11 +341,11 @@ def new_token(_=Depends(require_admin)):
         raise HTTPException(400, "set up Proxmox Backup Server first")
     name = "pve-" + secrets.token_hex(3)
     try:
-        tok = json.loads(manager("user", "generate-token", USER, name, "--output-format", "json"))
+        secret = token(name)
         manager("acl", "update", f"/datastore/{c['store']}", "DatastoreBackup", "--auth-id", f"{USER}!{name}")
     except (RuntimeError, ValueError) as e:
         raise HTTPException(500, f"couldn't create the token: {e}")
-    return {"username": f"{USER}!{name}", "secret": tok["value"], "datastore": c["store"], "fingerprint": fingerprint(), "port": c["port"]}
+    return {"username": f"{USER}!{name}", "secret": secret, "datastore": c["store"], "fingerprint": fingerprint(), "port": c["port"]}
 
 
 class AdminPw(BaseModel):
@@ -321,16 +357,17 @@ def admin_password(b: AdminPw, _=Depends(require_admin)):
     """A login for Proxmox Backup Server's own web interface (admin@pbs, full rights)."""
     if not running():
         raise HTTPException(400, "set up Proxmox Backup Server first")
-    users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
+    # (this version sets passwords only when a user is created: the user is made again, with its rights)
     try:
-        if not any(u.get("userid") == "admin@pbs" for u in users):
-            manager("user", "create", "admin@pbs", "--comment", "Administrator (set in Cynthology)")
-            manager("acl", "update", "/", "Admin", "--auth-id", "admin@pbs")
-        r = subprocess.run(["docker", "exec", "-i", NAME, "proxmox-backup-manager", "user", "update", "admin@pbs", "--password", b.password],
-                           capture_output=True, text=True, timeout=60)
+        users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
+        if any(u.get("userid") == "admin@pbs" for u in users):
+            manager("user", "remove", "admin@pbs")
+        r = subprocess.run(["docker", "exec", NAME, "proxmox-backup-manager", "user", "create", "admin@pbs", "--password", b.password,
+                            "--comment", "Administrator (password set in Cynthology)"], capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip()[-300:])
-    except RuntimeError as e:
+        manager("acl", "update", "/", "Admin", "--auth-id", "admin@pbs")
+    except (RuntimeError, ValueError) as e:
         raise HTTPException(500, str(e))
     return {"ok": True}
 

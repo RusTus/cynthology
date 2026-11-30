@@ -109,6 +109,41 @@ def assemble(repo, chunks: list[str], size: int, rel: str) -> str:
     return full
 
 
+def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None) -> str:
+    """A disk with a snapshot chain (its base file and the deltas of the VM's own snapshots - VMFS sparse or
+    SE-sparse) as one plain raw image, read by qemu-img from the chain's files (put next to each other, reflinked
+    where possible). -> the image's full path (<repo>/<rel>)."""
+    from .vmware import rewrite_descriptor
+    if not shutil.which("qemu-img"):
+        raise RuntimeError("qemu-img isn't installed (sudo apt install qemu-utils)")
+    by_path = {f["path"]: f for f in m["files"]}
+    work = f"{rel}.chain"
+    top = None
+    parent = None
+    for i, link in enumerate(d["chain"]):
+        ext = {}
+        for e in link["extents"]:
+            f = by_path[e]
+            name = f"{i}-{f['name']}"
+            assemble(repo, f["chunks"], f["size"], f"{work}/{name}")
+            ext[f["name"]] = name
+        df = by_path[link["descriptor"]]
+        text = b"".join(repo.blocks(df["chunks"])).decode("utf-8", "replace")
+        name = f"{i}-{df['name']}"
+        data = rewrite_descriptor(text, ext, parent if i else None).encode()
+        repo.store.write(f"{work}/{name}", lambda w, x=data: (w(x), len(x))[1])
+        parent, top = name, name
+    full = os.path.join(repo.root, repo.base, rel)
+    chain_dir = os.path.join(repo.root, repo.base, work)
+    try:
+        log("merging the disk's snapshot files")
+        _sh(["qemu-img", "convert", "-f", "vmdk", "-O", "raw", "-S", "4k", "-t", "none", "-U",
+             os.path.join(chain_dir, top), full], timeout=24 * 3600)
+    finally:
+        repo.store.remove(work)
+    return full
+
+
 # ---------- attaching and mounting ----------
 
 def _blkid(dev: str) -> dict:
@@ -141,16 +176,15 @@ def open_disk(repo, m: dict, version: str, disk: str, ident: str) -> dict:
     d = next((x for x in m.get("disks", []) if x["label"] == disk), None)
     if not d:
         raise HTTPException(404, "no such disk in this backup")
-    if len(d["chain"]) > 1:
-        raise HTTPException(400, "this disk had snapshots of its own when it was backed up - restore the VM to get files from it")
     ext = [f for f in m["files"] if f["path"] in d["chain"][0]["extents"]]
-    if len(ext) != 1:
-        raise HTTPException(400, "this disk is made of several files - restore the VM to get files from it")
+    chained = len(d["chain"]) > 1 or len(ext) != 1          # (snapshots of its own, or several files: qemu-img merges them)
     st = {"id": ident, "uuid": m["uuid"], "version": version, "vm": m["vm"], "disk": disk, "image": "", "loop": "",
           "vgs": [], "parts": [], "opened": int(time.time()), "seen": int(time.time())}
     _save(st)
     try:
-        st["image"] = assemble(repo, ext[0]["chunks"], ext[0]["size"], f".browse/{ident}.img")
+        st["image"] = os.path.join(repo.root, repo.base, f".browse/{ident}.img")
+        _save(st)
+        st["image"] = flatten(repo, m, d, f".browse/{ident}.img") if chained else assemble(repo, ext[0]["chunks"], ext[0]["size"], f".browse/{ident}.img")
         _save(st)
         host_vgs = _host_vgs()                     # (before the image is attached: its own groups aren't the NAS's)
         st["loop"] = _sh(["losetup", "--find", "--show", "--read-only", "--partscan", st["image"]]).strip()

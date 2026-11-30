@@ -88,12 +88,28 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
   `-flat.vmdk` van een schijf is de ruwe schijfimage.
 - **Losse bestanden:** *Versies > Bestanden bekijken* opent een van de schijven van de VM alleen-lezen op het tabblad
   *Bestanden* – partities, LVM in de VM, ext2/3/4, XFS, NTFS, FAT en btrfs – om bestanden of hele mappen te downloaden.
-  Hij sluit als u klaar bent of na 30 minuten zonder gebruik. (Niet voor een schijf die bij de back-up eigen snapshots
-  had: herstel daarvoor de VM.)
+  Hij sluit als u klaar bent of na 30 minuten zonder gebruik.
 - Eigen snapshots van een VM worden zoals ze zijn meegenomen; bij herstel worden ze samengevoegd tot één schijf, en
   thin-schijven komen thin terug.
 - **Nog niet:** vSAN- en vVols-datastores.
 - Kies een gedeelde map die **alleen beheerders kunnen openen**: de back-ups bevatten de schijven van de VM's.
+
+## 6. Proxmox Backup Server – voor Proxmox VE-hosts
+
+Proxmox VE-hosts maken back-ups van hun VM's en containers naar de NAS (hoofdmenu > **Proxmox Backup Server**,
+beheerders): incrementeel en gededupliceerd, terug te zetten vanuit Proxmox (hele VM's, losse bestanden of live). Het
+is de opensource-Proxmox Backup Server van Proxmox zelf, die in een container op de NAS draait, gebouwd vanuit de
+Proxmox-repository (de ondertekeningssleutel wordt gecontroleerd); de back-ups staan in een gedeelde map.
+
+- **Instellen:** Instellingen – kies een gedeelde map die alleen beheerders kunnen openen, dan *Instellen* (een paar
+  minuten).
+- **Proxmox VE koppelen:** *Token maken voor een Proxmox VE-host* toont wat u invult onder Datacenter > Opslag >
+  Toevoegen > Proxmox Backup Server (server, gebruikersnaam, wachtwoord, datastore, vingerafdruk). Maak daarna zoals
+  gewoonlijk back-ups vanuit Proxmox.
+- **Opschonen:** de bewaarregels schonen oude back-ups elke dag op; garbage collection maakt hun ruimte vrij; de
+  back-ups worden elke week gecontroleerd.
+- De eigen webinterface van Proxmox Backup Server (poort 8007) is er voor de rest – stel onder Instellingen een
+  wachtwoord in voor admin@pbs. Sta poort 8007 toe in de firewall als die aan staat.
 
 ## De configuratieback-up
 

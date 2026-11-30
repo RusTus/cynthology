@@ -417,3 +417,62 @@ def test_a_different_certificate_is_refused(sim, tmp_path):
                     "-days", "2", "-subj", "/CN=someone-else"], check=True, capture_output=True)
     with pytest.raises(vmware.VMError, match="certificate"):
         vmware.VSphere("127.0.0.1", "user", "pass", (tmp_path / "c").read_text(), sim)
+
+
+needs_qemu = pytest.mark.skipif(not shutil.which("qemu-img") or not shutil.which("qemu-io"), reason="qemu-img/qemu-io not installed")
+
+
+def _qemu_chain(tmp, share):
+    """A real two-level VMDK chain (flat base + a sparse delta on top), stored the way a backup stores it."""
+    d = tmp / "src"
+    d.mkdir()
+    subprocess.run(["qemu-img", "create", "-q", "-f", "vmdk", "-o", "subformat=monolithicFlat", str(d / "web.vmdk"), "16M"], check=True)
+    base = bytearray(os.urandom(4 << 20)) + bytearray(12 << 20)
+    (d / "web-flat.vmdk").write_bytes(base)
+    subprocess.run(["qemu-img", "create", "-q", "-f", "vmdk", "-o", "subformat=twoGbMaxExtentSparse", "-b", "web.vmdk", "-F", "vmdk",
+                    str(d / "web-000001.vmdk")], check=True, cwd=d)
+    subprocess.run(["qemu-io", "-c", "write -P 0x41 1M 64k", "-c", "write -P 0x42 10M 4k", str(d / "web-000001.vmdk")], check=True,
+                   capture_output=True, cwd=d)
+    expect = bytearray(base)
+    expect[1 << 20:(1 << 20) + 65536] = b"\x41" * 65536
+    expect[10 << 20:(10 << 20) + 4096] = b"\x42" * 4096
+    repo = vmware.Repo(str(share), "VMware")
+    files = []
+    for name, kind in (("web.vmx", "config"), ("web.vmdk", "descriptor"), ("web-flat.vmdk", "extent"),
+                       ("web-000001.vmdk", "descriptor"), ("web-000001-s001.vmdk", "extent")):
+        data = (d / name).read_bytes() if name != "web.vmx" else b'displayName = "web"\nscsi0:0.fileName = "web-000002.vmdk"\n'
+        chunks = [repo.put(data[i:i + vmware.CHUNK])[0] for i in range(0, len(data), vmware.CHUNK)]
+        files.append({"name": name, "path": f"[ds1] web/{name}", "size": len(data), "chunks": chunks, "kind": kind, "disk": "Hard disk 1"})
+    m = {"version": 2, "vm": "web", "uuid": "u-web", "id": "vm-1", "vmx": "[ds1] web/web.vmx", "files": files,
+         "disks": [{"key": 2000, "label": "Hard disk 1", "capacity": 16 << 20, "current": "[ds1] web/web-000002.vmdk",
+                    "chain": [{"descriptor": "[ds1] web/web.vmdk", "extents": ["[ds1] web/web-flat.vmdk"]},
+                              {"descriptor": "[ds1] web/web-000001.vmdk", "extents": ["[ds1] web/web-000001-s001.vmdk"]}]}]}
+    return repo, m, bytes(expect)
+
+
+@needs_qemu
+def test_snapshot_chain_merged_on_the_nas(share, tmp_path, monkeypatch):
+    from cynthology import vmbrowse
+    repo, m, expect = _qemu_chain(tmp_path, share)
+    img = vmbrowse.flatten(repo, m, m["disks"][0], ".restore/t.img")
+    assert open(img, "rb").read() == expect                                      # (the delta's writes on top of the base)
+    assert not (share / "VMware/.restore/t.img.chain").exists()                  # (the chain's copies are gone)
+    os.remove(img)
+    # a restore uploads it as one plain disk and makes it thin (not vCenter's merge, which kept SE-sparse "Flex-SE")
+    vs = FakeVS(b"x" * 512)
+    monkeypatch.setattr(vmware, "_flatten_here", lambda vs: True)
+    vmware.restore(vs, repo, m, "web-r", "ds1", None, False, log=lambda x: None)
+    assert bytes(vs.files["[ds1] web-r/web-flat.vmdk"]) == expect                         # (one plain disk, merged here)
+    desc = bytes(vs.files["[ds1] web-r/web.vmdk"]).decode()
+    assert desc.count("RW ") == 1 and 'VMFS "web-flat.vmdk"' in desc and "parentFileNameHint" not in desc
+    assert vs.copies == []                                                                 # (not thin: nothing to convert)
+    assert not [k for k in vs.files if k.startswith("[ds1] web-r/cyntmp")]
+    assert b'fileName = "web.vmdk"' in bytes(vs.files["[ds1] web-r/web.vmx"])
+    repo.close()
+
+
+def test_flat_descriptor():
+    d = 'version=1\nCID=1\nparentCID=99\ncreateType="seSparse"\nparentFileNameHint="x.vmdk"\nRW 8 SESPARSE "a-sesparse.vmdk"\nRW 8 SESPARSE "b"\nddb.adapterType = "lsilogic"\n'
+    out = vmware.flat_descriptor(d, 1 << 20, "web-flat.vmdk")
+    assert 'RW 2048 VMFS "web-flat.vmdk"' in out and out.count("RW ") == 1 and "parentFileNameHint" not in out
+    assert "parentCID=ffffffff" in out and 'createType="vmfs"' in out and 'ddb.adapterType = "lsilogic"' in out

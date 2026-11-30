@@ -44,6 +44,7 @@ SERVICES = {
     "rsync": ("rsync server", [("tcp", "873")]),
     "vault": ("Backup Vault (backups from other NAS boxes)", [("tcp", "VAULT_PORT")]),
     "snmp": ("SNMP (monitoring tools)", [("udp", "161")]),
+    "pbs": ("Proxmox Backup Server (Proxmox VE hosts)", [("tcp", "8007")]),
 }
 
 

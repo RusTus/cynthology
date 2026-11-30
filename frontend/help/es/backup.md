@@ -88,12 +88,28 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.
 - **Archivos sueltos:** *Versiones > Explorar archivos* abre uno de los discos de la VM de solo lectura en la pestaña
   *Archivos* (particiones, LVM dentro de la VM, ext2/3/4, XFS, NTFS, FAT y btrfs) para descargar archivos o carpetas
-  enteras. Se cierra cuando termina o tras 30 minutos sin uso. (No para un disco que tenía instantáneas propias al
-  copiarse: restaure la VM para ese.)
+  enteras. Se cierra cuando termina o tras 30 minutos sin uso.
 - Las instantáneas propias de una VM se copian tal cual; al restaurar se fusionan en un solo disco, y los discos finos
   vuelven finos.
 - **Todavía no:** almacenes vSAN y vVols.
 - Elija una carpeta compartida que **solo puedan abrir los administradores**: las copias contienen los discos de las VM.
+
+## 6. Proxmox Backup Server: para hosts Proxmox VE
+
+Los hosts Proxmox VE copian sus VM y contenedores en el NAS (menú principal > **Proxmox Backup Server**,
+administradores): de forma incremental y deduplicada, con restauración desde Proxmox (VM completas, archivos sueltos
+o en vivo). Es el software libre Proxmox Backup Server de Proxmox, que se ejecuta en un contenedor en el NAS creado
+desde el repositorio de Proxmox (se comprueba su clave de firma); las copias se guardan en una carpeta compartida.
+
+- **Configurar:** Ajustes: elija una carpeta compartida que solo puedan abrir los administradores y luego *Configurar*
+  (unos minutos).
+- **Conectar Proxmox VE:** *Crear un token para un host Proxmox VE* muestra qué introducir en Centro de datos >
+  Almacenamiento > Añadir > Proxmox Backup Server (servidor, usuario, contraseña, almacén de datos, huella). Después,
+  haga copias desde Proxmox como siempre.
+- **Limpieza:** las reglas de conservación podan las copias antiguas cada día; la recolección de basura libera su
+  espacio; las copias se verifican cada semana.
+- La interfaz web de Proxmox Backup Server (puerto 8007) sirve para todo lo demás: establezca una contraseña para
+  admin@pbs en Ajustes. Permita el puerto 8007 en el cortafuegos si está activado.
 
 ## La copia de la configuración
 

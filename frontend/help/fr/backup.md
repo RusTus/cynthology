@@ -92,13 +92,29 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
 - **Fichiers isolés :** *Versions > Parcourir les fichiers* ouvre l'un des disques de la VM en lecture seule dans
   l'onglet *Fichiers* – partitions, LVM dans la VM, ext2/3/4, XFS, NTFS, FAT et btrfs – pour télécharger des fichiers ou
-  des dossiers entiers. Il se ferme quand vous avez fini ou après 30 minutes sans utilisation. (Pas pour un disque qui
-  avait ses propres instantanés lors de la sauvegarde : restaurez la VM pour celui-là.)
+  des dossiers entiers. Il se ferme quand vous avez fini ou après 30 minutes sans utilisation.
 - Les instantanés propres d'une VM sont sauvegardés tels quels ; une restauration les fusionne en un seul disque, et
   les disques fins reviennent fins.
 - **Pas encore :** les banques de données vSAN et vVols.
 - Choisissez un dossier partagé que **seuls les administrateurs peuvent ouvrir** : les sauvegardes contiennent les
   disques des VM.
+
+## 6. Proxmox Backup Server – pour les hôtes Proxmox VE
+
+Les hôtes Proxmox VE sauvegardent leurs VM et conteneurs sur le NAS (menu principal > **Proxmox Backup Server**,
+administrateurs) : de façon incrémentielle et dédupliquée, avec restauration depuis Proxmox (VM entières, fichiers
+isolés ou à chaud). C'est le logiciel libre Proxmox Backup Server de Proxmox, qui tourne dans un conteneur sur le NAS,
+construit depuis le dépôt de Proxmox (sa clé de signature est vérifiée) ; les sauvegardes sont dans un dossier partagé.
+
+- **Configuration :** Paramètres – choisissez un dossier partagé que seuls les administrateurs peuvent ouvrir, puis
+  *Configurer* (quelques minutes).
+- **Connecter Proxmox VE :** *Créer un jeton pour un hôte Proxmox VE* indique quoi saisir dans Centre de données >
+  Stockage > Ajouter > Proxmox Backup Server (serveur, nom d'utilisateur, mot de passe, banque de données, empreinte).
+  Ensuite, sauvegardez depuis Proxmox comme d'habitude.
+- **Nettoyage :** les règles de conservation élaguent les anciennes sauvegardes chaque jour ; le ramasse-miettes libère
+  leur espace ; les sauvegardes sont vérifiées chaque semaine.
+- L'interface web de Proxmox Backup Server (port 8007) sert pour tout le reste – définissez un mot de passe pour
+  admin@pbs dans les Paramètres. Autorisez le port 8007 dans le pare-feu s'il est activé.
 
 ## La sauvegarde de la configuration
 

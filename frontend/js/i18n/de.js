@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1859 entries.
+// Generated from the English UI strings (see i18n.js). 1890 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1858,5 +1858,36 @@ i18nAdd("de", {
 "Tick files or folders to download them; with nothing ticked, the whole folder is downloaded (folders as .zip).": "Haken Sie Dateien oder Ordner an, um sie herunterzuladen; ohne Haken wird der ganze Ordner heruntergeladen (Ordner als .zip).",
 "a link inside the VM - not followed": "ein Link innerhalb der VM – wird nicht verfolgt",
 "more not shown - download the folder": "weitere nicht angezeigt – laden Sie den Ordner herunter",
-"Closed": "Geschlossen"
+"Closed": "Geschlossen",
+"Let your Proxmox VE hosts back up their VMs and containers to this NAS: incremental and deduplicated, with file-level and live restore from Proxmox. Proxmox Backup Server is Proxmox's own open-source software; it runs in a container on the NAS and keeps its backups in a shared folder.": "Lassen Sie Ihre Proxmox-VE-Hosts ihre VMs und Container auf diesem NAS sichern: inkrementell und dedupliziert, mit Wiederherstellung einzelner Dateien und Live-Wiederherstellung aus Proxmox. Proxmox Backup Server ist die eigene Open-Source-Software von Proxmox; er läuft in einem Container auf dem NAS und legt seine Sicherungen in einem freigegebenen Ordner ab.",
+"Container Manager (Docker) is needed - it isn't installed.": "Container Manager (Docker) wird benötigt – er ist nicht installiert.",
+"Setting up…": "Wird eingerichtet…",
+"Building the container from Proxmox's repository takes a few minutes.": "Das Erstellen des Containers aus dem Proxmox-Repository dauert einige Minuten.",
+"Choose where to keep the backups": "Wählen, wo die Sicherungen liegen",
+"used": "belegt",
+"Open Proxmox Backup Server": "Proxmox Backup Server öffnen",
+"Connect Proxmox VE": "Proxmox VE verbinden",
+"Nothing backed up yet. Connect Proxmox VE, then back up from Proxmox (Datacenter > Backup, or a VM's Backup tab).": "Noch nichts gesichert. Verbinden Sie Proxmox VE und sichern Sie dann aus Proxmox (Rechenzentrum > Backup oder der Backup-Reiter einer VM).",
+"In Proxmox VE: Datacenter > Storage > Add > Proxmox Backup Server, and enter what's below. Each host or cluster gets its own token; it may back up and restore what it backed up itself.": "In Proxmox VE: Rechenzentrum > Storage > Hinzufügen > Proxmox Backup Server, und geben Sie das Folgende ein. Jeder Host oder Cluster erhält ein eigenes Token; es darf sichern und wiederherstellen, was es selbst gesichert hat.",
+"Copy the password now - it isn't shown again (make a new token if you lose it).": "Kopieren Sie das Passwort jetzt – es wird nicht erneut angezeigt (erstellen Sie ein neues Token, falls Sie es verlieren).",
+"Make a token for a Proxmox VE host": "Token für einen Proxmox-VE-Host erstellen",
+"Tip: in the storage's Encryption tab Proxmox VE can encrypt the backups before they leave the host - keep that key safe, without it nothing can be restored.": "Tipp: Im Reiter Verschlüsselung des Storage kann Proxmox VE die Sicherungen verschlüsseln, bevor sie den Host verlassen – bewahren Sie diesen Schlüssel sicher auf, ohne ihn lässt sich nichts wiederherstellen.",
+"Choose a shared folder only administrators can open. Turn on snapshots for it, or Backup to another NAS, to keep a second copy.": "Wählen Sie einen freigegebenen Ordner, den nur Administratoren öffnen können. Schalten Sie Snapshots dafür ein oder Sicherung auf ein anderes NAS, um eine zweite Kopie zu haben.",
+"Older backups are pruned every day and their space freed by garbage collection.": "Ältere Sicherungen werden täglich ausgedünnt und ihr Platz durch die Speicherbereinigung freigegeben.",
+"Verify the backups every week": "Die Sicherungen jede Woche prüfen",
+"Login for Proxmox Backup Server's web interface": "Anmeldung für die Weboberfläche von Proxmox Backup Server",
+"User admin@pbs (realm: Proxmox Backup authentication server), full rights.": "Benutzer admin@pbs (Realm: Proxmox Backup authentication server), volle Rechte.",
+"Setting up": "Wird eingerichtet",
+"Restarted": "Neu gestartet",
+"Password set": "Passwort gesetzt",
+"Datastore name (as Proxmox VE sees it)": "Name des Datenspeichers (wie Proxmox VE ihn sieht)",
+"Username": "Benutzername",
+"Fingerprint": "Fingerabdruck",
+"Type": "Typ",
+"Owner": "Besitzer",
+"last": "letzte",
+"daily": "täglich",
+"weekly": "wöchentlich",
+"monthly": "monatlich",
+"yearly": "jährlich"
 });
