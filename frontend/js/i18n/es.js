@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1797 entries.
+// Generated from the English UI strings (see i18n.js). 1799 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1796,5 +1796,7 @@ i18nAdd("es", {
 "User": "Usuario",
 "Messages": "Mensajes",
 "Files": "Archivos",
-"Last good backup": "Última copia correcta"
+"Last good backup": "Última copia correcta",
+"Only these users (one address per line - empty: everyone)": "Solo estos usuarios (una dirección por línea; vacío: todos)",
+"Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Útil para probarlo primero con un buzón. Los usuarios que quite de la lista conservan lo ya copiado."
 });

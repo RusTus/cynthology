@@ -72,11 +72,11 @@ async function m365Settings(p, done) {
   let d;
   try { d = await API.get("/api/m365"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
   const c = d.config;
-  const f = { ...c, secret: null, exclude: (c.exclude || []).join("\n") };
+  const f = { ...c, secret: null, exclude: (c.exclude || []).join("\n"), only: (c.only || []).join("\n") };
   const testOut = h("div");
   const field = (label, input, help) => h("label", {}, t(label), input, help ? h("div", { class: "muted", style: "font-size:12px" }, help) : null);
   const step = (n, ...kids) => h("li", { style: "margin-bottom:6px" }, ...kids);
-  const body = () => ({ ...f, exclude: f.exclude.split(/[\s,;]+/).filter(Boolean), secret: f.secret });
+  const body = () => ({ ...f, exclude: f.exclude.split(/[\s,;]+/).filter(Boolean), only: f.only.split(/[\s,;]+/).filter(Boolean), secret: f.secret });
   p.replaceChildren(h("h2", {}, t("Settings")),
     h("details", { class: "card", open: !c.has_secret, style: "max-width:760px" },
       h("summary", {}, h("b", {}, t("How to connect (Microsoft Entra admin center)"))),
@@ -114,6 +114,8 @@ async function m365Settings(p, done) {
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.onedrive, onchange: (e) => (f.onedrive = e.target.checked) }), t("OneDrive files")),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.keep_deleted, onchange: (e) => (f.keep_deleted = e.target.checked) }),
         t("Keep items that were deleted in Microsoft 365")),
+      field("Only these users (one address per line - empty: everyone)", h("textarea", { rows: 2, class: "mono", translate: "no", placeholder: "alice@contoso.com", oninput: (e) => (f.only = e.target.value) }, f.only),
+        t("Handy to try it on one mailbox first. Users removed from this list keep what was backed up.")),
       field("Users to leave out (one address per line)", h("textarea", { rows: 3, class: "mono", translate: "no", oninput: (e) => (f.exclude = e.target.value) }, f.exclude)),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("Back up automatically")),
       field("How often", h("select", { onchange: (e) => (f.interval = +e.target.value) },

@@ -99,7 +99,13 @@ class FakeTenant:
     def route(self, path, q):
         parts = path.strip("/").split("/")
         if parts == ["users"]:
+            self.listed = True
             return {"value": self.users}
+        if parts[0] == "users" and len(parts) == 2:
+            u = next((u for u in self.users if u["userPrincipalName"].lower() == urllib.parse.unquote(parts[1]).lower()), None)
+            if u is None:
+                raise KeyError(path)                                 # (-> 404)
+            return u
         if parts[0] == "users" and parts[2] == "mailFolders":
             uid = parts[1]
             if uid not in self.folders:
@@ -374,3 +380,19 @@ def test_redirect_to_storage_host_drops_the_token():
     assert "Authorization" not in new.headers and new.full_url.startswith("https://contoso.sharepoint.com/")
     same = h.redirect_request(req, None, 302, "Found", {}, "https://graph.microsoft.com/v1.0/other")
     assert same.headers.get("Authorization") == "Bearer secret"
+
+
+def test_only_these_users(env):
+    t, g, base, _ = env
+    t.add_mail("m1", "f-inbox", "Hi")
+    t.put_item("d-bob", "fi2", "notes.txt", "d-bob-root", content=b"bob notes")
+    c = m365.config()
+    c["only"] = ["bob@contoso.com", "nobody@contoso.com"]
+    m365._save_config(c)
+    st = m365.run_backup(g)
+    assert not getattr(t, "listed", False)                      # (just looked up - not the whole organisation)
+    assert _tree(base) == ["bob@contoso.com/OneDrive/notes.txt"]
+    assert st["state"] == "partial" and "nobody@contoso.com: no such user" in st["error"]
+    assert m365._addresses([" Alice@Contoso.com ", "alice@contoso.com"]) == ["alice@contoso.com"]
+    with pytest.raises(Exception):
+        m365._addresses(["not an address"])

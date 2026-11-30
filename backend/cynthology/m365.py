@@ -86,7 +86,8 @@ def config() -> dict:
             "share": c.get("share", ""), "folder": c.get("folder", "Microsoft 365"),
             "interval": int(c.get("interval", 60)), "enabled": bool(c.get("enabled", False)),
             "mail": bool(c.get("mail", True)), "onedrive": bool(c.get("onedrive", True)),
-            "keep_deleted": bool(c.get("keep_deleted", True)), "exclude": list(c.get("exclude", []))}
+            "keep_deleted": bool(c.get("keep_deleted", True)), "exclude": list(c.get("exclude", [])),
+            "only": list(c.get("only", []))}
 
 
 def _save_config(c: dict) -> None:
@@ -321,6 +322,18 @@ class Run:
         self.stats = {"mail_new": 0, "files_new": 0, "bytes": 0, "removed": 0, "errors": []}
 
     def users(self) -> list[dict]:
+        if self.cfg.get("only"):       # (just these: each looked up directly - no listing the whole organisation)
+            out = []
+            for addr in self.cfg["only"]:
+                try:
+                    out.append(self.g.get(f"/users/{urllib.parse.quote(addr, safe='@')}"
+                                          "?$select=id,displayName,userPrincipalName,mail,accountEnabled"))
+                except GraphError as e:
+                    if e.status != 404:
+                        raise
+                    self.log(f"{addr}: no such user in this tenant")
+                    self.stats["errors"].append(f"{addr}: no such user in this tenant")
+            return out
         out = []
         for u in self.g.pages("/users?$select=id,displayName,userPrincipalName,mail,accountEnabled&$top=999"):
             if u.get("userPrincipalName", "").lower() in {x.lower() for x in self.cfg["exclude"]}:
@@ -609,6 +622,15 @@ class Settings(BaseModel):
     onedrive: bool = True
     keep_deleted: bool = True
     exclude: list[str] = Field([], max_length=5000)
+    only: list[str] = Field([], max_length=5000)       # (just these users - e.g. to try it on one mailbox first)
+
+
+def _addresses(items: list[str]) -> list[str]:
+    out = sorted({e.strip().lower() for e in items if e.strip()})
+    for a in out:
+        if not re.fullmatch(r"[a-z0-9._%+'#-]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,63}", a):
+            raise HTTPException(400, f"'{a}' isn't an email address / user name (e.g. alice@contoso.com)")
+    return out
 
 
 def _validate(b: Settings, old: dict) -> dict:
@@ -629,7 +651,8 @@ def _validate(b: Settings, old: dict) -> dict:
         raise HTTPException(400, "a client secret and a shared folder are needed to turn backups on")
     return {"tenant": tenant, "client_id": cid, "secret": secret, "share": b.share, "folder": folder or "Microsoft 365",
             "interval": b.interval, "enabled": b.enabled, "mail": b.mail, "onedrive": b.onedrive,
-            "keep_deleted": b.keep_deleted, "exclude": sorted({e.strip().lower() for e in b.exclude if e.strip()})}
+            "keep_deleted": b.keep_deleted, "exclude": sorted({e.strip().lower() for e in b.exclude if e.strip()}),
+            "only": _addresses(b.only)}
 
 
 def _running() -> bool:

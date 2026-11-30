@@ -1838,5 +1838,7 @@
 "User",
 "Messages",
 "Files",
-"Last good backup"
+"Last good backup",
+"Only these users (one address per line - empty: everyone)",
+"Handy to try it on one mailbox first. Users removed from this list keep what was backed up."
 ]

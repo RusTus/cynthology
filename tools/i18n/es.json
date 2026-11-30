@@ -1838,5 +1838,7 @@
 "User": "Usuario",
 "Messages": "Mensajes",
 "Files": "Archivos",
-"Last good backup": "Última copia correcta"
+"Last good backup": "Última copia correcta",
+"Only these users (one address per line - empty: everyone)": "Solo estos usuarios (una dirección por línea; vacío: todos)",
+"Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Útil para probarlo primero con un buzón. Los usuarios que quite de la lista conservan lo ya copiado."
 }

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1771 entries.
+// Generated from the English UI strings (see i18n.js). 1773 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1770,5 +1770,7 @@ i18nAdd("de", {
 "User": "Benutzer",
 "Messages": "Nachrichten",
 "Files": "Dateien",
-"Last good backup": "Letzte erfolgreiche Sicherung"
+"Last good backup": "Letzte erfolgreiche Sicherung",
+"Only these users (one address per line - empty: everyone)": "Nur diese Benutzer (eine Adresse pro Zeile – leer: alle)",
+"Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Praktisch, um es zuerst mit einem Postfach auszuprobieren. Bei Benutzern, die aus der Liste entfernt werden, bleibt das Gesicherte erhalten."
 });
