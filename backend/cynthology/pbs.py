@@ -126,7 +126,8 @@ def start_container(c: dict) -> None:
         os.makedirs(d, mode=0o700, exist_ok=True)
     _docker("rm", "-f", NAME, check=False)
     _docker("run", "-d", "--name", NAME, "--restart", "unless-stopped", "--hostname", "pbs",
-            "--network", "host", "--stop-timeout", "60",          # (host network: port 8007 is under the NAS's firewall) "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",   # (it keeps shared memory there)
+            "--network", "host", "--stop-timeout", "60",          # (host network: port 8007 is under the NAS's firewall)
+            "--tmpfs", "/run:rw,nosuid,nodev,mode=0755",                   # (it keeps shared memory there)
             "-v", f"{ETC}:/etc/proxmox-backup", "-v", f"{LIB}:/var/lib/proxmox-backup", "-v", f"{VLOG}:/var/log/proxmox-backup",
             "-v", f"{path}:/datastore", IMAGE)
     for _ in range(90):
