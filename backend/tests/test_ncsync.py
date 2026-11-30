@@ -122,3 +122,17 @@ def test_password_rules(env, monkeypatch):
     open(privileges.FILE, "w").write(json.dumps({"sync": {"mode": "deny", "users": ["alice"]}}))
     pw = ncsync.new_app_password("alice", "t")
     assert c.request("PROPFIND", "/remote.php/dav/files/alice/", headers=basic("alice", pw)).status_code == 403
+
+
+def test_expired_flow_is_unavailable_on_all_flow_endpoints(env):
+    c, _ = env
+    result = c.post("/index.php/login/v2").json()
+    poll = result["poll"]["token"]
+    login = result["login"].rsplit("/", 1)[1]
+    assert c.post(f"/api/ncsync/grant?flow={login}").status_code == 200
+    ncsync.FLOWS[poll]["exp"] = time.time() - 1
+
+    assert c.get(f"/index.php/login/v2/flow/{login}").status_code == 404
+    assert c.get(f"/index.php/login/v2/info/{login}").status_code == 404
+    assert c.post("/index.php/login/v2/poll", data={"token": poll}).status_code == 404
+    assert poll not in ncsync.FLOWS

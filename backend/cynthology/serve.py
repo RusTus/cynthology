@@ -16,7 +16,8 @@ from .main import app
 
 # Paths after these prefixes are file paths (sync apps, media links): the access log keeps only the prefix.
 FILE_PATH_PREFIXES = ("/remote.php/dav/files/", "/remote.php/dav/uploads/", "/remote.php/webdav/", "/public.php/",
-                      "/api/preview/s/", "/api/office/internal/", "/dav/")
+                      "/api/preview/s/", "/api/office/internal/", "/dav/", "/s/",
+                      "/index.php/login/v2/flow/", "/index.php/login/v2/info/")
 
 
 def redact_path(path: str) -> str:

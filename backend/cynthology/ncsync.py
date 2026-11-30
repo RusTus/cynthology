@@ -204,7 +204,7 @@ def ocs_other(rest: str, request: Request):
 
 def _clean_flows() -> None:
     now = time.time()
-    for k in [k for k, v in FLOWS.items() if v["exp"] < now]:
+    for k in [k for k, v in list(FLOWS.items()) if v["exp"] <= now]:
         FLOWS.pop(k, None)
 
 
@@ -226,12 +226,20 @@ def flow_v2_start(request: Request):
 
 @router.post("/index.php/login/v2/poll")
 async def flow_v2_poll(request: Request):
-    body = (await request.body())[:4096].decode("utf-8", "replace")
-    token = urllib.parse.parse_qs(body).get("token", [""])[0] or request.query_params.get("token", "")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 4096:
+            raise HTTPException(413, "login poll body is too large")
+        body.extend(chunk)
+    token = urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("token", [""])[0] or request.query_params.get("token", "")
     f = FLOWS.get(token)
-    if not f or not f["granted"]:
+    if not f:
         return JSONResponse([], status_code=404)
-    FLOWS.pop(token, None)
+    if f["exp"] <= time.time():
+        FLOWS.pop(token, None)
+        return JSONResponse([], status_code=404)
+    if not f["granted"] or FLOWS.pop(token, None) is not f:
+        return JSONResponse([], status_code=404)
     return f["granted"]
 
 
@@ -240,9 +248,14 @@ def _login_page() -> FileResponse:
     return FileResponse(os.path.join(here, "..", "..", "frontend", "nclogin.html"), headers={"Cache-Control": "no-store"})
 
 
+def _active_flow(login: str) -> dict | None:
+    now = time.time()
+    return next((f for f in list(FLOWS.values()) if f["login"] == login and f["exp"] > now), None)
+
+
 @router.get("/index.php/login/v2/flow/{login}")
 def flow_v2_page(login: str):
-    if not any(f["login"] == login for f in FLOWS.values()):
+    if not _active_flow(login):
         raise HTTPException(404, "this sign-in link expired - start again in the app")
     return _login_page()
 
@@ -258,7 +271,7 @@ def flow_info(login: str, request: Request):
     can be sent to someone by anybody ("please reconnect your sync app") - if it wasn't started from the
     device you're on, it says so."""
     from .auth import client_key
-    f = next((f for f in FLOWS.values() if f["login"] == login), None)
+    f = _active_flow(login)
     if not f:
         raise HTTPException(404, "this sign-in link expired - start again in the app")
     here = request.client.host if request.client else "?"
@@ -280,10 +293,9 @@ def grant(request: Request, flow: str = "", user: dict = Depends(current_user)):
         raise HTTPException(403, "You don't have permission to use the Nextcloud apps (Control Panel > Application Privileges).")
     base = _base(request)
     if flow:
-        poll = next((k for k, f in FLOWS.items() if f["login"] == flow and f["exp"] > time.time()), None)
-        if not poll:
+        f = _active_flow(flow)
+        if not f:
             raise HTTPException(404, "this sign-in link expired - start again in the app")
-        f = FLOWS[poll]
         pw = new_app_password(user["user"], _app_name(f["agent"]))
         f["granted"] = {"server": base, "loginName": user["user"], "appPassword": pw}
         return {"ok": True}
