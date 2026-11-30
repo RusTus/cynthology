@@ -65,3 +65,25 @@ def test_webdav_refuses_escape_and_bad_login(dav):
     assert c.delete("/docs").status_code == 403
     r = c.get("/", headers={"Authorization": "Basic " + base64.b64encode(b"admin:wrong").decode()})
     assert r.status_code == 401 and "Basic" in r.headers["www-authenticate"]
+
+
+def test_sshd_git_users_get_no_forced_sftp_and_no_forwarding():
+    from cynthology.fileservices import render_sshd
+    conf = render_sshd(True, "/volume1", git_users=["alice", "bob"])
+    git = conf.index("Match User alice,bob")
+    assert git < conf.index("ForceCommand internal-sftp")          # (the first Match that sets a keyword wins)
+    block = conf[git:conf.index("Match", git + 5)]
+    for k in ("ForceCommand none", "AllowTcpForwarding no", "PermitTTY no", "PermitTunnel no", "AllowAgentForwarding no"):
+        assert k in block
+    assert "Match User alice" not in render_sshd(True, "/volume1", git_users=[])
+
+
+def test_git_login_shell_allows_only_git(tmp_path):
+    import subprocess
+    sh = os.path.join(os.path.dirname(__file__), "..", "..", "rootfs", "usr", "lib", "cynthology", "git-login")
+    def run(*args):
+        return subprocess.run(["sh", sh, *args], capture_output=True, text=True)
+    assert run().returncode == 1                                      # (an interactive login)
+    for cmd in ("id", "bash", "git-upload-pack;id", "rm -rf /", "/usr/lib/openssh/sftp-server -d /etc; id"):
+        r = run("-c", cmd)
+        assert r.returncode == 1 and "only git" in r.stderr.lower(), cmd

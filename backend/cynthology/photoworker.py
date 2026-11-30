@@ -153,7 +153,11 @@ def main() -> None:
         for fd in fds:
             try:
                 k = msg.decode()
-                out = thumb(k, fd) if k.startswith("thumb") else (video if k == "video" else image)(fd)
+                if k == "faces":
+                    from .facework import faces
+                    out = faces(fd)
+                else:
+                    out = thumb(k, fd) if k.startswith("thumb") else (video if k == "video" else image)(fd)
             except Exception as e:                    # (a broken file: no details, the next one goes on)
                 out = {"error": str(e)[:200]}
             finally:

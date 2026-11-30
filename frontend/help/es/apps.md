@@ -15,7 +15,30 @@ Una línea de tiempo de sus fotos y vídeos, agrupados por mes, con álbumes, fa
   ＋ para añadirla a un álbum.
 - Las fotos nuevas aparecen en menos de una hora, o pulse ⟳.
 
-El reconocimiento facial no está integrado; la app **Immich** del Centro de paquetes lo hace (y mucho más) si lo desea.
+**Personas**: cuando un administrador activa *Reconocer caras* (⚙ en Fotos), las caras de sus fotos se agrupan por
+persona. Ponga nombres, combine dos grupos de la misma persona, quite caras incorrectas u oculte a una persona. Todo
+ocurre en el NAS (la primera vez se instalan unos 150 MB): no se envía ninguna foto ni cara a ninguna parte. Las
+personas de su propia carpeta Fotos son solo suyas; las de las carpetas compartidas las nombran los administradores.
+Al desactivarlo se borran todas las caras y nombres encontrados.
+
+**Lugares**: las fotos con ubicación (la mayoría de los móviles la añaden) se agrupan por ciudad y país. La ciudad se
+calcula en el NAS con una lista integrada (GeoNames), así que sus ubicaciones se quedan en casa.
+
+¿Quiere también copia del móvil, álbumes compartidos y recuerdos? La app **Immich** del Centro de paquetes hace todo eso.
+
+
+## Git Server
+
+Guarde repositorios Git en el NAS y haga push y pull por SSH (un administrador abre **Git Server** desde el menú
+principal).
+
+- Marque los usuarios que pueden usarlo. Pueden hacer push y pull, y usar SFTP mientras esté activado; no pueden
+  abrir un terminal ni ejecutar nada más. Los administradores siempre pueden usar git con sus propias cuentas.
+- **Nuevo repositorio** crea un repositorio vacío en una carpeta compartida; los permisos de la carpeta deciden
+  quién puede leerlo y escribirlo.
+- Clónelo: `git clone ssh://alice@nas/volume1/projects/website.git`
+- Los hooks del servidor no se ejecutan (si no, cualquiera que pueda escribir en un repositorio podría dejar un
+  programa que se ejecute como la siguiente persona que haga push).
 
 ## Calendario y contactos
 

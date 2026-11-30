@@ -131,3 +131,102 @@ def test_thumbnails_made_ahead_of_time(env):
     assert os.path.exists(path) and open(path, "rb").read(4) == b"RIFF"
     iid = photos._db().execute("SELECT id FROM items WHERE rel='cat.jpg'").fetchone()[0]
     assert c.get(f"/api/photos/thumb/{iid}").content == open(path, "rb").read()      # (served from that cache)
+
+
+# ---------- places & people ----------
+
+def test_places_offline_lookup():
+    from cynthology import places
+    assert places.lookup(52.3725, 4.8836)["city"] == "Amsterdam"
+    assert places.lookup(48.8566, 2.3522)["city"] == "Paris"          # (not one of its districts)
+    assert places.lookup(48.80, 2.13)["city"] == "Versailles"         # (not Paris, 15 km away)
+    assert places.lookup(0, -150) is None                             # (the middle of the Pacific)
+    assert places.lookup(None, None) is None
+
+
+def test_places_in_index_and_filter(env):
+    c, who, _ = env
+    photos.update_index()
+    pl = c.get("/api/photos/places").json()
+    assert [(p["city"], p["country"], p["count"]) for p in pl] == [("Amsterdam", "The Netherlands", 2)]   # (the shared one + his own)
+    assert c.get("/api/photos/items", params={"place": pl[0]["key"]}).json()["total"] == 2
+
+
+def _fake_faces(monkeypatch):
+    """Stand-in for OpenCV: who is in which photo, by file name."""
+    import base64
+    import numpy as np
+    from cynthology import faces
+    def vec(i):
+        v = np.zeros(128, np.float32); v[i] = 1; v[i + 1] = 0.1
+        return base64.b64encode((v / np.linalg.norm(v)).tobytes()).decode()
+    who_in = {"beach.jpg": [0, 10], "cat.jpg": [0], "mine.jpg": [0, 0], "hers.jpg": [20]}
+    real_ask = photos._Worker.ask
+    def ask(self, kind, fd, timeout=60):
+        if kind != "faces":
+            return real_ask(self, kind, fd, timeout)
+        name = os.path.basename(os.readlink(f"/proc/self/fd/{fd}"))
+        return {"faces": [{"box": [0.1, 0.1, 0.2, 0.2], "score": 0.9, "emb": vec(p), "thumb": base64.b64encode(b"RIFFwebp").decode()}
+                          for p in who_in.get(name, [])]}
+    monkeypatch.setattr(photos._Worker, "ask", ask)
+    monkeypatch.setattr(faces, "ready", lambda cfg: True)
+    monkeypatch.setattr(faces, "SHOW_FROM", 1)
+
+
+def test_people_grouped_per_scope_and_private(env, monkeypatch):
+    c, who, _ = env
+    _fake_faces(monkeypatch)
+    photos.update_index()
+    ppl = c.get("/api/photos/people").json()
+    # bob: in the shared folder person 0 (beach + cat) and person 10; in his own Photos person 0 again - his own
+    shared = sorted((p["count"], p["personal"]) for p in ppl)
+    assert shared == [(1, False), (1, True), (2, False)], ppl
+    mine = next(p for p in ppl if p["personal"])
+    assert mine["editable"]
+    assert c.get("/api/photos/items", params={"person": mine["id"]}).json()["total"] == 1
+    # eve doesn't see bob's own people (nor the shared folder: she may not open it)
+    who.update(user="eve")
+    assert [p["personal"] for p in c.get("/api/photos/people").json()] == [True]
+    assert c.get(f"/api/photos/items", params={"person": mine["id"]}).status_code == 404
+    assert c.put(f"/api/photos/people/{mine['id']}", json={"name": "x"}).status_code == 404
+    who.update(user="bob")
+    # people in shared folders are named by administrators
+    two = next(p for p in ppl if p["count"] == 2)
+    assert c.put(f"/api/photos/people/{two['id']}", json={"name": "Alex"}).status_code == 403
+    who.update(admin=True)
+    assert c.put(f"/api/photos/people/{two['id']}", json={"name": "Alex"}).status_code == 200
+    # a face picture only from a photo you may see
+    assert c.get(f"/api/photos/face/{two['face']}").status_code == 200
+    who.update(user="eve", admin=False)
+    assert c.get(f"/api/photos/face/{two['face']}").status_code == 404
+
+
+def test_people_merge_remove_and_turn_off(env, monkeypatch):
+    c, who, _ = env
+    _fake_faces(monkeypatch)
+    who.update(admin=True)
+    photos.update_index()
+    ppl = [p for p in c.get("/api/photos/people").json() if not p["personal"]]
+    a, b = sorted(ppl, key=lambda p: -p["count"])
+    mine = next(p for p in c.get("/api/photos/people").json() if p["personal"])
+    assert c.post(f"/api/photos/people/{a['id']}/merge", json={"into": mine["id"]}).status_code == 400   # (different scopes)
+    c.put(f"/api/photos/people/{b['id']}", json={"name": "Sam"})
+    assert c.post(f"/api/photos/people/{b['id']}/merge", json={"into": a["id"]}).status_code == 200
+    merged = next(p for p in c.get("/api/photos/people").json() if p["id"] == a["id"])
+    assert merged["name"] == "Sam" and merged["count"] == 2
+    fs = c.get(f"/api/photos/people/{a['id']}/faces").json()
+    assert len(fs) == 3
+    c.post(f"/api/photos/people/{a['id']}/remove", json={"faces": [fs[0]["id"]]})
+    assert len(c.get(f"/api/photos/people/{a['id']}/faces").json()) == 2
+    photos.update_index()                                  # (a face taken out isn't put back)
+    assert len(c.get(f"/api/photos/people/{a['id']}/faces").json()) == 2
+    # hidden people
+    c.put(f"/api/photos/people/{a['id']}", json={"hidden": True})
+    assert a["id"] not in [p["id"] for p in c.get("/api/photos/people").json()]
+    assert a["id"] in [p["id"] for p in c.get("/api/photos/people", params={"hidden": True}).json()]
+    # turned off: every face and person is gone
+    c.app.dependency_overrides[photos.require_admin] = lambda: dict(who)
+    assert c.put("/api/photos/settings", json={"shares": ["photo"], "personal": True, "faces": True}).status_code == 200
+    monkeypatch.setattr(__import__("cynthology.faces", fromlist=["x"]), "ready", lambda cfg: cfg.get("faces"))
+    assert c.put("/api/photos/settings", json={"shares": ["photo"], "personal": True, "faces": False}).status_code == 200
+    assert c.get("/api/photos/people", params={"hidden": True}).json() == []

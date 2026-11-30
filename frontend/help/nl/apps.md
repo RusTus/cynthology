@@ -15,7 +15,31 @@ Een tijdlijn van uw foto's en video's, gegroepeerd per maand, met albums, favori
   ＋ om hem aan een album toe te voegen.
 - Nieuwe foto's verschijnen binnen het uur - of druk op ⟳.
 
-Gezichtsherkenning is niet ingebouwd; de app **Immich** in Pakketcentrum doet dat (en veel meer) als u dat wilt.
+**Personen**: zodra een beheerder *Gezichten herkennen* inschakelt (⚙ in Foto's), worden de gezichten in uw foto's per
+persoon gegroepeerd. Geef namen, voeg twee groepen van dezelfde persoon samen, haal verkeerde gezichten weg of verberg
+een persoon. Alles draait op de NAS (de eerste keer wordt ongeveer 150 MB geïnstalleerd) – er wordt geen foto of
+gezicht verstuurd. De personen in uw eigen map Foto's zijn alleen van u; personen in gedeelde mappen worden door
+beheerders benoemd. Uitschakelen verwijdert alle gevonden gezichten en namen.
+
+**Plaatsen**: foto's met een locatie (de meeste telefoons voegen die toe) worden gegroepeerd per plaats en land. De
+plaats wordt op de NAS bepaald uit een ingebouwde lijst (GeoNames), zodat uw locaties thuis blijven.
+
+Wilt u ook telefoonback-up, gedeelde albums en herinneringen? De app **Immich** in Pakketcentrum doet dat allemaal.
+
+
+## Git Server
+
+Bewaar Git-repository's op de NAS en push en pull ze via SSH (een beheerder opent **Git Server** vanuit het
+hoofdmenu).
+
+- Vink de gebruikers aan die het mogen gebruiken. Ze kunnen pushen en pullen, en SFTP gebruiken zolang dat aan
+  staat – ze kunnen geen terminal openen en niets anders uitvoeren. Beheerders kunnen git altijd met hun eigen
+  accounts gebruiken.
+- **Nieuwe repository** maakt een lege repository in een gedeelde map; de rechten van de map bepalen wie hem mag
+  lezen en schrijven.
+- Klonen: `git clone ssh://alice@nas/volume1/projects/website.git`
+- Hooks op de server draaien niet (anders kan iedereen die in een repository mag schrijven er een programma
+  neerzetten dat draait als de volgende persoon die pusht).
 
 ## Agenda & contacten
 

@@ -15,7 +15,30 @@ A timeline of your photos and videos, grouped by month, with albums, favorites a
   ＋ to add it to an album.
 - New photos show up within the hour - or press ⟳.
 
-Face recognition isn't built in; the **Immich** app in Package Center does that (and much more) if you want it.
+**People**: once an administrator turns on *Recognize faces* (⚙ in Photos), the faces in your photos are grouped by
+person. Name someone, merge two groups that are the same person, take out wrong faces, or hide a person. It all runs
+on the NAS (the first time it installs about 150 MB) - no photo or face is sent anywhere. The people in your own Photos
+folder are yours alone; people in shared folders are named by administrators. Turning it off deletes every face and
+name it found.
+
+**Places**: photos with a location (most phones add one) are grouped by town and country. The town is looked up on
+the NAS from a built-in list (GeoNames), so your locations stay at home.
+
+Want phone backup, shared albums and memories too? The **Immich** app in Package Center does all that.
+
+
+## Git Server
+
+Keep Git repositories on the NAS and push and pull them over SSH (an administrator opens **Git Server** from the
+main menu).
+
+- Tick the users who may use it. They can push and pull, and use SFTP while it's on - they can't open a terminal
+  or run anything else. Administrators can always use git with their own accounts.
+- **New repository** makes an empty repository in a shared folder; the folder's permissions decide who may read
+  and write it.
+- Clone it: `git clone ssh://alice@nas/volume1/projects/website.git`
+- Server-side hooks don't run (anyone who can write to a repository could otherwise plant a program that runs as
+  the next person who pushes).
 
 ## Calendar & Contacts
 

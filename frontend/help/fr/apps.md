@@ -15,7 +15,32 @@ Une chronologie de vos photos et vidéos, regroupées par mois, avec des albums,
   ＋ pour l'ajouter à un album.
 - Les nouvelles photos apparaissent dans l'heure - ou appuyez sur ⟳.
 
-La reconnaissance des visages n'est pas intégrée ; l'app **Immich** du Centre de paquets le fait (et bien plus) si vous le souhaitez.
+**Personnes** : dès qu'un administrateur active *Reconnaître les visages* (⚙ dans Photos), les visages de vos photos sont
+regroupés par personne. Donnez un nom, fusionnez deux groupes de la même personne, retirez les visages erronés ou
+masquez une personne. Tout se passe sur le NAS (la première fois, environ 150 Mo sont installés) : aucune photo ni aucun
+visage n'est envoyé nulle part. Les personnes de votre propre dossier Photos n'appartiennent qu'à vous ; celles des
+dossiers partagés sont nommées par les administrateurs. La désactivation supprime tous les visages et noms trouvés.
+
+**Lieux** : les photos avec une localisation (la plupart des téléphones en ajoutent une) sont regroupées par ville et
+pays. La ville est déterminée sur le NAS à partir d'une liste intégrée (GeoNames) : vos positions restent chez vous.
+
+Vous voulez aussi la sauvegarde du téléphone, les albums partagés et les souvenirs ? L'app **Immich** du Centre de
+paquets fait tout cela.
+
+
+## Git Server
+
+Conservez des dépôts Git sur le NAS et faites push et pull via SSH (un administrateur ouvre **Git Server** depuis
+le menu principal).
+
+- Cochez les utilisateurs autorisés. Ils peuvent faire push et pull, et utiliser SFTP tant qu'il est activé – ils
+  ne peuvent pas ouvrir de terminal ni exécuter autre chose. Les administrateurs peuvent toujours utiliser git avec
+  leurs propres comptes.
+- **Nouveau dépôt** crée un dépôt vide dans un dossier partagé ; les permissions du dossier décident qui peut le
+  lire et l'écrire.
+- Clonez-le : `git clone ssh://alice@nas/volume1/projects/website.git`
+- Les hooks côté serveur ne s'exécutent pas (sinon toute personne pouvant écrire dans un dépôt pourrait y placer un
+  programme exécuté sous l'identité de la personne suivante qui fait un push).
 
 ## Calendrier et contacts
 

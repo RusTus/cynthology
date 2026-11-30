@@ -15,7 +15,32 @@ Eine Zeitleiste Ihrer Fotos und Videos, nach Monaten gruppiert, mit Alben, Favor
   ＋ zum Hinzufügen zu einem Album.
 - Neue Fotos erscheinen innerhalb einer Stunde - oder drücken Sie ⟳.
 
-Gesichtserkennung ist nicht eingebaut; das erledigt die App **Immich** aus dem Paket-Zentrum (und vieles mehr), wenn Sie das möchten.
+**Personen**: Sobald ein Administrator *Gesichter erkennen* einschaltet (⚙ in Fotos), werden die Gesichter in Ihren Fotos
+nach Personen gruppiert. Geben Sie Namen, führen Sie zwei Gruppen derselben Person zusammen, entfernen Sie falsche
+Gesichter oder blenden Sie eine Person aus. Alles läuft auf dem NAS (beim ersten Mal werden etwa 150 MB installiert) –
+kein Foto und kein Gesicht wird irgendwohin gesendet. Die Personen in Ihrem eigenen Fotos-Ordner gehören nur Ihnen;
+Personen in freigegebenen Ordnern benennen Administratoren. Beim Ausschalten werden alle gefundenen Gesichter und Namen
+gelöscht.
+
+**Orte**: Fotos mit Standort (die meisten Handys speichern ihn) werden nach Ort und Land gruppiert. Der Ort wird auf dem
+NAS aus einer eingebauten Liste (GeoNames) ermittelt – Ihre Standorte bleiben zu Hause.
+
+Sie möchten auch Handy-Backup, geteilte Alben und Erinnerungen? Das erledigt die App **Immich** aus dem Paket-Zentrum.
+
+
+## Git Server
+
+Bewahren Sie Git-Repositorys auf dem NAS auf und pushen und pullen Sie sie per SSH (ein Administrator öffnet
+**Git Server** im Hauptmenü).
+
+- Haken Sie die Benutzer an, die es verwenden dürfen. Sie können pushen und pullen und SFTP nutzen, solange es
+  eingeschaltet ist – sie können kein Terminal öffnen und nichts anderes ausführen. Administratoren können git
+  immer mit ihren eigenen Konten verwenden.
+- **Neues Repository** legt ein leeres Repository in einem freigegebenen Ordner an; dessen Berechtigungen bestimmen,
+  wer es lesen und schreiben darf.
+- Klonen: `git clone ssh://alice@nas/volume1/projects/website.git`
+- Serverseitige Hooks laufen nicht (sonst könnte jeder mit Schreibrecht ein Programm hinterlegen, das als die nächste
+  Person läuft, die pusht).
 
 ## Kalender & Kontakte
 

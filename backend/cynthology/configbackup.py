@@ -38,7 +38,7 @@ FORMAT = 1
 # settings files (relative to the state folder) per category; directories are copied whole
 SETTINGS_FILES = ["notify.json", "ddns.json", "fileservices.json", "vpn.json", "ups.json", "webstation.json",
                   "firewall.json", "settings.json", "package-sources.json", "usb.json", "tasks/tasks.json",
-                  "backup", "repl", "vault"]
+                  "backup", "repl", "vault", "gitserver.json"]
 SHARE_FILES = ["sharelinks.json", "sharelinks.key"]
 TLS_DIR = "/etc/cynthology/tls"
 KEY_DIR = "/etc/cynthology/keys"
@@ -371,6 +371,9 @@ def _reapply(report: list[str]) -> None:
             report.append(f"{label}: {getattr(e, 'detail', e)}")
     from . import fileservices, tasks, ups, vpn, webstation
     fs = fileservices.load()
+    from . import gitserver
+    if gitserver.load()["users"]:         # (also gives those users their git-only shell again)
+        step("Git Server", lambda: (gitserver.install(), gitserver.apply(gitserver.load()["users"])))
     step("SFTP", lambda: fileservices.apply_sshd(fs["sftp"]["users"]))
     if fs["rsync"]["enabled"]:
         step("rsync server", lambda: (fileservices.write_rsyncd(), None if DEV else run(["systemctl", "enable", "--now", "rsync"], check=False)))

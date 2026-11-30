@@ -54,6 +54,8 @@ STANDINS = {
     "Node.js_v20": {"display": "Node.js v20", "version": "20.20.2-0001", "apt": [], "node": "20"},
     "Node.js_v22": {"display": "Node.js v22", "version": "22.23.5-0001", "apt": [], "node": "22"},
     "MariaDB10": {"display": "MariaDB 10", "version": "10.11.0-0001", "apt": []},
+    "Git": {"display": "Git Server", "version": "2.47.0-0001", "apt": ["git"],
+            "target_links": {"bin/git": "/usr/bin/git", "bin/git-shell": "/usr/bin/git-shell"}},
     "ContainerManager": {"display": "Container Manager (Docker)", "version": "24.0.0-0001", "apt": []},
     "Docker": {"display": "Docker", "version": "24.0.0-0001", "apt": []},
 }
@@ -71,6 +73,7 @@ STANDIN_ICONS = {
     "Node.js_v20": ("JS", "#4ade80", "#15803d"),
     "Node.js_v22": ("JS", "#4ade80", "#15803d"),
     "MariaDB10": ("Ma", "#60a5fa", "#1d4ed8"),
+    "Git": ("Git", "#fb923c", "#c2410c"),
     "ContainerManager": ("CM", "#38bdf8", "#0369a1"),
     "Docker": ("D", "#38bdf8", "#0369a1"),
 }
@@ -238,6 +241,11 @@ def ensure_standin(name: str) -> None:
             os.symlink(target, path)
     d = _pkgdir(name)
     os.makedirs(os.path.join(d, "target"), exist_ok=True)
+    for rel, target in s.get("target_links", {}).items():      # (where DSM packages look for its programs)
+        path = os.path.join(d, "target", rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not os.path.lexists(path):
+            os.symlink(target, path)
     if s.get("node"):          # (DSM packages run /var/packages/Node.js_vNN/target/usr/local/bin/node)
         home = os.path.join(NODE_DIR, s["node"]) if DEV else install_node(s["node"])
         bindir = os.path.join(d, "target", "usr", "local", "bin")

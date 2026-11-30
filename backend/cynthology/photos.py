@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import files, preview, safepath
+from . import faces, files, places, preview, safepath
 from . import shares as shares_mod
 from .auth import require_admin
 from .privileges import require_app
@@ -47,7 +47,7 @@ def config() -> dict:
         c = json.load(open(CFG))
     except (OSError, ValueError):
         c = {}
-    return {"shares": c.get("shares"), "personal": c.get("personal", True)}
+    return {"shares": c.get("shares"), "personal": c.get("personal", True), "faces": bool(c.get("faces", False))}
 
 
 def _db() -> sqlite3.Connection:
@@ -66,7 +66,17 @@ def _db() -> sqlite3.Connection:
       CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY, owner TEXT, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS album_items (album INTEGER, item INTEGER, added INTEGER, PRIMARY KEY(album, item));
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE IF NOT EXISTS faces (id INTEGER PRIMARY KEY, item INTEGER, scope TEXT, x REAL, y REAL, w REAL, h REAL,
+        score REAL, emb BLOB, thumb BLOB, person INTEGER);
+      CREATE INDEX IF NOT EXISTS faces_item ON faces(item);
+      CREATE INDEX IF NOT EXISTS faces_person ON faces(person);
+      CREATE TABLE IF NOT EXISTS persons (id INTEGER PRIMARY KEY, scope TEXT, name TEXT DEFAULT '', hidden INTEGER DEFAULT 0,
+        cover INTEGER);
     """)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(items)")}
+    for col, typ in (("place", "TEXT"), ("faces_done", "INTEGER DEFAULT 0")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE items ADD COLUMN {col} {typ}")
     return c
 
 
@@ -146,7 +156,9 @@ class _Worker:
                    "--inh-caps=-all", "--bounding-set=-all", "--", "prlimit", "--as=2147483648", "--"] + cmd
         self.proc = subprocess.Popen(cmd, pass_fds=(b.fileno(),), cwd=backend, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     env={"PATH": "/usr/bin:/bin", "PYTHONPATH": backend, "HOME": "/nonexistent"})
+                                     env={"PATH": "/usr/bin:/bin", "PYTHONPATH": backend, "HOME": "/nonexistent",
+                                          "CYN_FACE_MODELS": faces.MODEL_DIR, "OMP_NUM_THREADS": "1",
+                                          **({"CYN_FACE_SIDE": os.environ["CYN_FACE_SIDE"]} if os.environ.get("CYN_FACE_SIDE") else {})})
         b.close()
         self.sock = a
         self.sock.settimeout(60)
@@ -162,10 +174,11 @@ class _Worker:
                 self.proc.kill()
         self.proc = self.sock = None
 
-    def ask(self, kind: str, fd: int) -> dict:
+    def ask(self, kind: str, fd: int, timeout: float = 60) -> dict:
         if not self.proc or self.proc.poll() is not None:
             self.stop()
             self.start()
+        self.sock.settimeout(timeout)
         try:
             socket.send_fds(self.sock, [kind.encode()], [fd])
             while b"\n" not in self.buf:
@@ -234,8 +247,8 @@ def update_index(progress=None) -> dict:
                             row = (st.st_size, int(st.st_mtime), kind, taken, int(m.get("w") or 0), int(m.get("h") or 0),
                                    m.get("camera") or "", m.get("lat"), m.get("lon"), m.get("duration"))
                             if old:
-                                c.execute("UPDATE items SET size=?, mtime=?, kind=?, taken=?, w=?, h=?, camera=?, lat=?, lon=?, duration=? "
-                                          "WHERE id=?", (*row, old[0]))
+                                c.execute("UPDATE items SET size=?, mtime=?, kind=?, taken=?, w=?, h=?, camera=?, lat=?, lon=?, duration=?, "
+                                          "place=NULL, faces_done=0 WHERE id=?", (*row, old[0]))   # (changed: look again)
                             else:
                                 c.execute("INSERT INTO items (space, rel, size, mtime, kind, taken, w, h, camera, lat, lon, duration) "
                                           "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (sp["space"], rel, *row))
@@ -245,11 +258,17 @@ def update_index(progress=None) -> dict:
                 finally:
                     os.close(top)
             _make_thumbs(c, w, seen, progress)
+            _update_places(c)
             gone = [i for i, sp_, rel in c.execute("SELECT id, space, rel FROM items") if (sp_, rel) not in seen]
             for i in gone:
                 c.execute("DELETE FROM items WHERE id=?", (i,))
                 c.execute("DELETE FROM favs WHERE item=?", (i,))
                 c.execute("DELETE FROM album_items WHERE item=?", (i,))
+                c.execute("DELETE FROM faces WHERE item=?", (i,))
+            if faces.ready(config()):
+                faces.scan(c, w, seen, _space_root, progress)
+                faces.cluster(c)
+            faces.tidy(c)
             total = c.execute("SELECT COUNT(*) FROM items").fetchone()[0]
             c.execute("INSERT OR REPLACE INTO meta VALUES ('updated', ?), ('total', ?)", (str(int(time.time())), str(total)))
     finally:
@@ -296,6 +315,14 @@ def _make_thumbs(c: sqlite3.Connection, w: "_Worker", seen: set, progress=None) 
     return made
 
 
+def _update_places(c: sqlite3.Connection) -> None:
+    """Town and country of each photo with a GPS position ("" when it's far from any town)."""
+    rows = c.execute("SELECT id, lat, lon FROM items WHERE place IS NULL AND lat IS NOT NULL").fetchall()
+    for iid, lat, lon in rows:
+        p = places.lookup(lat, lon)
+        c.execute("UPDATE items SET place=? WHERE id=?", (f"{p['city']}|{p['region']}|{p['country']}" if p else "", iid))
+
+
 # ---------- browsing ----------
 
 def _item_out(r) -> dict:
@@ -333,14 +360,15 @@ def status(user=Depends(APP_USER)):
         c.close()
     home = shares_mod.home_path(user["user"])
     return {**st, "admin": bool(user.get("admin")), "config": config(),
+            "faces": {**faces.setup_state(), "ready": faces.ready(config())} if user.get("admin") else {"ready": faces.ready(config())},
             "shared": [s["space"][2:] for s in shared_spaces()],
             "shares": [s["name"] for s in shares_mod.load() if not s.get("homes") and not s.get("usb") and not s.get("encrypted")],
             "personal_folder": f"home/{PERSONAL}" if home and config()["personal"] else None}
 
 
 @router.get("/items")
-def items(space: str = "all", fav: bool = False, album: int = 0, folder: str = "", offset: int = 0, limit: int = 300,
-          user=Depends(APP_USER)):
+def items(space: str = "all", fav: bool = False, album: int = 0, folder: str = "", person: int = 0, place: str = "",
+          offset: int = 0, limit: int = 300, user=Depends(APP_USER)):
     if not os.path.exists(DB):
         return {"items": [], "total": 0}
     me = user["user"].lower()
@@ -360,6 +388,13 @@ def items(space: str = "all", fav: bool = False, album: int = 0, folder: str = "
         if album:
             _own_album(c, user, album)
             join, jargs = " JOIN album_items a ON a.item = i.id AND a.album = ?", [album]
+        if person:
+            _person(c, user, person)
+            where += " AND i.id IN (SELECT item FROM faces WHERE person = ?)"
+            wargs.append(person)
+        if place:
+            where += " AND i.place = ?"
+            wargs.append(place)
         base = f"FROM items i{join} LEFT JOIN favs f ON f.item = i.id AND f.user = ? WHERE {where}"
         params = jargs + [me] + wargs
         total = c.execute(f"SELECT COUNT(*) {base}", params).fetchone()[0]
@@ -404,12 +439,15 @@ def item(iid: int, user=Depends(APP_USER)):
         fav = bool(c.execute("SELECT 1 FROM favs WHERE user=? AND item=?", (user["user"].lower(), iid)).fetchone())
         albums = [a for (a,) in c.execute("SELECT a.album FROM album_items a JOIN albums b ON b.id=a.album WHERE a.item=? AND b.owner=?",
                                           (iid, user["user"].lower()))]
+        people = [{"id": pid, "name": name} for pid, name in c.execute(
+            "SELECT DISTINCT p.id, p.name FROM faces f JOIN persons p ON p.id=f.person WHERE f.item=? AND p.hidden=0", (iid,))]
+        place = (c.execute("SELECT place FROM items WHERE id=?", (iid,)).fetchone() or [""])[0] or ""
     finally:
         c.close()
     path = (f"home/{PERSONAL}/" if r[1].startswith("h:") else r[1][2:] + "/") + r[2]
     return {"id": r[0], "name": os.path.basename(r[2]), "path": path, "folder": os.path.dirname(path), "kind": r[3], "size": r[4],
             "taken": r[5], "w": r[6], "h": r[7], "camera": r[8], "lat": r[9], "lon": r[10], "duration": r[11], "fav": fav,
-            "albums": albums, "personal": r[1].startswith("h:")}
+            "albums": albums, "personal": r[1].startswith("h:"), "people": people, "place": place}
 
 
 @router.get("/thumb/{iid}")
@@ -592,17 +630,176 @@ def remove_user(name: str) -> None:
         c.close()
 
 
+# ---------- people & places ----------
+
+def _scopes(user: dict) -> list[str]:
+    vis = visible_spaces(user)
+    return [f"h:{user['user'].lower()}"] + (["shared"] if any(v == "shared" for v in vis.values()) else [])
+
+
+def _person(c: sqlite3.Connection, user: dict, pid: int, edit: bool = False) -> tuple:
+    r = c.execute("SELECT id, scope, name, hidden FROM persons WHERE id=?", (pid,)).fetchone()
+    if not r or r[1] not in _scopes(user):
+        raise HTTPException(404, "no such person")
+    if edit and r[1] == "shared" and not user.get("admin"):
+        raise HTTPException(403, "people in shared folders are named by administrators")
+    return r
+
+
+@router.get("/people")
+def people(space: str = "all", hidden: bool = False, user=Depends(APP_USER)):
+    """The people in the photos this user may see - each counted (and pictured) only by those photos."""
+    if not os.path.exists(DB):
+        return []
+    q = _Q(user, space)
+    sc = _scopes(user)
+    c = _db()
+    try:
+        rows = c.execute(
+            f"SELECT p.id, p.name, p.hidden, p.scope, COUNT(DISTINCT f.item), f.id, MAX(f.score) FROM persons p "
+            f"JOIN faces f ON f.person = p.id JOIN items i ON i.id = f.item "
+            f"WHERE {q.where} AND p.scope IN ({','.join('?' * len(sc))}) AND p.hidden = ? GROUP BY p.id",
+            (*q.args, *sc, int(hidden))).fetchall()
+    finally:
+        c.close()
+    out = [{"id": pid, "name": name, "hidden": bool(hd), "count": n, "face": fid, "personal": scope != "shared",
+            "editable": scope != "shared" or bool(user.get("admin"))}
+           for pid, name, hd, scope, n, fid, _ in rows if n >= faces.SHOW_FROM or name or hidden]
+    return sorted(out, key=lambda x: (not x["name"], -x["count"], x["name"].lower()))
+
+
+@router.get("/face/{fid}")
+def face_picture(fid: int, user=Depends(APP_USER)):
+    c = _db()
+    try:
+        r = c.execute("SELECT item, thumb FROM faces WHERE id=?", (fid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "no such face")
+        _check_item(c, user, r[0])                 # (only from a photo this user may see)
+    finally:
+        c.close()
+    return Response(r[1], media_type="image/webp", headers={"Cache-Control": "private, max-age=86400", **preview.SANDBOX})
+
+
+class PersonEdit(BaseModel):
+    name: str | None = Field(None, max_length=80)
+    hidden: bool | None = None
+
+
+@router.put("/people/{pid}")
+def edit_person(pid: int, body: PersonEdit, user=Depends(APP_USER)):
+    c = _db()
+    try:
+        with c:
+            _person(c, user, pid, edit=True)
+            if body.name is not None:
+                c.execute("UPDATE persons SET name=? WHERE id=?", (body.name.strip(), pid))
+            if body.hidden is not None:
+                c.execute("UPDATE persons SET hidden=? WHERE id=?", (int(body.hidden), pid))
+    finally:
+        c.close()
+    return {"ok": True}
+
+
+class Merge(BaseModel):
+    into: int
+
+
+@router.post("/people/{pid}/merge")
+def merge_person(pid: int, body: Merge, user=Depends(APP_USER)):
+    """The same person found twice: everything goes to `into` (which keeps its name, or gets this one's)."""
+    if pid == body.into:
+        raise HTTPException(400, "that's the same person")
+    c = _db()
+    try:
+        with c:
+            a, b = _person(c, user, pid, edit=True), _person(c, user, body.into, edit=True)
+            if a[1] != b[1]:
+                raise HTTPException(400, "these two are in different places (your own photos / shared folders)")
+            c.execute("UPDATE faces SET person=? WHERE person=?", (body.into, pid))
+            if not b[2] and a[2]:
+                c.execute("UPDATE persons SET name=? WHERE id=?", (a[2], body.into))
+            c.execute("DELETE FROM persons WHERE id=?", (pid,))
+            faces.tidy(c)
+    finally:
+        c.close()
+    return {"ok": True}
+
+
+class FaceIds(BaseModel):
+    faces: list[int] = Field(max_length=1000)
+
+
+@router.post("/people/{pid}/remove")
+def not_this_person(pid: int, body: FaceIds, user=Depends(APP_USER)):
+    """Those faces aren't this person: taken out (and never put into anyone again)."""
+    c = _db()
+    try:
+        with c:
+            _person(c, user, pid, edit=True)
+            for fid in body.faces:
+                c.execute("UPDATE faces SET person=? WHERE id=? AND person=?", (faces.NOBODY, fid, pid))
+            faces.tidy(c)
+    finally:
+        c.close()
+    return {"ok": True}
+
+
+@router.get("/people/{pid}/faces")
+def person_faces(pid: int, user=Depends(APP_USER)):
+    """This person's faces in the photos this user may see (to take wrong ones out)."""
+    c = _db()
+    try:
+        _person(c, user, pid)
+        q = _Q(user)
+        rows = c.execute(f"SELECT f.id, f.item FROM faces f JOIN items i ON i.id=f.item WHERE f.person=? AND {q.where} "
+                         "ORDER BY f.score DESC LIMIT 500", (pid, *q.args)).fetchall()
+    finally:
+        c.close()
+    return [{"id": fid, "item": iid} for fid, iid in rows]
+
+
+@router.get("/places")
+def places_list(space: str = "all", user=Depends(APP_USER)):
+    if not os.path.exists(DB):
+        return []
+    q = _Q(user, space)
+    c = _db()
+    try:
+        rows = c.execute(f"SELECT i.place, COUNT(*), i.id, MAX(i.taken) FROM items i WHERE {q.where} AND i.place <> '' "
+                         "GROUP BY i.place", q.args).fetchall()
+    finally:
+        c.close()
+    out = []
+    for key, n, cover, _ in rows:
+        city, region, country = (key.split("|") + ["", ""])[:3]
+        out.append({"key": key, "city": city, "region": region, "country": country, "count": n, "cover": cover})
+    return sorted(out, key=lambda x: (x["country"].lower(), -x["count"]))
+
+
 # ---------- settings / indexing ----------
 
 class Settings(BaseModel):
     shares: list[str] | None = None      # None: a shared folder named "photo" or "photos"
     personal: bool = True
+    faces: bool | None = None            # People (face recognition); None = unchanged
 
 
 @router.put("/settings")
 def put_settings(body: Settings, _=Depends(require_admin)):
-    write_json(CFG, body.model_dump())
-    _start_index()
+    was = config()["faces"]
+    want = was if body.faces is None else body.faces
+    write_json(CFG, {**body.model_dump(), "faces": want})
+    if was and not want and os.path.exists(DB):     # turned off: every face and person is deleted
+        c = _db()
+        try:
+            faces.purge(c)
+        finally:
+            c.close()
+    if want and not DEV and not (faces.installed() and faces.models_ok()):
+        faces.start_setup()                          # (the index runs when that's done)
+    else:
+        _start_index()
     return {"ok": True}
 
 
@@ -642,7 +839,9 @@ def forget_share(name: str) -> None:
         for i in ids:
             c.execute("DELETE FROM favs WHERE item=?", (i,))
             c.execute("DELETE FROM album_items WHERE item=?", (i,))
+            c.execute("DELETE FROM faces WHERE item=?", (i,))
         c.execute("DELETE FROM items WHERE space=?", ("s:" + name,))
+        faces.tidy(c)
         c.commit()
         c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         c.execute("VACUUM")
@@ -653,3 +852,6 @@ def forget_share(name: str) -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["index"]:
         print(update_index())
+    elif sys.argv[1:] == ["setup-faces"]:
+        faces.setup()
+        _start_index()

@@ -413,6 +413,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .ph-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
 .ph-card { background: transparent; border: 0; padding: 0; cursor: pointer; color: var(--text); font: inherit; min-width: 0; }
 .ph-cover { aspect-ratio: 1; border-radius: 10px; background: var(--panel-2) center / cover no-repeat; }
+.ph-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
+.ph-person { background: transparent; border: 0; padding: 4px; border-radius: 12px; cursor: pointer; color: var(--text); font: inherit;
+  min-width: 0; display: grid; gap: 4px; justify-items: center; text-align: center; }
+.ph-person:hover { background: var(--panel-2); }
+.ph-person > div { max-width: 100%; }
+.ph-face { width: 100%; max-width: 112px; aspect-ratio: 1; border-radius: 50%; background: var(--panel-2) center / cover no-repeat; }
+.ph-person.sel .ph-face { box-shadow: 0 0 0 3px var(--danger, #ef4444); filter: grayscale(.7) brightness(.7); }
 .ph-viewer { position: fixed; inset: 0; z-index: 9400; background: #0b0d10; color: #e6ebf0; display: flex; flex-direction: column; outline: none; }
 .ph-vbar { display: flex; gap: 6px; align-items: center; padding: 8px 10px; }
 .ph-vbar .btn { background: transparent; color: #e6ebf0; border-color: #36414d; }
