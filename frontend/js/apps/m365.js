@@ -38,6 +38,7 @@ async function m365Overview(p, go) {
         h("span", { class: "muted" }, `${t("Last run")}: ${M365.when(st.finished || st.started)}`),
         c.enabled ? h("span", { class: "muted" }, `· ${t("every")} ${c.interval >= 60 ? `${c.interval / 60} h` : `${c.interval} min`}`)
           : h("span", { class: "pill warn" }, t("Schedule off"))),
+      running && st.progress ? m365Progress(st.progress) : null,
       sum && !running ? h("div", { class: "muted", style: "font-size:13px" },
         `${sum.users} ${t("user(s)")} · ${sum.mail_new} ${t("new message(s)")} · ${sum.files_new} ${t("new or changed file(s)")} · ${fmtBytes(sum.bytes)}`) : null,
       st.error ? h("div", { class: "err", style: "font-size:13px;white-space:pre-wrap" }, st.error) : null,
@@ -65,7 +66,26 @@ async function m365Overview(p, go) {
       : h("p", { class: "muted" }, running ? t("The first backup is running - users appear as they're done.") : t("No backups yet - press Back up now.")),
     h("p", { class: "muted", style: "font-size:12px;margin-top:12px" },
       t("Earlier versions: turn on snapshots for the shared folder (Snapshots app) - each snapshot keeps the mailboxes and files as they were then.")));
-  if (running) setTimeout(() => { if (p.isConnected) m365Overview(p, go); }, 8000);
+  if (running) {
+    const tick = async () => {
+      if (!p.isConnected) return;
+      if (logBox.classList.contains("hidden")) return m365Overview(p, go);
+      try { const r = await API.get("/api/m365/log"); logBox.textContent = r.log; logBox.scrollTop = logBox.scrollHeight; if (!r.running) return m365Overview(p, go); } catch {}
+      setTimeout(tick, 4000);          // (the log is open: keep it open, just follow it)
+    };
+    setTimeout(tick, 4000);
+  }
+}
+
+// what the running backup is doing right now (written by the backup every few seconds)
+function m365Progress(g) {
+  const where = [g.part === "Mail" ? t("Mail") : g.part === "OneDrive" ? "OneDrive" : g.part === "starting" ? t("Starting…") : "",
+    g.folder ? g.folder.replace(/\//g, " › ") : ""].filter(Boolean).join(" › ");
+  return h("div", { style: "font-size:13px;display:grid;gap:2px" },
+    h("div", {}, h("span", { class: "muted" }, t("Now") + ": "), h("b", { translate: "no" }, g.user || ""),
+      g.of ? h("span", { class: "muted" }, ` (${t("user")} ${g.index} ${t("of")} ${g.of})`) : null,
+      where ? [h("span", { class: "muted" }, " · "), h("span", { translate: "no" }, where)] : null),
+    h("div", { class: "muted" }, `${(g.mail_new || 0).toLocaleString()} ${t("new message(s)")} · ${(g.files_new || 0).toLocaleString()} ${t("new or changed file(s)")} · ${fmtBytes(g.bytes || 0)} ${t("so far")}`));
 }
 
 async function m365Settings(p, done) {

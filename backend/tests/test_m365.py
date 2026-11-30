@@ -398,3 +398,17 @@ def test_only_these_users(env):
     assert m365._addresses([" Alice@Contoso.com ", "alice@contoso.com"]) == ["alice@contoso.com"]
     with pytest.raises(Exception):
         m365._addresses(["not an address"])
+
+
+def test_progress_is_reported_and_cleared(env, monkeypatch):
+    t, g, base, _ = env
+    for i in range(5):
+        t.add_mail(f"m{i}", "f-inbox", f"Message {i}")
+    seen = []
+    real = m365._write_status
+    monkeypatch.setattr(m365, "_write_status", lambda **v: (seen.append(v.get("progress")) if "progress" in v else None, real(**v))[1])
+    st = m365.run_backup(g)
+    shown = [p for p in seen if p]
+    assert any(p.get("user") == "Alice" and p.get("of") == 2 for p in shown)
+    assert any(p.get("part") == "Mail" and p.get("folder") == "Inbox" for p in shown)
+    assert st.get("progress") is None                                          # (gone when finished)

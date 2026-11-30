@@ -334,6 +334,15 @@ class Run:
     def __init__(self, g: Graph, store: Store, db: sqlite3.Connection, cfg: dict, log=print):
         self.g, self.store, self.db, self.cfg, self.log = g, store, db, cfg, log
         self.stats = {"mail_new": 0, "files_new": 0, "bytes": 0, "removed": 0, "errors": []}
+        self.now = {}
+        self._shown = 0.0
+
+    def progress(self, force: bool = False, **now) -> None:
+        """What's happening right now, for the Overview (written at most every 3 seconds)."""
+        self.now.update(now)
+        if force or time.monotonic() - self._shown > 3:
+            self._shown = time.monotonic()
+            _write_status(progress={**self.now, **{k: self.stats[k] for k in ("mail_new", "files_new", "bytes")}})
 
     def users(self) -> list[dict]:
         if self.cfg.get("only"):       # (just these: each looked up directly - no listing the whole organisation)
@@ -397,7 +406,9 @@ class Run:
 
     def mail(self, u: dict, udir: str) -> int:
         uid, done = u["id"], 0
+        self.progress(True, part="Mail", folder="")
         for fid, fpath in self.mail_folders(uid):
+            self.progress(True, folder=fpath)
             old = self._item(uid, "mailfolder", fid)
             target = f"{udir}/Mail/{fpath}"
             if old and old[2] != target:                            # (renamed or moved: the folder follows)
@@ -432,6 +443,7 @@ class Run:
                 self.db.execute("INSERT OR REPLACE INTO items (user, kind, id, parent, name, path, size, folder) VALUES (?,?,?,?,?,?,?,0)",
                                 (uid, "mail", m["id"], fid, os.path.basename(rel), rel, n))
                 self.stats["mail_new"] += 1
+                self.progress()
                 self.stats["bytes"] += n
                 done += 1
                 if done % 200 == 0:
@@ -464,6 +476,7 @@ class Run:
                 return 0                                              # (no OneDrive for this user)
             raise
         did = drive["id"]
+        self.progress(True, part="OneDrive", folder="")
         root = self.g.get(f"/drives/{did}/root?$select=id")["id"]
         url = self._delta(uid, "drive") or f"/drives/{did}/root/delta?$select=id,name,parentReference,file,folder,deleted,eTag,cTag,size,root,lastModifiedDateTime,fileSystemInfo"
         changes = list(self.g.pages(url))
@@ -520,6 +533,7 @@ class Run:
             self.db.execute("INSERT OR REPLACE INTO items (user, kind, id, parent, name, path, etag, size, folder) VALUES (?,?,?,?,?,?,?,?,0)",
                             (uid, "drive", iid, parent, it.get("name"), rel, tag, n))
             self.stats["files_new"] += 1
+            self.progress(folder=os.path.dirname(p))
             self.stats["bytes"] += n
             done += 1
             if done % 100 == 0:
@@ -533,9 +547,10 @@ class Run:
     def all(self) -> dict:
         users = self.users()
         self.log(f"{len(users)} user(s)")
-        for u in users:
+        for n, u in enumerate(users, 1):
             uid = u["id"]
             upn = u.get("userPrincipalName") or u.get("mail") or uid
+            self.progress(True, user=u.get("displayName") or upn, index=n, of=len(users), part="", folder="")
             self.db.execute("INSERT INTO users (id, upn, name) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET upn=excluded.upn, name=excluded.name",
                             (uid, upn, u.get("displayName") or upn))
             udir = safe_name(upn.lower())
@@ -602,7 +617,7 @@ def run_backup(g: Graph | None = None, log=None) -> dict:
             if log:
                 log(line)
         started = int(time.time())
-        _write_status(state="running", started=started, finished=None, error="")
+        _write_status(state="running", started=started, finished=None, error="", progress={"user": "", "part": "starting"})
         db = _db()
         store = None
         try:
@@ -611,13 +626,13 @@ def run_backup(g: Graph | None = None, log=None) -> dict:
             st = r.all()
             state = "partial" if st["errors"] else "ok"
             say(f"done: {st['mail_new']} new message(s), {st['files_new']} new/changed file(s), {st['bytes']} bytes")
-            return _write_status(state=state, finished=int(time.time()), last_ok=int(time.time()) if state == "ok" else read_status().get("last_ok"),
+            return _write_status(state=state, finished=int(time.time()), progress=None, last_ok=int(time.time()) if state == "ok" else read_status().get("last_ok"),
                                  summary={k: st[k] for k in ("users", "mail_new", "files_new", "bytes", "removed")},
                                  error="; ".join(st["errors"])[:2000])
         except (GraphError, RuntimeError, OSError, HTTPException) as e:
             msg = getattr(e, "detail", None) or str(e)
             say(f"failed: {msg}")
-            return _write_status(state="failed", finished=int(time.time()), error=str(msg)[:2000])
+            return _write_status(state="failed", finished=int(time.time()), error=str(msg)[:2000], progress=None)
         finally:
             if store:
                 store.close()
@@ -689,7 +704,10 @@ def overview(_=Depends(require_admin)):
         finally:
             db.close()
     s = next((x for x in shares_mod.load() if x["name"] == c["share"]), None)
-    return {"config": _public(c), "status": {**read_status(), "running": _running()}, "users": users,
+    st, running = read_status(), _running()
+    if st.get("state") == "running" and not running and not DEV:      # (the run ended without saying so: e.g. a restart)
+        st = {**st, "state": "stopped", "progress": None}
+    return {"config": _public(c), "status": {**st, "running": running}, "users": users,
             "permissions": PERMISSIONS, "intervals": INTERVALS,
             "shares": [x["name"] for x in shares_mod.load() if not x.get("usb") and not x.get("homes")],
             "share_open_to_users": bool(s and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
@@ -761,7 +779,7 @@ def run_now(_=Depends(require_admin)):
 def stop(_=Depends(require_admin)):
     if not DEV and _running():
         run(["systemctl", "stop", UNIT], check=False)
-        _write_status(state="stopped", finished=int(time.time()))
+        _write_status(state="stopped", finished=int(time.time()), progress=None)
     return {"ok": True}
 
 

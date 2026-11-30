@@ -1840,5 +1840,9 @@
 "Files": "Dateien",
 "Last good backup": "Letzte erfolgreiche Sicherung",
 "Only these users (one address per line - empty: everyone)": "Nur diese Benutzer (eine Adresse pro Zeile – leer: alle)",
-"Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Praktisch, um es zuerst mit einem Postfach auszuprobieren. Bei Benutzern, die aus der Liste entfernt werden, bleibt das Gesicherte erhalten."
+"Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Praktisch, um es zuerst mit einem Postfach auszuprobieren. Bei Benutzern, die aus der Liste entfernt werden, bleibt das Gesicherte erhalten.",
+"Now": "Jetzt",
+"user": "Benutzer",
+"so far": "bisher",
+"Mail": "E-Mail"
 }
