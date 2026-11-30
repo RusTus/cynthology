@@ -104,3 +104,10 @@ def test_update_runs_installer_for_the_selected_channel_only(ch, monkeypatch):
 def test_version_order_dev_builds_below_their_release():
     from cynthology.update import vkey
     assert vkey("1.6.0-dev.6a2b93a") < vkey("1.6.0") < vkey("1.6.1-dev.0000000") < vkey("1.6.1")
+
+
+def test_stale_build_record_is_ignored(ch):
+    # an older branch's own updater installed the stable release without recording it
+    _installed(ch, "1.6.0", channel="branch", branch="spk-compatibility", commit="b" * 40, signed=False, version="1.6.0-dev.bbbbbbb")
+    i = ch.installed()
+    assert i["channel"] == "stable" and i["branch"] is None and i["version"] == "1.6.0"

@@ -59,6 +59,8 @@ def installed() -> dict:
     except OSError:
         version = ""
     b = _read(BUILD)
+    if b and version and b.get("version") and b["version"] != version:
+        b = None     # (stale: something that doesn't record builds - an older branch's own updater - installed since)
     if b and b.get("channel") in ("stable", "branch"):
         commit = b.get("commit") if isinstance(b.get("commit"), str) and re.fullmatch(r"[0-9a-f]{40}", b.get("commit") or "") else None
         return {"channel": b["channel"], "branch": b.get("branch") if b["channel"] == "branch" else None,
@@ -66,8 +68,9 @@ def installed() -> dict:
                 "time": b.get("time")}
     # installed before builds were recorded: a numbered version is a signed release
     rel = bool(re.match(r"^\d+\.\d+", version)) and "-dev." not in version
+    m = re.search(r"-dev\.([0-9a-f]{7,40})$", version)
     return {"channel": "stable" if rel else "unknown", "branch": None, "commit": None, "version": version,
-            "signed": rel, "time": None}
+            "signed": rel, "time": None, **({"commit_prefix": m.group(1)} if m else {})}
 
 
 def _get(url: str, accept: str = "application/vnd.github+json", method: str = "GET"):
