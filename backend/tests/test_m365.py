@@ -216,7 +216,9 @@ def test_first_run_then_nothing_new(env):
     assert "bob@contoso.com/OneDrive/notes.txt" in files                      # (no mailbox: just the files)
     assert not any("EXT" in f for f in files)                                   # (guests left out)
     assert (base / "alice@contoso.com/OneDrive/Documents/report.docx").read_bytes() == b"DOCX1"
-    eml = next(base.rglob("*Hello there*.eml")).read_bytes()
+    hello = next(base.rglob("*Hello there*.eml"))
+    assert int(hello.stat().st_mtime) == 1796033700                             # (the message's own time: 2026-11-30 10:15 UTC)
+    eml = hello.read_bytes()
     assert eml.startswith(b"Subject: Hello there")
     n = t.downloads
     assert m365.run_backup(g)["summary"] == {"users": 2, "mail_new": 0, "files_new": 0, "bytes": 0, "removed": 0}

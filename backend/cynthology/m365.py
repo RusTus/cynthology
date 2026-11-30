@@ -237,6 +237,15 @@ def safe_name(name: str, limit: int = 120) -> str:
     return n
 
 
+def _epoch(iso: str | None) -> float | None:
+    """'2026-10-12T13:48:00Z' -> Unix time (None if missing or unreadable)."""
+    import datetime
+    try:
+        return datetime.datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp() if iso else None
+    except ValueError:
+        return None
+
+
 def mail_file_name(msg: dict) -> str:
     when = (msg.get("receivedDateTime") or "")[:16].replace("T", " ").replace(":", "")
     tag = hashlib.sha1(msg["id"].encode()).hexdigest()[:10]
@@ -261,7 +270,8 @@ class Store:
         parts = [p for p in rel.split("/") if p]
         return safepath.makedirs_at(self.fd, "/".join(parts[:-1]), 0o2770), parts[-1]
 
-    def write(self, rel: str, fill) -> int:
+    def write(self, rel: str, fill, when: str | None = None) -> int:
+        """when: the item's own time (ISO 8601) - the file gets it as its date, so sorting by date works."""
         pfd, name = self._parent(rel)
         tmp = f".{name[:60]}.{os.urandom(4).hex()}.part"
         try:
@@ -269,6 +279,10 @@ class Store:
             try:
                 with os.fdopen(fd, "wb") as f:
                     n = fill(f.write)
+                    f.flush()
+                    t = _epoch(when)
+                    if t:
+                        os.utime(f.fileno(), (t, t))
             except BaseException:
                 os.unlink(tmp, dir_fd=pfd)
                 raise
@@ -409,7 +423,8 @@ class Run:
                     continue                                          # (a flag/read change: the message itself is the same)
                 rel = f"{target}/{mail_file_name(m)}"
                 try:
-                    n = self.store.write(rel, lambda w, mid=m["id"]: self.g.download(f"/users/{uid}/messages/{mid}/$value", w))
+                    n = self.store.write(rel, lambda w, mid=m["id"]: self.g.download(f"/users/{uid}/messages/{mid}/$value", w),
+                                         m.get("receivedDateTime"))
                 except GraphError as e:
                     if e.status == 404:                                # (gone meanwhile)
                         continue
@@ -450,7 +465,7 @@ class Run:
             raise
         did = drive["id"]
         root = self.g.get(f"/drives/{did}/root?$select=id")["id"]
-        url = self._delta(uid, "drive") or f"/drives/{did}/root/delta?$select=id,name,parentReference,file,folder,deleted,eTag,cTag,size,root"
+        url = self._delta(uid, "drive") or f"/drives/{did}/root/delta?$select=id,name,parentReference,file,folder,deleted,eTag,cTag,size,root,lastModifiedDateTime,fileSystemInfo"
         changes = list(self.g.pages(url))
         link = self.g.delta_link
         items = {}
@@ -496,7 +511,8 @@ class Run:
                                 (rel, parent, it.get("name"), uid, iid))
                 continue
             try:
-                n = self.store.write(rel, lambda w, i=iid: self.g.download(f"/drives/{did}/items/{i}/content", w))
+                n = self.store.write(rel, lambda w, i=iid: self.g.download(f"/drives/{did}/items/{i}/content", w),
+                                     (it.get("fileSystemInfo") or {}).get("lastModifiedDateTime") or it.get("lastModifiedDateTime"))
             except GraphError as e:
                 if e.status == 404:
                     continue
