@@ -26,3 +26,11 @@ def test_existing_groups(tmp_path, monkeypatch, group, ok):
     else:
         with pytest.raises(HTTPException):
             spk._privilege(d, "foo")
+
+
+def test_default_account_for_uppercase_package(tmp_path, monkeypatch):
+    def missing(name):
+        raise KeyError(name)
+    monkeypatch.setattr(grp, "getgrnam", missing)
+    monkeypatch.setattr("pwd.getpwnam", missing)
+    assert spk._privilege(str(tmp_path), "Git")[:2] == ("sc-git", "sc-git")
