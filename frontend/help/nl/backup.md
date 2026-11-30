@@ -81,12 +81,14 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
 - **Zo werkt het:** elke VM krijgt een snapshot (applicatieconsistent via VMware Tools als die draaien), de schijven
   worden via het netwerk gelezen en de snapshot wordt weer verwijderd. Elke back-up is een volledige kopie, maar stukken
   die al op de NAS staan, worden niet opnieuw opgeslagen (en lege ruimte helemaal niet), dus alleen wijzigingen nemen
-  ruimte in. Kies hoeveel versies per VM bewaard blijven; het dagelijkse schema draait op het gekozen uur.
+  ruimte in. Met *Alleen lezen wat veranderde* (changed block tracking van VMware) worden vanaf de tweede back-up
+  alleen de gewijzigde delen van de schijven gelezen; eens per maand wordt alles gelezen. Kies hoeveel versies per VM bewaard blijven; het dagelijkse schema draait op het gekozen uur.
 - **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
   nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
   `-flat.vmdk` van een schijf is de ruwe schijfimage.
-- **Nog niet:** VM's met eigen snapshots (verwijder of consolideer die eerst), vSAN- en vVols-datastores, en losse
-  bestanden uit een VM terugzetten. De schijven worden elke keer volledig gelezen – op een 10-Gbit-netwerk gaat dat snel.
+- Eigen snapshots van een VM worden zoals ze zijn meegenomen; bij herstel worden ze samengevoegd tot één schijf, en
+  thin-schijven komen thin terug.
+- **Nog niet:** vSAN- en vVols-datastores.
 - Kies een gedeelde map die **alleen beheerders kunnen openen**: de back-ups bevatten de schijven van de VM's.
 
 ## De configuratieback-up

@@ -77,7 +77,7 @@ def config() -> dict:
             "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
             "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "vms": list(c.get("vms", [])),
             "names": dict(c.get("names", {})), "enabled": bool(c.get("enabled", False)), "hour": int(c.get("hour", 1)),
-            "keep": int(c.get("keep", 7)), "quiesce": bool(c.get("quiesce", True))}
+            "keep": int(c.get("keep", 7)), "quiesce": bool(c.get("quiesce", True)), "cbt": bool(c.get("cbt", True))}
 
 
 def _save_config(c: dict) -> None:
@@ -295,8 +295,9 @@ class VSphere:
         return out
 
     def layout(self, vm_id: str) -> dict:
-        """The VM's files as they are with our snapshot in place: the disks' base files (frozen now), not the
-        snapshot's delta files (where the running VM writes meanwhile)."""
+        """The VM's files as they are with our snapshot in place. Per disk the chain of files below our snapshot -
+        the base disk and the deltas of the VM's own snapshots, all frozen now - not our snapshot's delta (where the
+        running VM writes meanwhile)."""
         d = self._props(self._vm(vm_id), ["layoutEx", "config.files.vmPathName", "config.hardware.device", "name"])
         lx = d["layoutEx"]
         files = {f.key: f for f in lx.file}
@@ -304,19 +305,64 @@ class VSphere:
                   for dev in d.get("config.hardware.device") or [] if isinstance(dev, self.vim.vm.device.VirtualDisk)}
         disks = []
         for dk in lx.disk:
-            base = [files[k] for k in dk.chain[0].fileKey if k in files]
-            cur = [files[k] for k in dk.chain[-1].fileKey if k in files]
-            desc = next((f.name for f in base if f.type == "diskDescriptor"), None)
-            ext = [f.name for f in base if f.type == "diskExtent"]
-            if not desc:
+            links = []
+            for link in dk.chain:
+                fl = [files[k] for k in link.fileKey if k in files]
+                desc = next((f.name for f in fl if f.type == "diskDescriptor"), None)
+                if desc:
+                    links.append({"descriptor": desc, "extents": [f.name for f in fl if f.type == "diskExtent"]})
+            if not links:
                 continue
+            current = links[-1]["descriptor"]
+            frozen = links[:-1] if len(links) > 1 else links          # (without our snapshot's delta)
             label, cap = labels.get(dk.key, (str(dk.key), 0))
-            disks.append({"label": label, "capacity": cap, "descriptor": desc, "extents": ext,
-                          "current": next((f.name for f in cur if f.type == "diskDescriptor"), desc)})
+            disks.append({"key": dk.key, "label": label, "capacity": cap, "chain": frozen, "current": current})
         vmx = d["config.files.vmPathName"]
         vmdir = vmx.rsplit("/", 1)[0] if "/" in vmx else vmx.split("]")[0] + "]"
         extra = [f.name for f in lx.file if f.type in ("nvram", "extendedConfig") and f.name.startswith(vmdir + "/")]
         return {"vmx": vmx, "extra": extra, "disks": disks}
+
+    # --- changed block tracking ---
+    def enable_cbt(self, vm_id: str) -> bool:
+        """Turn on changed block tracking (takes effect with the next snapshot). -> whether it was already on."""
+        if self._props(self._vm(vm_id), ["config.changeTrackingEnabled"]).get("config.changeTrackingEnabled"):
+            return True
+        self._wait(self._vm(vm_id).ReconfigVM_Task(spec=self.vim.vm.ConfigSpec(changeTrackingEnabled=True)), "turning on changed block tracking")
+        return False
+
+    def change_ids(self, snap_id: str) -> dict:
+        """Disk key -> its change id at our snapshot."""
+        devs = self._props(self.vim.vm.Snapshot(snap_id, self.si._stub), ["config.hardware.device"]).get("config.hardware.device") or []
+        return {dev.key: getattr(dev.backing, "changeId", None) for dev in devs if isinstance(dev, self.vim.vm.device.VirtualDisk)}
+
+    def changed_areas(self, vm_id: str, snap_id: str, key: int, change_id: str, capacity: int) -> list[tuple[int, int]]:
+        snap = self.vim.vm.Snapshot(snap_id, self.si._stub)
+        out, pos = [], 0
+        while pos < capacity:
+            try:
+                r = self._vm(vm_id).QueryChangedDiskAreas(snapshot=snap, deviceKey=key, startOffset=pos, changeId=change_id)
+            except Exception as e:  # noqa: BLE001 - (reset tracking, unknown id...: the caller reads everything)
+                raise VMError(f"changed block tracking: {getattr(e, 'msg', None) or e}")
+            out += [(a.start, a.length) for a in r.changedArea or []]
+            nxt = r.startOffset + r.length
+            if nxt <= pos:
+                break
+            pos = nxt
+        return out
+
+    # --- disks on datastores ---
+    def copy_disk(self, src: str, dst: str, dc, thin: bool, adapter: str) -> None:
+        """A standalone copy (a snapshot chain merged into one disk), thin or thick."""
+        spec = self.vim.VirtualDiskManager.FileBackedVirtualDiskSpec(diskType="thin" if thin else "preallocated", adapterType=adapter)
+        self._wait(self.content.virtualDiskManager.CopyVirtualDisk_Task(sourceName=src, sourceDatacenter=dc, destName=dst, destDatacenter=dc,
+                                                                         destSpec=spec, force=False), "copying the disk")
+
+    def delete_disk(self, name: str, dc) -> None:
+        self._wait(self.content.virtualDiskManager.DeleteVirtualDisk_Task(name=name, datacenter=dc), "deleting a temporary disk")
+
+    def move_disk(self, src: str, dst: str, dc) -> None:
+        self._wait(self.content.virtualDiskManager.MoveVirtualDisk_Task(sourceName=src, sourceDatacenter=dc, destName=dst, destDatacenter=dc,
+                                                                         force=False), "renaming the disk")
 
     # --- files on datastores (the /folder file service) ---
     def _url(self, ds_path: str, dc_path: str) -> str:
@@ -345,6 +391,23 @@ class VSphere:
             raise VMError(f"reading {ds_path}: {e.code} {e.reason}")
         except (OSError, ssl.SSLError) as e:
             raise VMError(f"reading {ds_path}: {e}")
+
+    def download_range(self, ds_path: str, dc_path: str, start: int, length: int) -> bytes:
+        """Part of a file. VMError("no-range") if the server sends the whole file instead."""
+        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cynthology-VMware-Backup",
+                                                                            "Range": f"bytes={start}-{start + length - 1}"})
+        try:
+            with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
+                if r.status != 206:
+                    raise VMError("no-range")
+                data = r.read(length + 1)
+        except urllib.error.HTTPError as e:
+            raise VMError(f"reading {ds_path}: {e.code} {e.reason}")
+        except (OSError, ssl.SSLError) as e:
+            raise VMError(f"reading {ds_path}: {e}")
+        if len(data) != length:
+            raise VMError(f"reading {ds_path}: got {len(data)} bytes instead of {length}")
+        return data
 
     def upload(self, ds_path: str, dc_path: str, size: int, blocks) -> None:
         req = urllib.request.Request(self._url(ds_path, dc_path), data=blocks, method="PUT",
@@ -512,18 +575,27 @@ class Repo:
 
 # ---------- backing up ----------
 
+FULL_DAYS = 30            # (with changed block tracking: still read everything once a month)
+
+
 class Backup:
     def __init__(self, vs, repo: Repo, cfg: dict, log=print):
         self.vs, self.repo, self.cfg, self.log = vs, repo, cfg, log
         self.stats = {"vms": 0, "ok": 0, "read": 0, "stored": 0, "errors": []}
         self._shown = 0.0
         self.now = {}
+        self.ranges_ok = True
 
     def progress(self, force=False, **kw):
         self.now.update(kw)
         if force or time.monotonic() - self._shown > 3:
             self._shown = time.monotonic()
             _write_status(progress={**self.now, "read": self.stats["read"], "stored": self.stats["stored"]})
+
+    def _put(self, piece: bytes) -> str:
+        h, new = self.repo.put(piece)
+        self.stats["stored"] += new
+        return h
 
     def file(self, ds_path: str, dc_path: str, label: str) -> dict:
         chunks, buf, size = [], bytearray(), 0
@@ -532,9 +604,7 @@ class Backup:
             nonlocal buf
             while len(buf) >= CHUNK or (final and buf):
                 piece, buf = bytes(buf[:CHUNK]), buf[CHUNK:]
-                h, new = self.repo.put(piece)
-                chunks.append(h)
-                self.stats["stored"] += new
+                chunks.append(self._put(piece))
 
         def write(b):
             nonlocal size
@@ -548,14 +618,48 @@ class Backup:
         flush(final=True)
         return {"name": _ds_split(ds_path)[1].rsplit("/", 1)[-1], "path": ds_path, "size": size, "chunks": chunks}
 
+    def changed(self, path: str, dc_path: str, prev: dict, areas: list[tuple[int, int]], label: str) -> dict:
+        """The disk file from the previous backup's pieces, with the pieces that hold changed blocks read again."""
+        size = prev["size"]
+        chunks = list(prev["chunks"])
+        idx = sorted({i for st, ln in areas if ln > 0 for i in range(st // CHUNK, min((st + ln - 1) // CHUNK, len(chunks) - 1) + 1)})
+        runs, i = [], 0
+        while i < len(idx):                                   # (neighbouring pieces in one request, up to 256 MiB)
+            j = i
+            while j + 1 < len(idx) and idx[j + 1] == idx[j] + 1 and j + 1 - i < 64:
+                j += 1
+            runs.append((idx[i], idx[j]))
+            i = j + 1
+        done = 0
+        for first, last in runs:
+            start, end = first * CHUNK, min((last + 1) * CHUNK, size)
+            data = self.vs.download_range(path, dc_path, start, end - start)
+            self.stats["read"] += len(data)
+            for k in range(first, last + 1):
+                chunks[k] = self._put(data[(k - first) * CHUNK:(k - first + 1) * CHUNK])
+            done += len(data)
+            self.progress(file=label, file_done=done)
+        return {"name": prev["name"], "path": path, "size": size, "chunks": chunks}
+
+    def _previous(self, uuid: str) -> dict | None:
+        vers = self.repo.backups().get(uuid) or []
+        return _v2(vers[-1][1]) if vers else None
+
     def vm(self, v: dict) -> None:
         vid, name = v["id"], v["name"]
         for s in self.vs.our_snapshots(vid):            # (left behind by an interrupted backup)
             self.log(f"{name}: removing a snapshot an earlier backup left behind")
             self.vs.remove_snapshot(s)
-        others = [s for s in self.vs.snapshot_names(vid) if s != SNAP_NAME]
-        if others:
-            raise VMError(f"it has snapshots ({', '.join(others[:3])}) - delete or consolidate them first (VMs with snapshots can't be backed up yet)")
+        own = [s for s in self.vs.snapshot_names(vid) if s != SNAP_NAME]
+        cbt = was_on = False
+        if self.cfg.get("cbt", True):
+            try:
+                was_on = self.vs.enable_cbt(vid)
+                cbt = True                   # (on from this snapshot: its change ids are the starting point for the next backup)
+                if not was_on:
+                    self.log(f"{name}: changed block tracking turned on - from the next backup only changes are read")
+            except VMError as e:
+                self.log(f"{name}: couldn't turn on changed block tracking ({e}) - every backup reads the whole disks")
         quiesced = False
         if self.cfg["quiesce"] and v.get("tools") and v.get("power") == "poweredOn":
             try:
@@ -566,37 +670,72 @@ class Backup:
                 snap = self.vs.snapshot(vid, False)
         else:
             snap = self.vs.snapshot(vid, False)
+        prev = self._previous(v["uuid"]) if was_on else None
+        prev_files = {f["path"]: f for f in (prev or {}).get("files", [])}
+        prev_disks = {d.get("key"): d for d in (prev or {}).get("disks", [])}
+        now = int(time.time())
         try:
             lay = self.vs.layout(vid)
             _, dc_path = self.vs.vm_datacenter(vid)
-            files, disks = [], []
+            ids = self.vs.change_ids(snap) if cbt else {}
+            files, disks, incr = [], [], []
             for p in [lay["vmx"], *lay["extra"]]:
                 self.progress(True, vm=name, file=p.rsplit("/", 1)[-1], file_done=0)
                 files.append({**self.file(p, dc_path, p), "kind": "config" if p == lay["vmx"] else "extra"})
             for d in lay["disks"]:
-                if not d["extents"]:
+                if any(not link["extents"] for link in d["chain"]):
                     raise VMError(f"{d['label']}: this kind of disk (vSAN / vVols) can't be read over the network yet")
                 self.progress(True, vm=name, file=d["label"], file_done=0, file_size=d["capacity"])
-                files.append({**self.file(d["descriptor"], dc_path, d["label"]), "kind": "descriptor", "disk": d["label"]})
-                for e in d["extents"]:
-                    files.append({**self.file(e, dc_path, d["label"]), "kind": "extent", "disk": d["label"]})
-                disks.append({"label": d["label"], "capacity": d["capacity"], "descriptor": d["descriptor"], "current": d["current"]})
+                pd = prev_disks.get(d["key"])
+                full_time = now
+                areas = None
+                single = len(d["chain"]) == 1 and len(d["chain"][0]["extents"]) == 1
+                ext = d["chain"][0]["extents"][0] if single else None
+                if (cbt and single and pd and pd.get("change_id") and ids.get(d["key"]) and pd.get("capacity") == d["capacity"]
+                        and len(pd.get("chain", [])) == 1 and pd["chain"][0]["extents"] == [ext] and ext in prev_files
+                        and now - pd.get("full_time", 0) < FULL_DAYS * 86400 and self.ranges_ok):
+                    try:
+                        areas = self.vs.changed_areas(vid, snap, d["key"], pd["change_id"], d["capacity"])
+                    except VMError as e:
+                        self.log(f"{name}: {d['label']}: {e} - reading the whole disk")
+                for link in d["chain"]:
+                    files.append({**self.file(link["descriptor"], dc_path, d["label"]), "kind": "descriptor", "disk": d["label"]})
+                    for e in link["extents"]:
+                        f = None
+                        if areas is not None and e == ext:
+                            try:
+                                f = self.changed(e, dc_path, prev_files[e], areas, d["label"])
+                                full_time = pd.get("full_time", now)
+                                incr.append(d["label"])
+                            except VMError as err:
+                                if str(err) == "no-range":
+                                    self.ranges_ok = False
+                                    self.log("the host doesn't serve parts of files - every backup reads the whole disks")
+                                else:
+                                    self.log(f"{name}: {d['label']}: {err} - reading the whole disk")
+                        f = f or self.file(e, dc_path, d["label"])
+                        files.append({**f, "kind": "extent", "disk": d["label"]})
+                disks.append({"key": d["key"], "label": d["label"], "capacity": d["capacity"], "chain": d["chain"], "current": d["current"],
+                              "change_id": ids.get(d["key"]), "full_time": full_time, "incremental": areas is not None and d["label"] in incr})
         finally:
             try:
                 self.vs.remove_snapshot(snap)
             except VMError as e:
                 self.log(f"{name}: removing the backup snapshot failed: {e} - it is retried with the next backup")
-        now = datetime.datetime.now(datetime.timezone.utc)
-        ver = now.strftime("%Y%m%d-%H%M%S")
+        stamp = datetime.datetime.now(datetime.timezone.utc)
+        ver = stamp.strftime("%Y%m%d-%H%M%S")
         while self.repo.manifest(v["uuid"], ver):                 # (two backups within a second: never overwrite one)
-            now += datetime.timedelta(seconds=1)
-            ver = now.strftime("%Y%m%d-%H%M%S")
+            stamp += datetime.timedelta(seconds=1)
+            ver = stamp.strftime("%Y%m%d-%H%M%S")
         self.repo.save_manifest(v["uuid"], ver, {
-            "version": 1, "vm": name, "uuid": v["uuid"], "id": vid, "time": int(time.time()), "quiesced": quiesced,
+            "version": 2, "vm": name, "uuid": v["uuid"], "id": vid, "time": now, "quiesced": quiesced,
             "power": v.get("power"), "cpu": v.get("cpu"), "memory_mb": v.get("memory_mb"), "guest": v.get("guest"),
-            "vmx": lay["vmx"], "disks": disks, "files": files, "source": self.cfg["host"]})
+            "vmx": lay["vmx"], "disks": disks, "files": files, "source": self.cfg["host"], "snapshots": own,
+            "incremental": bool(incr)})
         size = sum(f["size"] for f in files)
-        self.log(f"{name}: backed up ({_fmt(size)}, {'application-consistent' if quiesced else 'crash-consistent'})")
+        how = "only changes read" if incr else "read in full"
+        self.log(f"{name}: backed up ({_fmt(size)}, {how}, {'application-consistent' if quiesced else 'crash-consistent'}"
+                 + (f", with its {len(own)} snapshot(s) as they are" if own else "") + ")")
 
     def all(self) -> dict:
         wanted = set(self.cfg["vms"])
@@ -628,6 +767,18 @@ class Backup:
             self.log(f"clean-up: {n} piece(s) no longer needed, {_fmt(freed)} freed")
 
 
+def _v2(m: dict) -> dict:
+    """A backup's manifest in the current form (backups made by 1.10 had one file set per disk, no chains)."""
+    if m.get("version", 1) >= 2:
+        return m
+    disks = []
+    for d in m.get("disks", []):
+        ext = [f["path"] for f in m["files"] if f["kind"] == "extent" and f.get("disk") == d["label"]]
+        disks.append({"key": None, "label": d["label"], "capacity": d.get("capacity", 0),
+                      "chain": [{"descriptor": d["descriptor"], "extents": ext}], "current": d["current"]})
+    return {**m, "version": 2, "disks": disks}
+
+
 def _fmt(n: float) -> str:
     for u in ("B", "KB", "MB", "GB", "TB"):
         if n < 1024 or u == "TB":
@@ -639,12 +790,12 @@ def _fmt(n: float) -> str:
 # ---------- restoring ----------
 
 _VMX_DROP = re.compile(r"^(uuid\.bios|uuid\.location|vc\.uuid|sched\.swap\.derivedName|ethernet\d+\.generatedAddress(Offset)?|"
-                       r"migrate\.hostLog|checkpoint\.vmState)\s*=", re.I)
+                       r"migrate\.hostLog|checkpoint\.vmState|ctkEnabled|scsi\d+:\d+\.ctkEnabled|sata\d+:\d+\.ctkEnabled|nvme\d+:\d+\.ctkEnabled)\s*=", re.I)
 
 
 def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str]) -> str:
-    """The VM's settings for the copy: its new name, the disks' (base) files in its own folder, and a new identity
-    (BIOS UUID, MAC addresses: the original may still be running)."""
+    """The VM's settings for the copy: its new name, its disks (the restored ones, in its own folder), and a new
+    identity (BIOS UUID, MAC addresses: the original may still be running). Changed block tracking starts afresh."""
     out = []
     for line in vmx.splitlines():
         if _VMX_DROP.match(line.strip()):
@@ -663,44 +814,65 @@ def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
-def rewrite_descriptor(text: str, extents: dict[str, str]) -> str:
+def rewrite_descriptor(text: str, extents: dict[str, str], parent: str | None = None) -> str:
     def sub(m):
         return f'{m.group(1)}"{extents.get(m.group(2), m.group(2))}"'
-    return re.sub(r'^(\s*(?:RW|RDONLY|NOACCESS)\s+\d+\s+\S+\s+)"([^"]+)"', sub, text, flags=re.M)
+    text = re.sub(r'^(\s*(?:RW|RDONLY|NOACCESS)\s+\d+\s+\S+\s+)"([^"]+)"', sub, text, flags=re.M)
+    text = re.sub(r'^\s*changeTrackPath\s*=.*\n?', "", text, flags=re.M)                 # (tracking starts afresh)
+    if parent is not None:
+        text = re.sub(r'^(\s*parentFileNameHint\s*=\s*)"[^"]*"', lambda m: f'{m.group(1)}"{parent}"', text, flags=re.M)
+    return text
 
 
-def plan_restore(m: dict) -> dict:
-    """Where each backed-up file goes in the new VM's folder (names made unique: disks may come from several folders)."""
-    used, names = set(), {}
-    current_of = {d["current"].rsplit("/", 1)[-1]: d["descriptor"] for d in m.get("disks", [])}
+def _descriptor_info(text: str) -> tuple[bool, str]:
+    thin = bool(re.search(r'^\s*ddb\.thinProvisioned\s*=\s*"1"', text, re.M))
+    a = (re.search(r'^\s*ddb\.adapterType\s*=\s*"([^"]+)"', text, re.M) or [None, ""])[1].lower()
+    return thin, {"buslogic": "busLogic", "ide": "ide"}.get(a, "lsiLogic")
 
-    def unique(n):
+
+class _Names:
+    def __init__(self):
+        self.used = set()
+
+    def take(self, n: str, disk: bool = False) -> str:
+        """disk: a final disk name - its copy's -flat.vmdk is reserved too."""
         stem, ext, i = n, "", 2
         if "." in n:
             stem, ext = n.rsplit(".", 1)
             ext = "." + ext
-        while n.lower() in used:
+        while n.lower() in self.used or (disk and n[:-5].lower() + "-flat.vmdk" in self.used):
             n, i = f"{stem}_{i}{ext}", i + 1
-        used.add(n.lower())
+        self.used.add(n.lower())
+        if disk:
+            self.used.add(n[:-5].lower() + "-flat.vmdk")       # (what a copy of this disk will be called)
         return n
+
+
+def plan_restore(m: dict) -> dict:
+    """Where each backed-up file goes in the new VM's folder. A disk with a chain (the VM's own snapshots) is
+    uploaded under temporary names and merged into one disk on the datastore."""
+    m = _v2(m)
+    names = _Names()
+    by_path = {f["path"]: f for f in m["files"]}
+    out = {"files": {}, "disks": []}
     for f in m["files"]:
         if f["kind"] in ("config", "extra"):
-            names[f["path"]] = unique(f["name"])
-    for f in m["files"]:
-        if f["kind"] == "descriptor":
-            names[f["path"]] = unique(f["name"])
-    for f in m["files"]:
-        if f["kind"] == "extent":
-            names[f["path"]] = unique(f["name"])
-    disk_names = {}
-    for d in m.get("disks", []):
-        new = names.get(d["descriptor"])
-        if new:
-            disk_names[d["descriptor"].rsplit("/", 1)[-1]] = new
-            disk_names[d["current"].rsplit("/", 1)[-1]] = new           # (the VM's settings point at the snapshot's file)
-    for cur, desc in current_of.items():
-        disk_names.setdefault(cur, names.get(desc, cur))
-    return {"names": names, "disk_names": disk_names}
+            out["files"][f["path"]] = names.take(f["name"])
+    for n, d in enumerate(m["disks"]):
+        base = d["chain"][0]["descriptor"].rsplit("/", 1)[-1]
+        final = names.take(base, disk=True)
+        chained = len(d["chain"]) > 1
+        links = []
+        for i, link in enumerate(d["chain"]):
+            dn = by_path[link["descriptor"]]["name"]
+            desc = names.take(f"cyntmp{n}-{i}-{dn}") if chained else final
+            ext = {}
+            for e in link["extents"]:
+                en = by_path[e]["name"]
+                ext[en] = names.take(f"cyntmp{n}-{i}-{en}") if chained else (final[:-5] + "-flat.vmdk" if len(link["extents"]) == 1 and en.endswith("-flat.vmdk") else names.take(en))
+            links.append({"descriptor": link["descriptor"], "name": desc, "extents": ext})
+        out["disks"].append({"label": d["label"], "final": final, "links": links, "current": d["current"].rsplit("/", 1)[-1], "chained": chained})
+    return out
 
 
 def _counting(blocks, start: int, total: int, vm: str, fname: str):
@@ -715,29 +887,71 @@ def _counting(blocks, start: int, total: int, vm: str, fname: str):
 
 
 def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print) -> str:
+    m = _v2(m)
     plan = plan_restore(m)
+    by_path = {f["path"]: f for f in m["files"]}
     dc, dc_path = vs.datastore_datacenter(datastore)
     folder = f"[{datastore}] {safe_name(name)}"
     vs.mkdir(folder, dc)
-    extents_by_disk = {}
-    for f in m["files"]:
-        if f["kind"] == "extent":
-            extents_by_disk.setdefault(f["disk"], {})[f["name"]] = plan["names"][f["path"]]
     total = sum(f["size"] for f in m["files"])
     done = 0
-    for f in m["files"]:
-        target = f"{folder}/{plan['names'][f['path']]}"
-        if f["kind"] in ("config", "descriptor"):
-            text = b"".join(repo.blocks(f["chunks"])).decode("utf-8", "replace")
-            text = rewrite_vmx(text, name, plan["disk_names"]) if f["kind"] == "config" else rewrite_descriptor(text, extents_by_disk.get(f["disk"], {}))
+
+    def put(f: dict, target: str, text: str | None = None):
+        nonlocal done
+        if text is not None:
             data = text.encode()
-            vs.upload(target, dc_path, len(data), [data])
+            vs.upload(f"{folder}/{target}", dc_path, len(data), [data])
         else:
             log(f"uploading {f['name']} ({_fmt(f['size'])})")
-            vs.upload(target, dc_path, f["size"], _counting(repo.blocks(f["chunks"]), done, total, name, f["name"]))
+            vs.upload(f"{folder}/{target}", dc_path, f["size"], _counting(repo.blocks(f["chunks"]), done, total, name, f["name"]))
         done += f["size"]
         _write_status(restore_progress={"vm": name, "done": done, "total": total, "file": f["name"]})
-    vmx_new = f"{folder}/{plan['names'][m['vmx']]}"
+
+    def text_of(f):
+        return b"".join(repo.blocks(f["chunks"])).decode("utf-8", "replace")
+
+    for f in m["files"]:
+        if f["kind"] == "extra":
+            put(f, plan["files"][f["path"]])
+    disk_names = {}
+    for d in plan["disks"]:
+        parent = None
+        thin, adapter = False, "lsiLogic"
+        for i, link in enumerate(d["links"]):
+            df = by_path[link["descriptor"]]
+            text = text_of(df)
+            if i == 0:
+                thin, adapter = _descriptor_info(text)
+            for e in m["disks"][plan["disks"].index(d)]["chain"][i]["extents"]:
+                put(by_path[e], link["extents"][by_path[e]["name"]])
+            put(df, link["name"], rewrite_descriptor(text, link["extents"], parent if i else None))
+            parent = link["name"]
+        top = f"{folder}/{d['links'][-1]['name']}"
+        final = f"{folder}/{d['final']}"
+        use = d["final"]
+        if d["chained"]:
+            try:                                                # (merge the VM's snapshots into one disk)
+                vs.copy_disk(top, final, dc, thin, adapter)
+                for link in reversed(d["links"]):
+                    vs.delete_disk(f"{folder}/{link['name']}", dc)
+                log(f"{d['label']}: snapshots merged into one {'thin' if thin else 'thick'} disk")
+            except VMError as e:
+                use = d["links"][-1]["name"]
+                log(f"{d['label']}: couldn't merge the disk's snapshot files ({e}) - the VM uses them as they are; consolidate it in vCenter")
+        elif thin:
+            tmp = f"{folder}/{d['final'][:-5]}-cynthin.vmdk"
+            try:                                                # (an upload writes every byte: make it thin again)
+                vs.copy_disk(final, tmp, dc, True, adapter)
+                vs.delete_disk(final, dc)
+                vs.move_disk(tmp, final, dc)
+                log(f"{d['label']}: thin again")
+            except VMError as e:
+                log(f"{d['label']}: kept thick - making it thin failed ({e})")
+        disk_names[d["current"]] = use
+        disk_names[d["links"][0]["descriptor"].rsplit("/", 1)[-1]] = use
+    cfg = next(f for f in m["files"] if f["kind"] == "config")
+    put(cfg, plan["files"][cfg["path"]], rewrite_vmx(text_of(cfg), name, disk_names))
+    vmx_new = f"{folder}/{plan['files'][m['vmx']]}"
     vid = vs.register(vmx_new, name, dc, host_id)
     log(f"registered as {name}")
     if power_on:
@@ -914,6 +1128,7 @@ class Settings(BaseModel):
     hour: int = Field(1, ge=0, le=23)
     keep: int = Field(7, ge=1, le=365)
     quiesce: bool = True
+    cbt: bool = True
 
 
 def _host(h: str) -> str:
@@ -935,6 +1150,7 @@ def overview(_=Depends(require_admin)):
                     last = vers[-1][1]
                     backups.append({"uuid": uuid, "vm": last["vm"], "id": last.get("id"), "versions": [
                         {"version": v, "time": m["time"], "size": sum(f["size"] for f in m["files"]), "quiesced": m.get("quiesced"),
+                         "incremental": bool(m.get("incremental")), "snapshots": m.get("snapshots", []),
                          "files": [{"name": f["name"], "kind": f["kind"], "size": f["size"], "disk": f.get("disk")} for f in m["files"]]}
                         for v, m in reversed(vers)]})
             finally:
@@ -1024,7 +1240,7 @@ def put_settings(b: Settings, _=Depends(require_admin)):
     with _lock:
         c = config()
         c.update(share=b.share, folder=folder or "VMware", vms=sorted(set(b.vms)),
-                 names={k: v[:200] for k, v in b.names.items() if k in b.vms}, enabled=b.enabled, hour=b.hour, keep=b.keep, quiesce=b.quiesce)
+                 names={k: v[:200] for k, v in b.names.items() if k in b.vms}, enabled=b.enabled, hour=b.hour, keep=b.keep, quiesce=b.quiesce, cbt=b.cbt)
         _save_config(c)
     return overview(None)
 

@@ -81,12 +81,14 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
 - **Cómo funciona:** cada VM recibe una instantánea (coherente con las aplicaciones mediante VMware Tools si están en
   marcha), sus discos se leen por la red y la instantánea se elimina de nuevo. Cada copia es completa, pero los
   fragmentos que ya están en el NAS no se vuelven a guardar (y el espacio vacío, en absoluto), así que solo los cambios
-  ocupan sitio. Elija cuántas versiones conservar por VM; la programación diaria se ejecuta a la hora elegida.
+  ocupan sitio. Con *Leer solo lo que cambió* (seguimiento de bloques modificados de VMware), a partir de la segunda
+  copia solo se leen las partes modificadas de los discos; una vez al mes se lee todo. Elija cuántas versiones conservar por VM; la programación diaria se ejecuta a la hora elegida.
 - **Restaurar:** *Restaurar* devuelve una versión a un almacén de datos como una VM **nueva** junto a la original, con una
   identidad nueva y direcciones de tarjeta de red nuevas. En *Versiones* también puede descargar cada archivo: el
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.
-- **Todavía no:** VM con instantáneas propias (elimínelas o consolídelas primero), almacenes vSAN y vVols, y restaurar
-  archivos sueltos de una VM. Los discos se leen completos cada vez; en una red de 10 Gbit es rápido.
+- Las instantáneas propias de una VM se copian tal cual; al restaurar se fusionan en un solo disco, y los discos finos
+  vuelven finos.
+- **Todavía no:** almacenes vSAN y vVols.
 - Elija una carpeta compartida que **solo puedan abrir los administradores**: las copias contienen los discos de las VM.
 
 ## La copia de la configuración

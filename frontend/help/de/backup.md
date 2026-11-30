@@ -83,14 +83,15 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
 - **So funktioniert es:** Jede VM erhält einen Snapshot (anwendungskonsistent über VMware Tools, wenn sie laufen), ihre
   Festplatten werden über das Netzwerk gelesen, und der Snapshot wird wieder entfernt. Jede Sicherung ist eine
   vollständige Kopie, aber Teile, die schon auf dem NAS liegen, werden nicht erneut gespeichert (leerer Platz gar
-  nicht) – nur Änderungen belegen Platz. Legen Sie fest, wie viele Versionen pro VM bleiben; der tägliche Zeitplan
+  nicht) – nur Änderungen belegen Platz. Mit *Nur Geändertes lesen* (Changed Block Tracking von VMware) werden ab der
+  zweiten Sicherung nur die geänderten Teile der Festplatten gelesen; einmal im Monat wird alles gelesen. Legen Sie fest, wie viele Versionen pro VM bleiben; der tägliche Zeitplan
   läuft zur gewählten Stunde.
 - **Wiederherstellen:** *Wiederherstellen* legt eine Version als **neue** VM neben dem Original auf einem Datenspeicher
   ab, mit neuer Identität und neuen Netzwerkkarten-Adressen. Unter *Versionen* können Sie auch jede Datei
   herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.
-- **Noch nicht:** VMs mit eigenen Snapshots (löschen oder konsolidieren Sie diese zuerst), vSAN- und vVols-Datenspeicher
-  und das Wiederherstellen einzelner Dateien aus einer VM. Die Festplatten werden jedes Mal vollständig gelesen – in
-  einem 10-Gbit-Netz geht das schnell.
+- Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte
+  zusammen, und Thin-Festplatten kommen als Thin zurück.
+- **Noch nicht:** vSAN- und vVols-Datenspeicher.
 - Wählen Sie einen freigegebenen Ordner, den **nur Administratoren öffnen können**: Die Sicherungen enthalten die
   Festplatten der VMs.
 

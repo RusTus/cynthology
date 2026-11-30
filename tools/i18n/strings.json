@@ -1918,5 +1918,9 @@
 "At",
 "Versions to keep per VM",
 "VM",
-"Guest"
+"Guest",
+"changes only",
+"full read",
+"Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)",
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk."
 ]

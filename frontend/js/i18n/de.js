@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1847 entries.
+// Generated from the English UI strings (see i18n.js). 1851 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1846,5 +1846,9 @@ i18nAdd("de", {
 "Password": "Passwort",
 "At": "Um",
 "Versions to keep per VM": "Aufzubewahrende Versionen pro VM",
-"Guest": "Gastsystem"
+"Guest": "Gastsystem",
+"changes only": "nur Änderungen",
+"full read": "vollständig gelesen",
+"Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Nur Geändertes lesen (VMware Changed Block Tracking – wird für die VMs eingeschaltet; einmal im Monat wird alles gelesen)",
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte zusammen."
 });

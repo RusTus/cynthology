@@ -1918,5 +1918,9 @@
 "At": "Um",
 "Versions to keep per VM": "Aufzubewahrende Versionen pro VM",
 "VM": "VM",
-"Guest": "Gastsystem"
+"Guest": "Gastsystem",
+"changes only": "nur Änderungen",
+"full read": "vollständig gelesen",
+"Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)": "Nur Geändertes lesen (VMware Changed Block Tracking – wird für die VMs eingeschaltet; einmal im Monat wird alles gelesen)",
+"A VM's own snapshots are backed up as they are; a restore merges them into one disk.": "Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte zusammen."
 }

@@ -95,7 +95,8 @@ function vmwVersions(b, done) {
     b.versions.map((v) => h("div", { class: "card", style: "display:grid;gap:6px" },
       h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
         h("b", {}, VMW.ver(v.version)), h("span", { class: "muted" }, fmtBytes(v.size)),
-        h("span", { class: `pill ${v.quiesced ? "ok" : ""}` }, v.quiesced ? t("application-consistent") : t("crash-consistent"))),
+        h("span", { class: `pill ${v.quiesced ? "ok" : ""}` }, v.quiesced ? t("application-consistent") : t("crash-consistent")),
+        h("span", { class: "pill" }, v.incremental ? t("changes only") : t("full read"))),
       h("div", { style: "display:grid;gap:2px;font-size:12px" },
         v.files.map((f) => h("div", { style: "display:flex;gap:8px;align-items:center" },
           h("a", { href: "#", translate: "no", onclick: (e) => { e.preventDefault(); VMW.download(b.uuid, v.version, f.name); } }, f.name),
@@ -136,7 +137,7 @@ async function vmwSettings(p, done) {
   try { d = await API.get("/api/vmware"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
   const c = d.config;
   const conn = { host: c.host, port: c.port || 443, user: c.user, password: null, fingerprint: "" };
-  const f = { share: c.share, folder: c.folder, vms: new Set(c.vms), names: { ...c.names }, enabled: c.enabled, hour: c.hour, keep: c.keep, quiesce: c.quiesce };
+  const f = { share: c.share, folder: c.folder, vms: new Set(c.vms), names: { ...c.names }, enabled: c.enabled, hour: c.hour, keep: c.keep, quiesce: c.quiesce, cbt: c.cbt };
   const connOut = h("div"), vmBox = h("div", {}, c.has_password ? h("p", { class: "muted" }, t("Loading…")) : h("p", { class: "muted" }, t("Connect first.")));
   const field = (label, input, help) => h("label", {}, t(label), input, help ? h("div", { class: "muted", style: "font-size:12px" }, help) : null);
   const loadVMs = async () => {
@@ -151,7 +152,7 @@ async function vmwSettings(p, done) {
             h("td", {}, v.power === "poweredOn" ? t("running") : t("off")),
             h("td", { class: "muted", translate: "no" }, v.guest),
             h("td", {}, fmtBytes(v.used)),
-            h("td", {}, v.snapshots.filter((s) => s !== "Cynthology backup").length ? h("span", { class: "pill warn", title: v.snapshots.join(", ") }, t("has snapshots"))
+            h("td", {}, v.snapshots.filter((s) => s !== "Cynthology backup").length ? h("span", { class: "pill", title: v.snapshots.join(", ") }, t("has snapshots"))
               : !v.tools && v.power === "poweredOn" ? h("span", { class: "pill", title: t("Without VMware Tools the backup is crash-consistent") }, t("no VMware Tools")) : null)))));
     } catch (e) { vmBox.replaceChildren(h("div", { class: "note warn" }, e.message)); }
   };
@@ -184,7 +185,7 @@ async function vmwSettings(p, done) {
       connOut),
     h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
       h("b", {}, t("Virtual machines")), vmBox,
-      h("div", { class: "muted", style: "font-size:12px" }, t("VMs with snapshots of their own can't be backed up yet: delete or consolidate their snapshots first."))),
+      h("div", { class: "muted", style: "font-size:12px" }, t("A VM's own snapshots are backed up as they are; a restore merges them into one disk."))),
     h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
       h("b", {}, t("Where and when")),
       field("Shared folder", h("select", { onchange: (e) => (f.share = e.target.value) },
@@ -193,6 +194,8 @@ async function vmwSettings(p, done) {
       field("Folder inside it", h("input", { value: f.folder, translate: "no", oninput: (e) => (f.folder = e.target.value) })),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.quiesce, onchange: (e) => (f.quiesce = e.target.checked) }),
         t("Application-consistent snapshots (VMware Tools quiesce the guest first)")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.cbt, onchange: (e) => (f.cbt = e.target.checked) }),
+        t("Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)")),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("Back up every day")),
       field("At", h("select", { onchange: (e) => (f.hour = +e.target.value) },
         [...Array(24).keys()].map((x) => h("option", { value: x, selected: x === f.hour }, `${String(x).padStart(2, "0")}:00`)))),

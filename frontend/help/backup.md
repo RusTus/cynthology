@@ -77,13 +77,15 @@ administrators). Nothing is installed in the VMs or on the hosts.
   shown with the one on the host and confirm it once - from then on only that certificate is accepted.
 - **How it works:** each VM gets a snapshot (application-consistent through VMware Tools when they run), its disks are
   read over the network, and the snapshot is removed again. Every backup is a complete copy, but pieces already on the
-  NAS aren't stored again (and empty space not at all), so only changes take up room. Choose how many versions to keep
+  NAS aren't stored again (and empty space not at all), so only changes take up room. With *Read only what changed*
+  (VMware's changed block tracking) only the changed parts of the disks are read from the second backup on; once a
+  month everything is read. Choose how many versions to keep
   per VM; a daily schedule runs at the hour you pick.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.
-- **Not yet:** VMs that have snapshots of their own (delete or consolidate them first), vSAN and vVols datastores, and
-  restoring single files out of a VM. Disks are read in full each time - on a 10 Gbit network that's quick.
+- A VM's own snapshots are backed up as they are; a restore merges them into one disk, and thin disks come back thin.
+- **Not yet:** vSAN and vVols datastores.
 - Choose a shared folder **only administrators can open**: the backups hold the VMs' disks.
 
 ## The configuration backup

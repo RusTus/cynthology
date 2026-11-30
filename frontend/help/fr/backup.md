@@ -83,14 +83,16 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
 - **Fonctionnement :** chaque VM reçoit un instantané (cohérent au niveau applicatif grâce à VMware Tools s'ils
   tournent), ses disques sont lus par le réseau, puis l'instantané est supprimé. Chaque sauvegarde est une copie
   complète, mais les morceaux déjà présents sur le NAS ne sont pas stockés à nouveau (et l'espace vide pas du tout) :
-  seules les modifications prennent de la place. Choisissez combien de versions garder par VM ; le planning quotidien
+  seules les modifications prennent de la place. Avec *Ne lire que ce qui a changé* (suivi des blocs modifiés de
+  VMware), seules les parties modifiées des disques sont lues à partir de la deuxième sauvegarde ; une fois par mois,
+  tout est lu. Choisissez combien de versions garder par VM ; le planning quotidien
   s'exécute à l'heure choisie.
 - **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
   l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
-- **Pas encore :** les VM qui ont leurs propres instantanés (supprimez-les ou consolidez-les d'abord), les banques de
-  données vSAN et vVols, et la restauration de fichiers isolés depuis une VM. Les disques sont lus en entier à chaque
-  fois – sur un réseau 10 Gbit, c'est rapide.
+- Les instantanés propres d'une VM sont sauvegardés tels quels ; une restauration les fusionne en un seul disque, et
+  les disques fins reviennent fins.
+- **Pas encore :** les banques de données vSAN et vVols.
 - Choisissez un dossier partagé que **seuls les administrateurs peuvent ouvrir** : les sauvegardes contiennent les
   disques des VM.
 

@@ -47,15 +47,227 @@ def test_descriptor_rewrite():
 
 
 def test_plan_restore_keeps_names_unique():
-    m = {"vmx": "[ds1] a/a.vmx", "disks": [{"descriptor": "[ds1] a/disk.vmdk", "current": "[ds1] a/disk-000001.vmdk"},
-                                           {"descriptor": "[ds2] b/disk.vmdk", "current": "[ds2] b/disk-000001.vmdk"}],
+    m = {"version": 2, "vmx": "[ds1] a/a.vmx",
+         "disks": [{"label": "Hard disk 1", "chain": [{"descriptor": "[ds1] a/disk.vmdk", "extents": ["[ds1] a/disk-flat.vmdk"]}], "current": "[ds1] a/disk-000001.vmdk"},
+                   {"label": "Hard disk 2", "chain": [{"descriptor": "[ds2] b/disk.vmdk", "extents": ["[ds2] b/disk-flat.vmdk"]},
+                                                      {"descriptor": "[ds2] b/disk-000001.vmdk", "extents": ["[ds2] b/disk-000001-sesparse.vmdk"]}],
+                    "current": "[ds2] b/disk-000002.vmdk"}],
          "files": [{"kind": "config", "name": "a.vmx", "path": "[ds1] a/a.vmx"},
-                   {"kind": "descriptor", "name": "disk.vmdk", "path": "[ds1] a/disk.vmdk", "disk": "Hard disk 1"},
-                   {"kind": "extent", "name": "disk-flat.vmdk", "path": "[ds1] a/disk-flat.vmdk", "disk": "Hard disk 1"},
-                   {"kind": "descriptor", "name": "disk.vmdk", "path": "[ds2] b/disk.vmdk", "disk": "Hard disk 2"},
-                   {"kind": "extent", "name": "disk-flat.vmdk", "path": "[ds2] b/disk-flat.vmdk", "disk": "Hard disk 2"}]}
+                   {"kind": "descriptor", "name": "disk.vmdk", "path": "[ds1] a/disk.vmdk"},
+                   {"kind": "extent", "name": "disk-flat.vmdk", "path": "[ds1] a/disk-flat.vmdk"},
+                   {"kind": "descriptor", "name": "disk.vmdk", "path": "[ds2] b/disk.vmdk"},
+                   {"kind": "extent", "name": "disk-flat.vmdk", "path": "[ds2] b/disk-flat.vmdk"},
+                   {"kind": "descriptor", "name": "disk-000001.vmdk", "path": "[ds2] b/disk-000001.vmdk"},
+                   {"kind": "extent", "name": "disk-000001-sesparse.vmdk", "path": "[ds2] b/disk-000001-sesparse.vmdk"}]}
     p = vmware.plan_restore(m)
-    assert sorted(p["names"].values()) == ["a.vmx", "disk-flat.vmdk", "disk-flat_2.vmdk", "disk.vmdk", "disk_2.vmdk"]
+    d1, d2 = p["disks"]
+    assert d1["final"] == "disk.vmdk" and d1["links"][0]["extents"] == {"disk-flat.vmdk": "disk-flat.vmdk"} and not d1["chained"]
+    assert d2["final"] == "disk_2.vmdk" and d2["chained"]                    # (its copy becomes disk_2-flat.vmdk: no clash)
+    assert [link["name"] for link in d2["links"]] == ["cyntmp1-0-disk.vmdk", "cyntmp1-1-disk-000001.vmdk"]
+
+
+def test_descriptor_parent_and_tracking_rewritten():
+    d = 'parentCID=1234\nparentFileNameHint="/vmfs/volumes/5f2a/web01/web01.vmdk"\nRW 8 VMFSSPARSE "web01-000001-delta.vmdk"\nchangeTrackPath="web01-000001-ctk.vmdk"\n'
+    out = vmware.rewrite_descriptor(d, {"web01-000001-delta.vmdk": "cyntmp0-1-web01-000001-delta.vmdk"}, "cyntmp0-0-web01.vmdk")
+    assert 'parentFileNameHint="cyntmp0-0-web01.vmdk"' in out and '"cyntmp0-1-web01-000001-delta.vmdk"' in out and "changeTrackPath" not in out
+    assert vmware._descriptor_info('ddb.adapterType = "lsilogic"\nddb.thinProvisioned = "1"\n') == (True, "lsiLogic")
+
+
+class FakeVS:
+    """vSphere in memory: one VM, its datastore files, snapshots, changed block tracking, disk copies."""
+
+    def __init__(self, disk: bytes, chain: int = 1, ranges: bool = True, thin: bool = True):
+        self.files = {}
+        self.cbt = False
+        self.snaps = []
+        self.ranges = ranges
+        self.changes = []                 # (change id number, start, length)
+        self.cid = 0
+        self.registered = []
+        self.copies = []
+        self.read_bytes = 0
+        self.chain = chain
+        t = 'ddb.thinProvisioned = "1"\n' if thin else ""
+        self.files["[ds1] web/web.vmx"] = b'displayName = "web"\nscsi0:0.fileName = "web-000009.vmdk"\n'
+        self.files["[ds1] web/web.vmdk"] = f'RW {len(disk) // 512} VMFS "web-flat.vmdk"\nddb.adapterType = "lsilogic"\n{t}'.encode()
+        self.files["[ds1] web/web-flat.vmdk"] = bytearray(disk)
+        for i in range(1, chain):
+            self.files[f"[ds1] web/web-00000{i}.vmdk"] = f'parentFileNameHint="web{"" if i == 1 else f"-00000{i - 1}"}.vmdk"\nRW 8 SESPARSE "web-00000{i}-sesparse.vmdk"\n'.encode()
+            self.files[f"[ds1] web/web-00000{i}-sesparse.vmdk"] = bytes([i]) * 1000
+
+    def write(self, off: int, data: bytes):
+        self.files["[ds1] web/web-flat.vmdk"][off:off + len(data)] = data
+        self.changes.append((self.cid, off, len(data)))
+
+    # --- the interface Backup/restore use ---
+    def vms(self):
+        return [{"id": "vm-1", "name": "web", "uuid": "u-web", "power": "poweredOn", "tools": True, "snapshots": [], "cpu": 2, "memory_mb": 2048, "guest": "", "used": 0}]
+
+    def our_snapshots(self, vid):
+        return [s for s in self.snaps if s == "ours"]
+
+    def snapshot_names(self, vid):
+        return [vmware.SNAP_NAME for s in self.snaps] + [f"own{i}" for i in range(1, self.chain)]
+
+    def enable_cbt(self, vid):
+        was, self.cbt = self.cbt, True
+        return was
+
+    def snapshot(self, vid, quiesce):
+        self.snaps.append("ours")
+        self.cid += 1
+        return "ours"
+
+    def remove_snapshot(self, s):
+        self.snaps.remove(s)
+
+    def change_ids(self, snap):
+        return {2000: f"52 aa/{self.cid}"} if self.cbt else {}
+
+    def changed_areas(self, vid, snap, key, change_id, capacity):
+        since = int(change_id.split("/")[1])
+        return [(st, ln) for c, st, ln in self.changes if c >= since]
+
+    def layout(self, vid):
+        chain = [{"descriptor": "[ds1] web/web.vmdk", "extents": ["[ds1] web/web-flat.vmdk"]}]
+        chain += [{"descriptor": f"[ds1] web/web-00000{i}.vmdk", "extents": [f"[ds1] web/web-00000{i}-sesparse.vmdk"]} for i in range(1, self.chain)]
+        return {"vmx": "[ds1] web/web.vmx", "extra": [], "disks": [{"key": 2000, "label": "Hard disk 1", "capacity": len(self.files["[ds1] web/web-flat.vmdk"]),
+                                                                       "chain": chain, "current": "[ds1] web/web-000009.vmdk"}]}
+
+    def vm_datacenter(self, vid):
+        return "dc", "DC"
+
+    def datastore_datacenter(self, name):
+        return "dc", "DC"
+
+    def download(self, path, dcp, write):
+        data = bytes(self.files[path])
+        self.read_bytes += len(data)
+        for i in range(0, len(data), 1 << 20):
+            write(data[i:i + (1 << 20)])
+        return len(data)
+
+    def download_range(self, path, dcp, start, length):
+        if not self.ranges:
+            raise vmware.VMError("no-range")
+        self.read_bytes += length
+        return bytes(self.files[path][start:start + length])
+
+    def mkdir(self, path, dc):
+        if any(k.startswith(path + "/") for k in self.files):
+            raise vmware.VMError("exists")
+
+    def upload(self, path, dcp, size, blocks):
+        data = b"".join(blocks)
+        assert len(data) == size
+        self.files[path] = bytearray(data)
+
+    def copy_disk(self, src, dst, dc, thin, adapter):
+        self.copies.append((src.rsplit("/", 1)[1], dst.rsplit("/", 1)[1], thin))
+        self.files[dst] = b"copied"
+        self.files[dst[:-5] + "-flat.vmdk"] = b"copied-flat"
+
+    def delete_disk(self, name, dc):
+        for k in (name, name[:-5] + "-flat.vmdk", name[:-5] + "-sesparse.vmdk"):
+            self.files.pop(k, None)
+
+    def move_disk(self, src, dst, dc):
+        self.files[dst] = self.files.pop(src)
+        self.files[dst[:-5] + "-flat.vmdk"] = self.files.pop(src[:-5] + "-flat.vmdk")
+
+    def register(self, path, name, dc, host):
+        self.registered.append((path, name))
+        return "vm-2"
+
+
+def _cfg(**kw):
+    vmware._save_config({**vmware.config(), "host": "vc", "user": "u", "password": "p", "share": "vmbackups", "vms": ["vm-1"], "keep": 10, **kw})
+
+
+def test_changed_block_incrementals(share):
+    C = vmware.CHUNK
+    disk = os.urandom(C) + bytes(6 * C) + os.urandom(C // 2)
+    vs = FakeVS(disk)
+    _cfg()
+    st = vmware.run_backup(vs)                                     # (tracking turned on now; everything read)
+    assert st["state"] == "ok" and vs.read_bytes >= len(disk)
+    vs.read_bytes = 0
+    st = vmware.run_backup(vs)                                     # (nothing changed: nothing of the disk read)
+    assert vs.read_bytes < 4096 and st["summary"]["stored"] == 0, (vs.read_bytes, open(vmware.LOG).read())
+    vs.write(3 * C + 10, b"hello")                                 # (one block in the 4th piece)
+    vs.write(len(disk) - 3, b"end")                                # (the short last piece)
+    vs.read_bytes = 0
+    st = vmware.run_backup(vs)
+    assert vs.read_bytes < 2 * C + 4096                            # (two pieces read, not the disk)
+    repo = vmware.open_repo()
+    ver, m = repo.backups()["u-web"][-1]
+    ext = next(f for f in m["files"] if f["kind"] == "extent")
+    assert b"".join(repo.blocks(ext["chunks"])) == bytes(vs.files["[ds1] web/web-flat.vmdk"])     # (identical to the disk now)
+    assert m["incremental"] and m["disks"][0]["incremental"]
+    first = repo.backups()["u-web"][0][1]
+    assert b"".join(repo.blocks(next(f for f in first["files"] if f["kind"] == "extent")["chunks"])) == disk     # (older versions unchanged)
+    repo.close()
+
+
+def test_host_without_ranged_reads_falls_back_to_full(share):
+    disk = os.urandom(2 * vmware.CHUNK)
+    vs = FakeVS(disk, ranges=False)
+    _cfg()
+    vmware.run_backup(vs)
+    vmware.run_backup(vs)
+    vs.write(5, b"x")
+    vs.read_bytes = 0
+    assert vmware.run_backup(vs)["state"] == "ok"
+    assert vs.read_bytes >= len(disk) and "doesn't serve parts of files" in open(vmware.LOG).read()
+
+
+def test_snapshot_chain_backed_up_and_merged_on_restore(share):
+    disk = os.urandom(vmware.CHUNK + 100)
+    vs = FakeVS(disk, chain=3)
+    _cfg(cbt=False)
+    assert vmware.run_backup(vs)["state"] == "ok", open(vmware.LOG).read()
+    repo = vmware.open_repo()
+    ver, m = repo.backups()["u-web"][-1]
+    assert len(m["disks"][0]["chain"]) == 3 and m["snapshots"] == ["own1", "own2"]
+    vmware.restore(vs, repo, m, "web-r", "ds1", None, False, log=lambda x: None)
+    assert vs.copies == [("cyntmp0-2-web-000002.vmdk", "web.vmdk", True)]           # (the top of the chain merged, thin)
+    assert not [k for k in vs.files if "cyntmp" in k]                                # (temporary files gone)
+    vmx = bytes(vs.files["[ds1] web-r/web.vmx"])
+    assert b'scsi0:0.fileName = "web.vmdk"' in vmx
+    mid = bytes(vs.files.get("[ds1] web-r/cyntmp0-1-web-000001.vmdk", b""))
+    assert mid == b""                                                                 # (deleted after merging)
+    repo.close()
+
+
+def test_thin_disk_made_thin_again_after_upload(share):
+    disk = os.urandom(1000) + bytes(vmware.CHUNK)
+    vs = FakeVS(disk)
+    _cfg(cbt=False)
+    vmware.run_backup(vs)
+    repo = vmware.open_repo()
+    ver, m = repo.backups()["u-web"][-1]
+    vmware.restore(vs, repo, m, "web-r", "ds1", None, False, log=lambda x: None)
+    assert vs.copies == [("web.vmdk", "web-cynthin.vmdk", True)]
+    assert "[ds1] web-r/web.vmdk" in vs.files and "[ds1] web-r/web-cynthin.vmdk" not in vs.files
+    assert vs.registered == [("[ds1] web-r/web.vmx", "web-r")]
+    repo.close()
+
+
+def test_restores_a_backup_made_by_1_10(share):
+    repo = vmware.Repo(str(share), "VMware")
+    pieces = {}
+    for name, data in (("vmx", b'displayName = "old"\nscsi0:0.fileName = "old-000001.vmdk"\n'), ("desc", b'RW 8 VMFS "old-flat.vmdk"\n'), ("flat", b"D" * 4096)):
+        pieces[name] = repo.put(data)[0]
+    repo.save_manifest("u-old", "20261130-010000", {"version": 1, "vm": "old", "uuid": "u-old", "id": "vm-9", "time": 1, "vmx": "[ds1] old/old.vmx",
+        "disks": [{"label": "Hard disk 1", "capacity": 4096, "descriptor": "[ds1] old/old.vmdk", "current": "[ds1] old/old-000001.vmdk"}],
+        "files": [{"name": "old.vmx", "path": "[ds1] old/old.vmx", "size": 45, "chunks": [pieces["vmx"]], "kind": "config"},
+                  {"name": "old.vmdk", "path": "[ds1] old/old.vmdk", "size": 26, "chunks": [pieces["desc"]], "kind": "descriptor", "disk": "Hard disk 1"},
+                  {"name": "old-flat.vmdk", "path": "[ds1] old/old-flat.vmdk", "size": 4096, "chunks": [pieces["flat"]], "kind": "extent", "disk": "Hard disk 1"}]})
+    vs = FakeVS(b"x" * 512)
+    vmware.restore(vs, repo, repo.manifest("u-old", "20261130-010000"), "old-r", "ds1", None, False, log=lambda x: None)
+    assert bytes(vs.files["[ds1] old-r/old-flat.vmdk"]) == b"D" * 4096
+    assert b'fileName = "old.vmdk"' in bytes(vs.files["[ds1] old-r/old.vmx"])
+    repo.close()
 
 
 def test_repo_dedup_zeros_checksums_and_cleanup(share):
@@ -133,9 +345,9 @@ def _fill(vs, vm_id, disk: bytes):
     vs.snapshot_names(vm_id)
     lay = vs.layout(vm_id)
     _, dcp = vs.vm_datacenter(vm_id)
-    d = lay["disks"][0]
+    d = lay["disks"][0]["chain"][0]
     vmx = f'displayName = "x"\nuuid.bios = "56 4d 11"\nethernet0.generatedAddress = "00:50:56:01:02:03"\nscsi0:0.fileName = "disk1.vmdk"\n'.encode()
-    desc = f'# Disk DescriptorFile\nversion=1\ncreateType="vmfs"\n\nRW {len(disk) // 512} VMFS "disk1-flat.vmdk"\n'.encode()
+    desc = f'# Disk DescriptorFile\nversion=1\ncreateType="vmfs"\n\nRW {len(disk) // 512} VMFS "disk1-flat.vmdk"\nddb.thinProvisioned = "1"\n'.encode()
     for path, data in ((lay["vmx"], vmx), (d["descriptor"], desc), (d["extents"][0], disk)):
         vs.upload(path, dcp, len(data), [data])
     return lay
