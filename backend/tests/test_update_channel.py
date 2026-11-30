@@ -31,8 +31,8 @@ def ch(tmp_path, monkeypatch):
     return m
 
 
-def _installed(m, version, **build):
-    (m.tmp / "release").write_text(version + "\n")
+def _installed(m, release, **build):
+    (m.tmp / "release").write_text(release + "\n")
     if build:
         (m.tmp / "build.json").write_text(json.dumps(build))
 
