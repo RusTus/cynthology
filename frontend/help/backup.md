@@ -47,7 +47,7 @@ NAS, incrementally (only what changed since the last run), on a schedule (main m
 administrators).
 
 - **Connect once:** register an app in the Microsoft Entra admin center with the application permissions
-  `User.Read.All`, `Mail.Read` and `Files.Read.All`, grant admin consent, create a client secret, and enter the tenant
+  `User.Read.All`, `Mail.Read`, `Files.Read.All`, `Calendars.Read`, `Contacts.Read` and `Sites.Read.All`, grant admin consent, create a client secret, and enter the tenant
   ID, client ID and secret under Settings. The page walks through it; *Test connection* checks every permission.
 - **What you get:** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (each message, readable by any mail app)
   and `…/<user>/OneDrive/…` (the files as they are). Open them in File Station or over the network.
@@ -57,6 +57,15 @@ administrators).
 - The client secret expires (Microsoft lets you choose up to two years): note the date and enter a new one in time.
 - Everything goes straight from Microsoft to your NAS; the secret is stored only on the NAS (and in your encrypted
   configuration backups).
+- **Calendars, contacts, SharePoint** (on by default except SharePoint): add the application permissions
+  `Calendars.Read`, `Contacts.Read` and, for SharePoint, `Sites.Read.All`. Each calendar becomes
+  `…/<user>/Calendar/<calendar>.ics` and each contact folder `…/<user>/Contacts/<folder>.vcf` - import them into any
+  calendar or address book (a `.json` file next to each keeps every detail). Document libraries go to
+  `<shared folder>/Microsoft 365/SharePoint/<site>/<library>/`; limit them to some sites if you like.
+- **People's own backups:** under Settings > *People's own backups*, let each person open **My Microsoft 365 Backup**
+  (main menu) to browse and download their own mail, files, calendars and contacts - nobody else's, even though the
+  shared folder stays closed to them. You decide who is who: list `NAS user = Microsoft 365 address`, or match by user
+  name (the part of the address before the @). The email address people enter in their own profile is never used.
 
 ## The configuration backup
 

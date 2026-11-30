@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1778 entries.
+// Generated from the English UI strings (see i18n.js). 1803 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1777,5 +1777,30 @@ i18nAdd("fr", {
 "Now": "En cours",
 "user": "utilisateur",
 "so far": "jusqu'ici",
-"Mail": "Courrier"
+"Mail": "Courrier",
+"Back up your organisation's Exchange mail, OneDrive files, calendars, contacts and SharePoint libraries to this NAS - incrementally, on a schedule. Messages are kept as .eml files, calendars as .ics and contacts as .vcf - standard files any mail or calendar app opens.": "Sauvegardez sur ce NAS les e-mails Exchange, fichiers OneDrive, calendriers, contacts et bibliothèques SharePoint de votre organisation – de façon incrémentielle, selon un planning. Les messages sont conservés en fichiers .eml, les calendriers en .ics et les contacts en .vcf – des fichiers standard que toute application de messagerie ou d'agenda ouvre.",
+"SharePoint site(s)": "site(s) SharePoint",
+"not needed with these settings": "inutile avec ces réglages",
+"Saved to the SharePoint folder next to the users' folders.": "Enregistré dans le dossier SharePoint, à côté des dossiers des utilisateurs.",
+"People's own backups": "Sauvegardes personnelles",
+"Lets each person open My Microsoft 365 Backup and browse and download their own mail, files, calendars and contacts - nobody else's. You decide who is who: the email address people enter in their own profile is not used.": "Chacun peut ouvrir « Ma sauvegarde Microsoft 365 » pour parcourir et télécharger ses propres e-mails, fichiers, calendriers et contacts – et rien d'autre. C'est vous qui décidez qui est qui : l'adresse e-mail que chacun saisit dans son profil n'est pas utilisée.",
+"A line here wins over matching by name. A name that matches addresses in two of your domains matches no one.": "Une ligne ici l'emporte sur la correspondance par nom. Un nom qui correspond à des adresses dans deux de vos domaines n'est associé à personne.",
+"Your administrator hasn't turned on access to Microsoft 365 backups.": "Votre administrateur n'a pas activé l'accès aux sauvegardes Microsoft 365.",
+"There is no Microsoft 365 backup linked to your account yet. Ask your administrator to link it (Microsoft 365 Backup → Settings → People's own backups).": "Aucune sauvegarde Microsoft 365 n'est encore liée à votre compte. Demandez à votre administrateur de la lier (Microsoft 365 Backup → Réglages → Sauvegardes personnelles).",
+"My backup": "Ma sauvegarde",
+"files": "fichiers",
+"events": "événements",
+"Messages are .eml files (open them with Outlook, Thunderbird or Apple Mail), calendars .ics and contacts .vcf - import them into any calendar or address book.": "Les messages sont des fichiers .eml (à ouvrir avec Outlook, Thunderbird ou Apple Mail), les calendriers des .ics et les contacts des .vcf – importables dans tout agenda ou carnet d'adresses.",
+"Download this folder": "Télécharger ce dossier",
+"Nothing here yet.": "Rien ici pour l'instant.",
+"Download as .zip": "Télécharger en .zip",
+"Show more": "Afficher plus",
+"Calendars (.ics)": "Calendriers (.ics)",
+"SharePoint document libraries": "Bibliothèques de documents SharePoint",
+"Let people browse and download their own backup": "Permettre à chacun de parcourir et télécharger sa propre sauvegarde",
+"Match by user name (NAS user name = the part of the Microsoft 365 address before @)": "Associer par nom d'utilisateur (nom d'utilisateur du NAS = partie de l'adresse Microsoft 365 avant le @)",
+"Only these SharePoint sites (name or address, one per line - empty: all)": "Seulement ces sites SharePoint (nom ou adresse, un par ligne – vide : tous)",
+"Or link them yourself (one per line: NAS user = Microsoft 365 address)": "Ou associez-les vous-même (un par ligne : utilisateur du NAS = adresse Microsoft 365)",
+"Events": "Événements",
+"My Microsoft 365 Backup": "Ma sauvegarde Microsoft 365"
 });

@@ -1,14 +1,19 @@
-"""Microsoft 365 Backup: users' Exchange mail and OneDrive, backed up to a shared folder on the NAS.
+"""Microsoft 365 Backup: users' Exchange mail, OneDrive, calendars and contacts, and SharePoint document libraries,
+backed up to a shared folder on the NAS - and each person can browse and download their own (the self-service part).
 
 Our own implementation on Microsoft Graph (Microsoft's public API) - nothing of Synology's.
 
 Connecting: the administrator registers an app in Microsoft Entra ID (the setup page walks through it) with the
-application permissions User.Read.All, Mail.Read and Files.Read.All, grants admin consent, and gives us the
+application permissions User.Read.All, Mail.Read, Files.Read.All (+ Calendars.Read, Contacts.Read, Sites.Read.All
+for those parts), grants admin consent, and gives us the
 tenant ID, the app's client ID and a client secret. The secret is kept root-only and never shown again.
 
 What is kept, in <share>/<folder>/<user>/:
   Mail/<mail folder path>/<date> <subject> [<id>].eml   - each message as it is (MIME), readable by any mail app
   OneDrive/<path>                                        - the files, same folders
+  Calendar/<calendar>.ics (+ .json)                      - iCalendar, re-exported when anything in it changed
+  Contacts/<folder>.vcf (+ .json)                        - vCard 3.0, likewise
+and SharePoint/<site>/<library>/<path> for the document libraries.
 Both are incremental (Graph "delta" queries: only what changed since the last run). Things deleted in
 Microsoft 365 are kept here unless "keep deleted items" is off; earlier versions come from the shared folder's
 snapshots. Runs happen in a transient unit (`python3 -m cynthology.m365 run`); the cynthology-m365 timer starts
@@ -31,9 +36,9 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import safepath
+from . import m365fmt, safepath
 from . import shares as shares_mod
-from .auth import require_admin
+from .auth import current_user, require_admin
 from .util import DEV, STATE_DIR, run
 
 router = APIRouter(prefix="/api/m365", tags=["m365"])
@@ -47,8 +52,48 @@ GRAPH = "https://graph.microsoft.com/v1.0"
 GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 TENANT_RE = re.compile(r"^([0-9a-fA-F-]{36}|[A-Za-z0-9][A-Za-z0-9.-]{0,252}\.[A-Za-z]{2,63})$")
 INTERVALS = (15, 30, 60, 120, 360, 720, 1440)       # minutes
-PERMISSIONS = ["User.Read.All", "Mail.Read", "Files.Read.All"]
+PERMISSIONS = ["User.Read.All", "Mail.Read", "Files.Read.All", "Calendars.Read", "Contacts.Read", "Sites.Read.All"]
 _lock = threading.Lock()
+EVENT_FIELDS = ("id,iCalUId,subject,body,bodyPreview,start,end,isAllDay,location,organizer,attendees,recurrence,type,categories,"
+                "isCancelled,sensitivity,showAs,createdDateTime,lastModifiedDateTime,changeKey,seriesMasterId,importance,"
+                "isReminderOn,reminderMinutesBeforeStart,onlineMeeting,webLink")
+CONTACT_FIELDS = ("id,displayName,givenName,middleName,surname,nickName,companyName,department,jobTitle,emailAddresses,"
+                  "businessPhones,homePhones,mobilePhone,businessAddress,homeAddress,otherAddress,birthday,personalNotes,"
+                  "categories,changeKey,createdDateTime,lastModifiedDateTime")
+
+
+def _json(items: list[dict]) -> bytes:
+    """Everything Graph said, for completeness (the .ics/.vcf next to it is the readable copy)."""
+    return json.dumps([{k: v for k, v in i.items() if not k.startswith("@odata")} for i in items], indent=1, ensure_ascii=False).encode()
+
+
+def html_text(html: str) -> str:
+    """An HTML body as plain text (event/contact notes: calendars want text)."""
+    import html.parser as hp
+
+    class P(hp.HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.out, self.skip = [], 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in ("script", "style", "head", "title"):
+                self.skip += 1
+            elif tag in ("br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4"):
+                self.out.append("\n")
+
+        def handle_endtag(self, tag):
+            if tag in ("script", "style", "head", "title"):
+                self.skip = max(0, self.skip - 1)
+
+        def handle_data(self, data):
+            if not self.skip:
+                self.out.append(data)
+    p = P()
+    p.feed(html or "")
+    p.close()
+    text = re.sub(r"[ \t\xa0]+", " ", "".join(p.out))
+    return re.sub(r"\n\s*\n+", "\n\n", "\n".join(x.strip() for x in text.split("\n"))).strip()
 
 
 class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
@@ -87,7 +132,12 @@ def config() -> dict:
             "interval": int(c.get("interval", 60)), "enabled": bool(c.get("enabled", False)),
             "mail": bool(c.get("mail", True)), "onedrive": bool(c.get("onedrive", True)),
             "keep_deleted": bool(c.get("keep_deleted", True)), "exclude": list(c.get("exclude", [])),
-            "only": list(c.get("only", []))}
+            "only": list(c.get("only", [])),
+            # (set up before calendars and contacts existed: off until turned on - the app needs two more permissions)
+            "calendars": bool(c.get("calendars", "client_id" not in c)), "contacts": bool(c.get("contacts", "client_id" not in c)),
+            "sharepoint": bool(c.get("sharepoint", False)), "sites": list(c.get("sites", [])),
+            "portal": bool(c.get("portal", False)), "portal_match": bool(c.get("portal_match", False)),
+            "portal_map": dict(c.get("portal_map", {}))}
 
 
 def _save_config(c: dict) -> None:
@@ -136,7 +186,7 @@ class Graph:
         self._token, self._exp = d["access_token"], time.time() + int(d.get("expires_in", 3600))
         return self._token
 
-    def _request(self, url: str, auth: bool = True, timeout: int = 120):
+    def _request(self, url: str, auth: bool = True, timeout: int = 120, prefer: str | None = None):
         if url.startswith("/"):
             url = GRAPH + url
         if not url.startswith("https://graph.microsoft.com/"):
@@ -145,7 +195,7 @@ class Graph:
         refreshed = False
         for attempt in range(8):
             # (delta queries return only 10 messages a page unless asked for more)
-            headers = {"User-Agent": "Cynthology-M365-Backup", "Prefer": "odata.maxpagesize=200"}
+            headers = {"User-Agent": "Cynthology-M365-Backup", "Prefer": prefer or "odata.maxpagesize=200"}
             if auth:
                 headers["Authorization"] = "Bearer " + self.token()
             try:
@@ -175,15 +225,15 @@ class Graph:
                 raise GraphError(0, "Network", str(e))
         raise GraphError(0, "Retries", "gave up after repeated throttling")
 
-    def get(self, url: str) -> dict:
-        with self._request(url) as r:
+    def get(self, url: str, prefer: str | None = None) -> dict:
+        with self._request(url, prefer=prefer) as r:
             return json.loads(r.read())
 
-    def pages(self, url: str):
+    def pages(self, url: str, prefer: str | None = None):
         """Every item of a (paged) list; the last page's deltaLink is kept in .delta_link."""
         self.delta_link = None
         while url:
-            d = self.get(url)
+            d = self.get(url, prefer)
             yield from d.get("value", [])
             url = d.get("@odata.nextLink")
             self.delta_link = d.get("@odata.deltaLink") or self.delta_link
@@ -218,7 +268,13 @@ def _db(path: str | None = None) -> sqlite3.Connection:
       CREATE TABLE IF NOT EXISTS deltas (user TEXT, key TEXT, link TEXT, PRIMARY KEY (user, key));
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, upn TEXT, name TEXT, mail INTEGER DEFAULT 0, files INTEGER DEFAULT 0,
         bytes INTEGER DEFAULT 0, last_ok INTEGER, error TEXT DEFAULT '', mail_on INTEGER DEFAULT 1, drive_on INTEGER DEFAULT 1);
+      CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, name TEXT, url TEXT, files INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0,
+        last_ok INTEGER, error TEXT DEFAULT '');
     """)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(users)")}
+    for col in ("events", "contacts"):
+        if col not in cols:
+            c.execute(f"ALTER TABLE users ADD COLUMN {col} INTEGER DEFAULT 0")
     return c
 
 
@@ -333,7 +389,7 @@ class Store:
 class Run:
     def __init__(self, g: Graph, store: Store, db: sqlite3.Connection, cfg: dict, log=print):
         self.g, self.store, self.db, self.cfg, self.log = g, store, db, cfg, log
-        self.stats = {"mail_new": 0, "files_new": 0, "bytes": 0, "removed": 0, "errors": []}
+        self.stats = {"mail_new": 0, "files_new": 0, "bytes": 0, "removed": 0, "errors": [], "events": 0, "contacts": 0, "sites": 0}
         self.now = {}
         self._shown = 0.0
 
@@ -475,10 +531,14 @@ class Run:
             if e.status in (404, 400) or e.code in ("ResourceNotFound", "itemNotFound"):
                 return 0                                              # (no OneDrive for this user)
             raise
-        did = drive["id"]
-        self.progress(True, part="OneDrive", folder="")
+        return self.drive(uid, drive["id"], f"{udir}/OneDrive", "drive", "OneDrive")
+
+    def drive(self, owner: str, did: str, base: str, key: str, part: str) -> int:
+        """One drive (a user's OneDrive or a SharePoint document library), incrementally, into base."""
+        uid = owner
+        self.progress(True, part=part, folder="")
         root = self.g.get(f"/drives/{did}/root?$select=id")["id"]
-        url = self._delta(uid, "drive") or f"/drives/{did}/root/delta?$select=id,name,parentReference,file,folder,deleted,eTag,cTag,size,root,lastModifiedDateTime,fileSystemInfo"
+        url = self._delta(uid, key) or f"/drives/{did}/root/delta?$select=id,name,parentReference,file,folder,deleted,eTag,cTag,size,root,lastModifiedDateTime,fileSystemInfo"
         changes = list(self.g.pages(url))
         link = self.g.delta_link
         items = {}
@@ -503,7 +563,7 @@ class Run:
             p = self._drive_path(uid, iid, items, root)
             if p is None:
                 continue
-            rel = f"{udir}/OneDrive/{p}"
+            rel = f"{base}/{p}"
             row = self._item(uid, "drive", iid)
             if row and row[2] != rel:                                 # (renamed or moved)
                 self.store.move(row[2], rel)
@@ -538,9 +598,164 @@ class Run:
             done += 1
             if done % 100 == 0:
                 self.db.commit()
-        self._set_delta(uid, "drive", link)
+        self._set_delta(uid, key, link)
         self.db.commit()
         return done
+
+    # ----- calendars and contacts (no delta for whole folders: a cheap id/changeKey listing tells if anything changed) -----
+
+    def _fingerprint(self, url: str) -> str:
+        h = hashlib.sha256()
+        for x in sorted((i["id"], i.get("changeKey") or "") for i in self.g.pages(url)):
+            h.update(f"{x[0]}\0{x[1]}\n".encode())
+        return h.hexdigest()
+
+    def _export(self, uid: str, kind: str, fid: str, base: str, files: dict[str, bytes], used: set) -> int:
+        """Write <base>.<ext> for each file (a folder's calendar/address book); a rename moves the old ones."""
+        n, stem = 2, base
+        while base.lower() in used:
+            base, n = f"{stem} ({n})", n + 1
+        used.add(base.lower())
+        old = self._item(uid, kind, fid)
+        if old and old[2] != base:
+            for ext in files:
+                self.store.move(f"{old[2]}.{ext}", f"{base}.{ext}")
+        size = 0
+        for ext, data in files.items():
+            size += self.store.write(f"{base}.{ext}", lambda w, d=data: (w(d), len(d))[1])
+        self.db.execute("INSERT OR REPLACE INTO items (user, kind, id, path, size, folder) VALUES (?,?,?,?,?,0)", (uid, kind, fid, base, size))
+        self.stats["bytes"] += size
+        return size
+
+    def _vanished(self, uid: str, kind: str, seen: set, exts: tuple) -> None:
+        for (fid, path) in self.db.execute("SELECT id, path FROM items WHERE user=? AND kind=? AND deleted=0", (uid, kind)).fetchall():
+            if fid in seen:
+                continue
+            if self.cfg["keep_deleted"]:
+                self.db.execute("UPDATE items SET deleted=1 WHERE user=? AND kind=? AND id=?", (uid, kind, fid))
+            else:
+                for ext in exts:
+                    self.store.remove(f"{path}.{ext}")
+                self.db.execute("DELETE FROM items WHERE user=? AND kind=? AND id=?", (uid, kind, fid))
+                self.stats["removed"] += 1
+
+    def _folder_set(self, uid: str, kind: str, label: str, folders: list[tuple[str, str, str]], select: str, render) -> int:
+        """folders: (id, name, list url). Re-exported only when something in them changed."""
+        utc = 'outlook.timezone="UTC"'
+        seen, used, count = set(), set(), 0
+        for fid, name, url in folders:
+            seen.add(fid)
+            self.progress(True, folder=name)
+            sep = "&" if "?" in url else "?"
+            try:
+                fp = self._fingerprint(f"{url}{sep}$select=id,changeKey&$top=500")
+            except GraphError as e:
+                if e.status in (400, 403, 404):                       # (e.g. a calendar shared in that can't be read)
+                    self.log(f"{label}: {name}: skipped ({e})")
+                    continue
+                raise
+            old = self._item(uid, kind, fid)
+            want = f"{label}/{safe_name(name or fid[:12])}"
+            row = self.db.execute("SELECT etag, deleted FROM items WHERE user=? AND kind=? AND id=?", (uid, kind, fid)).fetchone()
+            if old and row and row[0] == fp and not row[1] and (old[2] == want or old[2].startswith(want + " (")):
+                used.add(old[2].lower())                              # (nothing changed)
+                cnt = self._item(uid, kind + "n", fid)
+                count += cnt[4] if cnt else 0
+                continue
+            things = list(self.g.pages(f"{url}{sep}$select={select}&$top=200", prefer=utc))
+            for t in things:
+                body = t.get("body") or {}
+                if body.get("contentType") == "html":
+                    t["body"] = {"contentType": "text", "content": html_text(body.get("content") or "")}
+            files = render(things, name)
+            self._export(uid, kind, fid, want, files, used)
+            self.db.execute("UPDATE items SET etag=?, deleted=0 WHERE user=? AND kind=? AND id=?", (fp, uid, kind, fid))
+            self.db.execute("INSERT OR REPLACE INTO items (user, kind, id, size, folder) VALUES (?,?,?,?,0)",
+                            (uid, kind + "n", fid, len(things)))      # (how many events/contacts, for the overview)
+            count += len(things)
+            self.db.commit()
+        self._vanished(uid, kind, seen, ("ics", "json") if kind == "calendar" else ("vcf", "json"))
+        for (fid,) in self.db.execute("SELECT id FROM items WHERE user=? AND kind=?", (uid, kind + "n")).fetchall():
+            if fid not in seen:
+                self.db.execute("DELETE FROM items WHERE user=? AND kind=? AND id=?", (uid, kind + "n", fid))
+        self.db.commit()
+        return count
+
+    def calendars(self, u: dict, udir: str) -> int:
+        uid = u["id"]
+        self.progress(True, part="Calendar", folder="")
+        cals = [(c["id"], c.get("name") or "Calendar", f"/users/{uid}/calendars/{c['id']}/events")
+                for c in self.g.pages(f"/users/{uid}/calendars?$select=id,name&$top=100")]
+        n = self._folder_set(uid, "calendar", f"{udir}/Calendar", cals, EVENT_FIELDS,
+                             lambda evs, name: {"ics": m365fmt.ics(evs, name).encode(), "json": _json(evs)})
+        self.stats["events"] += n
+        return n
+
+    def contacts(self, u: dict, udir: str) -> int:
+        uid = u["id"]
+        self.progress(True, part="Contacts", folder="")
+        folders = [("default", "Contacts", f"/users/{uid}/contacts")]
+
+        def walk(url, prefix):
+            for f in self.g.pages(url):
+                name = f"{prefix}{f.get('displayName') or f['id'][:12]}"
+                folders.append((f["id"], name, f"/users/{uid}/contactFolders/{f['id']}/contacts"))
+                walk(f"/users/{uid}/contactFolders/{f['id']}/childFolders?$top=100", name + " - ")
+        walk(f"/users/{uid}/contactFolders?$top=100", "")
+        n = self._folder_set(uid, "contacts", f"{udir}/Contacts", folders, CONTACT_FIELDS,
+                             lambda cs, name: {"vcf": m365fmt.vcf(cs).encode(), "json": _json(cs)})
+        self.stats["contacts"] += n
+        return n
+
+    # ----- SharePoint -----
+
+    def site_list(self) -> list[dict]:
+        want = [w.lower().rstrip("/") for w in self.cfg.get("sites") or []]
+        out = []
+        for s in self.g.pages("/sites?search=*&$select=id,name,displayName,webUrl,isPersonalSite&$top=200"):
+            url = (s.get("webUrl") or "").rstrip("/")
+            if s.get("isPersonalSite") or "-my.sharepoint." in url.lower():        # (people's OneDrives: done per user)
+                continue
+            if want and not ({url.lower(), (s.get("displayName") or "").lower(), (s.get("name") or "").lower()} & set(want)):
+                continue
+            out.append(s)
+        return out
+
+    def sharepoint(self) -> None:
+        sites = self.site_list()
+        self.log(f"SharePoint: {len(sites)} site(s)")
+        used = set()
+        for n, s in enumerate(sites, 1):
+            sid = s["id"]
+            name = s.get("displayName") or s.get("name") or sid[:12]
+            self.progress(True, user=f"SharePoint: {name}", index=n, of=len(sites), part="SharePoint", folder="")
+            sdir = safe_name(name)
+            if sdir.lower() in used:
+                sdir = f"{sdir} [{hashlib.sha1(sid.encode()).hexdigest()[:6]}]"
+            used.add(sdir.lower())
+            self.db.execute("INSERT INTO sites (id, name, url) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, url=excluded.url",
+                            (sid, name, s.get("webUrl") or ""))
+            err, done = [], 0
+            try:
+                for d in self.g.pages(f"/sites/{sid}/drives?$select=id,name,driveType"):
+                    if d.get("driveType") != "documentLibrary":
+                        continue
+                    try:
+                        done += self.drive("site:" + sid, d["id"], f"SharePoint/{sdir}/{safe_name(d.get('name') or d['id'][:12])}",
+                                           "drive:" + d["id"], "SharePoint")
+                    except GraphError as e:
+                        err.append(f"{d.get('name')}: {e}")
+            except GraphError as e:
+                err.append(str(e))
+            for e in err:
+                self.log(f"SharePoint {name}: {e}")
+            self.log(f"SharePoint {name}: {done} new/changed file(s)")
+            c = self.db.execute("SELECT COUNT(*), COALESCE(SUM(size),0) FROM items WHERE user=? AND kind='drive' AND folder=0", ("site:" + sid,)).fetchone()
+            self.db.execute("UPDATE sites SET files=?, bytes=?, error=?, last_ok=CASE WHEN ?='' THEN ? ELSE last_ok END WHERE id=?",
+                            (c[0], c[1], "; ".join(err)[:500], "; ".join(err), int(time.time()), sid))
+            self.db.commit()
+            self.stats["errors"] += [f"SharePoint {name}: {e}" for e in err]
+        self.stats["sites"] = len(sites)
 
     # ----- everything -----
 
@@ -555,25 +770,38 @@ class Run:
                             (uid, upn, u.get("displayName") or upn))
             udir = safe_name(upn.lower())
             err = []
-            for what, on, fn in (("mail", self.cfg["mail"], self.mail), ("OneDrive", self.cfg["onedrive"], self.onedrive)):
+            for what, on, fn in (("mail", self.cfg["mail"], self.mail), ("OneDrive", self.cfg["onedrive"], self.onedrive),
+                                 ("calendar", self.cfg.get("calendars"), self.calendars), ("contacts", self.cfg.get("contacts"), self.contacts)):
                 if not on:
                     continue
                 try:
                     n = fn(u, udir)
                     self.log(f"{upn}: {what}: {n} new")
                 except GraphError as e:
-                    if what == "mail" and e.code in ("MailboxNotEnabledForRESTAPI", "MailboxNotHostedInExchangeOnline", "ResourceNotFound"):
+                    if what in ("mail", "calendar", "contacts") and e.code in ("MailboxNotEnabledForRESTAPI", "MailboxNotHostedInExchangeOnline", "ResourceNotFound"):
                         continue                                      # (no mailbox: not an error)
+                    need = {"mail": "Mail.Read", "OneDrive": "Files.Read.All", "calendar": "Calendars.Read", "contacts": "Contacts.Read"}[what]
+                    if e.status == 403 or e.code in ("ErrorAccessDenied", "Authorization_RequestDenied", "accessDenied"):
+                        e = f"access denied - add the application permission {need} to the app in Microsoft Entra and grant admin consent"
                     err.append(f"{what}: {e}")
                     self.log(f"{upn}: {what}: {e}")
             counts = {k: self.db.execute("SELECT COUNT(*), COALESCE(SUM(size),0) FROM items WHERE user=? AND kind=? AND folder=0",
                                          (uid, k)).fetchone() for k in ("mail", "drive")}
-            self.db.execute("UPDATE users SET mail=?, files=?, bytes=?, error=?, last_ok=CASE WHEN ?='' THEN ? ELSE last_ok END WHERE id=?",
-                            (counts["mail"][0], counts["drive"][0], counts["mail"][1] + counts["drive"][1], "; ".join(err)[:500],
-                             "; ".join(err), int(time.time()), uid))
+            nev, nco = (self.db.execute("SELECT COALESCE(SUM(size),0) FROM items WHERE user=? AND kind=?", (uid, k)).fetchone()[0]
+                        for k in ("calendarn", "contactsn"))
+            extra = self.db.execute("SELECT COALESCE(SUM(size),0) FROM items WHERE user=? AND kind IN ('calendar','contacts')", (uid,)).fetchone()[0]
+            self.db.execute("UPDATE users SET mail=?, files=?, bytes=?, events=?, contacts=?, error=?, last_ok=CASE WHEN ?='' THEN ? ELSE last_ok END WHERE id=?",
+                            (counts["mail"][0], counts["drive"][0], counts["mail"][1] + counts["drive"][1] + extra, nev, nco,
+                             "; ".join(err)[:500], "; ".join(err), int(time.time()), uid))
             self.db.commit()
             self.stats["errors"] += [f"{upn}: {e}" for e in err]
         self.stats["users"] = len(users)
+        if self.cfg.get("sharepoint"):
+            try:
+                self.sharepoint()
+            except GraphError as e:
+                self.log(f"SharePoint: {e}")
+                self.stats["errors"].append(f"SharePoint: {e}")
         return self.stats
 
 
@@ -654,6 +882,13 @@ class Settings(BaseModel):
     keep_deleted: bool = True
     exclude: list[str] = Field([], max_length=5000)
     only: list[str] = Field([], max_length=5000)       # (just these users - e.g. to try it on one mailbox first)
+    calendars: bool = True
+    contacts: bool = True
+    sharepoint: bool = False
+    sites: list[str] = Field([], max_length=2000)      # (just these SharePoint sites: name or address; empty = all)
+    portal: bool = False                               # (people can browse and download their own backup)
+    portal_match: bool = False                         # (NAS user name = the part of the Microsoft 365 address before @)
+    portal_map: dict[str, str] = Field({}, max_length=5000)   # NAS user -> Microsoft 365 address
 
 
 def _addresses(items: list[str]) -> list[str]:
@@ -683,7 +918,30 @@ def _validate(b: Settings, old: dict) -> dict:
     return {"tenant": tenant, "client_id": cid, "secret": secret, "share": b.share, "folder": folder or "Microsoft 365",
             "interval": b.interval, "enabled": b.enabled, "mail": b.mail, "onedrive": b.onedrive,
             "keep_deleted": b.keep_deleted, "exclude": sorted({e.strip().lower() for e in b.exclude if e.strip()}),
-            "only": _addresses(b.only)}
+            "only": _addresses(b.only), "calendars": b.calendars, "contacts": b.contacts, "sharepoint": b.sharepoint,
+            "sites": _sites(b.sites), "portal": b.portal, "portal_match": b.portal_match, "portal_map": _portal_map(b.portal_map)}
+
+
+def _sites(items: list[str]) -> list[str]:
+    out = sorted({x.strip().rstrip("/") for x in items if x.strip()})
+    for x in out:
+        if len(x) > 400 or re.search(r"[\x00-\x1f]", x):
+            raise HTTPException(400, f"'{x[:60]}' isn't a site name or address")
+    return out
+
+
+def _portal_map(m: dict[str, str]) -> dict[str, str]:
+    out = {}
+    for k, v in m.items():
+        k = k.strip().lower()
+        if not k and not v.strip():
+            continue
+        if not re.fullmatch(r"[a-z0-9_][a-z0-9_.@-]{0,63}", k):
+            raise HTTPException(400, f"'{k}' isn't a NAS user name")
+        out[k] = _addresses([v])[0] if v.strip() else ""
+        if not out[k]:
+            raise HTTPException(400, f"enter the Microsoft 365 address for '{k}'")
+    return out
 
 
 def _running() -> bool:
@@ -695,19 +953,22 @@ def _running() -> bool:
 @router.get("")
 def overview(_=Depends(require_admin)):
     c = config()
-    users = []
+    users, sites = [], []
     if os.path.exists(DB):
         db = _db()
         try:
-            users = [{"id": r[0], "upn": r[1], "name": r[2], "mail": r[3], "files": r[4], "bytes": r[5], "last_ok": r[6], "error": r[7]}
-                     for r in db.execute("SELECT id, upn, name, mail, files, bytes, last_ok, error FROM users ORDER BY upn")]
+            users = [{"id": r[0], "upn": r[1], "name": r[2], "mail": r[3], "files": r[4], "bytes": r[5], "last_ok": r[6], "error": r[7],
+                      "events": r[8], "contacts": r[9]}
+                     for r in db.execute("SELECT id, upn, name, mail, files, bytes, last_ok, error, events, contacts FROM users ORDER BY upn")]
+            sites = [{"id": r[0], "name": r[1], "url": r[2], "files": r[3], "bytes": r[4], "last_ok": r[5], "error": r[6]}
+                     for r in db.execute("SELECT id, name, url, files, bytes, last_ok, error FROM sites ORDER BY name")]
         finally:
             db.close()
     s = next((x for x in shares_mod.load() if x["name"] == c["share"]), None)
     st, running = read_status(), _running()
     if st.get("state") == "running" and not running and not DEV:      # (the run ended without saying so: e.g. a restart)
         st = {**st, "state": "stopped", "progress": None}
-    return {"config": _public(c), "status": {**st, "running": running}, "users": users,
+    return {"config": _public(c), "status": {**st, "running": running}, "users": users, "sites": sites,
             "permissions": PERMISSIONS, "intervals": INTERVALS,
             "shares": [x["name"] for x in shares_mod.load() if not x.get("usb") and not x.get("homes")],
             "share_open_to_users": bool(s and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
@@ -738,7 +999,10 @@ def test_connection(body: Settings, _=Depends(require_admin)):
         checks.append({"permission": "User.Read.All", "ok": True, "detail": f"{len(first)}+ user(s) found"})
     except GraphError as e:
         return {"ok": False, "checks": [{"permission": "User.Read.All", "ok": False, "detail": e.message}]}
-    for perm, path in (("Mail.Read", "/users/{id}/mailFolders?$top=1"), ("Files.Read.All", "/users/{id}/drive?$select=id")):
+    for perm, path, on in (("Mail.Read", "/users/{id}/mailFolders?$top=1", c["mail"]),
+                           ("Files.Read.All", "/users/{id}/drive?$select=id", c["onedrive"] or c["sharepoint"]),
+                           ("Calendars.Read", "/users/{id}/calendars?$top=1", c["calendars"]),
+                           ("Contacts.Read", "/users/{id}/contactFolders?$top=1", c["contacts"])):
         res = None
         for u in first:
             try:
@@ -750,8 +1014,15 @@ def test_connection(body: Settings, _=Depends(require_admin)):
                     res = {"permission": perm, "ok": False, "detail": e.message}
                     break
                 res = {"permission": perm, "ok": None, "detail": f"couldn't check with {u['userPrincipalName']}: {e.message}"}
-        checks.append(res or {"permission": perm, "ok": None, "detail": "no users to check with"})
-    return {"ok": all(x["ok"] is not False for x in checks), "checks": checks}
+        checks.append({**(res or {"permission": perm, "ok": None, "detail": "no users to check with"}), "needed": bool(on)})
+    try:
+        g.get("/sites?search=*&$select=id&$top=1")
+        checks.append({"permission": "Sites.Read.All", "ok": True, "detail": "allowed", "needed": c["sharepoint"]})
+    except GraphError as e:
+        checks.append({"permission": "Sites.Read.All", "ok": False if e.status in (401, 403) else None, "detail": e.message,
+                       "needed": c["sharepoint"]})
+    checks[0]["needed"] = True
+    return {"ok": all(x["ok"] is not False for x in checks if x["needed"]), "checks": checks}
 
 
 def start() -> None:
@@ -804,6 +1075,134 @@ def forget(_=Depends(require_admin)):
             except FileNotFoundError:
                 pass
     return {"ok": True}
+
+
+# ---------- people's own backups (self-service) ----------
+# Which backup is whose is decided by the administrator only: an explicit list (NAS user -> Microsoft 365
+# address) or, if turned on, matching the NAS user name with the part of the address before the @. The
+# email address people can set in their own profile is never used - anyone could enter someone else's.
+
+_TICKETS: dict[str, tuple[float, str, str]] = {}
+
+
+def owner_of(user: str, c: dict | None = None) -> dict | None:
+    """The backed-up Microsoft 365 account of a NAS user ({id, upn, ...}), or None."""
+    c = c or config()
+    if not c["portal"] or not os.path.exists(DB):
+        return None
+    user = user.lower()
+    db = _db()
+    try:
+        cols = "id, upn, name, mail, files, events, contacts, bytes, last_ok"
+        if user in c["portal_map"]:
+            rows = db.execute(f"SELECT {cols} FROM users WHERE lower(upn)=?", (c["portal_map"][user],)).fetchall()
+        elif c["portal_match"]:
+            # (unique only: the same name in two of the tenant's domains matches no one)
+            rows = [r for r in db.execute(f"SELECT {cols} FROM users").fetchall() if (r[1] or "").lower().split("@")[0] == user]
+        else:
+            rows = []
+    finally:
+        db.close()
+    if len(rows) != 1:
+        return None
+    r = rows[0]
+    return dict(zip(("id", "upn", "name", "mail", "files", "events", "contacts", "bytes", "last_ok"), r))
+
+
+def _own_dir(user: str, rel: str = "") -> tuple[str, str]:
+    """(share root, the full path of rel inside the user's own backup) - checked, not yet opened."""
+    c = config()
+    who = owner_of(user, c)
+    if not who:
+        raise HTTPException(404, "there is no Microsoft 365 backup for your account")
+    try:
+        root = os.path.realpath(backup_root(c))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    parts = [p for p in (rel or "").split("/") if p]
+    if any(p in (".", "..") or p.startswith(".") or "\x00" in p for p in parts):
+        raise HTTPException(400, "bad path")
+    base = [safe_name(p) for p in c["folder"].split("/") if p] or ["Microsoft 365"]
+    return root, os.path.join(root, *base, safe_name((who["upn"] or who["id"]).lower()), *parts)
+
+
+@router.get("/me")
+def me(user=Depends(current_user)):
+    c = config()
+    if not c["portal"]:
+        return {"enabled": False}
+    who = owner_of(user["user"], c)
+    if not who:
+        return {"enabled": True, "linked": False}
+    return {"enabled": True, "linked": True, **{k: v for k, v in who.items() if k != "id"},
+            "last_run": read_status().get("finished")}
+
+
+@router.get("/me/list")
+def me_list(path: str = "", offset: int = 0, limit: int = 300, user=Depends(current_user)):
+    import stat as st_
+    root, full = _own_dir(user["user"], path)
+    try:
+        fd = safepath.open_dir(root, full)
+    except HTTPException as e:
+        if e.status_code == 404:
+            return {"path": path, "items": [], "total": 0}
+        raise
+    try:
+        out = []
+        for n in safepath.listdir_now(fd):
+            if n.startswith("."):
+                continue
+            st = safepath.lstat_at(fd, n)
+            if st is None or not (st_.S_ISDIR(st.st_mode) or st_.S_ISREG(st.st_mode)):
+                continue
+            out.append({"name": n, "dir": st_.S_ISDIR(st.st_mode), "size": st.st_size, "mtime": int(st.st_mtime)})
+    finally:
+        os.close(fd)
+    out.sort(key=lambda x: (not x["dir"], x["name"].lower() if x["dir"] else -x["mtime"], x["name"].lower()))
+    limit = max(1, min(limit, 1000))
+    return {"path": path, "items": out[max(0, offset):max(0, offset) + limit], "total": len(out)}
+
+
+class Ticket(BaseModel):
+    path: str = Field("", max_length=4096)
+
+
+@router.post("/me/download")
+def me_ticket(b: Ticket, user=Depends(current_user)):
+    _own_dir(user["user"], b.path)
+    import secrets
+    now = time.time()
+    for k in [k for k, v in _TICKETS.items() if v[0] < now]:
+        del _TICKETS[k]
+    t = secrets.token_urlsafe(24)
+    _TICKETS[t] = (now + 60, user["user"], b.path)
+    return {"url": f"/api/m365/me/file?ticket={t}"}
+
+
+@router.get("/me/file")
+def me_file(ticket: str):
+    import stat as st_
+
+    from fastapi.responses import StreamingResponse
+
+    from . import files as files_mod
+    exp, who, rel = _TICKETS.pop(ticket, (0, "", ""))
+    if exp < time.time():
+        raise HTTPException(403, "download link expired - try again")
+    root, full = _own_dir(who, rel)      # (checked again: the administrator may have changed the mapping meanwhile)
+    pfd, name = safepath.open_parent(root, full)
+    try:
+        st = safepath.lstat_at(pfd, name)
+    finally:
+        os.close(pfd)
+    if st is None:
+        raise HTTPException(404, "not found")
+    label = os.path.basename(full) if rel.strip("/") else "Microsoft 365 backup"
+    if st_.S_ISDIR(st.st_mode):
+        return StreamingResponse(files_mod.zip_stream([(full, label)], root=root), media_type="application/zip",
+                                 headers=files_mod._disposition(label + ".zip"))
+    return files_mod.file_response(root, full, headers=files_mod._disposition(name))
 
 
 # ---------- schedule ----------

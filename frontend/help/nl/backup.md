@@ -47,7 +47,7 @@ naar een gedeelde map op de NAS – incrementeel (alleen wat sinds de vorige kee
 (hoofdmenu > **Microsoft 365-back-up**, beheerders).
 
 - **Eenmalig koppelen:** registreer in het Microsoft Entra-beheercentrum een app met de toepassingsmachtigingen
-  `User.Read.All`, `Mail.Read` en `Files.Read.All`, verleen beheerderstoestemming, maak een clientgeheim en vul de
+  `User.Read.All`, `Mail.Read`, `Files.Read.All`, `Calendars.Read`, `Contacts.Read` en `Sites.Read.All`, verleen beheerderstoestemming, maak een clientgeheim en vul de
   tenant-id, client-id en het geheim in bij Instellingen. De pagina leidt u erdoorheen; *Verbinding testen*
   controleert elke machtiging.
 - **Resultaat:** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (elk bericht, leesbaar met elke mailapp)
@@ -58,6 +58,16 @@ naar een gedeelde map op de NAS – incrementeel (alleen wat sinds de vorige kee
 - Het clientgeheim verloopt (Microsoft staat tot twee jaar toe): noteer de datum en vul op tijd een nieuw in.
 - Alles gaat rechtstreeks van Microsoft naar uw NAS; het geheim staat alleen op de NAS (en in uw versleutelde
   configuratieback-ups).
+- **Agenda's, contactpersonen, SharePoint** (standaard aan, behalve SharePoint): voeg de toepassingsmachtigingen
+  `Calendars.Read`, `Contacts.Read` en, voor SharePoint, `Sites.Read.All` toe. Elke agenda wordt
+  `…/<user>/Calendar/<calendar>.ics` en elke map met contactpersonen `…/<user>/Contacts/<folder>.vcf` – te importeren
+  in elke agenda of elk adresboek (een `.json`-bestand ernaast bewaart alle details). Documentbibliotheken komen in
+  `<shared folder>/Microsoft 365/SharePoint/<site>/<library>/`; u kunt ze beperken tot enkele sites.
+- **Eigen back-ups van gebruikers:** onder Instellingen > *Eigen back-ups van gebruikers* laat u iedereen in
+  **Mijn Microsoft 365-back-up** (hoofdmenu) de eigen mail, bestanden, agenda's en contactpersonen bekijken en
+  downloaden – niet die van een ander, ook al blijft de gedeelde map voor hen dicht. U bepaalt wie wie is: een lijst
+  `NAS user = Microsoft 365 address`, of op gebruikersnaam (het deel van het adres vóór de @). Het e-mailadres dat
+  mensen in hun eigen profiel invullen, wordt nooit gebruikt.
 
 ## De configuratieback-up
 

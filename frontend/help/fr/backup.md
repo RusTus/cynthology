@@ -47,7 +47,7 @@ Microsoft 365 dans un dossier partagé du NAS, de façon incrémentielle (seulem
 exécution) et selon un planning (menu principal > **Sauvegarde Microsoft 365**, administrateurs).
 
 - **Connexion unique :** inscrivez une application dans le centre d'administration Microsoft Entra avec les
-  autorisations d'application `User.Read.All`, `Mail.Read` et `Files.Read.All`, accordez le consentement
+  autorisations d'application `User.Read.All`, `Mail.Read`, `Files.Read.All`, `Calendars.Read`, `Contacts.Read` et `Sites.Read.All`, accordez le consentement
   d'administrateur, créez un secret client, puis saisissez l'ID du locataire, l'ID client et le secret dans les
   Paramètres. La page vous guide ; *Tester la connexion* vérifie chaque autorisation.
 - **Résultat :** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (chaque message, lisible par
@@ -60,6 +60,16 @@ exécution) et selon un planning (menu principal > **Sauvegarde Microsoft 365**,
 - Le secret client expire (Microsoft permet jusqu'à deux ans) : notez la date et saisissez-en un nouveau à temps.
 - Tout va directement de Microsoft à votre NAS ; le secret n'est stocké que sur le NAS (et dans vos sauvegardes de
   configuration chiffrées).
+- **Calendriers, contacts, SharePoint** (activés par défaut, sauf SharePoint) : ajoutez les autorisations
+  d'application `Calendars.Read`, `Contacts.Read` et, pour SharePoint, `Sites.Read.All`. Chaque calendrier devient
+  `…/<user>/Calendar/<calendar>.ics` et chaque dossier de contacts `…/<user>/Contacts/<folder>.vcf` – importables
+  dans tout agenda ou carnet d'adresses (un fichier `.json` à côté conserve tous les détails). Les bibliothèques de
+  documents vont dans `<shared folder>/Microsoft 365/SharePoint/<site>/<library>/` ; vous pouvez les limiter à certains sites.
+- **Sauvegardes personnelles :** dans Paramètres > *Sauvegardes personnelles*, permettez à chacun d'ouvrir
+  **Ma sauvegarde Microsoft 365** (menu principal) pour parcourir et télécharger ses propres e-mails, fichiers,
+  calendriers et contacts – rien d'autre, même si le dossier partagé leur reste fermé. C'est vous qui décidez qui est
+  qui : une liste `NAS user = Microsoft 365 address`, ou par nom d'utilisateur (la partie de l'adresse avant le @).
+  L'adresse e-mail que chacun saisit dans son profil n'est jamais utilisée.
 
 ## La sauvegarde de la configuration
 

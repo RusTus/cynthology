@@ -1,6 +1,7 @@
 // Cynthology icon set: original line icons (24x24, round strokes) on gradient tiles.
 const ICONS = {
   m365: '<path d="M7.5 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.6 9.1 4.7 4.7 0 0 0 7.5 18.5z"/><path d="M12 11.5v5M9.8 14.3 12 16.5l2.2-2.2"/>',
+  m365me: '<path d="M7.5 15.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.6 6.1 4.7 4.7 0 0 0 7.5 15.5z"/><circle cx="12" cy="17.2" r="1.6"/><path d="M8.8 21.3a3.4 3.4 0 0 1 6.4 0"/>',
   gitserver: '<circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8.5" r="2"/><path d="M7 7.5v9M17 10.5c0 3.5-4 3.5-8.2 6.4"/>',
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.8h.01"/>',
   migrate: '<rect x="2.5" y="6" width="7" height="12" rx="1.5"/><rect x="14.5" y="6" width="7" height="12" rx="1.5"/><path d="M10.5 10h3.5M12.5 8l2 2-2 2M13.5 14H10M11.5 12l-2 2 2 2"/>',
@@ -78,6 +79,7 @@ const ICON_GRADIENTS = {
   webstation: ["#38bdf8", "#0369a1"],
   gitserver: ["#fb923c", "#c2410c"],
   m365: ["#38bdf8", "#2563eb"],
+  m365me: ["#7dd3fc", "#0ea5e9"],
   san: ["#22d3ee", "#0e7490"],
   logs: ["#94a3b8", "#334155"],
   snapshots: ["#9aa5ff", "#5b5bd6"],

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1766 entries.
+// Generated from the English UI strings (see i18n.js). 1795 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1765,5 +1765,34 @@ i18nAdd("nl", {
 "Handy to try it on one mailbox first. Users removed from this list keep what was backed up.": "Handig om het eerst op één postvak te proberen. Gebruikers die uit de lijst gaan, behouden wat al is geback-upt.",
 "Now": "Nu",
 "user": "gebruiker",
-"so far": "tot nu toe"
+"so far": "tot nu toe",
+"Back up your organisation's Exchange mail, OneDrive files, calendars, contacts and SharePoint libraries to this NAS - incrementally, on a schedule. Messages are kept as .eml files, calendars as .ics and contacts as .vcf - standard files any mail or calendar app opens.": "Maak een back-up van de Exchange-mail, OneDrive-bestanden, agenda's, contactpersonen en SharePoint-bibliotheken van uw organisatie op deze NAS – incrementeel, volgens een schema. Berichten worden bewaard als .eml-bestanden, agenda's als .ics en contactpersonen als .vcf – standaardbestanden die elke mail- of agenda-app opent.",
+"SharePoint site(s)": "SharePoint-site(s)",
+"not needed with these settings": "niet nodig met deze instellingen",
+"Saved to the SharePoint folder next to the users' folders.": "Opgeslagen in de map SharePoint, naast de mappen van de gebruikers.",
+"People's own backups": "Eigen back-ups van gebruikers",
+"Lets each person open My Microsoft 365 Backup and browse and download their own mail, files, calendars and contacts - nobody else's. You decide who is who: the email address people enter in their own profile is not used.": "Iedereen kan in ‘Mijn Microsoft 365-back-up’ de eigen mail, bestanden, agenda's en contactpersonen bekijken en downloaden – niet die van een ander. U bepaalt wie wie is: het e-mailadres dat mensen in hun eigen profiel invullen wordt niet gebruikt.",
+"A line here wins over matching by name. A name that matches addresses in two of your domains matches no one.": "Een regel hier gaat voor koppelen op naam. Een naam die past bij adressen in twee van uw domeinen wordt aan niemand gekoppeld.",
+"Your administrator hasn't turned on access to Microsoft 365 backups.": "Uw beheerder heeft de toegang tot Microsoft 365-back-ups niet ingeschakeld.",
+"There is no Microsoft 365 backup linked to your account yet. Ask your administrator to link it (Microsoft 365 Backup → Settings → People's own backups).": "Er is nog geen Microsoft 365-back-up aan uw account gekoppeld. Vraag uw beheerder om die te koppelen (Microsoft 365 Backup → Instellingen → Eigen back-ups van gebruikers).",
+"My backup": "Mijn back-up",
+"messages": "berichten",
+"files": "bestanden",
+"events": "afspraken",
+"contacts": "contactpersonen",
+"Messages are .eml files (open them with Outlook, Thunderbird or Apple Mail), calendars .ics and contacts .vcf - import them into any calendar or address book.": "Berichten zijn .eml-bestanden (te openen met Outlook, Thunderbird of Apple Mail), agenda's .ics en contactpersonen .vcf – te importeren in elke agenda of elk adresboek.",
+"Download this folder": "Deze map downloaden",
+"Date": "Datum",
+"Nothing here yet.": "Hier staat nog niets.",
+"Download as .zip": "Downloaden als .zip",
+"Show more": "Meer tonen",
+"Calendars (.ics)": "Agenda's (.ics)",
+"Contacts (.vcf)": "Contactpersonen (.vcf)",
+"SharePoint document libraries": "SharePoint-documentbibliotheken",
+"Let people browse and download their own backup": "Gebruikers hun eigen back-up laten bekijken en downloaden",
+"Match by user name (NAS user name = the part of the Microsoft 365 address before @)": "Koppelen op gebruikersnaam (NAS-gebruikersnaam = het deel van het Microsoft 365-adres vóór de @)",
+"Only these SharePoint sites (name or address, one per line - empty: all)": "Alleen deze SharePoint-sites (naam of adres, één per regel – leeg: alle)",
+"Or link them yourself (one per line: NAS user = Microsoft 365 address)": "Of koppel ze zelf (één per regel: NAS-gebruiker = Microsoft 365-adres)",
+"Events": "Afspraken",
+"My Microsoft 365 Backup": "Mijn Microsoft 365-back-up"
 });
