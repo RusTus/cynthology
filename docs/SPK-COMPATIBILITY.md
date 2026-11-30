@@ -2,11 +2,23 @@
 
 ## Git Server
 
-Target artifact: `Git-x86_64-2.39.1-1079.spk`, as user-repacked plaintext TAR with `INFO` at root and a `package.tgz` payload. The original encrypted package remains unsupported by the SPK installer. The repacked artifact was not available in this workspace.
+Target artifact: `Git-x86_64-2.39.1-1079.spk`, as user-repacked plaintext TAR with `INFO` at root and a `package.tgz` payload. The original encrypted package remains unsupported by the SPK installer. The uploaded repack was inspected. Its SHA-256 was `00f8d8a273909dd46a3f91a0beae94a611882e75c185d81f086eb4703f8f85a6`.
 
 At baseline `6a2b93a`, the supplied regression test failed because `Git` generated `sc-Git`. The installer now generates `sc-git` for the default user and group, and retains `Git` in package identity, environment, service name and filesystem locations. Explicit usernames and groups retain their validation. Existing generated accounts are reusable only with a matching case-sensitive package home and an eligible system UID. A generated group must match the accepted account's primary GID. A differently cased package using that account, or a group with no matching account, is refused. Existing explicit shared group rules remain in place for packages that use them.
 
 The synthetic test installs and upgrades an x86-64 package named `Git`, checks that target files change while app data persists, and uninstalls while retaining data. No Synology scripts, binaries, shims, privileged account operations or real service transitions are exercised by that test.
+
+## Uploaded package validation
+
+The actual uploaded SPK staged cleanly and reported no dependencies, wizard, or root requirement. It generated `sc-git:sc-git`. Cynthology dev mode unpacked the XZ-compressed `package.tgz`, installed the package into its simulated `Git` paths, and uninstalled it. Dev mode skipped package scripts, Linux account changes and systemd. The package bytes were not added to the repository.
+
+Static review found three real-install blockers:
+
+- The archive has no `conf/privilege`. Cynthology therefore runs package scripts as `sc-git`, but the post-install hook tries to append to `/etc/shells` and the start/stop hook manages links in `/usr/bin`. The shell wrappers can return success even when individual administrative operations fail. An installed or running status does not establish working Git access.
+- The startup logic uses host-wide binary names. Stop removes symlinks by name without checking that their targets belong to this package. Running these hooks as root risks changing Debian-managed Git paths and interfering with native Git Server.
+- Static ELF inspection shows x86-64 Git executables with the standard glibc loader and direct zlib/glibc dependencies. `tool/resetgitshell` and `webapi/SYNO.Git.so` also require DSM libraries including `libsynocore.so.7`, `libsynolocalaccount.so.7` and `libsynosdk.so.7`. The web API plugin also needs `libwebapi-DSM5.so`. The package ships the DSM UI and registration descriptors, but Cynthology has no handlers for its `webapi-desc`, `indexdb` or `start_dep_services` declarations.
+
+**Disposition:** The account and archive compatibility fixes are verified with this artifact in dev mode. The official DSM Git Server package remains unsupported as a complete application. Use Cynthology's native Git Server for Debian Git-over-SSH. Do not elevate the SPK lifecycle scripts to work around the account boundary.
 
 ## Compatibility surface
 
@@ -20,7 +32,9 @@ The synthetic test installs and upgrades an x86-64 package named `Git`, checks t
 | Recovery and isolation | Fresh install and upgrade have cleanup and rollback paths for package files, with selected resource cleanup. Lifecycle scripts can change external state and the recovery is not transactional. The package unit's isolation is limited. Global links and service resources require review. |
 | Native Git Server | `gitserver.py` and `git-login` implement Git-over-SSH using Debian Git, existing users and shared-folder permissions. It is a functional alternative. The official Git SPK may also try to configure user shells, Git binaries or SSH behavior. Do not infer side-by-side compatibility from package-name casing. |
 
-## First Debian 13 VM run
+## Future Debian 13 VM run
+
+Use this checklist only after a compatibility implementation addresses the host-wide hooks and DSM dependencies above.
 
 1. Snapshot the VM. Start without the native Git service configured, so package effects are attributable.
 2. Confirm that the VM is running the intended `spk-compatibility` SHA. In Package Center, use Manual Install with the repacked archive. Record the staging summary, root privilege indication and dependency warnings.
