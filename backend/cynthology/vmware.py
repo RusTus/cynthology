@@ -886,6 +886,84 @@ def _counting(blocks, start: int, total: int, vm: str, fname: str):
             _write_status(restore_progress={"vm": vm, "done": sent, "total": total, "file": fname})
 
 
+def _flatten_here(vs) -> bool:
+    """Merge snapshot chains on the NAS (qemu-img) - vCenter's own merge keeps VMFS6's SE-sparse format ("Flex-SE")."""
+    import shutil
+    return not DEV and shutil.which("qemu-img") is not None and not getattr(vs, "no_local_merge", False)
+
+
+def flat_descriptor(text: str, size: int, flat: str) -> str:
+    """The base disk's descriptor for a standalone disk: one flat extent of the merged size, no parent."""
+    out, put = [], False
+    for line in text.splitlines():
+        t = line.strip()
+        if re.match(r"^(RW|RDONLY|NOACCESS)\s+\d+\s+", t):
+            if not put:
+                out.append(f'RW {size // 512} VMFS "{flat}"')
+                put = True
+            continue
+        if re.match(r"^parentFileNameHint\s*=", t) or re.match(r"^changeTrackPath\s*=", t):
+            continue
+        if re.match(r"^parentCID\s*=", t):
+            out.append("parentCID=ffffffff")
+            continue
+        if re.match(r"^createType\s*=", t):
+            out.append('createType="vmfs"')
+            continue
+        out.append(line)
+    if not put:
+        out.append(f'RW {size // 512} VMFS "{flat}"')
+    return "\n".join(out) + "\n"
+
+
+def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> str | None:
+    """Upload a snapshot chain as one plain disk (merged here), thin if the original was. -> its file name, or None
+    if merging failed (the caller then lets vCenter merge it)."""
+    import secrets as _s
+
+    from . import vmbrowse
+    rel = f".restore/{_s.token_hex(6)}.img"
+    try:
+        img = vmbrowse.flatten(repo, m, md, rel, log)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        log(f"{d['label']}: merging the snapshot files here failed ({e}) - vCenter merges them")
+        repo.store.remove(rel)
+        return None
+    try:
+        by_path = {f["path"]: f for f in m["files"]}
+        base_desc = b"".join(repo.blocks(by_path[md["chain"][0]["descriptor"]]["chunks"])).decode("utf-8", "replace")
+        thin, adapter = _descriptor_info(base_desc)
+        size = os.path.getsize(img)
+        final = d["final"]
+        flat = final[:-5] + "-flat.vmdk"
+        log(f"uploading {d['label']} merged ({_fmt(size)})")
+
+        def blocks():
+            with open(img, "rb") as f:
+                while True:
+                    b = f.read(CHUNK)
+                    if not b:
+                        return
+                    yield b
+        vs.upload(f"{folder}/{flat}", dc_path, size, blocks())
+        text = flat_descriptor(base_desc, size, flat).encode()
+        vs.upload(f"{folder}/{final}", dc_path, len(text), [text])
+    finally:
+        repo.store.remove(rel)
+    if thin:
+        tmp = f"{folder}/{final[:-5]}-cynthin.vmdk"
+        try:
+            vs.copy_disk(f"{folder}/{final}", tmp, dc, True, adapter)
+            vs.delete_disk(f"{folder}/{final}", dc)
+            vs.move_disk(tmp, f"{folder}/{final}", dc)
+            log(f"{d['label']}: snapshots merged into one thin disk")
+        except VMError as e:
+            log(f"{d['label']}: snapshots merged; kept thick - making it thin failed ({e})")
+    else:
+        log(f"{d['label']}: snapshots merged into one disk")
+    return final
+
+
 def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print) -> str:
     m = _v2(m)
     plan = plan_restore(m)
@@ -914,7 +992,15 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
         if f["kind"] == "extra":
             put(f, plan["files"][f["path"]])
     disk_names = {}
-    for d in plan["disks"]:
+    for di, d in enumerate(plan["disks"]):
+        md = m["disks"][di]
+        if d["chained"] and _flatten_here(vs):
+            use = _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, name, log)
+            if use:
+                disk_names[d["current"]] = use
+                disk_names[d["links"][0]["descriptor"].rsplit("/", 1)[-1]] = use
+                done += sum(by_path[e]["size"] for link in md["chain"] for e in link["extents"])
+                continue
         parent = None
         thin, adapter = False, "lsiLogic"
         for i, link in enumerate(d["links"]):
@@ -922,7 +1008,7 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
             text = text_of(df)
             if i == 0:
                 thin, adapter = _descriptor_info(text)
-            for e in m["disks"][plan["disks"].index(d)]["chain"][i]["extents"]:
+            for e in md["chain"][i]["extents"]:
                 put(by_path[e], link["extents"][by_path[e]["name"]])
             put(df, link["name"], rewrite_descriptor(text, link["extents"], parent if i else None))
             parent = link["name"]

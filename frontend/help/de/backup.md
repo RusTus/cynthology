@@ -91,8 +91,7 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
   herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.
 - **Einzelne Dateien:** *Versionen > Dateien durchsuchen* öffnet eine Festplatte der VM schreibgeschützt im Reiter
   *Dateien* – Partitionen, LVM in der VM, ext2/3/4, XFS, NTFS, FAT und btrfs –, um Dateien oder ganze Ordner
-  herunterzuladen. Sie wird geschlossen, wenn Sie fertig sind, oder nach 30 Minuten ohne Nutzung. (Nicht für eine
-  Festplatte, die beim Sichern eigene Snapshots hatte: Stellen Sie dafür die VM wieder her.)
+  herunterzuladen. Sie wird geschlossen, wenn Sie fertig sind, oder nach 30 Minuten ohne Nutzung.
 - Eigene Snapshots einer VM werden so gesichert, wie sie sind; eine Wiederherstellung führt sie zu einer Festplatte
   zusammen, und Thin-Festplatten kommen als Thin zurück.
 - **Noch nicht:** vSAN- und vVols-Datenspeicher.

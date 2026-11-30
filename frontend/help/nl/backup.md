@@ -88,8 +88,7 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
   `-flat.vmdk` van een schijf is de ruwe schijfimage.
 - **Losse bestanden:** *Versies > Bestanden bekijken* opent een van de schijven van de VM alleen-lezen op het tabblad
   *Bestanden* – partities, LVM in de VM, ext2/3/4, XFS, NTFS, FAT en btrfs – om bestanden of hele mappen te downloaden.
-  Hij sluit als u klaar bent of na 30 minuten zonder gebruik. (Niet voor een schijf die bij de back-up eigen snapshots
-  had: herstel daarvoor de VM.)
+  Hij sluit als u klaar bent of na 30 minuten zonder gebruik.
 - Eigen snapshots van een VM worden zoals ze zijn meegenomen; bij herstel worden ze samengevoegd tot één schijf, en
   thin-schijven komen thin terug.
 - **Nog niet:** vSAN- en vVols-datastores.

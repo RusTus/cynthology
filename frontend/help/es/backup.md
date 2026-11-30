@@ -88,8 +88,7 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.
 - **Archivos sueltos:** *Versiones > Explorar archivos* abre uno de los discos de la VM de solo lectura en la pestaña
   *Archivos* (particiones, LVM dentro de la VM, ext2/3/4, XFS, NTFS, FAT y btrfs) para descargar archivos o carpetas
-  enteras. Se cierra cuando termina o tras 30 minutos sin uso. (No para un disco que tenía instantáneas propias al
-  copiarse: restaure la VM para ese.)
+  enteras. Se cierra cuando termina o tras 30 minutos sin uso.
 - Las instantáneas propias de una VM se copian tal cual; al restaurar se fusionan en un solo disco, y los discos finos
   vuelven finos.
 - **Todavía no:** almacenes vSAN y vVols.

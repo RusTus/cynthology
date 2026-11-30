@@ -92,8 +92,7 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
 - **Fichiers isolés :** *Versions > Parcourir les fichiers* ouvre l'un des disques de la VM en lecture seule dans
   l'onglet *Fichiers* – partitions, LVM dans la VM, ext2/3/4, XFS, NTFS, FAT et btrfs – pour télécharger des fichiers ou
-  des dossiers entiers. Il se ferme quand vous avez fini ou après 30 minutes sans utilisation. (Pas pour un disque qui
-  avait ses propres instantanés lors de la sauvegarde : restaurez la VM pour celui-là.)
+  des dossiers entiers. Il se ferme quand vous avez fini ou après 30 minutes sans utilisation.
 - Les instantanés propres d'une VM sont sauvegardés tels quels ; une restauration les fusionne en un seul disque, et
   les disques fins reviennent fins.
 - **Pas encore :** les banques de données vSAN et vVols.
