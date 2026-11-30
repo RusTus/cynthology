@@ -40,6 +40,27 @@ Auch eine Löschung wird gespiegelt - daher ist das keine Sicherung.
 dem Computer aus. Danach sichert er täglich (nur Änderungen) auf das NAS. Der Computer kann seine alten Sicherungen nicht löschen oder ändern,
 daher kann Ransomware darauf sie nicht mitreißen. Stellen Sie Dateien aus jeder Version in einen freigegebenen Ordner wieder her.
 
+## 4. Microsoft 365 Backup – E-Mails und OneDrive Ihrer Organisation
+
+Sichert die **Exchange-E-Mails** und **OneDrive**-Dateien aller Benutzer Ihres Microsoft 365-Mandanten in einen
+freigegebenen Ordner auf dem NAS – inkrementell (nur, was sich seit dem letzten Lauf geändert hat) und nach Zeitplan
+(Hauptmenü > **Microsoft 365 Backup**, Administratoren).
+
+- **Einmal verbinden:** Registrieren Sie im Microsoft Entra Admin Center eine App mit den Anwendungsberechtigungen
+  `User.Read.All`, `Mail.Read` und `Files.Read.All`, erteilen Sie die Administratorzustimmung, erstellen Sie einen
+  geheimen Clientschlüssel und tragen Sie Mandanten-ID, Client-ID und Schlüssel unter Einstellungen ein. Die Seite
+  führt Sie durch; *Verbindung testen* prüft jede Berechtigung.
+- **Ergebnis:** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (jede Nachricht, lesbar mit
+  jedem Mailprogramm) und `…/<user>/OneDrive/…` (die Dateien unverändert). Öffnen Sie sie in File Station oder im Netzwerk.
+- Wählen Sie einen freigegebenen Ordner, den **nur Administratoren öffnen können** – die Sicherungen enthalten die
+  E-Mails aller Benutzer.
+- In Microsoft 365 gelöschte Elemente bleiben erhalten, sofern Sie das nicht ausschalten. Für frühere Versionen
+  schalten Sie Snapshots für den freigegebenen Ordner ein.
+- Der geheime Clientschlüssel läuft ab (Microsoft erlaubt bis zu zwei Jahre): Notieren Sie das Datum und tragen Sie
+  rechtzeitig einen neuen ein.
+- Alles geht direkt von Microsoft auf Ihr NAS; der Schlüssel wird nur auf dem NAS gespeichert (und in Ihren
+  verschlüsselten Konfigurationssicherungen).
+
 ## Die Konfigurationssicherung
 
 **Systemsteuerung > Aktualisieren & Wiederherstellen > Konfigurationssicherung**: eine Datei mit Ihren Einstellungen - Benutzer, Gruppen, freigegebene

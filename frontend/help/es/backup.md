@@ -40,6 +40,25 @@ Una eliminación también se refleja, así que no es una copia de seguridad.
 el equipo una vez. A partir de entonces hace una copia diaria (solo de lo que ha cambiado) en el NAS. El equipo no puede eliminar ni modificar sus
 copias antiguas, así que un ransomware en él no puede llevárselas por delante. Restaure archivos de cualquier versión en una carpeta compartida.
 
+## 4. Copia de seguridad de Microsoft 365: el correo y OneDrive de su organización
+
+Copia el **correo de Exchange** y los archivos de **OneDrive** de todos los usuarios de su inquilino de Microsoft 365
+en una carpeta compartida del NAS, de forma incremental (solo lo que cambió desde la última vez) y programada (menú
+principal > **Copia de seguridad de Microsoft 365**, administradores).
+
+- **Conectar una vez:** registre una aplicación en el centro de administración de Microsoft Entra con los permisos de
+  aplicación `User.Read.All`, `Mail.Read` y `Files.Read.All`, conceda el consentimiento de administrador, cree un
+  secreto de cliente e introduzca el Id. de inquilino, el Id. de cliente y el secreto en Ajustes. La página le guía;
+  *Probar conexión* comprueba cada permiso.
+- **Resultado:** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (cada mensaje, legible por
+  cualquier programa de correo) y `…/<user>/OneDrive/…` (los archivos tal cual). Ábralos en File Station o por la red.
+- Elija una carpeta compartida que **solo puedan abrir los administradores**: las copias contienen el correo de todos.
+- Los elementos eliminados en Microsoft 365 se conservan salvo que lo desactive. Para versiones anteriores, active las
+  instantáneas de la carpeta compartida.
+- El secreto de cliente caduca (Microsoft permite hasta dos años): anote la fecha e introduzca uno nuevo a tiempo.
+- Todo va directamente de Microsoft a su NAS; el secreto solo se guarda en el NAS (y en sus copias de configuración
+  cifradas).
+
 ## La copia de la configuración
 
 **Panel de control > Actualizar y restaurar > Copia de la configuración**: un archivo con sus ajustes: usuarios, grupos, carpetas

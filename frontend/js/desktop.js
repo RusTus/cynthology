@@ -153,7 +153,7 @@ function startDesktop(me) {
   widgets(); setInterval(widgets, 5000);
   usbIndicator(); setInterval(usbIndicator, 5000);
   document.getElementById("usb-btn").onclick = toggle("usb-menu");
-  if (!me.admin) document.querySelectorAll('.launch[data-app="gitserver"]').forEach((b) => b.remove());
+  if (!me.admin) document.querySelectorAll('.launch[data-app="gitserver"], .launch[data-app="m365"]').forEach((b) => b.remove());
   if (!me.admin) API.get("/api/privileges/mine").then((m) => {      // (Control Panel > Application Privileges)
     if (!m.files) document.querySelectorAll('.launch[data-app="files"]').forEach((b) => b.remove());
     if (m.photos === false) document.querySelectorAll('.launch[data-app="photos"]').forEach((b) => b.remove());

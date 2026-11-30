@@ -11,12 +11,12 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import office, remote, sharecrypt, dav, photos, migrate, account, advisor, antivirus, vmm, pcbackup, downloads, surveillance, search, cloudsync, digest, ncsync, versions, passkeys, portal, privileges, snmp, apps, hardware, preview, auth, configbackup, vault, fileservices, metrics, notify, sharelinks, ddns, directory, logcenter, tasks, vpn, firewall, san, webstation, backup, containers, files, health, network, repl, services, settings, setup, shares, snapshots, spk, storage, sysinfo, tls, twofa, ups, update, usb, users
-from . import gitserver  # noqa: E402
+from . import gitserver, m365  # noqa: E402
 from .util import DEV
 
 app = FastAPI(title="Cynthology", version="0.1.0", docs_url="/api/docs" if DEV else None)
 for r in (office.router, remote.router, sharecrypt.router, dav.router, photos.router, migrate.router, auth.router, account.router, antivirus.router, vmm.router, vmm.public, pcbackup.router, pcbackup.public, downloads.router, surveillance.router, search.router, cloudsync.router, digest.router, versions.router, ncsync.router, ncsync.api, passkeys.router, passkeys.public, portal.router, privileges.router, snmp.router, sysinfo.router, storage.router, shares.router, users.router, services.router, apps.router, spk.router,
-          tls.router, setup.router, files.router, snapshots.router, health.router, backup.router, ups.router, twofa.router, repl.router, containers.router, usb.router, network.router, update.router, webstation.router, san.router, firewall.router, ddns.router, tasks.router, directory.router, vpn.router, logcenter.router, fileservices.router, notify.router, metrics.router, sharelinks.router, sharelinks.public, configbackup.router, vault.router, advisor.router, hardware.router, preview.router, gitserver.router):
+          tls.router, setup.router, files.router, snapshots.router, health.router, backup.router, ups.router, twofa.router, repl.router, containers.router, usb.router, network.router, update.router, webstation.router, san.router, firewall.router, ddns.router, tasks.router, directory.router, vpn.router, logcenter.router, fileservices.router, notify.router, metrics.router, sharelinks.router, sharelinks.public, configbackup.router, vault.router, advisor.router, hardware.router, preview.router, gitserver.router, m365.router):
     app.include_router(r)
 
 

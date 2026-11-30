@@ -40,6 +40,25 @@ Een verwijdering wordt ook gespiegeld - dus het is geen back-up.
 de computer. Daarna maakt die elke dag een back-up (alleen wat veranderd is) naar de NAS. De computer kan zijn oude back-ups niet verwijderen
 of wijzigen, dus ransomware op de computer kan ze niet meenemen. Zet bestanden uit elke versie terug in een gedeelde map.
 
+## 4. Microsoft 365-back-up – de mail en OneDrive van uw organisatie
+
+Maakt een back-up van de **Exchange-mail** en **OneDrive**-bestanden van alle gebruikers in uw Microsoft 365-tenant
+naar een gedeelde map op de NAS – incrementeel (alleen wat sinds de vorige keer veranderde) en volgens schema
+(hoofdmenu > **Microsoft 365-back-up**, beheerders).
+
+- **Eenmalig koppelen:** registreer in het Microsoft Entra-beheercentrum een app met de toepassingsmachtigingen
+  `User.Read.All`, `Mail.Read` en `Files.Read.All`, verleen beheerderstoestemming, maak een clientgeheim en vul de
+  tenant-id, client-id en het geheim in bij Instellingen. De pagina leidt u erdoorheen; *Verbinding testen*
+  controleert elke machtiging.
+- **Resultaat:** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (elk bericht, leesbaar met elke mailapp)
+  en `…/<user>/OneDrive/…` (de bestanden zoals ze zijn). Open ze in File Station of via het netwerk.
+- Kies een gedeelde map die **alleen beheerders kunnen openen** – de back-ups bevatten ieders mail.
+- Items die in Microsoft 365 zijn verwijderd, blijven bewaard tenzij u dat uitzet. Voor eerdere versies zet u
+  snapshots aan voor de gedeelde map.
+- Het clientgeheim verloopt (Microsoft staat tot twee jaar toe): noteer de datum en vul op tijd een nieuw in.
+- Alles gaat rechtstreeks van Microsoft naar uw NAS; het geheim staat alleen op de NAS (en in uw versleutelde
+  configuratieback-ups).
+
 ## De configuratieback-up
 
 **Configuratiescherm > Bijwerken en herstellen > Configuratieback-up**: een bestand met uw instellingen - gebruikers, groepen, gedeelde

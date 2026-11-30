@@ -40,6 +40,27 @@ Une suppression est reflétée aussi - ce n'est donc pas une sauvegarde.
 l'ordinateur. Il sauvegarde ensuite chaque jour (seulement ce qui a changé) sur le NAS. L'ordinateur ne peut ni supprimer ni modifier ses
 anciennes sauvegardes, un rançongiciel présent sur l'ordinateur ne peut donc pas les emporter avec lui. Restaurez des fichiers de n'importe quelle version dans un dossier partagé.
 
+## 4. Sauvegarde Microsoft 365 – e-mails et OneDrive de votre organisation
+
+Sauvegarde les **e-mails Exchange** et les fichiers **OneDrive** de tous les utilisateurs de votre locataire
+Microsoft 365 dans un dossier partagé du NAS, de façon incrémentielle (seulement ce qui a changé depuis la dernière
+exécution) et selon un planning (menu principal > **Sauvegarde Microsoft 365**, administrateurs).
+
+- **Connexion unique :** inscrivez une application dans le centre d'administration Microsoft Entra avec les
+  autorisations d'application `User.Read.All`, `Mail.Read` et `Files.Read.All`, accordez le consentement
+  d'administrateur, créez un secret client, puis saisissez l'ID du locataire, l'ID client et le secret dans les
+  Paramètres. La page vous guide ; *Tester la connexion* vérifie chaque autorisation.
+- **Résultat :** `<shared folder>/Microsoft 365/<user>/Mail/<folder>/… .eml` (chaque message, lisible par
+  toute application de messagerie) et `…/<user>/OneDrive/…` (les fichiers tels quels). Ouvrez-les dans File
+  Station ou par le réseau.
+- Choisissez un dossier partagé que **seuls les administrateurs peuvent ouvrir** – les sauvegardes contiennent les
+  e-mails de tout le monde.
+- Les éléments supprimés dans Microsoft 365 sont conservés, sauf si vous désactivez l'option. Pour les versions
+  antérieures, activez les instantanés du dossier partagé.
+- Le secret client expire (Microsoft permet jusqu'à deux ans) : notez la date et saisissez-en un nouveau à temps.
+- Tout va directement de Microsoft à votre NAS ; le secret n'est stocké que sur le NAS (et dans vos sauvegardes de
+  configuration chiffrées).
+
 ## La sauvegarde de la configuration
 
 **Panneau de configuration > Mise à jour et restauration > Sauvegarde de la configuration** : un fichier avec vos réglages - utilisateurs, groupes, dossiers
