@@ -19,10 +19,11 @@ Initial review baseline: `6a2b93a`. Update channel integration: `a6e4289` from m
 | SEC-011 | Medium / high | `frontend/js/apps/control.js::cpUpdate`, `update.py::start/auto_run`, and `rootfs/usr/lib/cynthology/channel::update` could independently choose a target, causing the confirmed or recorded revision to diverge from the installed one. | **Fixed in code** in `6a55817`. UI confirmation carries channel, branch and ref. The server rejects a changed target and the installer receives the exact checked ref. Legacy callers omitting a target use the server's fresh selection once. Tests cover changed targets, SHA pinning, branch deletion and stable switching. Actual installation and reboot still require a VM. |
 | SEC-012 | Medium / high | `spk.py::prepare_from_source/_script/_link_usr_local/_write_unit`. The package feed's optional MD5 covers transfer consistency and does not authenticate a publisher. Package installation runs lifecycle code and can register global resources. The package service has limited isolation. | **Open architectural and supply-chain risk**. Treat SPK sources and updates as executable-code trust decisions. Add authenticated package artifacts, manifest-bound approvals, limits and an audited resource policy before expanding the set of trusted packages. No third-party scripts were executed in this review. |
 | SEC-013 | Medium / high | `configbackup.py::_crypt/open_backup`. CYNCFG1 uses AES-CBC and a password KDF. The format provides no authenticated integrity check before parsing restored content. Backups can contain credentials and optional folder keys. | **Open design issue**. Define an authenticated versioned format and a deliberate legacy-import path, with wrong-password, corruption and restore regression coverage. The current decoder has member restrictions. Restore atomicity and total decompression limits remain review items. |
+| SEC-014 | Medium / high | `ncsync.py::flow_v2_poll` could return an already issued app password after flow expiry until another login caused cleanup. Polling also buffered its body before limiting it. `office.py::_load_sessions` did not apply the configured age limit on read. Some public links had tokens in access-log paths. | **Fixed in code** in `3b52cce`. Polling enforces expiry and a bounded request body. Office session reads apply the existing retention rule. `serve.py::redact_path` strips Nextcloud login and share link tokens. The Nextcloud suite checks normal flow and expiry. Validate existing journal retention and live Office callbacks on a test appliance. |
 
 ## Repository-wide coverage and remaining validation
 
-Source inventory identified 460 decorated backend route declarations, 428 with a declared dependency and 32 whose access control needs handler or router context. Dependency presence alone does not establish correct authorization.
+Source inventory identified 460 decorated backend route declarations, 428 with a declared dependency and 32 using handler or router context. The latter include public metadata, password and passkey endpoints, Nextcloud login flows, public shares, internal Office callbacks, download and preview tickets, and the VM console. Dependency presence alone does not establish correct authorization.
 
 | Area | Review anchors and next validation |
 | --- | --- |
@@ -44,3 +45,11 @@ Validate on a disposable Debian 13 VM. Select `spk-compatibility`, record the SH
 ## Dependency scan
 
 `pip-audit` found six distinct advisory IDs for `cryptography==44.0.3` in the isolated PyPI CI dependency set. They were `PYSEC-2026-35`, `PYSEC-2026-2141`, `PYSEC-2026-3552`, `PYSEC-2026-3553`, `PYSEC-2026-3554` and `GHSA-537c-gmf6-5ccf`. This is a confirmed development dependency exposure with deployment applicability still unverified. The CI `fido2==1.2.*` constraint pulls in `cryptography<45`. The appliance installer uses Debian's `python3-fido2`. Check deployed Debian package revisions and security backports separately. For CI, evaluate a supported FIDO2 upgrade and test registration and authentication before changing the pin.
+
+
+## Verification record
+
+- Original CI-style baseline: 346 passed, five skipped, one failure in the existing uppercase SPK regression.
+- Matched expanded environment with Pillow, NumPy and workspace-extracted Debian utilities: baseline had 363 passed, one skipped and the uppercase SPK failure. The reviewed branch had 393 passed, one skipped and zero failures.
+- The remaining test checks for rsync at a fixed system path. Its assertion passed in a separate test copy using the workspace rsync from PATH. Nothing was installed globally.
+- Frontend JavaScript syntax, installer and rollback shell syntax, and Git whitespace checks passed. No NAS, disks, live directory or third-party SPK scripts were used.
