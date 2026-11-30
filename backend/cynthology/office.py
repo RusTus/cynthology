@@ -133,7 +133,10 @@ def _load_sessions() -> dict:
     try:
         with open(SESSIONS) as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
+        if isinstance(d, dict):
+            cutoff = time.time() - SESSION_DAYS * 86400
+            return {k: s for k, s in d.items() if s.get("created", 0) > cutoff}
+        return {}
     except (OSError, ValueError):
         return {}
 
