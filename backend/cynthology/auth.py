@@ -265,7 +265,7 @@ _ACTIVE: dict[str, tuple[float, bool]] = {}
 
 
 def account_active(user: str) -> bool:
-    """For sign-ins without the password (app passwords, passkeys): the account still exists, isn't locked or
+    """The account still exists, is not locked or
     expired, and PAM's account rules (e.g. a domain account disabled in the directory) still allow it.
     Cached for a minute."""
     from .util import DEV
@@ -278,7 +278,7 @@ def account_active(user: str) -> bool:
     try:
         import pwd
         pwd.getpwnam(user)
-    except KeyError:
+    except (KeyError, OSError):
         ok = False
     if ok and "\\" not in user:
         try:
@@ -292,13 +292,13 @@ def account_active(user: str) -> bool:
                             ok = False                                  # expired (chage -E, usermod -e)
                         break
         except OSError:
-            pass
+            ok = False
     if ok:
         try:
             from .pamauth import account_ok
             ok = account_ok(user)
         except Exception:
-            pass
+            ok = False
     if len(_ACTIVE) > 2000:
         _ACTIVE.clear()
     _ACTIVE[user] = (time.time() + 60, ok)
@@ -352,7 +352,7 @@ class Otp(BaseModel):
 def otp(body: Otp):
     from . import twofa
     p = PENDING.get(body.ticket)
-    if not p or p["exp"] < time.time():
+    if not p or p["exp"] <= time.time() or not account_active(p["user"]):
         PENDING.pop(body.ticket, None)
         raise HTTPException(401, "Sign-in expired - enter your password again")
     keys = (*p["keys"], f"otp:{p['user'].lower()}")       # (also per account, across sign-ins)
@@ -360,7 +360,8 @@ def otp(body: Otp):
     if not twofa.verify(p["user"], body.code):
         _log("2fa-failed", p["user"], p.get("ip", "?"), "wrong verification code")
         raise HTTPException(401, "Wrong verification code")
-    del PENDING[body.ticket]
+    if PENDING.pop(body.ticket, None) is not p:
+        raise HTTPException(401, "Sign-in expired - enter your password again")
     attempt_ok(p["user"], p.get("ip", ""), keys)
     FAILS.pop(f"otp:{p['user'].lower()}", None)
     _log("login", p["user"], p.get("ip", "?"), "with 2-step verification")
@@ -370,7 +371,11 @@ def otp(body: Otp):
 def current_user(request: Request, authorization: str = Header(default="")) -> dict:
     token = authorization.removeprefix("Bearer ").strip()
     s = SESSIONS.get(token)
-    if not s or s["exp"] < time.time():
+    if not s or s["exp"] <= time.time():
+        SESSIONS.pop(token, None)
+        raise HTTPException(401, "Not logged in")
+    if not account_active(s["user"]):
+        end_session(token)
         raise HTTPException(401, "Not logged in")
     # administrators must finish setting up 2-step verification before anything else
     if s.get("enroll_required") and not (request.url.path.startswith("/api/auth/") or
@@ -413,7 +418,10 @@ def end_sessions(user: str) -> int:
     """Sign a user out everywhere (account deleted, password changed)."""
     gone = [t for t, s in SESSIONS.items() if s["user"].lower() == user.lower()]
     for t in gone:
-        del SESSIONS[t]
+        SESSIONS.pop(t, None)
+    for t, pending in list(PENDING.items()):
+        if pending["user"].lower() == user.lower():
+            PENDING.pop(t, None)
     if gone:
         _save_sessions()
     return len(gone)
