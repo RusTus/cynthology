@@ -42,6 +42,7 @@ jobs:
           if [ -n "${{ github.event.inputs.version }}" ]; then V="${{ github.event.inputs.version }}"; else V="${GITHUB_REF_NAME#v}"; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "$V" > VERSION
+          git rev-parse HEAD > COMMIT        # (the installed build shows its commit; covered by the signature)
 
       - name: Tests
         run: |
@@ -62,7 +63,7 @@ jobs:
           ISO_OUT_NAME: cynthology-amd64.iso
         run: |
           image/build-iso.sh "${{ steps.v.outputs.version }}"
-          git archive --format=tar.gz --prefix=cynthology/ --add-file=VERSION -o dist/cynthology-install.tar.gz HEAD
+          git archive --format=tar.gz --prefix=cynthology/ --add-file=VERSION --add-file=COMMIT -o dist/cynthology-install.tar.gz HEAD
           cd dist && sha256sum cynthology-install.tar.gz > cynthology-install.tar.gz.sha256
           ls -la
 

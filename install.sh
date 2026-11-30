@@ -56,6 +56,9 @@ $RS --keep-dirlinks "$SRC/rootfs/" /
   if [ -d "$t" ] && [ ! -L "$t" ] && [ "$(stat -c %u "$t")" != 0 ]; then chown root:root "$t" && echo "fixed owner of $t"; fi
 done
 install -m 755 "$SRC/get.sh" /usr/lib/cynthology/get.sh   # used by "cynthology update" and the Update page
+# The update-channel switcher's own copy (rootfs/usr/lib/cynthology/channel): a branch made before channels
+# existed replaces get.sh with an older one but doesn't know this file - so the way back always works.
+if grep -q 'CYN_BRANCH' "$SRC/get.sh"; then install -m 755 "$SRC/get.sh" /usr/lib/cynthology/channel-get.sh; fi
 
 apt-get clean || true   # (downloaded .deb files: 90cynthology stops keeping them from now on)
 # thumbnails cached before 1.4.1 may show pictures from encrypted folders: clear the cache once (Photos rebuilds it)
@@ -102,6 +105,8 @@ visudo -cqf /etc/sudoers.d/cynthology-repl || rm -f /etc/sudoers.d/cynthology-re
 /usr/lib/cynthology/update-issue || true
 cp "$SRC"/systemd/cynthology-* "$SRC"/systemd/cyn-usb* "$SRC"/systemd/cyn-cam@.service /etc/systemd/system/
 cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cynthology dev" > /etc/cynthology-release
+# channel, branch and commit of this build (written by get.sh; comes back with a rollback)
+[ -f "$SRC/BUILD" ] && install -m 644 "$SRC/BUILD" /etc/cynthology-build.json
 
 udevadm control --reload-rules 2>/dev/null || true
 if [ "$CHROOT" = 1 ]; then

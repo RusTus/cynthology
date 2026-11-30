@@ -7,7 +7,10 @@
 #
 # Options (environment variables):
 #   CYN_VERSION=v0.2.0-alpha   install a specific release instead of the latest
-#   CYN_CHANNEL=main           install the current development code from the main branch
+#   CYN_BRANCH=main            install development code from a branch of RusTus/cynthology (NOT signed -
+#                              experimental; pinned to the branch's newest commit, or CYN_COMMIT=<sha>)
+#   CYN_CHANNEL=main           (older name for CYN_BRANCH=main)
+# What was installed is recorded in /etc/cynthology-build.json (channel, branch, commit, signed).
 set -euo pipefail
 
 REPO="RusTus/cynthology"
@@ -43,14 +46,35 @@ fi
 
 command -v curl >/dev/null || { apt-get update -q && apt-get install -y -q curl ca-certificates; }
 
+[ "${CYN_CHANNEL:-}" = main ] && [ -z "${CYN_BRANCH:-}" ] && CYN_BRANCH=main
+BRANCH="${CYN_BRANCH:-}"
+if [ -n "$BRANCH" ]; then
+  # a branch name as git allows it, without anything that could leave the URL path
+  printf '%s' "$BRANCH" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$' && case "$BRANCH" in *..*|*//*|*/|*.lock) false ;; esac \
+    || die "not a valid branch name: $BRANCH"
+fi
+gh_api() { curl -fsS --proto =https --proto-redir =https --retry 3 -H "User-Agent: Cynthology-updater" "$@"; }
+
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 if [ -n "${CYN_FROM_FILE:-}" ]; then
   # (tests: install a local installer archive, NOT signature-checked - like running its install.sh by hand)
   echo "==> Installing from the local file $CYN_FROM_FILE (not signature-checked)"
   cp "$CYN_FROM_FILE" "$TMP/cyn.tar.gz"
   SIGNED=$(tar xzf "$TMP/cyn.tar.gz" -O --wildcards '*/VERSION' 2>/dev/null | head -1 || true)
-elif [ "${CYN_CHANNEL:-}" = main ]; then
-  URL="https://github.com/$REPO/archive/refs/heads/main.tar.gz"
+elif [ -n "$BRANCH" ]; then
+  # pinned to one commit: what is checked, installed and shown is exactly that commit
+  SHA="${CYN_COMMIT:-}"
+  if [ -z "$SHA" ]; then      # (git's own branch list: no API rate limit)
+    SHA=$(gh_api "https://github.com/$REPO.git/info/refs?service=git-upload-pack" | tr '\0' '\n' \
+          | grep -aoE '[0-9a-f]{40} refs/heads/[^ ]+' | awk -v b="refs/heads/$BRANCH" '$2 == b { print $1; exit }') || true
+    [ -n "$SHA" ] || die "branch '$BRANCH' not found in $REPO"
+  fi
+  printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$' || die "unexpected commit id for $BRANCH: $SHA"
+  URL="https://github.com/$REPO/archive/$SHA.tar.gz"
+  echo "==> Development branch $BRANCH at commit $SHA"
+  echo "    WARNING: experimental code, NOT signed with the Cynthology release key. It is fetched over HTTPS"
+  echo "    straight from GitHub and checked to be that commit - nothing more. Settings and data are kept,"
+  echo "    and a rollback point is saved first."
 elif [ -n "${CYN_VERSION:-}" ]; then
   URL="https://github.com/$REPO/releases/download/$CYN_VERSION/cynthology-install.tar.gz"
 else
@@ -60,12 +84,17 @@ fi
 if [ -z "${CYN_FROM_FILE:-}" ]; then
 echo "==> Downloading $URL"
 curl -fL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz" "$URL"
-if [ "${CYN_CHANNEL:-}" != main ]; then
+if [ -z "$BRANCH" ]; then
   curl -fsL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz.sha256" "$URL.sha256" \
     && (cd "$TMP" && sed 's/cynthology-install.tar.gz/cyn.tar.gz/' cyn.tar.gz.sha256 | sha256sum -c --quiet -) \
     || die "checksum verification failed"
 fi
-if [ -n "$CYN_RELEASE_KEY" ] && [ "${CYN_CHANNEL:-}" != main ]; then
+if [ -n "$BRANCH" ]; then
+  # GitHub's archive names its commit (git get-tar-commit-id); it must be the one asked for
+  GOT=$(gzip -dc "$TMP/cyn.tar.gz" | head -c 4096 | grep -ao 'comment=[0-9a-f]\{40\}' | head -1 | cut -d= -f2 || true)
+  [ "$GOT" = "$SHA" ] || die "the download is not commit $SHA (got: ${GOT:-none}) - nothing was installed"
+fi
+if [ -n "$CYN_RELEASE_KEY" ] && [ -z "$BRANCH" ]; then
   command -v minisign >/dev/null || { apt-get update -q >/dev/null; apt-get install -y -q minisign >/dev/null; } \
     || die "could not install minisign to check the release signature"
   curl -fsL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz.minisig" "$URL.minisig" \
@@ -90,6 +119,26 @@ fi
 mkdir "$TMP/src"
 tar xzf "$TMP/cyn.tar.gz" -C "$TMP/src" --strip-components=1
 [ -f "$TMP/src/install.sh" ] || die "download does not contain install.sh"
+
+# What this is (BUILD, kept with the installed source - a rollback puts it back too):
+if [ -n "$BRANCH" ]; then
+  # a development build is numbered after the newest release, e.g. 1.6.0-dev.6a2b93a (sorts below 1.6.0)
+  BASE=$(curl -fsSLI --proto =https --proto-redir =https -o /dev/null -w '%{url_effective}' \
+           "https://github.com/$REPO/releases/latest" 2>/dev/null | sed -n 's#.*/tag/v\([0-9][0-9A-Za-z.-]*\)$#\1#p')
+  BASE=${BASE%%-*}
+  LABEL="${BASE:-0.0.0}-dev.${SHA:0:7}"
+  echo "$LABEL" > "$TMP/src/VERSION"
+  SIGNED="$LABEL"
+  BUILD_JSON=$(printf '{"channel": "branch", "branch": "%s", "commit": "%s", "version": "%s", "signed": false, "time": %s}' \
+               "$BRANCH" "$SHA" "$LABEL" "$(date +%s)")
+else
+  COMMIT=$(tr -dc '0-9a-f' < "$TMP/src/COMMIT" 2>/dev/null | head -c 40 || true)
+  V=$(cat "$TMP/src/VERSION" 2>/dev/null || echo "${SIGNED:-}")
+  BUILD_JSON=$(printf '{"channel": "stable", "branch": null, "commit": %s, "version": "%s", "signed": %s, "time": %s}' \
+               "$([ ${#COMMIT} = 40 ] && echo "\"$COMMIT\"" || echo null)" "$V" \
+               "$([ -n "$CYN_RELEASE_KEY" ] && [ -z "${CYN_FROM_FILE:-}" ] && echo true || echo false)" "$(date +%s)")
+fi
+printf '%s\n' "$BUILD_JSON" > "$TMP/src/BUILD"
 
 ADMIN="${SUDO_USER:-}"
 # Rollback point: the installed release and its settings are saved first (the newest 2 are kept). If the
@@ -118,3 +167,6 @@ if [ -n "$POINT" ]; then
     exit 1
   fi
 fi
+# (also when the branch's own install.sh doesn't know BUILD yet)
+printf '%s\n' "$BUILD_JSON" > /etc/cynthology-build.json
+echo "==> Installed: $(cat /etc/cynthology-release 2>/dev/null)${BRANCH:+ (branch $BRANCH, commit ${SHA:0:12}, not signed)}"

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1684 entries.
+// Generated from the English UI strings (see i18n.js). 1709 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1683,5 +1683,30 @@ i18nAdd("nl", {
 "From a computer with git (replace the user name and path with yours):": "Vanaf een computer met git (vervang gebruikersnaam en pad door de uwe):",
 "New repository": "Nieuwe repository",
 "Folder inside it (optional)": "Map daarin (optioneel)",
-"Clone it with:": "Kloon hem met:"
+"Clone it with:": "Kloon hem met:",
+"Switch to branch": "Overschakelen naar branch",
+"New commit on": "Nieuwe commit op",
+"Back to the stable release": "Terug naar de stabiele versie",
+"Install the development build": "De ontwikkelversie installeren",
+"EXPERIMENTAL: it is NOT signed with the Cynthology release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.": "EXPERIMENTEEL: deze is NIET ondertekend met de releasesleutel van Cynthology – hij wordt via HTTPS van GitHub gedownload en gecontroleerd dat het precies die commit is, meer niet. Instellingen, pakketten, opslagpools en gegevens blijven behouden, en eerst wordt een herstelpunt opgeslagen.",
+"Install development build": "Ontwikkelversie installeren",
+"Development build": "Ontwikkelversie",
+"not signed": "niet ondertekend",
+"Stable release": "Stabiele versie",
+"signature verified": "handtekening gecontroleerd",
+"signature not recorded": "handtekening niet vastgelegd",
+"Development install (from before builds were recorded)": "Ontwikkelinstallatie (van vóór het vastleggen van builds)",
+"Development builds are experimental.": "Ontwikkelversies zijn experimenteel.",
+"They are NOT signed with the Cynthology release key: the code is downloaded over HTTPS straight from GitHub and checked to be the exact commit shown - nothing more vouches for it. They may have bugs that stable releases don't. Settings, packages, storage pools and data are kept, a rollback point is saved before every update, and you can switch back to stable here at any time.": "Ze zijn NIET ondertekend met de releasesleutel van Cynthology: de code wordt via HTTPS rechtstreeks van GitHub gedownload en gecontroleerd dat het precies de getoonde commit is – verder staat niets ervoor in. Ze kunnen fouten bevatten die stabiele versies niet hebben. Instellingen, pakketten, opslagpools en gegevens blijven behouden, voor elke update wordt een herstelpunt opgeslagen en u kunt hier altijd terug naar stabiel.",
+"Update channel": "Updatekanaal",
+"Stable releases (recommended)": "Stabiele versies (aanbevolen)",
+"Signed by the Cynthology release key; the signature is checked before anything is installed.": "Ondertekend met de releasesleutel van Cynthology; de handtekening wordt gecontroleerd voordat er iets wordt geïnstalleerd.",
+"Development branch": "Ontwikkelbranch",
+"Follows a branch of the RusTus/cynthology repository on GitHub - updates are found by commit, not by version number.": "Volgt een branch van de repository RusTus/cynthology op GitHub – updates worden herkend aan de commit, niet aan het versienummer.",
+"Refresh": "Vernieuwen",
+"Already on stable releases": "Al op stabiele versies",
+"Follow the development branch": "De ontwikkelbranch volgen",
+"Development builds are NOT signed with the Cynthology release key and may be unstable. Nothing is installed until you press Install.": "Ontwikkelversies zijn NIET ondertekend met de releasesleutel van Cynthology en kunnen instabiel zijn. Er wordt niets geïnstalleerd totdat u op Installeren drukt.",
+"Use this channel": "Dit kanaal gebruiken",
+"Command line on the NAS:": "Opdrachtregel op de NAS:"
 });

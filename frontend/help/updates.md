@@ -24,3 +24,35 @@ Before every update, the NAS saves a **rollback point** of the system (not your 
   `sudo /usr/lib/cynthology/rollback restore <point>`.
 
 The two most recent rollback points are kept.
+
+## Update channel: stable or a development branch
+
+**Stable releases** are the default, and recommended: every release is signed with the Cynthology release key, and
+the signature is checked before anything is installed.
+
+For testing, an administrator can follow a **development branch** of the RusTus/cynthology repository instead
+(Control Panel > Update & Restore > *Update channel*). The list of branches comes live from GitHub.
+
+- Development builds are **experimental and not signed**. They are downloaded over HTTPS straight from GitHub and
+  checked to be the exact commit shown - nothing more vouches for them. The Update page marks them clearly.
+- Updates on a branch are found by **commit**: a new commit on the branch is an update, even when the version number
+  is the same. The installed build shows its branch and commit (e.g. `1.6.0-dev.6a2b93a`).
+- The chosen channel is kept across updates, rollbacks and restarts. Nothing is installed until you press
+  *Install development build* (or run `sudo cynthology update`).
+- Switching keeps your settings, packages, storage pools and data. A rollback point is saved before each update,
+  and a build that doesn't start is undone by itself, as with releases.
+- Back to stable: choose *Stable releases* and press Update.
+
+On the command line:
+
+```
+cynthology channel                      # what's installed, the channel, and whether there's an update
+cynthology channel branches             # the branches on GitHub
+sudo cynthology channel branch main     # follow a development branch
+sudo cynthology channel stable          # back to stable signed releases
+sudo cynthology update                  # install the newest build of the channel
+```
+
+A branch made before update channels existed doesn't show the channel choice in its Update page. The commands
+above still work there (`sudo cynthology-channel stable` and `sudo cynthology-channel update` too), so the way back
+to stable is always open.

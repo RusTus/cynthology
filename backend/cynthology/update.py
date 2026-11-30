@@ -34,14 +34,34 @@ def current_version() -> str:
 
 
 def vkey(v: str) -> tuple:
-    """Sort key: 0.9.0 < 1.0.0-alpha < 1.0.0-beta.1 < 1.0.0-beta.2 < 1.0.0-rc.1 < 1.0.0 (old '-alpha' tags too)."""
+    """Sort key: 0.9.0 < 1.0.0-alpha < 1.0.0-beta.1 < 1.0.0-beta.2 < 1.0.0-rc.1 < 1.0.0 (old '-alpha' tags too).
+    Development builds (1.6.0-dev.<commit>) sort below the release they're numbered after."""
     main, _, pre = v.lstrip("v").partition("-")
     nums = tuple(int(n) for n in re.findall(r"\d+", main))
     if not pre:
         return nums + (3, 0)
-    rank = 0 if pre.startswith("alpha") else 1 if pre.startswith("beta") else 2 if pre.startswith("rc") else 0
-    n = re.findall(r"\d+", pre)
+    rank = 0 if pre.startswith(("alpha", "dev")) else 1 if pre.startswith("beta") else 2 if pre.startswith("rc") else 0
+    n = re.findall(r"\d+", pre) if not pre.startswith("dev") else []
     return nums + (rank, int(n[0]) if n else 0)
+
+
+# ---------- update channel (rootfs/usr/lib/cynthology/channel: stable signed releases or a development branch) ----------
+
+CHANNEL = "/usr/lib/cynthology/channel"
+
+
+def channel(*args: str, timeout: int = 60) -> dict | list:
+    if DEV:
+        if args[0] == "branches":
+            return [{"name": "main", "commit": "0" * 40}, {"name": "spk-compatibility", "commit": "1" * 40}]
+        sel = {"channel": "stable", "branch": None}
+        inst = {"channel": "stable", "branch": None, "commit": None, "version": current_version(), "signed": True}
+        return {"selected": sel, "installed": inst, "update_available": False,
+                "latest": {"version": current_version(), "tag": "v" + current_version()}}
+    r = subprocess.run([CHANNEL, *args], capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise HTTPException(400, (r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "channel failed")
+    return json.loads(r.stdout)
 
 
 def latest(force: bool = False) -> dict:
@@ -76,12 +96,47 @@ def status(refresh: bool = False, _=Depends(current_user)):
     cur = current_version()
     out = {"current": cur, "running": not DEV and unit_active("cynthology-update")}
     try:
-        lat = latest(force=refresh)
-        out["latest"] = lat
-        out["update_available"] = cur == "dev" or vkey(lat["version"]) > vkey(cur)
+        ch = channel("check")
+        out.update(selected=ch["selected"], installed=ch["installed"], switch=ch.get("switch", False))
+        if ch.get("error"):
+            out["error"] = ch["error"]
+        else:
+            lat = ch["latest"]
+            if ch["selected"]["channel"] == "stable":     # (release notes, as before)
+                try:
+                    lat = {**latest(force=refresh), **lat}
+                except Exception:
+                    pass
+            if "version" not in lat:                     # (a branch: named by its commit, for the other pages)
+                lat = {**lat, "version": f"{ch['selected']['branch']} @ {lat.get('commit', '')[:7]}"}
+            out["latest"] = lat
+            out["update_available"] = bool(ch["update_available"])
     except Exception as e:
-        out["error"] = f"could not check for updates: {e}"
+        out["error"] = f"could not check for updates: {getattr(e, 'detail', e)}"
     return out
+
+
+@router.get("/branches")
+def get_branches(refresh: bool = False, _=Depends(require_admin)):
+    """The branches of RusTus/cynthology (live from GitHub, cached 10 minutes)."""
+    return channel("branches", *(["--refresh"] if refresh else []))
+
+
+class Channel(BaseModel):
+    channel: str                    # stable | branch
+    branch: str = ""
+
+
+@router.put("/channel")
+def put_channel(body: Channel, _=Depends(require_admin)):
+    """Follow stable signed releases, or a development branch. Nothing is installed until Update is pressed."""
+    if body.channel == "stable":
+        channel("select", "stable")
+    elif body.channel == "branch" and body.branch:
+        channel("select", body.branch)
+    else:
+        raise HTTPException(400, "channel must be stable or branch (with a branch name)")
+    return status(refresh=True)
 
 
 @router.post("/start")
@@ -90,12 +145,14 @@ def start(_=Depends(require_admin)):
         raise HTTPException(400, "not available in dev mode")
     if unit_active("cynthology-update"):
         raise HTTPException(409, "an update is already running")
-    lat = latest(force=True)
+    ch = channel("check")                          # (the selected channel only: release, or that branch's commit)
+    if ch.get("error"):
+        raise HTTPException(502, ch["error"])
     open(LOG, "w").close()
     run(["systemctl", "reset-failed", "cynthology-update"], check=False)
-    run(["systemd-run", "--unit=cynthology-update", "--collect", f"--setenv=CYN_VERSION={lat['tag']}",
-         "sh", "-c", f"exec /usr/lib/cynthology/get.sh >> {LOG} 2>&1"])
-    return {"ok": True, "version": lat["version"]}
+    run(["systemd-run", "--unit=cynthology-update", "--collect", "sh", "-c", f"exec {CHANNEL} update >> {LOG} 2>&1"])
+    lat = ch["latest"]
+    return {"ok": True, "version": lat.get("version") or lat.get("commit", "")[:12]}
 
 
 @router.get("/log")
@@ -273,11 +330,15 @@ def auto_run() -> None:
     c = auto_config()
     result = []
     try:
-        cur, lat = current_version(), latest(force=True)
-        if cur != "dev" and vkey(lat["version"]) > vkey(cur):
-            _save_auto_state(pending=lat["version"], pending_since=now)
+        cur, ch = current_version(), channel("check")
+        if ch.get("error"):
+            raise RuntimeError(ch["error"])
+        lat = ch["latest"]
+        to = lat.get("version") or f"{ch['selected']['branch']}@{lat['commit'][:7]}"
+        if cur != "dev" and ch["update_available"]:
+            _save_auto_state(pending=to, pending_since=now, pending_commit=lat.get("commit"))
             start(None)
-            result.append(f"updating Cynthology {cur} -> {lat['version']}")
+            result.append(f"updating Cynthology {cur} -> {to}")
         else:
             result.append(f"Cynthology {cur} is up to date")
     except Exception as e:
@@ -292,6 +353,13 @@ def auto_run() -> None:
             result.append(f"Debian updates failed to start: {e}")
     _save_auto_state(last_check=now, last_result="; ".join(result), done_for=now)
     del datetime
+
+
+def installed_commit() -> str | None:
+    try:
+        return json.load(open("/etc/cynthology-build.json")).get("commit")
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def after_restart() -> None:
@@ -314,9 +382,10 @@ def after_restart() -> None:
     want = st.get("pending")
     if not want:
         return
-    if current_version() == want:
+    pc = st.get("pending_commit")
+    if current_version() == want or (pc and installed_commit() == pc):
         notify("info", f"Cynthology was updated to {want}", "The automatic update finished.", event="update")
-        _save_auto_state(pending=None, last_result=f"updated to {want}")
+        _save_auto_state(pending=None, pending_commit=None, last_result=f"updated to {want}")
     elif time.time() - (st.get("pending_since") or 0) > 3600:
         notify("warning", "An automatic update didn't finish", f"Updating to {want} didn't complete - see Control Panel > Update & Restore (log).", event="update")
         _save_auto_state(pending=None, last_result=f"update to {want} failed")
