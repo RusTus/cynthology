@@ -50,3 +50,20 @@ Package Center → Synology contributors browses the stable catalog using a fixe
 Live verification returned 19 vendor listings, including GoodSync, Emby Server and Domotz. **Try install** is an administrator-initiated action. It selects the displayed version, downloads from Synology's package CDN, verifies the catalog's size and SHA-256, and passes a matching standard SPK to the normal confirmation flow. The catalog is not used for automatic updates or dependency lookup.
 
 GoodSync's Synology catalog build `12.5.8.8-137500` passed checksum verification and was blocked at staging because it uses Synology's encrypted container. The **Vendor download** link opens GoodSync's own Synology download page. Its standard DSM 7 package `12.11.9.9-164370` staged without problems and installed in dev mode. No hooks or binaries were executed. A test VM can upload that package through **Manual Install** and check the service and its declared Web UI port, TCP 11000. Live startup and browser access remain unverified.
+
+### Optional Linux decoder on the test VM
+
+The branch can preprocess encrypted SPKs through an administrator-installed [SynoXtract](https://github.com/prt1999/SynoXtract) executable. The catalog download is still checked against the advertised size and SHA-256. Cynthology runs the helper with a transient systemd service using a dynamic user, a private temp directory, no network access, and resource limits. Its TAR output goes through the normal archive filter and catalog identity checks before the install confirmation.
+
+Upstream does not provide a license file in the tested revision, so Cynthology does not redistribute its source or binary. To enable it on the Debian 13 test VM, build the reviewed revision from upstream and install the resulting executable at the fixed, root-owned path:
+
+```bash
+sudo apt install git g++ libsodium-dev libmsgpack-cxx-dev
+git clone https://github.com/prt1999/SynoXtract.git
+cd SynoXtract
+git checkout --detach 158aa98995282b1da809a83318e26b2fcc878e69
+g++ -DMSGPACK_NO_BOOST -std=c++17 -O2 main.cpp -lsodium -o synoxtract
+sudo install -o root -g root -m 0755 synoxtract /usr/local/bin/synoxtract
+```
+
+Then use **Package Center → Synology contributors → GoodSync → Try install**. The same helper applies to encrypted administrator uploads. SynoXtract emits the outer package entries with normalized file modes and leaves the nested payload intact. It decoded the catalog GoodSync package in a non-root Linux workspace. The decoded package staged and installed in dev mode, where no hooks or services ran. The catalog build requests root for its lifecycle and service, while the vendor’s standard DSM 7 package requests its package account. Full service sandbox and package startup still require the test VM. Decoding exposes the package files and does not supply DSM libraries, emulate services, or change licensing.

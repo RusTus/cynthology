@@ -405,19 +405,51 @@ def _clear_old_staging(max_age: int = 86400) -> None:
             pass
 
 
+SPK_DECODER = "/usr/local/bin/synoxtract"
+SPK_DECODER_WRAPPER = "/usr/lib/cynthology/spk-decode"
+
+
+def _decode_spk(src: str, dest: str) -> None:
+    """Convert the archive in a restricted service; the package manager still validates the TAR."""
+    properties = (
+        "DynamicUser=yes", "ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes",
+        "PrivateDevices=yes", "PrivateNetwork=yes", "NoNewPrivileges=yes",
+        "SystemCallFilter=~@network-io", "RestrictSUIDSGID=yes", "MemoryMax=1536M",
+        "TasksMax=16", "LimitFSIZE=1G", "RuntimeMaxSec=120", "WorkingDirectory=/tmp",
+    )
+    cmd = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec",
+           *[f"--property={prop}" for prop in properties], "--", SPK_DECODER_WRAPPER, SPK_DECODER]
+    try:
+        with open(src, "rb") as encrypted, open(dest, "wb") as plain:
+            subprocess.run(cmd, stdin=encrypted, stdout=plain, stderr=subprocess.DEVNULL, check=True, timeout=135)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise HTTPException(400, "Could not decode the encrypted SPK with the configured SynoXtract helper.") from e
+
+
 def _stage(spk_path: str, *, expected: tuple[str, str] | None = None) -> dict:
     """Unpack an .spk into a staging dir and report what installing it would need."""
     _clear_old_staging()
     with open(spk_path, "rb") as f:
         magic = f.read(4)
-    if magic[1:4] == b"\xad\xbe\xef":         # (Synology's own packages: an encrypted format only DSM can open)
-        os.remove(spk_path)
+    if magic[1:4] != b"\xad\xbe\xef":
+        return _stage_tar(spk_path, expected=expected)
+
+    try:
+        if not DEV and os.access(SPK_DECODER, os.X_OK):
+            with tempfile.TemporaryDirectory(dir=STAGING) as work:
+                plain = os.path.join(work, "decoded.tar")
+                _decode_spk(spk_path, plain)
+                return _stage_tar(plain, expected=expected)
         if expected:
-            raise HTTPException(400, "Synology distributes this package in an encrypted SPK format that Cynthology cannot install. "
-                                     "If the vendor offers a standard SPK, use Manual Install.")
-        raise HTTPException(400, "This is one of Synology's own packages. They're encrypted so that only DSM can open them, "
-                                 "so Cynthology can't install it. Look in Package Center > Synology alternatives for an "
-                                 "open-source app that does the same job (Node.js, PHP, Apache and MariaDB are built in).")
+            raise HTTPException(400, "This SPK is encrypted. Install the optional SynoXtract helper or use a "
+                                     "standard SPK from the vendor through Manual Install.")
+        raise HTTPException(400, "This Synology package uses an encrypted SPK format that only DSM can open "
+                                 "without an optional decoder. Use a standard SPK or install the SynoXtract helper.")
+    finally:
+        os.unlink(spk_path)
+
+
+def _stage_tar(spk_path: str, *, expected: tuple[str, str] | None) -> dict:
     sid = uuid.uuid4().hex
     d = os.path.join(STAGING, sid)
     os.makedirs(d)

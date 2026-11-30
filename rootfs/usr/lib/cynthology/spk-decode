@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run inside the Package Center decoder sandbox. Encrypted SPK on stdin, TAR on stdout.
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cat > "$work/input.spk"
+mkdir "$work/unpacked"
+# mktemp protects the working directory. Extracted metadata must remain readable by package accounts.
+umask 022
+"$1" -i "$work/input.spk" -d "$work/unpacked" >&2
+tar -C "$work/unpacked" -cf - .
