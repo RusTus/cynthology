@@ -50,3 +50,23 @@ grupos) si también deben venir las carpetas personales.
 
 Synology Calendar: exporte cada calendario como .ics en DSM e impórtelo aquí en Calendario. Álbumes de Synology Photos: las
 fotos llegan con sus carpetas; los álbumes hay que volver a crearlos.
+
+## Otra forma: mover las propias unidades
+
+En lugar de copiar por la red, las unidades del Synology pueden ponerse en el equipo Cynthology y usar su volumen tal
+cual (SHR, SHR-2, RAID o Basic; Btrfs o ext4):
+
+1. **Primero en DSM:** quite cualquier caché SSD (*Administrador de almacenamiento > Caché SSD > Quitar*). Una caché de
+   lectura y escritura guarda datos que aún no están en los discos duros; sin ella, el volumen puede dañarse. Asegúrese
+   de tener una copia de seguridad.
+2. Apague el Synology, mueva todas sus unidades e inicie Cynthology.
+3. *Administrador de almacenamiento > Resumen* muestra **Volumen de Synology encontrado**. *Mirar dentro (solo
+   lectura)* lo abre sin cambiar nada en las unidades y lista sus carpetas.
+4. Marque las carpetas que serán carpetas compartidas y elija *Hacerse cargo* (escriba TAKE OVER). El volumen pasa a
+   ser /volumeN aquí. Las carpetas propias de DSM (@eaDir, #recycle …) se quedan como están.
+
+Después: los permisos de DSM no se trasladan; las carpetas compartidas empiezan solo para administradores (aplicado en
+segundo plano); dé acceso a los usuarios en *Panel de control > Carpetas compartidas*. Los propios usuarios llegan con
+el asistente de migración o se vuelven a crear. Las unidades no funcionarán en el Synology como antes. Añadir o
+sustituir unidades en un volumen así aún no se admite; las reparaciones RAID, las limpiezas y las instantáneas
+funcionan. Las carpetas compartidas cifradas y el cifrado de volumen de DSM aún no se pueden abrir.

@@ -575,6 +575,7 @@ def add_disk(pool_id: int, body: AddDisk, _=Depends(require_admin)):
     Healthy array   -> the arrays are grown onto the new disk (RAID1->RAID5 for SHR
                        when the third disk arrives), then LVM and the filesystem are grown.
     """
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pools = load_pools()
     pool = next((x for x in pools if x["id"] == pool_id), None)
     if not pool:
@@ -619,6 +620,7 @@ def add_spare(pool_id: int, body: AddDisk, _=Depends(require_admin)):
     """Hot spare: the drive waits in every tier's array as an md spare. If a drive fails, the kernel
     starts rebuilding onto it immediately - no user action, nothing in Cynthology has to be running.
     If the pool is already degraded, the rebuild starts right away (same as Repair)."""
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pools_ = load_pools()
     pool = next((x for x in pools_ if x["id"] == pool_id), None)
     if not pool:
@@ -1001,6 +1003,275 @@ def get_foreign(_=Depends(require_admin)):
     return foreign_pools()
 
 
+# ---------- volumes from a Synology (or another Linux NAS) ----------
+# DSM puts on every drive: partition 1 = the system (RAID 1 over all drives, ext4), partition 2 = swap (RAID 1),
+# then the data partition(s) - RAID arrays (SHR: one per size tier), usually joined by LVM (vg1000 / vg1, logical
+# volumes "lv" / "volume_1", plus a small "syno_vg_reserved_area"), sometimes the file system right on the array.
+# Linux reads all of it. First a read-only look (nothing changes), then - if wanted - the volume is taken over:
+# its arrays and volume group get this NAS's names, it's mounted as /volumeN and chosen folders become shared
+# folders. That's one-way: the drives won't work in the Synology as they were afterwards.
+OTHER_MNT = os.path.join(STATE_DIR, "run-foreign") if DEV else "/run/cynthology/foreign"
+SYNO_SKIP = ("@", "#", ".")                 # (@eaDir, @appstore, @database, #recycle, #snapshot ...)
+MOCK_OTHER = [{"id": "vg1-volume_1", "kind": "synology", "label": "volume_1 (Synology)", "dev": "/dev/vg1/volume_1", "vg": "vg1",
+               "lv": "volume_1", "fs": "btrfs", "raid": "shr", "size": 7_900_000_000_000, "disks": ["sdb", "sdc", "sdd"],
+               "arrays": [], "system_arrays": ["/dev/md0", "/dev/md1"], "status": "healthy", "tolerance": 1,
+               "importable": True, "why_not": None, "ssd_cache": False}]
+
+
+def _blk(dev: str, key: str) -> str:
+    return read_only(["blkid", "-s", key, "-o", "value", dev]).strip()
+
+
+def _system_array(a: dict) -> bool:
+    """DSM's own system / swap arrays: RAID 1 over partition 1 or 2 of the drives."""
+    return a["level"] == "1" and bool(a["parts"]) and all(p["num"] in (1, 2) for p in a["parts"])
+
+
+def _rotational(disk: str) -> bool:
+    try:
+        return open(f"/sys/block/{disk}/queue/rotational").read().strip() == "1"
+    except OSError:
+        return True
+
+
+def _assemble_strays() -> int:
+    """RAID members no running array uses (another NAS's drives - mdadm.conf here only lists this NAS's arrays):
+    grouped by array and assembled read-only (nothing written until a take-over). DSM's system and swap arrays
+    (partitions 1 and 2) are left alone; arrays this NAS knows (mdadm.conf) are never touched here."""
+    known = {u.replace(".", ":") for u in _conf_uuids().values()}
+    running = set()
+    for dev in glob.glob("/dev/md[0-9]*"):
+        u = _md_uuid(dev).replace(".", ":")
+        if u and _array_ok(dev):
+            running.add(u)
+    groups: dict[str, list[str]] = {}
+    for m in _examine_all():
+        name = os.path.basename(m["dev"])
+        if glob.glob(f"/sys/class/block/{name}/holders/*") or m["uuid"] in known or m["uuid"] in running:
+            continue
+        groups.setdefault(m["uuid"], []).append(m["dev"])
+    n = 0
+    for uuid, devs in groups.items():
+        if all(_part_info(os.path.basename(d))["num"] in (1, 2) for d in devs):
+            continue                                       # (DSM's system / swap)
+        r = subprocess.run(["mdadm", "--assemble", f"/dev/md/other-{uuid.replace(':', '')[:8]}", "--readonly", "--run",
+                            "--uuid", uuid, *devs], capture_output=True, text=True)
+        n += r.returncode == 0
+    if n:
+        run(["udevadm", "settle"], check=False)
+    return n
+
+
+def other_volumes() -> list[dict]:
+    """Volumes on RAID arrays this NAS didn't make (Synology and the like) - not Cynthology pools (see foreign_pools)."""
+    if DEV:
+        return [v for v in MOCK_OTHER if not any(p.get("origin_id") == v["id"] for p in load_pools())] \
+            if os.environ.get("CYN_MOCK_FOREIGN") else []
+    if not _scanned:
+        run(["mdadm", "--assemble", "--scan"], check=False)
+        _scanned.append(True)
+    _assemble_strays()
+    own = {os.path.realpath(a["md"]) for p in load_pools() for a in p.get("arrays", [])} | \
+          {os.path.realpath(p["cache"]["md"]) for p in load_pools() if p.get("cache")}
+    arrays = []
+    for dev in sorted(glob.glob("/dev/md[0-9]*")):
+        if not re.fullmatch(r"/dev/md\d+", dev) or os.path.realpath(dev) in own:
+            continue
+        a = _md_info(dev)
+        if OWN_ARRAY.search(a["name"] or ""):
+            continue                                        # (a Cynthology pool: foreign_pools() handles those)
+        arrays.append(a)
+    system = [a for a in arrays if _system_array(a)]
+    loose_system = sorted({m["dev"] for m in _examine_all() if _part_info(os.path.basename(m["dev"]))["num"] in (1, 2)
+                           and not glob.glob(f"/sys/class/block/{os.path.basename(m['dev'])}/holders/*")})
+    data = [a for a in arrays if not _system_array(a)]
+    known_vgs = {p.get("vg") for p in load_pools()}
+    by_vg: dict[str, list[dict]] = {}
+    out = []
+
+    def entry(vid, dev, label, vg, lv, members):
+        fs = _blk(dev, "TYPE")
+        disks = sorted({p["disk"] for a in members for p in a["parts"]})
+        states = " ".join(a["state"] for a in members)
+        why = None
+        if fs == "crypto_LUKS":
+            why = "the volume is encrypted (DSM volume encryption) - not supported yet"
+        elif fs not in ("btrfs", "ext4"):
+            why = "the file system can't be read" + (" (the pool may be missing drives)" if "degraded" in states or "inactive" in states else "")
+        elif read_only(["findmnt", "-n", "-o", "TARGET", "--source", dev]).strip():
+            why = "it's mounted already"
+        ssd = bool(members) and all(not _rotational(d) for d in disks)
+        out.append({"id": vid, "kind": "synology" if (system or loose_system or (vg or "").startswith("vg")) else "other",
+                    "label": label, "dev": dev, "vg": vg, "lv": lv, "fs": fs, "raid": _guess_raid(members),
+                    "size": int(read_only(["blockdev", "--getsize64", dev]).strip() or 0), "disks": disks,
+                    "arrays": members, "system_arrays": [a["dev"] for a in system] + loose_system,
+                    "status": "degraded" if any(w in states for w in ("degraded", "FAILED", "inactive")) else "healthy",
+                    "tolerance": min((_tolerance(a) for a in members), default=0), "importable": why is None,
+                    "why_not": why, "ssd_cache": ssd, "fs_label": _blk(dev, "LABEL")})
+    for a in data:
+        t = _blk(a["dev"], "TYPE")
+        if t == "LVM2_member":
+            vg = read_only(["pvs", "--noheadings", "-o", "vg_name", a["dev"]]).strip()
+            if vg and not VG_RE.match(vg) and vg not in known_vgs:
+                by_vg.setdefault(vg, []).append(a)
+        elif t:
+            entry(os.path.basename(a["dev"]), a["dev"], f"{os.path.basename(a['dev'])} ({a['name'] or 'RAID'})", None, None, [a])
+    for vg, members in sorted(by_vg.items()):
+        run(["vgchange", "-ay", vg], check=False)
+        for ln in read_only(["lvs", "--noheadings", "--separator", "|", "-o", "lv_name,lv_path", vg]).splitlines():
+            parts = [x.strip() for x in ln.split("|")]
+            if len(parts) != 2 or parts[0].startswith("syno_") or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", parts[0]):
+                continue                                    # (syno_vg_reserved_area: DSM's own)
+            entry(f"{vg}-{parts[0]}", parts[1], f"{parts[0]} ({vg})", vg, parts[0], members)
+    return out
+
+
+def _other(vid: str) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]{1,80}", vid):
+        raise HTTPException(400, "bad volume")
+    v = next((x for x in other_volumes() if x["id"] == vid), None)
+    if v is None:
+        raise HTTPException(404, "no such volume on the drives")
+    return v
+
+
+@router.get("/other")
+def get_other(_=Depends(require_admin)):
+    return other_volumes()
+
+
+def _ro_mount(v: dict, where: str) -> None:
+    os.makedirs(where, mode=0o700, exist_ok=True)
+    if DEV:
+        return
+    # read-only and without replaying journals: nothing is written to the drives
+    tries = (["ro,rescue=nologreplay"], ["ro,nologreplay"], ["ro"]) if v["fs"] == "btrfs" else (["ro,noload"], ["ro"])
+    err = ""
+    for (opts,) in tries:
+        r = subprocess.run(["mount", "-t", v["fs"], "-o", opts + ",nodev,nosuid,noexec", v["dev"], where], capture_output=True, text=True)
+        if r.returncode == 0:
+            return
+        err = (r.stderr or r.stdout).strip()
+    raise HTTPException(409, f"the volume doesn't mount even read-only ({err[-300:]}) - nothing was changed. "
+                        "If it had a read-write SSD cache, put the drives back in the Synology and remove the cache there first.")
+
+
+@router.post("/other/{vid}/look")
+def look_other(vid: str, _=Depends(require_admin)):
+    """Mount read-only, list what's at the top, unmount again."""
+    v = _other(vid)
+    if not v["importable"]:
+        raise HTTPException(400, f"can't open it: {v['why_not']}")
+    where = os.path.join(OTHER_MNT, vid)
+    _ro_mount(v, where)
+    try:
+        base = where if not DEV else os.path.join(STATE_DIR, "root", "mock-synology")
+        folders, system = [], []
+        for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            full = os.path.join(base, name)
+            if not os.path.isdir(full) or os.path.islink(full):
+                continue
+            (system if name.startswith(SYNO_SKIP) or name == "lost+found" else folders).append(name)
+        used = 0
+        if not DEV:
+            st = os.statvfs(where)
+            used = (st.f_blocks - st.f_bfree) * st.f_frsize
+        shares_now = {x["name"].lower() for x in __import__("cynthology.shares", fromlist=["load"]).load()}
+        return {"folders": [{"name": n, "valid": bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.+-]{0,63}", n)),
+                             "exists": n.lower() in shares_now} for n in folders],
+                "system": system, "used": used, "size": v["size"], "fs": v["fs"], "fs_label": v.get("fs_label", "")}
+    finally:
+        if not DEV:
+            subprocess.run(["umount", where], capture_output=True)
+
+
+class TakeOver(BaseModel):
+    shares: list[str] = []
+    confirm: str = ""
+
+
+@router.post("/other/{vid}/import")
+def import_other(vid: str, body: TakeOver, _=Depends(require_admin)):
+    """Take the volume over: this NAS's names for its arrays and volume group, mounted as /volumeN, the chosen
+    folders as shared folders. The drives' data stays where it is."""
+    v = _other(vid)
+    if not v["importable"]:
+        raise HTTPException(400, f"can't import: {v['why_not']}")
+    if body.confirm.strip().upper() != "TAKE OVER":
+        raise HTTPException(400, "type TAKE OVER to confirm")
+    pools = load_pools()
+    n = max([p["id"] for p in pools] + [0]) + 1
+    while not DEV and os.path.ismount(f"/volume{n}"):
+        n += 1
+    new_vg, mount = f"vg_cyn{n}", f"/volume{n}"
+    arrays = []
+    lv = v["dev"]
+    if not DEV:
+        if v["vg"]:
+            run(["vgchange", "-an", v["vg"]])
+        try:
+            for i, a in enumerate(v["arrays"], 1):
+                name = f"cyn{n}t{i}"
+                run(["mdadm", "--stop", a["dev"]])
+                run(["mdadm", "--assemble", f"/dev/md/{name}", "--run", "--update=name", f"--name={name}",
+                     *[p["path"] for p in a["parts"]]])
+                arrays.append({"md": f"/dev/md/{name}", "level": a["level"], "part": i,
+                               "members": sorted({p["disk"] for p in a["parts"]})})
+        except HTTPException:
+            run(["mdadm", "--assemble", "--scan"], check=False)
+            if v["vg"]:
+                run(["vgchange", "-ay", v["vg"]], check=False)
+            raise
+        run(["udevadm", "settle"], check=False)
+        if v["vg"]:
+            run(["vgrename", v["vg"], new_vg])
+            if v["lv"] != "data":
+                run(["lvrename", new_vg, v["lv"], "data"])
+            run(["vgchange", "-ay", new_vg])
+            lv = f"/dev/{new_vg}/data"
+        else:
+            lv = arrays[0]["md"]
+        uuid = run(["blkid", "-s", "UUID", "-o", "value", lv]).strip()
+        opts = "defaults,noatime,space_cache=v2" if v["fs"] == "btrfs" else "defaults,noatime"
+        run(["mkdir", "-p", mount])
+        _fstab_set(uuid, mount, f"UUID={uuid} {mount} {v['fs']} {opts},nofail 0 0")
+        run(["systemctl", "daemon-reload"], check=False)
+        run(["mount", mount])
+    else:
+        uuid = "mock"
+        os.makedirs(os.path.join(STATE_DIR, "root", mount.lstrip("/")), exist_ok=True)
+    pool = {"id": n, "label": f"Volume {n}", "raid": v["raid"], "fs": v["fs"], "disks": v["disks"], "arrays": arrays,
+            "vg": new_vg if v["vg"] else None, "lv": lv, "mount": mount, "uuid": uuid, "tolerance": v["tolerance"],
+            "mock_total": v["size"], "imported": True, "origin": v["kind"], "origin_id": v["id"]}
+    pools = load_pools()
+    pools.append(pool)
+    save_pools(pools)
+    if not DEV:
+        _save_mdadm_conf(initramfs=True)
+    write_pool_meta(pool)
+    from . import shares as shares_mod
+    added = shares_mod.adopt_pool_shares(pool, only=body.shares)
+    from . import adoptperms
+    adoptperms.start(added)                   # (DSM's permissions don't carry over: this NAS's are set, in the background)
+    return {"ok": True, "pool": pool, "shares": added}
+
+
+@router.get("/other-permissions")
+def other_permissions(_=Depends(require_admin)):
+    from . import adoptperms
+    try:
+        return json.load(open(adoptperms.STATUS))
+    except (OSError, ValueError):
+        return {}
+
+
+def _native_only(pool: dict) -> None:
+    """Growing / reshaping a pool taken over from a Synology isn't supported (its drives are laid out the DSM way)."""
+    if pool.get("origin") in ("synology", "other"):
+        raise HTTPException(409, "this storage pool came from a Synology - adding, replacing or reshaping drives isn't "
+                                 "supported for it yet (repairs happen by the RAID itself; scrubs and snapshots work)")
+
+
 @router.post("/foreign/{vg}/import")
 def import_pool(vg: str, _=Depends(require_admin)):
     f = next((x for x in foreign_pools() if x["vg"] == vg), None)
@@ -1251,6 +1522,7 @@ def get_cache(pool_id: int, _=Depends(current_user)):
 
 @router.post("/pools/{pool_id}/cache")
 def create_cache(pool_id: int, body: CacheCreate, _=Depends(require_admin)):
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pool = _pool(pool_id)
     if pool.get("cache"):
         raise HTTPException(409, "this storage pool already has an SSD cache")
@@ -1481,6 +1753,7 @@ def get_expansion(pool_id: int, _=Depends(require_admin)):
 
 @router.post("/pools/{pool_id}/expand")
 def expand(pool_id: int, _=Depends(require_admin)):
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pools_ = load_pools()
     pool = next((x for x in pools_ if x["id"] == pool_id), None)
     if not pool:
@@ -1552,6 +1825,7 @@ class Replace(BaseModel):
 @router.post("/pools/{pool_id}/replace")
 def replace_disk(pool_id: int, body: Replace, _=Depends(require_admin)):
     """Swap a working drive for another (usually bigger) one without ever losing redundancy."""
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pool = _pool(pool_id)
     if pool["raid"] in ("raid0", "basic"):
         raise HTTPException(400, "drives of a pool without redundancy can't be replaced in place")
@@ -1605,6 +1879,7 @@ class ChangeRaid(BaseModel):
 @router.post("/pools/{pool_id}/change-raid")
 def change_raid(pool_id: int, body: ChangeRaid, _=Depends(require_admin)):
     """RAID 1 (2 drives) -> RAID 5 (3 drives), or RAID 5 -> RAID 6 (one more drive), while in use."""
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pools_ = load_pools()
     pool = next((x for x in pools_ if x["id"] == pool_id), None)
     if not pool:

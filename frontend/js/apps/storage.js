@@ -70,11 +70,61 @@ function foreignCard(f, go) {
         h("button", { class: "btn danger", onclick: () => eraseDrives(f.disks, () => go("overview")) }, "Erase drives"))));
 }
 
+// A volume from a Synology (or another Linux NAS): look inside read-only, then take it over.
+function otherCard(v, go) {
+  const syno = v.kind === "synology";
+  return h("div", { class: "health-hero warn", style: "margin-bottom:14px;align-items:flex-start" },
+    h("div", { class: "hero-icon" }, svgIcon("storage", 26)),
+    h("div", { style: "flex:1;display:grid;gap:6px" },
+      h("div", { class: "hero-title" }, `${syno ? t("Synology volume found") : t("Volume from another NAS found")}: ${v.label}`),
+      h("div", { class: "muted" }, `${(RAID_LABEL[v.raid] || v.raid)} · ${fmtBytes(v.size)} · ${v.fs || t("unknown file system")} · ${t("drives")} ${v.disks.join(", ")}`,
+        v.status !== "healthy" ? h("span", { class: "pill warn", style: "margin-left:8px" }, t(v.status)) : null),
+      v.importable ? h("div", {}, t("Its data can be used here as it is, without copying: first look inside (read-only - nothing on the drives changes), then take it over."))
+        : h("div", {}, `${t("It can't be opened")}: ${v.why_not}.`),
+      h("div", { class: "note warn", style: "margin:0;font-size:13px" },
+        h("b", {}, t("Before moving drives from a Synology:")), " ",
+        t("remove any SSD cache in DSM first (Storage Manager > SSD Cache > Remove) - a read-write cache holds data that isn't on the hard drives yet, and without it the volume can be damaged. Keep a backup: this is the only copy.")),
+      v.ssd_cache ? h("div", { class: "err", style: "font-size:13px" }, t("These drives are SSDs - if this was a Synology SSD cache, don't take it over.")) : null,
+      h("div", { class: "toolbar", style: "margin:4px 0 0" },
+        v.importable ? h("button", { class: "btn primary", onclick: () => otherLook(v, go) }, t("Look inside (read-only)…")) : null)));
+}
+
+async function otherLook(v, go) {
+  let r;
+  try { r = await act(() => API.post(`/api/storage/other/${encodeURIComponent(v.id)}/look`), "Opened read-only"); } catch { return; }
+  if (!r) return;
+  const pick = new Set(r.folders.filter((f) => f.valid && !f.exists).map((f) => f.name));
+  const conf = h("input", { placeholder: "TAKE OVER", autocomplete: "off" });
+  const close = modal(`${v.label}`, h("div", { class: "form" },
+    h("div", { class: "muted", style: "font-size:13px" }, `${v.fs} ${r.fs_label ? `"${r.fs_label}"` : ""} · ${fmtBytes(r.used)} ${t("used of")} ${fmtBytes(r.size)}`),
+    h("b", {}, t("Folders on it - ticked ones become shared folders")),
+    r.folders.length ? h("div", { style: "display:grid;gap:4px;max-height:220px;overflow:auto" }, r.folders.map((f) => h("label", { class: "check" },
+      h("input", { type: "checkbox", checked: pick.has(f.name), disabled: !f.valid || f.exists, onchange: (e) => (e.target.checked ? pick.add(f.name) : pick.delete(f.name)) }),
+      h("span", { translate: "no" }, f.name), !f.valid ? h("span", { class: "muted" }, ` - ${t("name not usable for a shared folder")}`)
+        : f.exists ? h("span", { class: "muted" }, ` - ${t("a shared folder with this name exists")}`) : null)))
+      : h("div", { class: "muted" }, t("No folders at the top.")),
+    r.system.length ? h("div", { class: "muted", style: "font-size:12px" }, `${t("DSM's own folders stay as they are, not shared")}: ${r.system.join(", ")}`) : null,
+    h("div", { class: "note", style: "margin:0;font-size:13px" },
+      h("b", {}, t("Taking over")), " ", t("gives its RAID arrays and volume group this NAS's names and mounts it as a volume here; the data stays where it is. The drives won't work in the Synology as they were afterwards. DSM's permissions don't carry over: the shared folders get this NAS's (admins only, until you add users), set in the background. Adding or replacing drives isn't supported for such a volume yet; the RAID repairs itself as usual.")),
+    h("label", {}, t("Type TAKE OVER to confirm"), conf)),
+    [["Cancel", null], [t("Take over"), async () => {
+      try {
+        const x = await API.post(`/api/storage/other/${encodeURIComponent(v.id)}/import`, { shares: [...pick], confirm: conf.value });
+        toast(`${x.pool.mount}: ${x.shares.length ? x.shares.join(", ") : t("no shared folders")}`);
+        close(); go("overview");
+      } catch (e) { toast(e.message); }
+    }, "danger"]]);
+}
+
 async function storageOverview(p, go) {
-  const [pools, disks, foreign] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks"),
-    API.get("/api/storage/foreign").catch(() => [])]);
-  p.append(...foreign.map((f) => foreignCard(f, go)));
-  const loose = disks.filter((d) => d.usage === "foreign" && !foreign.some((f) => f.disks.includes(d.name)));
+  const [pools, disks, foreign, other, perms] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks"),
+    API.get("/api/storage/foreign").catch(() => []), API.get("/api/storage/other").catch(() => []), API.get("/api/storage/other-permissions").catch(() => ({}))]);
+  p.append(...foreign.map((f) => foreignCard(f, go)), ...other.map((v) => otherCard(v, go)));
+  if (perms.state === "running") {
+    p.append(h("div", { class: "note", style: "margin-bottom:14px" }, `${t("Setting this NAS's permissions on the folders taken over")} (${(perms.shares || []).join(", ")}) - ${perms.files || 0} ${t("files so far")}`));
+    setTimeout(() => p.isConnected && go("overview"), 5000);
+  }
+  const loose = disks.filter((d) => d.usage === "foreign" && !foreign.some((f) => f.disks.includes(d.name)) && !other.some((v) => v.disks.includes(d.name)));
   if (loose.length) p.append(h("div", { class: "note warn", style: "margin-bottom:14px" },
     `${loose.map((d) => d.name).join(", ")} contain${loose.length > 1 ? "" : "s"} data from another system. Erase ${loose.length > 1 ? "them" : "it"} under Drives to use ${loose.length > 1 ? "them" : "it"} in a storage pool. `,
     h("button", { class: "btn", onclick: () => go("drives") }, "Go to Drives")));

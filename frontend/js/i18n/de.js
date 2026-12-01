@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2042 entries.
+// Generated from the English UI strings (see i18n.js). 2065 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2041,5 +2041,28 @@ i18nAdd("de", {
 "(no subject)": "(kein Betreff)",
 "Show images from the internet": "Bilder aus dem Internet anzeigen",
 "Pictures from the internet are blocked (they can tell the sender you opened it).": "Bilder aus dem Internet sind blockiert (sie können dem Absender verraten, dass Sie die Nachricht geöffnet haben).",
-"Couldn't download it": "Herunterladen fehlgeschlagen"
+"Couldn't download it": "Herunterladen fehlgeschlagen",
+"Synology volume found": "Synology-Volume gefunden",
+"Volume from another NAS found": "Volume eines anderen NAS gefunden",
+"unknown file system": "unbekanntes Dateisystem",
+"drives": "Laufwerke",
+"Its data can be used here as it is, without copying: first look inside (read-only - nothing on the drives changes), then take it over.": "Seine Daten lassen sich hier direkt nutzen, ohne Kopieren: Erst hineinschauen (nur lesend – auf den Laufwerken ändert sich nichts), dann übernehmen.",
+"It can't be opened": "Es lässt sich nicht öffnen",
+"Before moving drives from a Synology:": "Bevor Sie Laufwerke aus einer Synology umziehen:",
+"remove any SSD cache in DSM first (Storage Manager > SSD Cache > Remove) - a read-write cache holds data that isn't on the hard drives yet, and without it the volume can be damaged. Keep a backup: this is the only copy.": "Entfernen Sie zuerst einen SSD-Cache in DSM (Speicher-Manager > SSD-Cache > Entfernen) – ein Lese-/Schreib-Cache enthält Daten, die noch nicht auf den Festplatten sind, und ohne ihn kann das Volume beschädigt sein. Behalten Sie eine Sicherung: Das ist die einzige Kopie.",
+"These drives are SSDs - if this was a Synology SSD cache, don't take it over.": "Diese Laufwerke sind SSDs – war das ein Synology-SSD-Cache, übernehmen Sie es nicht.",
+"Look inside (read-only)…": "Hineinschauen (nur lesend)…",
+"used of": "belegt von",
+"Folders on it - ticked ones become shared folders": "Ordner darauf – angehakte werden freigegebene Ordner",
+"name not usable for a shared folder": "Name für einen freigegebenen Ordner nicht verwendbar",
+"a shared folder with this name exists": "ein freigegebener Ordner mit diesem Namen existiert",
+"No folders at the top.": "Keine Ordner auf oberster Ebene.",
+"DSM's own folders stay as they are, not shared": "DSMs eigene Ordner bleiben, wie sie sind, nicht freigegeben",
+"Taking over": "Übernehmen",
+"gives its RAID arrays and volume group this NAS's names and mounts it as a volume here; the data stays where it is. The drives won't work in the Synology as they were afterwards. DSM's permissions don't carry over: the shared folders get this NAS's (admins only, until you add users), set in the background. Adding or replacing drives isn't supported for such a volume yet; the RAID repairs itself as usual.": "gibt seinen RAID-Arrays und seiner Volumegruppe die Namen dieses NAS und bindet es hier als Volume ein; die Daten bleiben, wo sie sind. Danach funktionieren die Laufwerke in der Synology nicht mehr wie zuvor. DSMs Berechtigungen werden nicht übernommen: Die freigegebenen Ordner erhalten die dieses NAS (nur Administratoren, bis Sie Benutzer hinzufügen), im Hintergrund gesetzt. Laufwerke hinzufügen oder austauschen wird für ein solches Volume noch nicht unterstützt; das RAID repariert sich wie gewohnt selbst.",
+"Type TAKE OVER to confirm": "Zum Bestätigen TAKE OVER eingeben",
+"Take over": "Übernehmen",
+"no shared folders": "keine freigegebenen Ordner",
+"Setting this NAS's permissions on the folders taken over": "Berechtigungen dieses NAS werden auf die übernommenen Ordner gesetzt",
+"files so far": "Dateien bisher"
 });

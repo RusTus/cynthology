@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2032 entries.
+// Generated from the English UI strings (see i18n.js). 2055 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2031,5 +2031,28 @@ i18nAdd("nl", {
 "(no subject)": "(geen onderwerp)",
 "Show images from the internet": "Afbeeldingen van internet tonen",
 "Pictures from the internet are blocked (they can tell the sender you opened it).": "Afbeeldingen van internet zijn geblokkeerd (ze kunnen de afzender laten weten dat u het bericht hebt geopend).",
-"Couldn't download it": "Downloaden mislukt"
+"Couldn't download it": "Downloaden mislukt",
+"Synology volume found": "Synology-volume gevonden",
+"Volume from another NAS found": "Volume van een andere NAS gevonden",
+"unknown file system": "onbekend bestandssysteem",
+"drives": "schijven",
+"Its data can be used here as it is, without copying: first look inside (read-only - nothing on the drives changes), then take it over.": "De gegevens kunnen hier zo worden gebruikt, zonder kopiëren: kijk eerst naar binnen (alleen-lezen – er verandert niets op de schijven) en neem het daarna over.",
+"It can't be opened": "Het kan niet worden geopend",
+"Before moving drives from a Synology:": "Voordat u schijven uit een Synology verplaatst:",
+"remove any SSD cache in DSM first (Storage Manager > SSD Cache > Remove) - a read-write cache holds data that isn't on the hard drives yet, and without it the volume can be damaged. Keep a backup: this is the only copy.": "verwijder eerst een eventuele SSD-cache in DSM (Opslagbeheer > SSD-cache > Verwijderen) – een lees-schrijfcache bevat gegevens die nog niet op de harde schijven staan, en zonder die cache kan het volume beschadigd raken. Houd een back-up: dit is de enige kopie.",
+"These drives are SSDs - if this was a Synology SSD cache, don't take it over.": "Deze schijven zijn SSD's – als dit een Synology-SSD-cache was, neem het dan niet over.",
+"Look inside (read-only)…": "Naar binnen kijken (alleen-lezen)…",
+"used of": "gebruikt van",
+"Folders on it - ticked ones become shared folders": "Mappen erop – aangevinkte worden gedeelde mappen",
+"name not usable for a shared folder": "naam niet bruikbaar voor een gedeelde map",
+"a shared folder with this name exists": "er bestaat al een gedeelde map met deze naam",
+"No folders at the top.": "Geen mappen op het hoogste niveau.",
+"DSM's own folders stay as they are, not shared": "De eigen mappen van DSM blijven zoals ze zijn, niet gedeeld",
+"Taking over": "Overnemen",
+"gives its RAID arrays and volume group this NAS's names and mounts it as a volume here; the data stays where it is. The drives won't work in the Synology as they were afterwards. DSM's permissions don't carry over: the shared folders get this NAS's (admins only, until you add users), set in the background. Adding or replacing drives isn't supported for such a volume yet; the RAID repairs itself as usual.": "geeft de RAID-arrays en volumegroep de namen van deze NAS en koppelt het hier als volume; de gegevens blijven waar ze zijn. Daarna werken de schijven niet meer zoals voorheen in de Synology. De rechten van DSM gaan niet mee: de gedeelde mappen krijgen die van deze NAS (alleen beheerders, tot u gebruikers toevoegt), op de achtergrond ingesteld. Schijven toevoegen of vervangen wordt voor zo'n volume nog niet ondersteund; de RAID herstelt zichzelf zoals altijd.",
+"Type TAKE OVER to confirm": "Typ TAKE OVER om te bevestigen",
+"Take over": "Overnemen",
+"no shared folders": "geen gedeelde mappen",
+"Setting this NAS's permissions on the folders taken over": "Rechten van deze NAS worden ingesteld op de overgenomen mappen",
+"files so far": "bestanden tot nu toe"
 });

@@ -50,3 +50,24 @@ groupes) si les dossiers personnels doivent être transférés.
 
 Synology Calendar : exportez chaque calendrier en .ics dans DSM et importez-le dans Calendrier ici. Albums Synology Photos : les
 photos arrivent avec leurs dossiers ; les albums doivent être recréés.
+
+## Une autre voie : déplacer les disques eux-mêmes
+
+Au lieu de copier par le réseau, les disques du Synology peuvent être mis dans la machine Cynthology et leur volume
+utilisé tel quel (SHR, SHR-2, RAID ou Basic ; Btrfs ou ext4) :
+
+1. **D'abord dans DSM :** supprimez tout cache SSD (*Gestionnaire de stockage > Cache SSD > Supprimer*). Un cache en
+   lecture-écriture contient des données qui ne sont pas encore sur les disques durs – sans lui, le volume peut être
+   endommagé. Assurez-vous d'avoir une sauvegarde.
+2. Éteignez le Synology, déplacez tous ses disques, démarrez Cynthology.
+3. *Gestionnaire de stockage > Vue d'ensemble* affiche **Volume Synology trouvé**. *Regarder à l'intérieur (lecture
+   seule)* l'ouvre sans rien changer sur les disques et liste ses dossiers.
+4. Cochez les dossiers qui deviennent des dossiers partagés et choisissez *Reprendre* (saisissez TAKE OVER). Le volume
+   devient /volumeN ici. Les dossiers propres à DSM (@eaDir, #recycle …) restent tels quels.
+
+Ensuite : les permissions de DSM ne sont pas reprises – les dossiers partagés commencent réservés aux administrateurs
+(définies en arrière-plan) ; donnez l'accès aux utilisateurs sous *Panneau de configuration > Dossiers partagés*. Les
+utilisateurs eux-mêmes viennent avec l'assistant de migration ou sont recréés. Les disques ne fonctionneront plus dans
+le Synology comme avant. Ajouter ou remplacer des disques dans un tel volume n'est pas encore pris en charge ;
+réparations RAID, nettoyages et instantanés fonctionnent. Les dossiers partagés chiffrés et le chiffrement de volume de
+DSM ne peuvent pas encore être ouverts.

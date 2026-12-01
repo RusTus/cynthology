@@ -50,3 +50,24 @@ Gruppen), wenn Home-Ordner mitkommen sollen.
 
 Synology Calendar: Exportieren Sie jeden Kalender in DSM als .ics und importieren Sie ihn hier in Kalender. Alben von Synology Photos: Die
 Fotos kommen mit ihren Ordnern; Alben müssen neu angelegt werden.
+
+## Ein anderer Weg: die Laufwerke selbst umziehen
+
+Statt über das Netzwerk zu kopieren, können die Laufwerke der Synology in das Cynthology-Gerät eingesetzt und ihr
+Volume so genutzt werden, wie es ist (SHR, SHR-2, RAID oder Basic; Btrfs oder ext4):
+
+1. **Zuerst in DSM:** einen SSD-Cache entfernen (*Speicher-Manager > SSD-Cache > Entfernen*). Ein Lese-/Schreib-Cache
+   enthält Daten, die noch nicht auf den Festplatten sind – ohne ihn kann das Volume beschädigt sein. Sorgen Sie für
+   eine Sicherung.
+2. Die Synology herunterfahren, alle ihre Laufwerke umsetzen, Cynthology starten.
+3. *Speicher-Manager > Übersicht* zeigt **Synology-Volume gefunden**. *Hineinschauen (nur lesend)* öffnet es, ohne
+   etwas auf den Laufwerken zu ändern, und listet seine Ordner.
+4. Die Ordner anhaken, die freigegebene Ordner werden sollen, und *Übernehmen* wählen (TAKE OVER eingeben). Das Volume
+   wird hier zu /volumeN. DSMs eigene Ordner (@eaDir, #recycle …) bleiben, wie sie sind.
+
+Danach: DSMs Berechtigungen kommen nicht mit – die freigegebenen Ordner sind zunächst nur für Administratoren (im
+Hintergrund gesetzt); geben Sie Benutzern unter *Systemsteuerung > Freigegebene Ordner* Zugriff. Die Benutzer selbst
+kommen mit dem Migrationsassistenten oder werden neu angelegt. In der Synology funktionieren die Laufwerke danach nicht
+mehr wie zuvor. Laufwerke hinzufügen oder austauschen wird für ein solches Volume noch nicht unterstützt; RAID-Reparatur,
+Datenbereinigung und Snapshots funktionieren. Verschlüsselte freigegebene Ordner und Volume-Verschlüsselung von DSM
+lassen sich noch nicht öffnen.

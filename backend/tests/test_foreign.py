@@ -25,3 +25,58 @@ def test_tolerance():
 def test_vg_names():
     assert storage.VG_RE.match("vg_cyn12").group(1) == "12"
     assert not storage.VG_RE.match("vg1") and not storage.VG_RE.match("vg_cyn1x")
+
+
+# ---------- a volume from a Synology ----------
+
+def _syno_api(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cynthology import shares
+    monkeypatch.setenv("CYN_MOCK_FOREIGN", "1")
+    monkeypatch.setattr(storage, "POOLS_FILE", str(tmp_path / "pools.json"))
+    monkeypatch.setattr(storage, "STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(storage, "OTHER_MNT", str(tmp_path / "foreign"))
+    monkeypatch.setattr(shares, "STATE_DIR", str(tmp_path))
+    saved = []
+    monkeypatch.setattr(shares, "load", lambda: list(saved))
+    monkeypatch.setattr(shares, "write_configs", lambda lst: saved.__init__(lst))
+    root = tmp_path / "root/mock-synology"
+    for d in ("Documents", "Photos", "@eaDir", "#recycle", "bad:name"):
+        (root / d).mkdir(parents=True)
+    app = FastAPI()
+    app.include_router(storage.router)
+    app.dependency_overrides[storage.require_admin] = lambda: {"user": "admin", "admin": True}
+    return TestClient(app), saved
+
+
+def test_synology_volume_look_then_take_over(tmp_path, monkeypatch):
+    c, saved = _syno_api(tmp_path, monkeypatch)
+    (v,) = c.get("/api/storage/other").json()
+    assert v["kind"] == "synology" and v["importable"] and v["fs"] == "btrfs"
+    look = c.post(f"/api/storage/other/{v['id']}/look").json()
+    assert [f["name"] for f in look["folders"]] == ["Documents", "Photos", "bad:name"]
+    assert [f["valid"] for f in look["folders"]] == [True, True, False]
+    assert sorted(look["system"]) == ["#recycle", "@eaDir"]                 # (DSM's own: never shared)
+    assert c.post(f"/api/storage/other/{v['id']}/import", json={"shares": ["Documents"], "confirm": "yes"}).status_code == 400
+    # (in DEV the volume's folders are the mount's: make them there)
+    for d in ("Documents", "Photos"):
+        (tmp_path / "root/volume1" / d).mkdir(parents=True, exist_ok=True)
+    r = c.post(f"/api/storage/other/{v['id']}/import", json={"shares": ["Documents"], "confirm": "take over"}).json()
+    assert r["pool"]["origin"] == "synology" and r["pool"]["mount"] == "/volume1" and r["shares"] == ["Documents"]
+    assert [s["name"] for s in saved] == ["Documents"]                      # (only what was ticked)
+    assert c.get("/api/storage/other").json() == []                          # (taken over: not offered again)
+    # growing / reshaping isn't offered for it
+    pid = r["pool"]["id"]
+    for path, body in ((f"/api/storage/pools/{pid}/add-disk", {"disk": "sdz"}), (f"/api/storage/pools/{pid}/expand", None),
+                       (f"/api/storage/pools/{pid}/replace", {"old": "sda", "new": "sdz"})):
+        resp = c.post(path, json=body) if body is not None else c.post(path)
+        assert resp.status_code in (409, 422) and (resp.status_code == 422 or "Synology" in resp.json()["detail"]), (path, resp.text)
+
+
+def test_dsm_system_partitions_are_recognised():
+    part = lambda n: {"num": n, "disk": "sda", "part": f"sda{n}", "path": f"/dev/sda{n}"}  # noqa: E731
+    assert storage._system_array({"level": "1", "parts": [part(1), {**part(1), "disk": "sdb"}]})
+    assert storage._system_array({"level": "1", "parts": [part(2)]})
+    assert not storage._system_array({"level": "5", "parts": [part(5)]})
+    assert not storage._system_array({"level": "1", "parts": [part(5)]})

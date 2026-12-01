@@ -170,8 +170,9 @@ def _save_volume_copies(shares: list[dict]) -> None:
             pass
 
 
-def adopt_pool_shares(pool: dict) -> list[str]:
-    """After importing a pool: bring back its shared folders (saved settings, or every top-level folder)."""
+def adopt_pool_shares(pool: dict, only: list[str] | None = None) -> list[str]:
+    """After importing a pool: bring back its shared folders (saved settings, or every top-level folder).
+    only: just these folders (a volume taken over from a Synology - chosen on the page)."""
     mount = pool["mount"] if not DEV else os.path.join(STATE_DIR, "root", pool["mount"].lstrip("/"))
     try:
         saved = json.load(open(os.path.join(mount, SHARES_META)))
@@ -209,7 +210,9 @@ def adopt_pool_shares(pool: dict) -> list[str]:
         clean.append(s)
     for s in clean:
         path = os.path.join(mount, s["name"])
-        if s["name"].lower() in have or not os.path.isdir(path):
+        if s["name"].lower() in have or not os.path.isdir(path) or os.path.islink(path):
+            continue
+        if only is not None and s["name"] not in only:
             continue
         shares.append({**Share(name=s["name"], pool_id=pool["id"]).model_dump(), **s, "pool_id": pool["id"], "path": path})
         added.append(s["name"])

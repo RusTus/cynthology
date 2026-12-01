@@ -50,3 +50,23 @@ groepen) als thuismappen mee moeten komen.
 
 Synology Calendar: exporteer elke agenda als .ics in DSM en importeer hem hier in Agenda. Albums uit Synology Photos: de
 foto's komen mee met hun mappen; albums moet u opnieuw maken.
+
+## Een andere manier: de schijven zelf verhuizen
+
+In plaats van over het netwerk te kopiëren, kunnen de schijven van de Synology in het Cynthology-apparaat worden gezet
+en kan hun volume zo worden gebruikt (SHR, SHR-2, RAID of Basic; Btrfs of ext4):
+
+1. **Eerst in DSM:** verwijder een eventuele SSD-cache (*Opslagbeheer > SSD-cache > Verwijderen*). Een lees-schrijfcache
+   bevat gegevens die nog niet op de harde schijven staan – zonder die cache kan het volume beschadigd raken. Zorg voor
+   een back-up.
+2. Zet de Synology uit, verplaats al haar schijven en start Cynthology.
+3. *Opslagbeheer > Overzicht* toont **Synology-volume gevonden**. *Naar binnen kijken (alleen-lezen)* opent het zonder
+   iets op de schijven te wijzigen en toont de mappen.
+4. Vink de mappen aan die gedeelde mappen worden en kies *Overnemen* (typ TAKE OVER). Het volume wordt hier /volumeN.
+   De eigen mappen van DSM (@eaDir, #recycle …) blijven zoals ze zijn.
+
+Daarna: de rechten van DSM gaan niet mee – de gedeelde mappen zijn eerst alleen voor beheerders (op de achtergrond
+ingesteld); geef gebruikers toegang onder *Configuratiescherm > Gedeelde mappen*. De gebruikers zelf komen mee met de
+migratie-assistent of worden opnieuw aangemaakt. De schijven werken daarna niet meer zoals voorheen in de Synology.
+Schijven toevoegen of vervangen in zo'n volume wordt nog niet ondersteund; RAID-herstel, opschoning en snapshots
+werken. Versleutelde gedeelde mappen en volumeversleuteling van DSM kunnen nog niet worden geopend.

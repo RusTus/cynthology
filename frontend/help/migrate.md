@@ -50,3 +50,22 @@ Groups) if home folders should come along.
 
 Synology Calendar: export each calendar as .ics in DSM and import it in Calendar here. Synology Photos albums: the
 photos come with their folders; albums have to be made again.
+
+## Another way: moving the drives themselves
+
+Instead of copying over the network, the Synology's drives can be put into the Cynthology box and their volume
+used as it is (SHR, SHR-2, RAID or Basic; Btrfs or ext4):
+
+1. **In DSM first:** remove any SSD cache (*Storage Manager > SSD Cache > Remove*). A read-write cache holds data
+   that isn't on the hard drives yet - without it the volume can be damaged. Make sure you have a backup.
+2. Shut the Synology down, move all of its drives, start Cynthology.
+3. *Storage Manager > Overview* shows **Synology volume found**. *Look inside (read-only)* opens it without changing
+   anything on the drives and lists its folders.
+4. Tick the folders that should become shared folders and choose *Take over* (type TAKE OVER). The volume becomes
+   /volumeN here. DSM's own folders (@eaDir, #recycle ...) stay as they are.
+
+Afterwards: DSM's permissions don't come over - the shared folders start as admins-only (set in the background),
+then give users access under *Control Panel > Shared Folders*. Users themselves come over with the Migration
+Assistant or are created again. The drives won't work in the Synology as they were. Adding or replacing drives in
+such a volume isn't supported yet; RAID repairs, scrubs and snapshots work. DSM's encrypted shared folders and
+volume encryption can't be opened yet.
