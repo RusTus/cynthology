@@ -1966,10 +1966,16 @@ def instant_move(sid: str, b: MoveReq, _=Depends(require_admin)):
     from . import instant
     if not re.fullmatch(r"[0-9a-f]{8}", sid) or re.search(r"[\[\]\x00-\x1f]", b.datastore):
         raise HTTPException(400, "bad request")
-    s = next((x for x in instant.sessions() if x["id"] == sid), None)
-    if not s or s.get("state") != "running":
-        raise HTTPException(409, "that recovery isn't running")
-    _instant_unit("move", sid, {"target": b.datastore})
+    with _lock:                                                  # (claimed here, so a second click can't start a second move)
+        s = next((x for x in instant.sessions() if x["id"] == sid), None)
+        if not s or s.get("state") != "running":
+            raise HTTPException(409, "it's already being moved" if s and s.get("state") == "moving" else "that recovery isn't running")
+        instant._update(sid, state="moving", target=b.datastore, error="")
+    try:
+        _instant_unit("move", sid, {"target": b.datastore})
+    except Exception:
+        instant._update(sid, state="running")
+        raise
     return {"ok": True}
 
 

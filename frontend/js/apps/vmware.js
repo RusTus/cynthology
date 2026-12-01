@@ -418,7 +418,7 @@ async function vmwInstantMove(x, refresh) {
     h("label", {}, t("Datastore"), h("select", { onchange: (e) => (target = e.target.value) },
       dss.map((d) => h("option", { value: d.name, translate: "no" }, `${d.name} (${fmtBytes(d.free)} ${t("free")})`))))),
     [["Cancel", null], [t("Move"), async () => {
-      try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); setTimeout(refresh, 1500); }
+      try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); refresh(); }
       catch (e) { toast(e.message); }
     }, "primary"]]);
 }

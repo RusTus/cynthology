@@ -302,7 +302,7 @@ def move(sid: str, datastore: str, vs=None, repo=None, log=print) -> None:
     from .vmware import connect, open_repo
     own_vs, own_repo = vs is None, repo is None
     s = next((x for x in sessions() if x["id"] == sid), None)
-    if not s or s.get("state") != "running":
+    if not s or s.get("state") not in ("running", "moving"):          # ("moving": claimed by the API before starting this)
         raise HTTPException(409, "that recovery isn't running")
     vs = vs or connect()
     repo = repo or open_repo()

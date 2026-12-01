@@ -115,3 +115,18 @@ def test_stop_when_vcenter_already_removed_everything(env, monkeypatch):
         instant.stop(s["id"], vs=vs, repo=repo, log=lambda x: None)
     assert len(instant.sessions()) == 1
     repo.close()
+
+
+def test_second_move_click_is_refused(env):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    app = FastAPI()
+    app.include_router(vmware.router)
+    app.dependency_overrides[vmware.require_admin] = lambda: {"user": "admin", "admin": True}
+    c = TestClient(app)
+    s = instant.new_session({"uuid": "u-web", "version": "20260101-000000", "name": "a", "host": "h"})
+    instant._update(s["id"], state="running", vm_id="vm-9")
+    assert c.post(f"/api/vmware/instant/{s['id']}/move", json={"datastore": "ds1"}).status_code == 200
+    assert instant.sessions()[0]["state"] == "moving"                                  # (marked right away - the card hides Move)
+    r = c.post(f"/api/vmware/instant/{s['id']}/move", json={"datastore": "ds1"})
+    assert r.status_code == 409 and "already" in r.json()["detail"]
