@@ -60,6 +60,19 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
   fi
 fi
 
+# A NAS must be reachable: if Debian set up no network port (the installer's choice had no cable, or
+# DHCP didn't answer during the install), let every wired port ask DHCP whenever it has a cable.
+IFC=/etc/network/interfaces
+if [ -f "$IFC" ] && ! cat "$IFC" /etc/network/interfaces.d/* 2>/dev/null | grep -E '^\s*iface\s' | grep -Evq '^\s*iface\s+lo\s'; then
+  for d in /sys/class/net/*; do
+    n=$(basename "$d")
+    [ -e "$d/device" ] && [ ! -e "$d/wireless" ] || continue
+    case "$n" in lo|docker*|veth*|br-*|virbr*|tun*|tap*|wg*|bond*) continue ;; esac
+    printf '\nallow-hotplug %s\niface %s inet dhcp\niface %s inet6 auto\n' "$n" "$n" "$n" >> "$IFC"
+    echo "    network port $n: DHCP"
+  done
+fi
+
 echo "==> Installing Cynthology to $DEST"
 mkdir -p "$DEST" /var/lib/cynthology /etc/exports.d
 # state (keys, passwords, configs): only root can list it; nginx may pass through to acme/
