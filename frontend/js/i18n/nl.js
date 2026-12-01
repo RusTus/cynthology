@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1899 entries.
+// Generated from the English UI strings (see i18n.js). 1914 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1898,5 +1898,20 @@ i18nAdd("nl", {
 "Registering…": "Bezig met registreren…",
 "Running from the NAS": "Draait vanaf de NAS",
 "Moving to the datastore…": "Bezig met verplaatsen naar de datastore…",
-"Cleaning up…": "Bezig met opruimen…"
+"Cleaning up…": "Bezig met opruimen…",
+"Backup jobs": "Back-uptaken",
+"every day": "elke dag",
+"Delete this job? Its VMs' backups stay; they're kept as they are until the VMs are in a job again.": "Deze taak verwijderen? De back-ups van de VM's blijven; ze worden bewaard zoals ze zijn tot de VM's weer in een taak zitten.",
+"No backup jobs yet.": "Nog geen back-uptaken.",
+"New backup job": "Nieuwe back-uptaak",
+"Where": "Waar",
+"More at once is faster with many VMs, as long as the network and the hosts keep up.": "Meer tegelijk is sneller met veel VM's, zolang het netwerk en de hosts het bijhouden.",
+"On schedule": "Volgens schema",
+"the last": "de laatste",
+"E.g. last 7, weekly 4, monthly 12: a week of every backup, then one a week for a month, then one a month for a year.": "Bijv. laatste 7, wekelijks 4, maandelijks 12: een week lang elke back-up, dan een maand lang één per week, dan een jaar lang één per maand.",
+"in job": "in taak",
+"VMs backed up at the same time": "VM's tegelijk geback-upt",
+"Job": "Taak",
+"VMs": "VM's",
+"Result": "Resultaat"
 });

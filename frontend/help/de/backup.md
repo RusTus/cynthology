@@ -86,6 +86,9 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
   nicht) – nur Änderungen belegen Platz. Mit *Nur Geändertes lesen* (Changed Block Tracking von VMware) werden ab der
   zweiten Sicherung nur die geänderten Teile der Festplatten gelesen; einmal im Monat wird alles gelesen. Legen Sie fest, wie viele Versionen pro VM bleiben; der tägliche Zeitplan
   läuft zur gewählten Stunde.
+- **Sicherungsaufgaben:** Jede Aufgabe hat ihre VMs, Tage und Uhrzeit sowie ihre Aufbewahrungsregeln – die letzten N
+  Sicherungen plus je eine pro Tag, Woche und Monat, so lange Sie möchten (z. B. letzte 7, wöchentlich 4, monatlich 12).
+  Eine VM gehört zu einer Aufgabe. Unter Einstellungen legen Sie fest, wie viele VMs gleichzeitig gesichert werden.
 - **Wiederherstellen:** *Wiederherstellen* legt eine Version als **neue** VM neben dem Original auf einem Datenspeicher
   ab, mit neuer Identität und neuen Netzwerkkarten-Adressen. Unter *Versionen* können Sie auch jede Datei
   herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.

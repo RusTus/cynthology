@@ -83,6 +83,9 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
   fragmentos que ya están en el NAS no se vuelven a guardar (y el espacio vacío, en absoluto), así que solo los cambios
   ocupan sitio. Con *Leer solo lo que cambió* (seguimiento de bloques modificados de VMware), a partir de la segunda
   copia solo se leen las partes modificadas de los discos; una vez al mes se lee todo. Elija cuántas versiones conservar por VM; la programación diaria se ejecuta a la hora elegida.
+- **Tareas de copia:** cada tarea tiene sus VM, sus días y hora, y sus reglas de conservación: las últimas N copias más
+  una por día, semana y mes durante el tiempo que elija (p. ej. últimas 7, semanales 4, mensuales 12). Una VM está en
+  una sola tarea. En Ajustes, elija cuántas VM se copian a la vez.
 - **Restaurar:** *Restaurar* devuelve una versión a un almacén de datos como una VM **nueva** junto a la original, con una
   identidad nueva y direcciones de tarjeta de red nuevas. En *Versiones* también puede descargar cada archivo: el
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.

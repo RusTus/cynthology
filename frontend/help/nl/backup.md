@@ -83,6 +83,9 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
   die al op de NAS staan, worden niet opnieuw opgeslagen (en lege ruimte helemaal niet), dus alleen wijzigingen nemen
   ruimte in. Met *Alleen lezen wat veranderde* (changed block tracking van VMware) worden vanaf de tweede back-up
   alleen de gewijzigde delen van de schijven gelezen; eens per maand wordt alles gelezen. Kies hoeveel versies per VM bewaard blijven; het dagelijkse schema draait op het gekozen uur.
+- **Back-uptaken:** elke taak heeft zijn VM's, dagen en tijd, en zijn bewaarregels – de laatste N back-ups plus één per
+  dag, week en maand zo lang u wilt (bijv. laatste 7, wekelijks 4, maandelijks 12). Een VM zit in één taak. Onder
+  Instellingen kiest u hoeveel VM's tegelijk een back-up krijgen.
 - **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
   nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
   `-flat.vmdk` van een schijf is de ruwe schijfimage.

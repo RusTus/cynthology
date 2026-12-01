@@ -1984,5 +1984,20 @@
 "Registering…": "Wird registriert…",
 "Running from the NAS": "Läuft vom NAS",
 "Moving to the datastore…": "Wird auf den Datenspeicher verschoben…",
-"Cleaning up…": "Wird aufgeräumt…"
+"Cleaning up…": "Wird aufgeräumt…",
+"Backup jobs": "Sicherungsaufgaben",
+"every day": "jeden Tag",
+"Delete this job? Its VMs' backups stay; they're kept as they are until the VMs are in a job again.": "Diese Aufgabe löschen? Die Sicherungen ihrer VMs bleiben; sie werden unverändert aufbewahrt, bis die VMs wieder in einer Aufgabe sind.",
+"No backup jobs yet.": "Noch keine Sicherungsaufgaben.",
+"New backup job": "Neue Sicherungsaufgabe",
+"Where": "Wo",
+"More at once is faster with many VMs, as long as the network and the hosts keep up.": "Mehr gleichzeitig ist bei vielen VMs schneller, solange Netzwerk und Hosts mithalten.",
+"On schedule": "Nach Zeitplan",
+"the last": "die letzten",
+"E.g. last 7, weekly 4, monthly 12: a week of every backup, then one a week for a month, then one a month for a year.": "Z. B. letzte 7, wöchentlich 4, monatlich 12: eine Woche lang jede Sicherung, dann einen Monat lang eine pro Woche, dann ein Jahr lang eine pro Monat.",
+"in job": "in Aufgabe",
+"VMs backed up at the same time": "Gleichzeitig gesicherte VMs",
+"Job": "Aufgabe",
+"VMs": "VMs",
+"Result": "Ergebnis"
 }

@@ -1984,5 +1984,20 @@
 "Registering…",
 "Running from the NAS",
 "Moving to the datastore…",
-"Cleaning up…"
+"Cleaning up…",
+"Backup jobs",
+"every day",
+"Delete this job? Its VMs' backups stay; they're kept as they are until the VMs are in a job again.",
+"No backup jobs yet.",
+"New backup job",
+"Where",
+"More at once is faster with many VMs, as long as the network and the hosts keep up.",
+"On schedule",
+"the last",
+"E.g. last 7, weekly 4, monthly 12: a week of every backup, then one a week for a month, then one a month for a year.",
+"in job",
+"VMs backed up at the same time",
+"Job",
+"VMs",
+"Result"
 ]

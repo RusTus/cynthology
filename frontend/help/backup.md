@@ -81,6 +81,9 @@ administrators). Nothing is installed in the VMs or on the hosts.
   (VMware's changed block tracking) only the changed parts of the disks are read from the second backup on; once a
   month everything is read. Choose how many versions to keep
   per VM; a daily schedule runs at the hour you pick.
+- **Backup jobs:** each job has its VMs, its days and time, and its keep rules - the last N backups plus one per day,
+  week and month for as long as you choose (e.g. last 7, weekly 4, monthly 12). A VM is in one job. Under Settings,
+  choose how many VMs are backed up at the same time.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.

@@ -74,11 +74,49 @@ def config() -> dict:
             c = json.load(f)
     except (OSError, ValueError):
         c = {}
+    jobs = c.get("jobs") or []
+    if not jobs and c.get("vms"):        # (1.10-1.14: one set of VMs and settings - it becomes the job "Default")
+        jobs = [{"id": "default", "name": "Default", "vms": list(c.get("vms", [])), "names": dict(c.get("names", {})),
+                 "enabled": bool(c.get("enabled", False)), "days": list(range(7)), "hour": int(c.get("hour", 1)),
+                 "keep_last": int(c.get("keep", 7)), "keep_daily": 0, "keep_weekly": 0, "keep_monthly": 0,
+                 "quiesce": bool(c.get("quiesce", True)), "cbt": bool(c.get("cbt", True))}]
     return {"host": c.get("host", ""), "port": int(c.get("port", 443)), "user": c.get("user", ""),
             "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
-            "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "vms": list(c.get("vms", [])),
-            "names": dict(c.get("names", {})), "enabled": bool(c.get("enabled", False)), "hour": int(c.get("hour", 1)),
-            "keep": int(c.get("keep", 7)), "quiesce": bool(c.get("quiesce", True)), "cbt": bool(c.get("cbt", True))}
+            "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "parallel": int(c.get("parallel", 2)),
+            "jobs": [_job(j) for j in jobs]}
+
+
+def _job(j: dict) -> dict:
+    return {"id": str(j.get("id", "")), "name": str(j.get("name", "")), "vms": list(j.get("vms", [])), "names": dict(j.get("names", {})),
+            "enabled": bool(j.get("enabled", True)), "days": sorted({int(d) for d in j.get("days", range(7)) if 0 <= int(d) <= 6}),
+            "hour": int(j.get("hour", 1)), "minute": int(j.get("minute", 0)),
+            "keep_last": int(j.get("keep_last", 7)), "keep_daily": int(j.get("keep_daily", 0)), "keep_weekly": int(j.get("keep_weekly", 0)),
+            "keep_monthly": int(j.get("keep_monthly", 0)), "quiesce": bool(j.get("quiesce", True)), "cbt": bool(j.get("cbt", True))}
+
+
+def job_cfg(c: dict, job: dict) -> dict:
+    """The settings one run works with: the connection's and the job's."""
+    return {**{k: v for k, v in c.items() if k != "jobs"}, **job, "job": job["id"]}
+
+
+def retain(times: list[int], job: dict) -> set[int]:
+    """Which of these backups (their times, oldest first) the keep rules keep: the last N, plus the newest of each of
+    the last D days, W weeks and M months that have one (pure; unit tested)."""
+    import datetime as dt
+    keep = {len(times) - 1} if times else set()          # (the newest always)
+    n = max(0, job.get("keep_last", 0))
+    keep |= set(range(max(0, len(times) - n), len(times)))
+    for rule, key in (("keep_daily", lambda d: d.date()), ("keep_weekly", lambda d: tuple(d.isocalendar())[:2]),
+                      ("keep_monthly", lambda d: (d.year, d.month))):
+        want, seen = max(0, job.get(rule, 0)), set()
+        for i in range(len(times) - 1, -1, -1):
+            if len(seen) >= want:
+                break
+            k = key(dt.datetime.fromtimestamp(times[i]))
+            if k not in seen:
+                seen.add(k)
+                keep.add(i)
+    return keep
 
 
 def _save_config(c: dict) -> None:
@@ -619,22 +657,50 @@ FULL_DAYS = 30            # (with changed block tracking: still read everything 
 
 
 class Backup:
-    def __init__(self, vs, repo: Repo, cfg: dict, log=print):
+    """One job's run. With parallel > 1, several VMs at once - each worker with its own vSphere connection (connect),
+    all writing pieces into the same store (the same piece written twice ends up the same file)."""
+
+    def __init__(self, vs, repo: Repo, cfg: dict, log=print, connect_fn=None):
         self.vs, self.repo, self.cfg, self.log = vs, repo, cfg, log
+        self.connect_fn = connect_fn
         self.stats = {"vms": 0, "ok": 0, "read": 0, "stored": 0, "errors": []}
         self._shown = 0.0
         self.now = {}
         self.ranges_ok = True
+        self._lock = threading.Lock()
+        self._local = threading.local()
+
+    @property
+    def vs(self):
+        return getattr(self._local, "vs", None) or self._vs
+
+    @vs.setter
+    def vs(self, v):
+        self._vs = v
 
     def progress(self, force=False, **kw):
-        self.now.update(kw)
-        if force or time.monotonic() - self._shown > 3:
-            self._shown = time.monotonic()
-            _write_status(progress={**self.now, "read": self.stats["read"], "stored": self.stats["stored"]})
+        with self._lock:
+            name = kw.get("vm") or getattr(self._local, "vm", None)
+            if name:
+                self._local.vm = name
+                cur = self.now.setdefault("running", {}).setdefault(name, {})
+                cur.update({k: v for k, v in kw.items() if k not in ("vm", "index", "of")})
+            self.now.update({k: v for k, v in kw.items() if k in ("index", "of", "vm")})
+            if force or time.monotonic() - self._shown > 3:
+                self._shown = time.monotonic()
+                _write_status(progress={**self.now, "read": self.stats["read"], "stored": self.stats["stored"]})
+
+    def _done_vm(self, name: str) -> None:
+        with self._lock:
+            self.now.get("running", {}).pop(name, None)
+
+    def _count(self, key: str, n: int) -> None:
+        with self._lock:
+            self.stats[key] += n
 
     def _put(self, piece: bytes) -> str:
         h, new = self.repo.put(piece)
-        self.stats["stored"] += new
+        self._count("stored", new)
         return h
 
     def file(self, ds_path: str, dc_path: str, label: str) -> dict:
@@ -650,7 +716,7 @@ class Backup:
             nonlocal size
             buf.extend(b)
             size += len(b)
-            self.stats["read"] += len(b)
+            self._count("read", len(b))
             if len(buf) >= CHUNK:
                 flush()
                 self.progress(file=label, file_done=size)
@@ -674,7 +740,7 @@ class Backup:
         for first, last in runs:
             start, end = first * CHUNK, min((last + 1) * CHUNK, size)
             data = self.vs.download_range(path, dc_path, start, end - start)
-            self.stats["read"] += len(data)
+            self._count("read", len(data))
             for k in range(first, last + 1):
                 chunks[k] = self._put(data[(k - first) * CHUNK:(k - first + 1) * CHUNK])
             done += len(data)
@@ -778,6 +844,7 @@ class Backup:
                  + (f", with its {len(own)} snapshot(s) as they are" if own else "") + ")")
 
     def all(self) -> dict:
+        from concurrent.futures import ThreadPoolExecutor
         wanted = set(self.cfg["vms"])
         vms = [v for v in self.vs.vms() if v["id"] in wanted]
         missing = wanted - {v["id"] for v in vms}
@@ -786,22 +853,49 @@ class Backup:
             self.log(msg)
             self.stats["errors"].append(msg)
         self.stats["vms"] = len(vms)
-        for n, v in enumerate(vms, 1):
-            self.progress(True, vm=v["name"], index=n, of=len(vms), file="", file_done=0, file_size=0)
+        workers = max(1, min(int(self.cfg.get("parallel", 1)), 8, len(vms) or 1))
+        counter = iter(range(1, len(vms) + 1))
+
+        def one(v):
+            own = None
+            if workers > 1 and self.connect_fn:
+                own = self._local.vs = self.connect_fn()           # (each worker: its own vSphere session)
             try:
+                with self._lock:
+                    n = next(counter)
+                self.progress(True, vm=v["name"], index=n, of=len(vms), file="", file_done=0, file_size=0)
                 self.vm(v)
-                self.stats["ok"] += 1
+                self._count("ok", 1)
             except VMError as e:
                 self.log(f"{v['name']}: {e}")
-                self.stats["errors"].append(f"{v['name']}: {e}")
+                with self._lock:
+                    self.stats["errors"].append(f"{v['name']}: {e}")
+            finally:
+                self._done_vm(v["name"])
+                if own is not None:
+                    own.close()
+                    self._local.vs = None
+        if workers == 1:
+            for v in vms:
+                one(v)
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                list(ex.map(one, vms))
         self.prune()
         return self.stats
 
     def prune(self) -> None:
-        keep = max(1, self.cfg["keep"])
+        """The keep rules of the job each VM is in (VMs in no job any more keep what they have)."""
+        jobs = {vid: j for j in config()["jobs"] for vid in j["vms"]}
+        jobs.update({vid: self.cfg for vid in self.cfg.get("vms", [])})
         for uuid, vers in self.repo.backups().items():
-            for ver, _ in vers[:-keep]:
-                self.repo.forget(uuid, ver)
+            job = jobs.get(vers[-1][1].get("id"))
+            if job is None:
+                continue
+            keep = retain([m.get("time", 0) for _, m in vers], job)
+            for i, (ver, _) in enumerate(vers):
+                if i not in keep:
+                    self.repo.forget(uuid, ver)
         n, freed = self.repo.gc()
         if n:
             self.log(f"clean-up: {n} piece(s) no longer needed, {_fmt(freed)} freed")
@@ -1101,6 +1195,12 @@ def _write_status(**v) -> dict:
     return st
 
 
+def _job_status(job_id: str, **v) -> None:
+    jobs = read_status().get("jobs") or {}
+    jobs[job_id] = {**jobs.get(job_id, {}), **v}
+    _write_status(jobs=jobs)
+
+
 def read_status() -> dict:
     try:
         with open(STATUS) as f:
@@ -1136,12 +1236,18 @@ def _logger(lf, extra=None):
     return say
 
 
-def run_backup(vs=None, log=None) -> dict:
-    cfg = config()
+def run_backup(vs=None, log=None, job_id: str | None = None) -> dict:
+    full = config()
+    jobs = [j for j in full["jobs"] if job_id in (None, j["id"])]
+    if not jobs:
+        return _write_status(state="failed", error="no such backup job", finished=int(time.time()))
+    cfg = job_cfg(full, jobs[0])
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     with open(LOG, "w") as lf:
         say = _logger(lf, log)
-        _write_status(state="running", started=int(time.time()), finished=None, error="", progress={"vm": "", "file": "connecting"})
+        _write_status(state="running", job=cfg["id"], job_name=cfg["name"], started=int(time.time()), finished=None, error="",
+                      progress={"vm": "", "file": "connecting"})
+        _job_status(cfg["id"], state="running", started=int(time.time()))
         repo = None
         own = vs is None
         try:
@@ -1150,15 +1256,20 @@ def run_backup(vs=None, log=None) -> dict:
                 vmbrowse.close()             # (an open disk is closed: the clean-up may remove its pieces)
             repo = open_repo(cfg)
             vs = vs or connect(cfg)
-            st = Backup(vs, repo, cfg, say).all()
+            say(f"job {cfg['name']}: {len(cfg['vms'])} VM(s), {max(1, cfg.get('parallel', 1))} at a time")
+            st = Backup(vs, repo, cfg, say, connect_fn=None if own is False else (lambda: connect(cfg))).all()
             state = "partial" if st["errors"] else "ok"
             say(f"done: {st['ok']} of {st['vms']} VM(s), {_fmt(st['read'])} read, {_fmt(st['stored'])} new on the NAS")
+            summary = {k: st[k] for k in ("vms", "ok", "read", "stored")}
+            _job_status(cfg["id"], state=state, finished=int(time.time()), summary=summary, error="; ".join(st["errors"])[:2000],
+                        **({"last_ok": int(time.time())} if state == "ok" else {}))
             return _write_status(state=state, finished=int(time.time()), progress=None,
                                  last_ok=int(time.time()) if state == "ok" else read_status().get("last_ok"),
-                                 summary={k: st[k] for k in ("vms", "ok", "read", "stored")}, error="; ".join(st["errors"])[:2000])
+                                 summary=summary, error="; ".join(st["errors"])[:2000])
         except (VMError, OSError, HTTPException) as e:
             msg = getattr(e, "detail", None) or str(e)
             say(f"failed: {msg}")
+            _job_status(cfg["id"], state="failed", finished=int(time.time()), error=str(msg)[:2000])
             return _write_status(state="failed", finished=int(time.time()), error=str(msg)[:2000], progress=None)
         finally:
             if repo:
@@ -1210,15 +1321,21 @@ def _start(unit: str, *args: str) -> None:
          "/usr/bin/python3", "-m", "cynthology.vmware", *args])
 
 
-def due(now: float | None = None) -> bool:
+def due(now: float | None = None) -> str | None:
+    """The job to run now (its weekday and hour have come and it hasn't run since), or None."""
     c = config()
-    if not (c["enabled"] and c["password"] and c["share"] and c["vms"]) or _active(UNIT) or _active(RUNIT):
-        return False
+    if not (c["password"] and c["share"]) or _active(UNIT) or _active(RUNIT):
+        return None
     now = now or time.time()
     t = time.localtime(now)
-    if t.tm_hour != c["hour"]:
-        return False
-    return now - (read_status().get("started") or 0) > 3 * 3600
+    st = read_status().get("jobs") or {}
+    for j in c["jobs"]:
+        if not (j["enabled"] and j["vms"]) or t.tm_wday not in j["days"]:
+            continue
+        slot = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, j["hour"], j.get("minute", 0), 0, 0, 0, -1))
+        if slot <= now < slot + 6 * 3600 and (st.get(j["id"], {}).get("started") or 0) < slot:
+            return j["id"]
+    return None
 
 
 def after_run(st: dict) -> None:
@@ -1251,11 +1368,21 @@ class Connection(BaseModel):
 class Settings(BaseModel):
     share: str = Field("", max_length=100)
     folder: str = Field("VMware", max_length=200)
+    parallel: int = Field(2, ge=1, le=8)
+
+
+class Job(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
     vms: list[str] = Field([], max_length=2000)
     names: dict[str, str] = Field({}, max_length=2000)
-    enabled: bool = False
+    enabled: bool = True
+    days: list[int] = Field([0, 1, 2, 3, 4, 5, 6], max_length=7)
     hour: int = Field(1, ge=0, le=23)
-    keep: int = Field(7, ge=1, le=365)
+    minute: int = Field(0, ge=0, le=59)
+    keep_last: int = Field(7, ge=0, le=1000)
+    keep_daily: int = Field(0, ge=0, le=1000)
+    keep_weekly: int = Field(0, ge=0, le=520)
+    keep_monthly: int = Field(0, ge=0, le=240)
     quiesce: bool = True
     cbt: bool = True
 
@@ -1361,28 +1488,68 @@ def put_settings(b: Settings, _=Depends(require_admin)):
         if not s or s.get("usb"):
             raise HTTPException(400, "choose a shared folder for the backups")
     folder = "/".join(safe_name(p) for p in b.folder.split("/") if p.strip() and p.strip() not in (".", ".."))
-    if b.enabled and not b.share:
-        raise HTTPException(400, "choose a shared folder to turn backups on")
-    for v in b.vms:
-        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", v):
-            raise HTTPException(400, "bad VM id")
     with _lock:
         c = config()
-        c.update(share=b.share, folder=folder or "VMware", vms=sorted(set(b.vms)),
-                 names={k: v[:200] for k, v in b.names.items() if k in b.vms}, enabled=b.enabled, hour=b.hour, keep=b.keep, quiesce=b.quiesce, cbt=b.cbt)
+        c.update(share=b.share, folder=folder or "VMware", parallel=b.parallel)
         _save_config(c)
     return overview(None)
 
 
+@router.put("/jobs/{job_id}")
+def put_job(job_id: str, b: Job, _=Depends(require_admin)):
+    """Make (job_id "new") or change a backup job."""
+    if job_id != "new" and not re.fullmatch(r"[a-z0-9]{1,20}", job_id):
+        raise HTTPException(400, "bad job")
+    for v in b.vms:
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", v):
+            raise HTTPException(400, "bad VM id")
+    if not any((b.keep_last, b.keep_daily, b.keep_weekly, b.keep_monthly)):
+        raise HTTPException(400, "keep at least one backup")
+    with _lock:
+        c = config()
+        jid = secrets_token() if job_id == "new" else job_id
+        if job_id != "new" and not any(j["id"] == jid for j in c["jobs"]):
+            raise HTTPException(404, "no such job")
+        others = {v: j["name"] for j in c["jobs"] if j["id"] != jid for v in j["vms"]}
+        clash = next((v for v in b.vms if v in others), None)
+        if clash:
+            raise HTTPException(400, f"{b.names.get(clash, clash)} is already in the job '{others[clash]}' - a VM can be in one job")
+        job = _job({**b.model_dump(), "id": jid, "name": b.name.strip(), "vms": sorted(set(b.vms)),
+                    "names": {k: v[:200] for k, v in b.names.items() if k in b.vms}})
+        c["jobs"] = [j for j in c["jobs"] if j["id"] != jid] + [job]
+        _save_config(c)
+    return overview(None)
+
+
+def secrets_token() -> str:
+    import secrets
+    return secrets.token_hex(4)
+
+
+@router.delete("/jobs/{job_id}")
+def delete_job(job_id: str, _=Depends(require_admin)):
+    """The job goes; its VMs' backups stay (and are kept as they are until they're in a job again)."""
+    with _lock:
+        c = config()
+        c["jobs"] = [j for j in c["jobs"] if j["id"] != job_id]
+        _save_config(c)
+    return overview(None)
+
+
+class RunReq(BaseModel):
+    job: str | None = Field(None, max_length=20)
+
+
 @router.post("/run")
-def run_now(_=Depends(require_admin)):
+def run_now(b: RunReq | None = None, _=Depends(require_admin)):
     c = config()
-    if not (c["password"] and c["share"] and c["vms"]):
-        raise HTTPException(400, "connect, choose a shared folder and the VMs first")
+    jobs = [j for j in c["jobs"] if j["vms"] and (b is None or b.job in (None, j["id"]))]
+    if not (c["password"] and c["share"] and jobs):
+        raise HTTPException(400, "connect, choose a shared folder and make a job with VMs first")
     if DEV:
-        run_backup()
+        run_backup(job_id=jobs[0]["id"])
     else:
-        _start(UNIT, "run")
+        _start(UNIT, "run", jobs[0]["id"])
     return {"ok": True}
 
 
@@ -1717,7 +1884,7 @@ def forget_connection(_=Depends(require_admin)):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "run":
-        after_run(run_backup())
+        after_run(run_backup(job_id=sys.argv[2] if len(sys.argv) > 2 else None))
     elif cmd == "restore":
         with open(os.path.join(DIR, "restore.json")) as f:
             st = run_restore(json.load(f))
@@ -1727,8 +1894,9 @@ if __name__ == "__main__":
     elif cmd == "due":
         from . import vmbrowse
         vmbrowse.close_if_idle()
-        if due():
-            _start(UNIT, "run")
-            print("started")
+        j = due()
+        if j:
+            _start(UNIT, "run", j)
+            print("started", j)
     else:
         print("usage: python3 -m cynthology.vmware run|restore|due")

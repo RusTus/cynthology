@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1939 entries.
+// Generated from the English UI strings (see i18n.js). 1954 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1938,5 +1938,20 @@ i18nAdd("es", {
 "Registering…": "Registrando…",
 "Running from the NAS": "Ejecutándose desde el NAS",
 "Moving to the datastore…": "Moviendo al almacén de datos…",
-"Cleaning up…": "Limpiando…"
+"Cleaning up…": "Limpiando…",
+"Backup jobs": "Tareas de copia",
+"every day": "cada día",
+"Delete this job? Its VMs' backups stay; they're kept as they are until the VMs are in a job again.": "¿Eliminar esta tarea? Las copias de sus VM se quedan; se conservan tal cual hasta que las VM vuelvan a estar en una tarea.",
+"No backup jobs yet.": "Aún no hay tareas de copia.",
+"New backup job": "Nueva tarea de copia",
+"Where": "Dónde",
+"More at once is faster with many VMs, as long as the network and the hosts keep up.": "Más a la vez es más rápido con muchas VM, siempre que la red y los hosts den abasto.",
+"On schedule": "Según la programación",
+"the last": "las últimas",
+"E.g. last 7, weekly 4, monthly 12: a week of every backup, then one a week for a month, then one a month for a year.": "P. ej. últimas 7, semanales 4, mensuales 12: cada copia durante una semana, luego una por semana durante un mes y luego una por mes durante un año.",
+"in job": "en la tarea",
+"VMs backed up at the same time": "VM copiadas a la vez",
+"Job": "Tarea",
+"VMs": "VM",
+"Result": "Resultado"
 });

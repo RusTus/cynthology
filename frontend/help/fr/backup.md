@@ -87,6 +87,10 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
   VMware), seules les parties modifiées des disques sont lues à partir de la deuxième sauvegarde ; une fois par mois,
   tout est lu. Choisissez combien de versions garder par VM ; le planning quotidien
   s'exécute à l'heure choisie.
+- **Tâches de sauvegarde :** chaque tâche a ses VM, ses jours et son heure, et ses règles de conservation – les N
+  dernières sauvegardes plus une par jour, semaine et mois aussi longtemps que vous le voulez (p. ex. dernières 7,
+  hebdomadaires 4, mensuelles 12). Une VM appartient à une seule tâche. Dans les Paramètres, choisissez combien de VM
+  sont sauvegardées en même temps.
 - **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
   l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.

@@ -104,19 +104,19 @@ class FakeVS:
         return [{"id": "vm-1", "name": "web", "uuid": "u-web", "power": "poweredOn", "tools": True, "snapshots": [], "cpu": 2, "memory_mb": 2048, "guest": "", "used": 0}]
 
     def our_snapshots(self, vid):
-        return [s for s in self.snaps if s == "ours"]
+        return [s for s in self.snaps if s == f"ours-{vid}"]
 
     def snapshot_names(self, vid):
-        return [vmware.SNAP_NAME for s in self.snaps] + [f"own{i}" for i in range(1, self.chain)]
+        return [vmware.SNAP_NAME for s in self.snaps if s == f"ours-{vid}"] + [f"own{i}" for i in range(1, self.chain)]
 
     def enable_cbt(self, vid):
         was, self.cbt = self.cbt, True
         return was
 
     def snapshot(self, vid, quiesce):
-        self.snaps.append("ours")
+        self.snaps.append(f"ours-{vid}")
         self.cid += 1
-        return "ours"
+        return f"ours-{vid}"
 
     def remove_snapshot(self, s):
         self.snaps.remove(s)
@@ -300,7 +300,7 @@ def test_pinned_context_only_trusts_that_certificate(tmp_path):
     assert vmware.ssl_context("").check_hostname is True
 
 
-def test_settings_api(share):
+def test_settings_and_jobs_api(share):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     app = FastAPI()
@@ -308,12 +308,73 @@ def test_settings_api(share):
     app.dependency_overrides[vmware.require_admin] = lambda: {"user": "admin", "admin": True}
     c = TestClient(app)
     assert c.put("/api/vmware/settings", json={"share": "nope"}).status_code == 400
-    assert c.put("/api/vmware/settings", json={"share": "vmbackups", "vms": ["vm-1; rm"]}).status_code == 400
-    r = c.put("/api/vmware/settings", json={"share": "vmbackups", "folder": "../x", "vms": ["vm-1"], "hour": 3, "keep": 5})
-    assert r.status_code == 200 and r.json()["config"]["folder"] == "x" and r.json()["config"]["vms"] == ["vm-1"]
+    r = c.put("/api/vmware/settings", json={"share": "vmbackups", "folder": "../x", "parallel": 3})
+    assert r.status_code == 200 and r.json()["config"]["folder"] == "x" and r.json()["config"]["parallel"] == 3
     assert "password" not in r.json()["config"]
+    assert c.put("/api/vmware/jobs/new", json={"name": "a", "vms": ["vm-1; rm"]}).status_code == 400
+    assert c.put("/api/vmware/jobs/new", json={"name": "a", "vms": ["vm-1"], "keep_last": 0}).status_code == 400
+    r = c.put("/api/vmware/jobs/new", json={"name": "Nightly", "vms": ["vm-1", "vm-2"], "names": {"vm-1": "web"}, "days": [0, 2, 4],
+                                            "hour": 2, "keep_last": 3, "keep_weekly": 4})
+    jobs = r.json()["config"]["jobs"]
+    assert r.status_code == 200 and len(jobs) == 1 and jobs[0]["days"] == [0, 2, 4] and jobs[0]["keep_weekly"] == 4
+    r = c.put("/api/vmware/jobs/new", json={"name": "Other", "vms": ["vm-1"], "names": {"vm-1": "web"}})
+    assert r.status_code == 400 and "web is already in the job 'Nightly'" in r.text      # (a VM is in one job)
+    jid = jobs[0]["id"]
+    assert c.put(f"/api/vmware/jobs/{jid}", json={**jobs[0], "name": "Nightly 2"}).json()["config"]["jobs"][0]["name"] == "Nightly 2"
+    assert c.delete(f"/api/vmware/jobs/{jid}").json()["config"]["jobs"] == []
     assert c.post("/api/vmware/probe", json={"host": "evil/../x"}).status_code == 400
     assert c.post("/api/vmware/restore", json={"uuid": "u", "version": "20261130-010000", "name": "a/b", "datastore": "ds"}).status_code == 400
+
+
+def test_old_settings_become_the_default_job(share):
+    vmware._save_config({"host": "vc", "share": "vmbackups", "vms": ["vm-1"], "names": {"vm-1": "web"}, "enabled": True, "hour": 3, "keep": 5,
+                         "quiesce": False, "cbt": False})
+    j = vmware.config()["jobs"]
+    assert len(j) == 1 and j[0]["name"] == "Default" and j[0]["vms"] == ["vm-1"] and j[0]["hour"] == 3 and j[0]["keep_last"] == 5
+    assert j[0]["days"] == list(range(7)) and not j[0]["cbt"] and not j[0]["quiesce"]
+
+
+def test_keep_rules():
+    import datetime as dt
+    day = 86400
+    start = dt.datetime(2026, 1, 5, 2).timestamp()                   # (a Monday)
+    times = [int(start + i * day) for i in range(120)]                  # (one backup a day for 120 days)
+    keep = vmware.retain(times, {"keep_last": 3})
+    assert keep == {117, 118, 119}
+    keep = vmware.retain(times, {"keep_last": 2, "keep_daily": 7})
+    assert keep == set(range(113, 120))
+    keep = vmware.retain(times, {"keep_last": 1, "keep_weekly": 4, "keep_monthly": 3})
+    assert len(keep) <= 1 + 4 + 3 and 119 in keep
+    weeks = {dt.datetime.fromtimestamp(times[i]).isocalendar()[:2] for i in keep}
+    months = {(dt.datetime.fromtimestamp(times[i]).year, dt.datetime.fromtimestamp(times[i]).month) for i in keep}
+    assert len(weeks) >= 4 and len(months) == 3
+    assert vmware.retain([], {"keep_last": 3}) == set()
+
+
+def test_schedule_per_job(share, monkeypatch):
+    import time as _t
+    vmware._save_config({"host": "vc", "password": "p", "share": "vmbackups", "jobs": [
+        {"id": "a", "name": "A", "vms": ["vm-1"], "days": [0], "hour": 1},
+        {"id": "b", "name": "B", "vms": ["vm-2"], "days": [0, 1, 2, 3, 4, 5, 6], "hour": 5, "minute": 30}]})
+    mon_0130 = _t.mktime((2026, 12, 7, 1, 30, 0, 0, 0, -1))           # (Monday)
+    assert vmware.due(mon_0130) == "a"
+    vmware._job_status("a", started=int(mon_0130))
+    assert vmware.due(mon_0130 + 60) is None                             # (ran already)
+    assert vmware.due(mon_0130 + 4 * 3600 + 5) == "b"                     # (05:30)
+    tue_0130 = mon_0130 + 86400
+    assert vmware.due(tue_0130) is None                                  # (A: Mondays only)
+
+
+def test_parallel_job_backs_up_every_vm(share):
+    vs = FakeVS(os.urandom(vmware.CHUNK + 10))
+    two = dict(vs.vms()[0], id="vm-2", name="web2", uuid="u-web2")
+    vs.vms = lambda: [FakeVS.vms(vs)[0], two]
+    vmware._save_config({**vmware.config(), "host": "vc", "user": "u", "password": "p", "share": "vmbackups", "parallel": 2,
+                         "jobs": [{"id": "j1", "name": "Both", "vms": ["vm-1", "vm-2"], "keep_last": 2, "cbt": False}]})
+    st = vmware.run_backup(vs, job_id="j1")
+    assert st["state"] == "ok" and st["summary"]["ok"] == 2, open(vmware.LOG).read()
+    assert vmware.read_status()["jobs"]["j1"]["state"] == "ok"
+    assert set(vmware.open_repo().backups()) == {"u-web", "u-web2"}
 
 
 # ---------- against VMware's simulator ----------

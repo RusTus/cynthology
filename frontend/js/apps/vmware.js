@@ -26,7 +26,7 @@ async function vmwOverview(p, go) {
   let d;
   try { d = await API.get("/api/vmware"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
   const c = d.config, st = d.status;
-  if (!c.has_password || !c.share || !c.vms.length) {
+  if (!c.has_password || !c.share || !c.jobs.length) {
     return p.replaceChildren(h("h2", {}, t("VMware Backup")),
       h("div", { class: "card", style: "max-width:720px;display:grid;gap:10px" },
         h("p", { style: "margin:0" }, t("Back up virtual machines from VMware ESXi or vCenter to this NAS - without installing anything in the VMs or on the hosts. Each backup is a complete copy of the VM; pieces already on the NAS aren't stored again.")),
@@ -44,11 +44,13 @@ async function vmwOverview(p, go) {
         h("span", { class: `pill ${cls}` }, t(label)),
         h("span", { class: "muted" }, `${t("Last run")}: ${VMW.when(st.finished || st.started)}`),
         h("span", { class: "muted", translate: "no" }, `· ${c.host}`),
-        c.enabled ? h("span", { class: "muted" }, `· ${t("daily at")} ${String(c.hour).padStart(2, "0")}:00 · ${t("keep")} ${c.keep}`)
-          : h("span", { class: "pill warn" }, t("Schedule off"))),
-      running && g ? h("div", { style: "font-size:13px" }, h("span", { class: "muted" }, t("Now") + ": "), h("b", { translate: "no" }, g.vm || ""),
-        g.of ? h("span", { class: "muted" }, ` (${g.index} ${t("of")} ${g.of})`) : null,
-        g.file ? [" · ", h("span", { translate: "no" }, g.file)] : null,
+        st.job_name ? h("span", { class: "muted", translate: "no" }, `· ${st.job_name}`) : null),
+      running && g ? h("div", { style: "font-size:13px;display:grid;gap:2px" },
+        Object.keys(g.running || {}).length ? Object.entries(g.running).map(([vm, x]) => h("div", {}, h("span", { class: "muted" }, t("Now") + ": "),
+          h("b", { translate: "no" }, vm), x.file ? [" · ", h("span", { translate: "no" }, x.file)] : null,
+          x.file_done ? h("span", { class: "muted" }, ` · ${fmtBytes(x.file_done)}`) : null))
+          : h("div", {}, h("span", { class: "muted" }, t("Now") + ": "), h("b", { translate: "no" }, g.vm || ""), g.file ? [" · ", h("span", { translate: "no" }, g.file)] : null),
+        g.of ? h("div", { class: "muted" }, `${t("VM")} ${g.index} ${t("of")} ${g.of}`) : null,
         h("div", { class: "muted" }, `${fmtBytes(g.read || 0)} ${t("read")} · ${fmtBytes(g.stored || 0)} ${t("new on the NAS")}`)) : null,
       sum && !running ? h("div", { class: "muted", style: "font-size:13px" },
         `${sum.ok} ${t("of")} ${sum.vms} ${t("VM(s)")} · ${fmtBytes(sum.read)} ${t("read")} · ${fmtBytes(sum.stored)} ${t("new on the NAS")}`) : null,
@@ -59,7 +61,7 @@ async function vmwOverview(p, go) {
       h("div", { class: "muted", style: "font-size:12px" }, t("Saved to"), " ", h("span", { class: "mono", translate: "no" }, d.path)),
       h("div", { class: "toolbar", style: "margin:0" },
         running ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/vmware/stop"), "Stopped"); vmwOverview(p, go); } }, t("Stop"))
-          : h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vmware/run"), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")),
+          : c.jobs.length === 1 ? h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vmware/run", { job: c.jobs[0].id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")) : null,
         h("button", { class: "btn", onclick: async () => {
           logBox.classList.toggle("hidden");
           if (!logBox.classList.contains("hidden")) logBox.textContent = (await API.get("/api/vmware/log")).log || t("(nothing yet)");
@@ -69,6 +71,17 @@ async function vmwOverview(p, go) {
       logBox),
     d.share_open_to_users ? h("div", { class: "note warn", style: "margin-top:10px" },
       t("Everyone who may open this shared folder can read the VMs' disks. Choose a shared folder only administrators can open (Settings).")) : null,
+    c.jobs.length > 1 ? [h("h3", { class: "section-title" }, t("Backup jobs")), h("table", { class: "fs-table" },
+      h("tr", {}, ...["Job", "VMs", "Last run", "Result", ""].map((x) => h("th", { style: x === "" ? "width:150px" : "" }, x ? t(x) : ""))),
+      c.jobs.map((j) => {
+        const js = (st.jobs || {})[j.id] || {};
+        const [jc, jl] = VMW.state[js.state] || ["", "-"];
+        return h("tr", {},
+          h("td", { translate: "no" }, j.name), h("td", {}, String(j.vms.length)),
+          h("td", {}, VMW.when(js.finished || js.started)),
+          h("td", {}, js.state ? h("span", { class: `pill ${jc}`, title: js.error || "" }, t(jl)) : "-"),
+          h("td", {}, h("button", { class: "btn", disabled: running, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
+      }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
     h("h3", { class: "section-title" }, t("Backups")),
     d.backups.length ? h("table", { class: "fs-table" },
@@ -150,25 +163,27 @@ async function vmwSettings(p, done) {
   try { d = await API.get("/api/vmware"); } catch (e) { return p.replaceChildren(h("div", { class: "note warn" }, e.message)); }
   const c = d.config;
   const conn = { host: c.host, port: c.port || 443, user: c.user, password: null, fingerprint: "" };
-  const f = { share: c.share, folder: c.folder, vms: new Set(c.vms), names: { ...c.names }, enabled: c.enabled, hour: c.hour, keep: c.keep, quiesce: c.quiesce, cbt: c.cbt };
-  const connOut = h("div"), vmBox = h("div", {}, c.has_password ? h("p", { class: "muted" }, t("Loading…")) : h("p", { class: "muted" }, t("Connect first.")));
+  const f = { share: c.share, folder: c.folder, parallel: c.parallel || 2 };
+  const connOut = h("div"), jobBox = h("div");
   const field = (label, input, help) => h("label", {}, t(label), input, help ? h("div", { class: "muted", style: "font-size:12px" }, help) : null);
-  const loadVMs = async () => {
-    try {
-      const inv = await API.get("/api/vmware/inventory");
-      vmBox.replaceChildren(h("div", { class: "muted", style: "font-size:12px;margin-bottom:6px" }, `${inv.about.name}`),
-        h("table", { class: "fs-table" },
-          h("tr", {}, h("th", { style: "width:56px" }, ""), ...["VM", "State", "Guest", "Size", ""].map((x) => h("th", {}, x ? t(x) : ""))),
-          inv.vms.map((v) => h("tr", {},
-            h("td", {}, h("input", { type: "checkbox", checked: f.vms.has(v.id), onchange: (e) => { if (e.target.checked) { f.vms.add(v.id); f.names[v.id] = v.name; } else f.vms.delete(v.id); } })),
-            h("td", { translate: "no" }, v.name),
-            h("td", {}, v.power === "poweredOn" ? t("running") : t("off")),
-            h("td", { class: "muted", translate: "no" }, v.guest),
-            h("td", {}, fmtBytes(v.used)),
-            h("td", {}, v.snapshots.filter((s) => s !== "Cynthology backup").length ? h("span", { class: "pill", title: v.snapshots.join(", ") }, t("has snapshots"))
-              : !v.tools && v.power === "poweredOn" ? h("span", { class: "pill", title: t("Without VMware Tools the backup is crash-consistent") }, t("no VMware Tools")) : null)))));
-    } catch (e) { vmBox.replaceChildren(h("div", { class: "note warn" }, e.message)); }
-  };
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const showJobs = () => jobBox.replaceChildren(
+    c.jobs.length ? h("table", { class: "fs-table" },
+      h("tr", {}, ...["Job", "VMs", "When", "Keep", ""].map((x) => h("th", { style: x === "" ? "width:170px" : "" }, x ? t(x) : ""))),
+      c.jobs.map((j) => h("tr", {},
+        h("td", {}, h("b", { translate: "no" }, j.name), j.enabled ? null : [" ", h("span", { class: "pill warn" }, t("off"))]),
+        h("td", { translate: "no", title: j.vms.map((v) => j.names[v] || v).join(", ") }, `${j.vms.length} · ${j.vms.slice(0, 3).map((v) => j.names[v] || v).join(", ")}${j.vms.length > 3 ? "…" : ""}`),
+        h("td", {}, `${j.days.length === 7 ? t("every day") : j.days.map((x) => t(DAYS[x])).join(" ")} ${String(j.hour).padStart(2, "0")}:${String(j.minute || 0).padStart(2, "0")}`),
+        h("td", { class: "muted" }, vmwKeepText(j)),
+        h("td", {}, h("div", { style: "display:flex;gap:6px" },
+          h("button", { class: "btn", onclick: () => vmwJob(j, c, done) }, t("Edit")),
+          h("button", { class: "btn danger", onclick: async () => {
+            if (!confirm(t("Delete this job? Its VMs' backups stay; they're kept as they are until the VMs are in a job again."))) return;
+            await act(() => API.del(`/api/vmware/jobs/${j.id}`), "Deleted"); done();
+          } }, t("Delete")))))))
+      : h("p", { class: "muted" }, c.has_password ? t("No backup jobs yet.") : t("Connect first.")),
+    c.has_password ? h("button", { class: "btn primary", style: "margin-top:8px", onclick: () => vmwJob(null, c, done) }, t("New backup job")) : null);
+  showJobs();
   const connect = async (btn) => {
     btn.disabled = true;
     const hp = /^([^:\[\]]+):(\d{1,5})$/.exec(conn.host || "");          // (host:port - not an IPv6 address)
@@ -178,7 +193,7 @@ async function vmwSettings(p, done) {
       if (!pr.trusted && !confirm(`${t("This host's certificate isn't from an authority this NAS trusts (normal for ESXi). Check that this fingerprint matches the one on the host (ESXi: Host > Manage > Security > Certificate), then confirm:")}\n\n${pr.fingerprint}\n${pr.subject}`)) { btn.disabled = false; return; }
       const r = await API.put("/api/vmware/connection", { ...conn, port: +conn.port, fingerprint: pr.trusted ? "" : pr.fingerprint });
       connOut.replaceChildren(h("div", { class: "note" }, "✓ ", t("Connected"), ": ", h("span", { translate: "no" }, r.about.name)));
-      loadVMs();
+      done();
     } catch (e) { connOut.replaceChildren(h("div", { class: "note warn" }, e.message)); }
     btn.disabled = false;
   };
@@ -197,28 +212,76 @@ async function vmwSettings(p, done) {
         } }, t("Disconnect")) : null),
       connOut),
     h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
-      h("b", {}, t("Virtual machines")), vmBox,
-      h("div", { class: "muted", style: "font-size:12px" }, t("A VM's own snapshots are backed up as they are; a restore merges them into one disk."))),
-    h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
-      h("b", {}, t("Where and when")),
+      h("b", {}, t("Where")),
       field("Shared folder", h("select", { onchange: (e) => (f.share = e.target.value) },
         h("option", { value: "" }, "-"), d.shares.map((n) => h("option", { value: n, selected: n === f.share, translate: "no" }, n))),
         t("Choose a shared folder only administrators can open: the backups hold the VMs' disks.")),
       field("Folder inside it", h("input", { value: f.folder, translate: "no", oninput: (e) => (f.folder = e.target.value) })),
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.quiesce, onchange: (e) => (f.quiesce = e.target.checked) }),
-        t("Application-consistent snapshots (VMware Tools quiesce the guest first)")),
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.cbt, onchange: (e) => (f.cbt = e.target.checked) }),
-        t("Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)")),
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("Back up every day")),
-      field("At", h("select", { onchange: (e) => (f.hour = +e.target.value) },
-        [...Array(24).keys()].map((x) => h("option", { value: x, selected: x === f.hour }, `${String(x).padStart(2, "0")}:00`)))),
-      field("Versions to keep per VM", h("input", { type: "number", min: 1, max: 365, value: f.keep, oninput: (e) => (f.keep = +e.target.value) })),
+      field("VMs backed up at the same time", h("select", { onchange: (e) => (f.parallel = +e.target.value) },
+        [1, 2, 3, 4, 6, 8].map((n) => h("option", { value: n, selected: n === f.parallel }, String(n)))),
+        t("More at once is faster with many VMs, as long as the network and the hosts keep up.")),
       h("div", { class: "toolbar", style: "margin:0" },
-        h("button", { class: "btn primary", onclick: async () => {
-          await act(() => API.put("/api/vmware/settings", { ...f, vms: [...f.vms], names: Object.fromEntries([...f.vms].map((id) => [id, f.names[id] || id])) }), "Saved");
-          done();
-        } }, t("Save")))));
-  if (c.has_password) loadVMs();
+        h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/vmware/settings", f), "Saved"); done(); } }, t("Save")))),
+    h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
+      h("b", {}, t("Backup jobs")), jobBox,
+      h("div", { class: "muted", style: "font-size:12px" }, t("A VM's own snapshots are backed up as they are; a restore merges them into one disk."))));
+}
+
+function vmwKeepText(j) {
+  return [j.keep_last ? `${j.keep_last} ${t("last")}` : "", j.keep_daily ? `${j.keep_daily} ${t("daily")}` : "",
+    j.keep_weekly ? `${j.keep_weekly} ${t("weekly")}` : "", j.keep_monthly ? `${j.keep_monthly} ${t("monthly")}` : ""].filter(Boolean).join(" · ");
+}
+
+// a backup job: its VMs, when, what's kept
+async function vmwJob(j, c, done) {
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const f = j ? { ...j, vms: new Set(j.vms), names: { ...j.names }, days: new Set(j.days) }
+    : { name: "", vms: new Set(), names: {}, enabled: true, days: new Set([0, 1, 2, 3, 4, 5, 6]), hour: 1, minute: 0,
+      keep_last: 7, keep_daily: 0, keep_weekly: 4, keep_monthly: 3, quiesce: true, cbt: true };
+  const taken = Object.fromEntries(c.jobs.filter((x) => !j || x.id !== j.id).flatMap((x) => x.vms.map((v) => [v, x.name])));
+  const vmBox = h("div", {}, h("p", { class: "muted" }, t("Loading…")));
+  const num = (k, max) => h("input", { type: "number", min: 0, max, value: f[k], style: "width:80px", oninput: (e) => (f[k] = +e.target.value) });
+  const form = h("div", { class: "form", style: "max-height:70vh;overflow:auto" },
+    h("label", {}, t("Name"), h("input", { value: f.name, oninput: (e) => (f.name = e.target.value) })),
+    h("b", {}, t("Virtual machines")), vmBox,
+    h("b", {}, t("When")),
+    h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, DAYS.map((name, i) => h("label", { class: "check" },
+      h("input", { type: "checkbox", checked: f.days.has(i), onchange: (e) => (e.target.checked ? f.days.add(i) : f.days.delete(i)) }), t(name)))),
+    h("div", { style: "display:flex;gap:8px;align-items:center" }, t("At"),
+      h("select", { onchange: (e) => (f.hour = +e.target.value) }, [...Array(24).keys()].map((x) => h("option", { value: x, selected: x === f.hour }, String(x).padStart(2, "0")))), ":",
+      h("select", { onchange: (e) => (f.minute = +e.target.value) }, [0, 15, 30, 45].map((x) => h("option", { value: x, selected: x === (f.minute || 0) }, String(x).padStart(2, "0"))))),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("On schedule")),
+    h("b", {}, t("Keep")),
+    h("div", { style: "display:flex;gap:12px;flex-wrap:wrap" },
+      h("label", {}, t("the last"), num("keep_last", 1000)), h("label", {}, t("daily"), num("keep_daily", 1000)),
+      h("label", {}, t("weekly"), num("keep_weekly", 520)), h("label", {}, t("monthly"), num("keep_monthly", 240))),
+    h("div", { class: "muted", style: "font-size:12px" }, t("E.g. last 7, weekly 4, monthly 12: a week of every backup, then one a week for a month, then one a month for a year.")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.quiesce, onchange: (e) => (f.quiesce = e.target.checked) }),
+      t("Application-consistent snapshots (VMware Tools quiesce the guest first)")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.cbt, onchange: (e) => (f.cbt = e.target.checked) }),
+      t("Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)")));
+  const close = modal(j ? `${t("Edit")}: ${j.name}` : t("New backup job"), form, [["Cancel", null], [t("Save"), async () => {
+    try {
+      await API.put(`/api/vmware/jobs/${j ? j.id : "new"}`, { ...f, vms: [...f.vms], days: [...f.days].sort(), names: Object.fromEntries([...f.vms].map((id) => [id, f.names[id] || id])) });
+      toast(t("Saved")); close(); done();
+    } catch (e) { toast(e.message); }
+  }, "primary"]]);
+  const card = form.closest(".wiz-card");
+  if (card) card.style.maxWidth = "780px";                 // (room for the VMs' names)
+  try {
+    const inv = await API.get("/api/vmware/inventory");
+    vmBox.replaceChildren(h("div", { style: "max-height:240px;overflow:auto" }, h("table", { class: "fs-table" },
+      h("tr", {}, h("th", { style: "width:44px" }, ""), ...["VM", "State", "Size", ""].map((x) => h("th", {}, x ? t(x) : ""))),
+      inv.vms.map((v) => h("tr", {},
+        h("td", {}, h("input", { type: "checkbox", checked: f.vms.has(v.id), disabled: !!taken[v.id],
+          onchange: (e) => { if (e.target.checked) { f.vms.add(v.id); f.names[v.id] = v.name; } else f.vms.delete(v.id); } })),
+        h("td", { translate: "no" }, v.name),
+        h("td", {}, v.power === "poweredOn" ? t("running") : t("off")),
+        h("td", {}, fmtBytes(v.used)),
+        h("td", { class: "muted", style: "font-size:12px" }, taken[v.id] ? `${t("in job")} ${taken[v.id]}`
+          : v.snapshots.filter((x) => x !== "Cynthology backup").length ? t("has snapshots")
+            : !v.tools && v.power === "poweredOn" ? t("no VMware Tools") : ""))))));
+  } catch (e) { vmBox.replaceChildren(h("div", { class: "note warn" }, e.message)); }
 }
 
 // single files out of a backed-up disk (opened from Versions > Browse files)
