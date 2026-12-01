@@ -67,7 +67,7 @@ def check_pieces(repo, log=print, progress=lambda done, total: None) -> dict:
             "affected": [{"vm": vm, "version": ver} for vm, ver in affected], "bytes": total}
 
 
-def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: int = 600, log=print) -> dict:
+def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: int = 600, log=print, settle: int = 150) -> dict:
     """Start the version with Instant Recovery, wait for the guest, keep a screenshot, remove it again."""
     from . import instant
     name = f"{vm_name}-boottest"[:80]
@@ -96,6 +96,9 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             if tools == "guestToolsRunning" and d.get("guestHeartbeatStatus") in ("green", "yellow"):
                 res["ok"] = True
                 res["detail"] = "the guest started and VMware Tools answered"
+                # (VMware Tools start early - give the rest of the boot time to finish, so the screenshot shows the end of it;
+                #  without a network, many Linux guests wait up to 2 minutes for one)
+                time.sleep(max(0, min(settle, deadline - time.time())))
                 break
             time.sleep(10)
         else:

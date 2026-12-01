@@ -60,10 +60,10 @@ def test_boot_test_passes_and_cleans_up(env, monkeypatch):
     monkeypatch.setattr(vmverify, "_screenshot", lambda vs, vm, sid: "abcd1234.png")
     repo = vmware.open_repo()
     ver, _ = repo.backups()["u-web"][-1]
-    r = vmverify.boot_test(boot, repo, "u-web", ver, "host-1", "web", wait=5, log=lambda x: None)
+    r = vmverify.boot_test(boot, repo, "u-web", ver, "host-1", "web", wait=5, log=lambda x: None, settle=0)
     assert r["ok"] and "VMware Tools answered" in r["detail"] and r["shot"] == "abcd1234.png"
     assert instant.sessions() == [] and ("remove", "vm-2") in calls                   # (the test VM is gone again)
     boot.power_state = "poweredOff"
-    r = vmverify.boot_test(boot, repo, "u-web", ver, "host-1", "web", wait=5, log=lambda x: None)
+    r = vmverify.boot_test(boot, repo, "u-web", ver, "host-1", "web", wait=5, log=lambda x: None, settle=0)
     assert not r["ok"] and "switched itself off" in r["detail"] and instant.sessions() == []
     repo.close()
