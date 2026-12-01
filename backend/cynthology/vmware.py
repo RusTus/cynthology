@@ -1631,7 +1631,6 @@ def delete_job(job_id: str, _=Depends(require_admin)):
 
 class RunReq(BaseModel):
     job: str | None = Field(None, max_length=20)
-    host: str = Field("", pattern=r"^[A-Za-z0-9_.:-]{0,80}$")         # (boot tests: the host to start them on; remembered)
 
 
 @router.post("/run")
@@ -1991,6 +1990,7 @@ CUNIT = "cyn-vmware-check"
 class CheckReq(BaseModel):
     what: str = Field("pieces", pattern="^(pieces|boot)$")
     job: str | None = Field(None, max_length=20)
+    host: str = Field("", pattern=r"^[A-Za-z0-9_.:-]{0,80}$")         # (boot tests: the host to start them on; remembered)
 
 
 @router.post("/check")

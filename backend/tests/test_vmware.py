@@ -738,3 +738,19 @@ def test_attach_disk_against_vcsim(sim):
     assert len(devs) == before + 1
     assert any(getattr(getattr(d, "backing", None), "fileName", "") == "[LocalDS_0] extra/d.vmdk" for d in devs)
     vs.close()
+
+
+def test_boot_test_api_remembers_the_host(share, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cynthology import vmverify
+    seen = []
+    monkeypatch.setattr(vmverify, "run_checks", lambda what, job=None, **k: seen.append((what, job)) or {})
+    app = FastAPI()
+    app.include_router(vmware.router)
+    app.dependency_overrides[vmware.require_admin] = lambda: {"user": "admin", "admin": True}
+    c = TestClient(app)
+    assert c.post("/api/vmware/check", json={"what": "boot", "host": "host-1011"}).status_code == 200
+    assert vmware.config()["boot_host"] == "host-1011" and seen == [("boot", None)]
+    assert c.post("/api/vmware/check", json={"what": "boot", "host": "h; rm -rf /"}).status_code == 422
+    assert c.post("/api/vmware/check", json={"what": "pieces"}).status_code == 200 and vmware.config()["boot_host"] == "host-1011"
