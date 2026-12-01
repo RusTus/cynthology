@@ -90,6 +90,11 @@ def collect() -> dict[str, dict]:
     except Exception:
         pass
     issues.update(system_disk_issues())
+    try:
+        from . import netfallback                # (a swapped network card: on a temporary port)
+        issues.update(netfallback.health_issues())
+    except Exception:
+        pass
     c = tls.cert_info()
     if c.get("present") and c.get("kind") == "uploaded" and c.get("days_left", 999) < 14:
         issues["cert-expiry"] = {"level": "warning", "title": "HTTPS certificate expires soon",
