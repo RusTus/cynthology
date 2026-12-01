@@ -205,13 +205,13 @@ async function personalSecurity(p) {
 
 // ---------- desktop preferences (stored on the NAS: they follow the user to every browser) ----------
 const WALLPAPERS = {
-  default: null,
+  default: 'center / cover no-repeat url("/static/img/wallpapers/cynthology.svg"), #0b1f33',   // (the cairn on the ridge)
+  classic: null,
   ocean: "linear-gradient(135deg, #0f2f4a, #1b6f8f)",
   dusk: "linear-gradient(135deg, #2b1840, #8a3d5c 60%, #d0844f)",
   forest: "linear-gradient(135deg, #0f2a22, #2d6a4f)",
   graphite: "linear-gradient(135deg, #15181d, #3a414c)",
   aurora: "radial-gradient(ellipse at 20% 10%, #2dd4bf55, transparent 55%), radial-gradient(ellipse at 80% 30%, #7c3aed66, transparent 50%), linear-gradient(160deg, #0b1220, #12253a)",
-  cynthology: 'center / cover no-repeat url("/static/img/wallpapers/cynthology.svg"), #0b1f33',
 };
 const PREFS = { date: "auto", time: "auto", icons: "normal", wall: "default", resume: false };
 let _wallUrl = null;

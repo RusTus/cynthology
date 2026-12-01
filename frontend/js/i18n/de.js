@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2119 entries.
+// Generated from the English UI strings (see i18n.js). 2120 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2118,5 +2118,6 @@ i18nAdd("de", {
 "Mail Server turned off": "Mailserver ausgeschaltet",
 "Mail Server on": "Mailserver eingeschaltet",
 "Value": "Wert",
-"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.": "Es ließ sich nur in einem Wiederherstellungsmodus öffnen (sein Dateisystem ist nicht ganz konsistent) – man kann hineinschauen, es aber nicht übernehmen. Kopieren Sie, was Sie brauchen, von der Synology selbst, z. B. mit dem Migrationsassistenten."
+"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.": "Es ließ sich nur in einem Wiederherstellungsmodus öffnen (sein Dateisystem ist nicht ganz konsistent) – man kann hineinschauen, es aber nicht übernehmen. Kopieren Sie, was Sie brauchen, von der Synology selbst, z. B. mit dem Migrationsassistenten.",
+"Classic": "Klassisch"
 });

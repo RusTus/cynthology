@@ -289,16 +289,17 @@ BUSY_UNITS = ("cyn-backup-*", "cyn-backup-check-*", "cyn-cloudsync-*", "cyn-anti
 
 def auto_config() -> dict:
     c = settings.get("auto_update") or {}
-    return {"enabled": bool(c.get("enabled")), "frequency": c.get("frequency", "daily"), "time": c.get("time", "03:30"),
-            "day": int(c.get("day", 6)), "debian": bool(c.get("debian"))}
+    # (on by default - Cynthology's and Debian's updates; an administrator can turn either off, and that's kept)
+    return {"enabled": bool(c.get("enabled", True)), "frequency": c.get("frequency", "daily"), "time": c.get("time", "03:30"),
+            "day": int(c.get("day", 6)), "debian": bool(c.get("debian", True))}
 
 
 class AutoUpdate(BaseModel):
-    enabled: bool = False
+    enabled: bool = True
     frequency: str = "daily"        # daily | weekly
     time: str = "03:30"
     day: int = 6                    # weekly: 0 = Monday
-    debian: bool = False            # also Debian's package updates
+    debian: bool = True             # also Debian's package updates
 
 
 @router.get("/auto")

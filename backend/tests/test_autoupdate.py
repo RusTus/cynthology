@@ -9,7 +9,10 @@ from cynthology import settings, update  # noqa: E402
 def test_window_and_once(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "FILE", str(tmp_path / "s.json"))
     monkeypatch.setattr(update, "AUTO_STATE", str(tmp_path / "a.json"))
-    assert not update.auto_due(datetime.datetime(2026, 11, 28, 4, 0))          # off by default
+    assert update.auto_due(datetime.datetime(2026, 11, 28, 4, 0))              # on by default (03:30, daily)
+    assert update.auto_config()["debian"] is True
+    settings.update(auto_update={"enabled": False, "debian": False})          # (turned off: stays off)
+    assert not update.auto_due(datetime.datetime(2026, 11, 28, 4, 0)) and update.auto_config()["debian"] is False
     settings.update(auto_update={"enabled": True, "frequency": "daily", "time": "03:30"})
     night = datetime.datetime(2026, 11, 28, 3, 45)
     assert update.auto_due(night) and not update.auto_due(night.replace(hour=2)) and not update.auto_due(night.replace(hour=11))

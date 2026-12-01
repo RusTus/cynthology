@@ -2196,5 +2196,6 @@
 "Mail Server turned off",
 "Mail Server on",
 "Value",
-"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant."
+"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.",
+"Classic"
 ]
