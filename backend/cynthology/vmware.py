@@ -1431,6 +1431,11 @@ def after_run(st: dict) -> None:
         notify("warning", "VMware backup failed", st.get("error", ""), event="backup")
     elif st.get("state") == "partial":
         notify("warning", "VMware backup finished with problems", st.get("error", "")[:500], event="backup")
+    elif st.get("state") == "ok":                  # (an "info" notice: sent if notifications are set to include them)
+        s = st.get("summary") or {}
+        notify("info", f"VMware backup done: {st.get('job_name') or 'backup'}",
+               f"{s.get('ok', 0)} of {s.get('vms', 0)} VM(s) backed up - {_fmt(s.get('read', 0))} read, "
+               f"{_fmt(s.get('stored', 0))} new on the NAS", event="backup")
 
 
 # ---------- API ----------
