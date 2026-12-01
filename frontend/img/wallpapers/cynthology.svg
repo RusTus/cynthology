@@ -86,7 +86,7 @@
   </g>
 
   <!-- wordmark -->
-  <g transform="translate(1840 1020)" text-anchor="end" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+  <g transform="translate(1650 1010)" text-anchor="end" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
     <text font-size="44" font-weight="300" letter-spacing="10" fill="#e8f4f6" fill-opacity=".85">CYNTHOLOGY</text>
     <text y="30" font-size="15" letter-spacing="5" fill="#7fe3ef" fill-opacity=".6">YOUR DATA. YOUR HARDWARE.</text>
   </g>
