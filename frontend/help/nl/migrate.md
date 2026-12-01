@@ -54,7 +54,9 @@ foto's komen mee met hun mappen; albums moet u opnieuw maken.
 ## Een andere manier: de schijven zelf verhuizen
 
 In plaats van over het netwerk te kopiëren, kunnen de schijven van de Synology in het Cynthology-apparaat worden gezet
-en kan hun volume zo worden gebruikt (SHR, SHR-2, RAID of Basic; Btrfs of ext4):
+en kan hun volume zo worden gebruikt (SHR, SHR-2, RAID of Basic). Dit werkt voor **ext4**-volumes. De **Btrfs**-volumes
+van DSM bevatten eigen DSM-uitbreidingen die het huidige Linux niet opent (de NAS meldt dat en wijzigt niets) – haal
+die in plaats daarvan over met de migratie-assistent.
 
 1. **Eerst in DSM:** verwijder een eventuele SSD-cache (*Opslagbeheer > SSD-cache > Verwijderen*). Een lees-schrijfcache
    bevat gegevens die nog niet op de harde schijven staan – zonder die cache kan het volume beschadigd raken. Zorg voor

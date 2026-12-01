@@ -1160,7 +1160,15 @@ def _ro_mount(v: dict, where: str) -> str:
             return how
         err = (r.stderr or r.stdout).strip()
     run(["blockdev", "--setrw", v["dev"]], check=False)
-    raise HTTPException(409, f"the volume doesn't mount even read-only - nothing was changed. {_mount_why(v, since) or err[-300:]}")
+    why = _mount_why(v, since)
+    if "invalid root flags" in why:
+        # (DSM marks its Btrfs subvolumes with a flag of its own; Linux 5.x and later reject it as corruption - the data is
+        #  fine, the arrays are fine, but this kernel won't open the file system as it is)
+        raise HTTPException(409, "This is a Synology Btrfs volume with DSM's own extensions (a subvolume flag Linux doesn't "
+                                 "know), which this NAS's Linux refuses to open - nothing was changed, and the data isn't damaged. "
+                                 "Bring the data over with the Migration Assistant (drives back in the Synology), or copy it to "
+                                 "new drives here. Synology ext4 volumes can be used as they are.")
+    raise HTTPException(409, f"the volume doesn't mount even read-only - nothing was changed. {why or err[-300:]}")
 
 
 def _mount_why(v: dict, since: float) -> str:

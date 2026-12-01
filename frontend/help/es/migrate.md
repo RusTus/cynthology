@@ -54,7 +54,9 @@ fotos llegan con sus carpetas; los álbumes hay que volver a crearlos.
 ## Otra forma: mover las propias unidades
 
 En lugar de copiar por la red, las unidades del Synology pueden ponerse en el equipo Cynthology y usar su volumen tal
-cual (SHR, SHR-2, RAID o Basic; Btrfs o ext4):
+cual (SHR, SHR-2, RAID o Basic). Funciona con volúmenes **ext4**. Los volúmenes **Btrfs** de DSM llevan extensiones
+propias de DSM que el Linux actual se niega a abrir (el NAS lo indica y no cambia nada): tráigalos con el asistente
+de migración.
 
 1. **Primero en DSM:** quite cualquier caché SSD (*Administrador de almacenamiento > Caché SSD > Quitar*). Una caché de
    lectura y escritura guarda datos que aún no están en los discos duros; sin ella, el volumen puede dañarse. Asegúrese

@@ -54,7 +54,9 @@ Fotos kommen mit ihren Ordnern; Alben müssen neu angelegt werden.
 ## Ein anderer Weg: die Laufwerke selbst umziehen
 
 Statt über das Netzwerk zu kopieren, können die Laufwerke der Synology in das Cynthology-Gerät eingesetzt und ihr
-Volume so genutzt werden, wie es ist (SHR, SHR-2, RAID oder Basic; Btrfs oder ext4):
+Volume so genutzt werden, wie es ist (SHR, SHR-2, RAID oder Basic). Das funktioniert für **ext4**-Volumes. DSMs
+**Btrfs**-Volumes tragen DSMs eigene Erweiterungen, die aktuelles Linux nicht öffnet (das NAS sagt das und ändert
+nichts) – diese holen Sie stattdessen mit dem Migrationsassistenten herüber.
 
 1. **Zuerst in DSM:** einen SSD-Cache entfernen (*Speicher-Manager > SSD-Cache > Entfernen*). Ein Lese-/Schreib-Cache
    enthält Daten, die noch nicht auf den Festplatten sind – ohne ihn kann das Volume beschädigt sein. Sorgen Sie für

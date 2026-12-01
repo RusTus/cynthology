@@ -54,7 +54,9 @@ photos come with their folders; albums have to be made again.
 ## Another way: moving the drives themselves
 
 Instead of copying over the network, the Synology's drives can be put into the Cynthology box and their volume
-used as it is (SHR, SHR-2, RAID or Basic; Btrfs or ext4):
+used as it is (SHR, SHR-2, RAID or Basic). This works for **ext4** volumes. DSM's **Btrfs** volumes carry DSM's own
+extensions that current Linux refuses to open (the NAS says so, and changes nothing) - bring those over with the
+Migration Assistant instead.
 
 1. **In DSM first:** remove any SSD cache (*Storage Manager > SSD Cache > Remove*). A read-write cache holds data
    that isn't on the hard drives yet - without it the volume can be damaged. Make sure you have a backup.
