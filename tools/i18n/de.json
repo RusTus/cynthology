@@ -2057,5 +2057,12 @@
 "The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.": "Die neueste Sicherung jeder VM in Ihren Aufträgen wird auf diesem Host direkt vom NAS gestartet (ein vorübergehender NFS-Datenspeicher), ohne Netzwerkverbindung. Sie gilt als gut, wenn VMware Tools im Gast antworten – oder, ohne VMware Tools, wenn sie nach 10 Minuten noch läuft. Ein Screenshot wird aufbewahrt, dann werden die Test-VM und der Datenspeicher wieder entfernt.",
 "Also used for the boot tests after scheduled backups.": "Wird auch für die Starttests nach geplanten Sicherungen verwendet.",
 "Dismiss": "Ausblenden",
-"now runs from": "läuft jetzt von"
+"now runs from": "läuft jetzt von",
+"Last restore": "Letzte Wiederherstellung",
+"A restore is running - back up when it's done": "Eine Wiederherstellung läuft – sichern Sie danach",
+"Restoring": "Wird wiederhergestellt",
+"for": "seit",
+"starting…": "startet…",
+"working - this step doesn't report how far it is": "läuft – dieser Schritt meldet keinen Fortschritt",
+"Backups wait until the restore is done. The page updates by itself.": "Sicherungen warten, bis die Wiederherstellung fertig ist. Die Seite aktualisiert sich selbst."
 }

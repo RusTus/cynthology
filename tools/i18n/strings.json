@@ -2057,5 +2057,12 @@
 "The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.",
 "Also used for the boot tests after scheduled backups.",
 "Dismiss",
-"now runs from"
+"now runs from",
+"Last restore",
+"A restore is running - back up when it's done",
+"Restoring",
+"for",
+"starting…",
+"working - this step doesn't report how far it is",
+"Backups wait until the restore is done. The page updates by itself."
 ]

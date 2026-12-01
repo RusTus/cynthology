@@ -1046,7 +1046,19 @@ def _counting(blocks, start: int, total: int, vm: str, fname: str):
         sent += len(b)
         if time.monotonic() - shown > 3:
             shown = time.monotonic()
-            _write_status(restore_progress={"vm": vm, "done": sent, "total": total, "file": fname})
+            _write_status(restore_progress={"vm": vm, "done": sent, "total": total, "file": fname, "step": f"uploading {fname}"})
+
+
+def _step(vm: str, what: str):
+    """Progress of one restore step for the page ("what", done/total; total 0 = no measure), every few seconds."""
+    shown = [0.0]
+    _write_status(restore_progress={"vm": vm, "step": what, "done": 0, "total": 0})
+
+    def cb(done: int, total: int):
+        if time.monotonic() - shown[0] > 2 or (total and done >= total):
+            shown[0] = time.monotonic()
+            _write_status(restore_progress={"vm": vm, "step": what, "done": done, "total": total})
+    return cb
 
 
 def _flatten_here(vs) -> bool:
@@ -1086,7 +1098,7 @@ def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> 
     from . import vmbrowse
     rel = f"restore/{_s.token_hex(6)}.img"
     try:
-        img = vmbrowse.flatten(repo, m, md, rel, log, verify=True)
+        img = vmbrowse.flatten(repo, m, md, rel, log, verify=True, step=lambda what: _step(vmname, f"{d['label']}: {what}"))
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         log(f"{d['label']}: merging the snapshot files here failed ({e}) - vCenter merges them")
         repo.work.remove(rel)
@@ -1107,7 +1119,7 @@ def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> 
                     if not b:
                         return
                     yield b
-        vs.upload(f"{folder}/{flat}", dc_path, size, blocks())
+        vs.upload(f"{folder}/{flat}", dc_path, size, _counting(blocks(), 0, size, vmname, f"{d['label']} (merged)"))
         text = flat_descriptor(base_desc, size, flat).encode()
         vs.upload(f"{folder}/{final}", dc_path, len(text), [text])
     finally:
@@ -1146,7 +1158,7 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
             log(f"uploading {f['name']} ({_fmt(f['size'])})")
             vs.upload(f"{folder}/{target}", dc_path, f["size"], _counting(repo.blocks(f["chunks"]), done, total, name, f["name"]))
         done += f["size"]
-        _write_status(restore_progress={"vm": name, "done": done, "total": total, "file": f["name"]})
+        _write_status(restore_progress={"vm": name, "done": done, "total": total, "file": f["name"], "step": f"uploading {f['name']}"})
 
     def text_of(f):
         return b"".join(repo.blocks(f["chunks"])).decode("utf-8", "replace")
@@ -1356,7 +1368,11 @@ def restore_disk(vs, repo: Repo, m: dict, label: str, datastore: str, target_vm:
 def run_restore(params: dict, vs=None, log=None) -> dict:
     cfg = config()
     with open(LOG + ".restore", "w") as lf:
-        say = _logger(lf, log)
+        _say = _logger(lf, log)
+
+        def say(msg):                                  # (each log line is also the page's "Now: …" until a step reports progress)
+            _say(msg)
+            _write_status(restore_progress={"vm": params["name"], "step": msg, "done": 0, "total": 0})
         _write_status(restore_state="running", restore_error="", restore_started=int(time.time()), restore_progress={"vm": params["name"], "done": 0, "total": 0})
         repo = None
         own = vs is None
@@ -1646,6 +1662,8 @@ def run_now(b: RunReq | None = None, _=Depends(require_admin)):
     jobs = [j for j in c["jobs"] if j["vms"] and (b is None or b.job in (None, j["id"]))]
     if not (c["password"] and c["share"] and jobs):
         raise HTTPException(400, "connect, choose a shared folder and make a job with VMs first")
+    if _active(RUNIT):
+        raise HTTPException(409, "a restore is running - back up when it's done")
     if DEV:
         run_backup(job_id=jobs[0]["id"])
     else:

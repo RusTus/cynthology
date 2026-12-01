@@ -63,7 +63,7 @@ def _save(st: dict | None) -> None:
 
 # ---------- the image ----------
 
-def assemble(repo, chunks: list[str], size: int, rel: str, verify: bool = False) -> str:
+def assemble(repo, chunks: list[str], size: int, rel: str, verify: bool = False, progress=None) -> str:
     """Write a disk image to the work folder (<repo.work>/<rel>: root-only, outside every shared folder) from its
     pieces - reflinked when possible. verify: check each piece's checksum (a restore does; browsing doesn't need to).
     -> its full path."""
@@ -117,6 +117,8 @@ def assemble(repo, chunks: list[str], size: int, rel: str, verify: bool = False)
                     os.pwrite(out, data, i * CHUNK)
             finally:
                 os.close(src)
+            if progress:
+                progress(min(size, (i + 1) * CHUNK), size)
         os.ftruncate(out, size)
         os.fsync(out)
     except BaseException:
@@ -135,7 +137,7 @@ GRAIN = 4096                       # (8 sectors)
 GT_ENTRIES = 4096                  # (64 sectors of 8-byte entries: a grain table covers 16 MiB)
 
 
-def sesparse_apply(src: int, out: int, capacity: int, log=lambda x: None) -> int:
+def sesparse_apply(src: int, out: int, capacity: int, log=lambda x: None, progress=None) -> int:
     """Write the grains a SE-sparse delta holds (src: its open file) over the image (out). Grains it doesn't hold
     stay as they are (they come from the disks below it). -> bytes written."""
     import struct
@@ -163,6 +165,8 @@ def sesparse_apply(src: int, out: int, capacity: int, log=lambda x: None) -> int
     written = 0
     zero = bytes(GRAIN)
     for i, e in enumerate(gd):
+        if progress:
+            progress(i, len(gd))
         if e == 0:
             continue
         if (e & 0xFFFFFFFF00000000) != 0x1000000000000000:
@@ -243,27 +247,29 @@ def chain_descriptor(text: str, extents: dict[str, str], parent: str | None) -> 
     return "\n".join(out) + "\n"
 
 
-def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None, verify: bool = False) -> str:
+def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None, verify: bool = False, step=None) -> str:
     """A disk with a snapshot chain (its base file and the deltas of the VM's own snapshots) as one plain raw image in
     the work folder (root-only). VMFS6 deltas (SE-sparse) are applied here over the base disk; other kinds are read by
     qemu-img from the chain's files, put next to each other in the work folder. -> the image's full path."""
+    step = step or (lambda what: (lambda done, total: None))          # (step("…") -> a progress(done, total) callback for that step)
     by_path = {f["path"]: f for f in m["files"]}
     texts = [b"".join(repo.blocks(by_path[link["descriptor"]]["chunks"])).decode("utf-8", "replace") for link in d["chain"]]
     base = by_path[d["chain"][0]["extents"][0]]
     if (len(d["chain"][0]["extents"]) == 1 and _extent_kind(texts[0]) in ("VMFS", "FLAT")
             and all(_extent_kind(t) == "SESPARSE" and len(link["extents"]) == 1 for t, link in zip(texts[1:], d["chain"][1:]))):
         log("merging the disk's snapshot files")
-        full = assemble(repo, base["chunks"], base["size"], rel, verify)
+        full = assemble(repo, base["chunks"], base["size"], rel, verify, step("putting the base disk together"))
         work = f"{rel}.delta"
         try:
             out = os.open(full, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
             try:
-                for link in d["chain"][1:]:
+                n = len(d["chain"]) - 1
+                for k, link in enumerate(d["chain"][1:], 1):
                     f = by_path[link["extents"][0]]
-                    dpath = assemble(repo, f["chunks"], f["size"], work, verify)
+                    dpath = assemble(repo, f["chunks"], f["size"], work, verify, step(f"putting snapshot {k} of {n} together"))
                     src = os.open(dpath, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
                     try:
-                        sesparse_apply(src, out, base["size"], log)
+                        sesparse_apply(src, out, base["size"], log, step(f"applying snapshot {k} of {n}"))
                     finally:
                         os.close(src)
                 os.fsync(out)
@@ -286,7 +292,7 @@ def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None, verify: bool =
             for e in link["extents"]:
                 f = by_path[e]
                 name = f"{i}-{safe_name(f['name'])}"
-                assemble(repo, f["chunks"], f["size"], f"{work}/{name}", verify)
+                assemble(repo, f["chunks"], f["size"], f"{work}/{name}", verify, step(f"putting {f['name']} together"))
                 ext[f["name"]] = name
             df = by_path[link["descriptor"]]
             name = f"{i}-{safe_name(df['name'])}"
@@ -295,6 +301,7 @@ def flatten(repo, m: dict, d: dict, rel: str, log=lambda x: None, verify: bool =
             parent = top = name
         full = repo.work_path(rel)
         log("merging the disk's snapshot files")
+        step("merging the snapshot files (qemu-img)")(0, 0)
         _sh(["qemu-img", "convert", "-f", "vmdk", "-O", "raw", "-S", "4k", "-t", "none", "-U",
              os.path.join(repo.work_path(work), top), full], timeout=24 * 3600)
     except BaseException:

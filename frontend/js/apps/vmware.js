@@ -36,6 +36,12 @@ async function vmwOverview(p, go) {
   const running = st.running;
   const [cls, label] = VMW.state[running ? "running" : st.state] || ["", t("Not backed up yet")];
   const logBox = h("pre", { class: "mono update-log hidden" });
+  const showLog = async (which) => {                 // (stays open across the page's own refreshes)
+    VMW.openLog = which;
+    if (!which) return logBox.classList.add("hidden");
+    logBox.classList.remove("hidden");
+    logBox.textContent = (await API.get(`/api/vmware/log${which === "restore" ? "?which=restore" : ""}`).catch(() => ({}))).log || t("(nothing yet)");
+  };
   const g = st.progress;
   const sum = st.summary;
   p.replaceChildren(h("h2", {}, t("VMware Backup")),
@@ -55,20 +61,20 @@ async function vmwOverview(p, go) {
       sum && !running ? h("div", { class: "muted", style: "font-size:13px" },
         `${sum.ok} ${t("of")} ${sum.vms} ${t("VM(s)")} · ${fmtBytes(sum.read)} ${t("read")} · ${fmtBytes(sum.stored)} ${t("new on the NAS")}`) : null,
       st.error ? h("div", { class: "err", style: "font-size:13px;white-space:pre-wrap" }, st.error) : null,
-      st.restore_state ? h("div", { style: "font-size:13px" }, h("b", {}, t("Restore") + ": "),
-        st.restoring && st.restore_progress ? `${st.restore_progress.vm} - ${fmtBytes(st.restore_progress.done || 0)} / ${fmtBytes(st.restore_progress.total || 0)}`
-          : st.restore_state === "ok" ? t("finished") : st.restore_state === "failed" ? h("span", { class: "err" }, st.restore_error) : t(st.restore_state)) : null,
+      st.restore_state && !st.restoring ? h("div", { style: "font-size:13px" }, h("b", {}, t("Last restore") + ": "),
+        st.restore_state === "ok" ? [t("finished"), st.restore_finished ? h("span", { class: "muted" }, ` · ${VMW.when(st.restore_finished)}`) : null]
+          : st.restore_state === "failed" ? h("span", { class: "err" }, st.restore_error) : t(st.restore_state)) : null,
       h("div", { class: "muted", style: "font-size:12px" }, t("Saved to"), " ", h("span", { class: "mono", translate: "no" }, d.path)),
       h("div", { class: "toolbar", style: "margin:0" },
         running ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/vmware/stop"), "Stopped"); vmwOverview(p, go); } }, t("Stop"))
-          : c.jobs.length === 1 ? h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vmware/run", { job: c.jobs[0].id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")) : null,
+          : c.jobs.length === 1 ? h("button", { class: "btn primary", disabled: !!st.restoring, title: st.restoring ? t("A restore is running - back up when it's done") : "", onclick: async () => { await act(() => API.post("/api/vmware/run", { job: c.jobs[0].id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")) : null,
         h("button", { class: "btn", onclick: async () => {
-          logBox.classList.toggle("hidden");
-          if (!logBox.classList.contains("hidden")) logBox.textContent = (await API.get("/api/vmware/log")).log || t("(nothing yet)");
+          showLog(VMW.openLog === "backup" ? null : "backup");
         } }, t("Log")),
-        st.restore_state ? h("button", { class: "btn", onclick: async () => { logBox.classList.remove("hidden"); logBox.textContent = (await API.get("/api/vmware/log?which=restore")).log || t("(nothing yet)"); } }, t("Restore log")) : null,
+        st.restore_state ? h("button", { class: "btn", onclick: () => showLog(VMW.openLog === "restore" ? null : "restore") }, t("Restore log")) : null,
         h("button", { class: "btn", onclick: () => vmwOverview(p, go) }, "⟳")),
       logBox),
+    st.restoring ? vmwRestorePanel(st, showLog) : null,
     d.share_open_to_users ? h("div", { class: "note warn", style: "margin-top:10px" },
       t("Everyone who may open this shared folder can read the VMs' disks. Choose a shared folder only administrators can open (Settings).")) : null,
     c.jobs.length > 1 ? [h("h3", { class: "section-title" }, t("Backup jobs")), h("table", { class: "fs-table" },
@@ -80,7 +86,7 @@ async function vmwOverview(p, go) {
           h("td", { translate: "no" }, j.name), h("td", {}, String(j.vms.length)),
           h("td", {}, VMW.when(js.finished || js.started)),
           h("td", {}, js.state ? h("span", { class: `pill ${jc}`, title: js.error || "" }, t(jl)) : "-"),
-          h("td", {}, h("button", { class: "btn", disabled: running, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
+          h("td", {}, h("button", { class: "btn", disabled: running || !!st.restoring, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
       }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
     vmwChecksCard(st, () => vmwOverview(p, go), d.config),
@@ -96,11 +102,11 @@ async function vmwOverview(p, go) {
           h("button", { class: "btn", onclick: () => vmwRestore(b, b.versions[0], () => vmwOverview(p, go)) }, t("Restore")),
           h("button", { class: "btn", onclick: () => vmwVersions(b, () => vmwOverview(p, go), go) }, t("Versions")))))))
       : h("p", { class: "muted" }, running ? t("The first backup is running.") : t("No backups yet - press Back up now.")));
+  if (VMW.openLog) showLog(VMW.openLog);
   if (running || st.restoring) {
     const tick = async () => {
       if (!p.isConnected) return;
-      if (logBox.classList.contains("hidden")) return vmwOverview(p, go);
-      setTimeout(tick, 4000);
+      return vmwOverview(p, go);
     };
     setTimeout(tick, 4000);
   }
@@ -387,7 +393,7 @@ async function vmwInstantCard(refresh) {
   const label = { starting: "Starting…", preparing: "Putting it together…", exporting: "Sharing it with the host…", registering: "Registering…",
     running: "Running from the NAS", moving: "Moving to the datastore…", cleaning: "Cleaning up…", failed: "Failed", moved: "Moved" };
   const busy = d.sessions.some((x) => x.boottest || !["running", "failed", "moved"].includes(x.state));
-  const logBox = h("pre", { class: "mono update-log hidden" }, d.log || "");
+  const logBox = h("pre", { class: `mono update-log${VMW.instLog ? "" : " hidden"}` }, d.log || "");
   if (busy) setTimeout(() => document.body.contains(logBox) && refresh(), 4000);
   return h("div", {},
     h("h3", { class: "section-title" }, t("Instant recovery")),
@@ -409,7 +415,7 @@ async function vmwInstantCard(refresh) {
             if (!confirm(x.boottest ? t("Stop the boot test and remove its test VM?") : t("Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was)."))) return;
             await act(() => API.post(`/api/vmware/instant/${x.id}/stop`), "Stopping"); setTimeout(refresh, 1500);
           } }, t("Stop")) : null))),
-      h("div", {}, h("button", { class: "btn", onclick: () => logBox.classList.toggle("hidden") }, t("Log"))), logBox));
+      h("div", {}, h("button", { class: "btn", onclick: () => { VMW.instLog = !VMW.instLog; logBox.classList.toggle("hidden", !VMW.instLog); } }, t("Log"))), logBox));
 }
 
 async function vmwInstantMove(x, refresh) {
@@ -425,6 +431,23 @@ async function vmwInstantMove(x, refresh) {
       try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); refresh(); }
       catch (e) { toast(e.message); }
     }, "primary"]]);
+}
+
+// a running restore, on its own (so it isn't mixed up with the backup's status)
+function vmwRestorePanel(st, showLog) {
+  const r = st.restore_progress || {};
+  const pct = r.total ? Math.min(100, Math.round((r.done / r.total) * 100)) : null;
+  const secs = st.restore_started ? Math.max(0, Math.round(Date.now() / 1000 - st.restore_started)) : 0;
+  return h("div", { class: "card", style: "display:grid;gap:8px;margin-top:10px;border-left:3px solid var(--accent)" },
+    h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+      h("span", { class: "pill info" }, t("Restoring")), h("b", { translate: "no" }, r.vm || ""),
+      h("span", { class: "muted" }, `${t("for")} ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} min`)),
+    h("div", { style: "font-size:13px" }, h("span", { class: "muted" }, t("Now") + ": "), h("span", { translate: "no" }, r.step || t("starting…"))),
+    pct !== null ? h("div", { style: "display:flex;gap:10px;align-items:center" }, h("progress", { max: 100, value: pct, style: "flex:1;max-width:420px" }),
+      h("span", { class: "muted", style: "font-size:12px" }, `${pct}% · ${fmtBytes(r.done || 0)} / ${fmtBytes(r.total || 0)}`))
+      : h("div", { class: "muted", style: "font-size:12px" }, t("working - this step doesn't report how far it is")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Backups wait until the restore is done. The page updates by itself.")),
+    h("div", {}, h("button", { class: "btn", onclick: () => showLog("restore") }, t("Restore log"))));
 }
 
 // checking the backups (vmverify.py): integrity of the pieces, boot tests
