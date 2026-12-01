@@ -1346,7 +1346,7 @@ def restore_disk(vs, repo: Repo, m: dict, label: str, datastore: str, target_vm:
             for e in md["chain"][i]["extents"]:
                 f = by_path[e]
                 log(f"uploading {f['name']} ({_fmt(f['size'])})")
-                vs.upload(f"{folder}/{link['extents'][f['name']]}", dc_path, f["size"], repo.blocks(f["chunks"]))
+                vs.upload(f"{folder}/{link['extents'][f['name']]}", dc_path, f["size"], _counting(repo.blocks(f["chunks"]), 0, f["size"], target_name, f["name"]))
             data = rewrite_descriptor(text, link["extents"], parent if i else None).encode()
             vs.upload(f"{folder}/{link['name']}", dc_path, len(data), [data])
             parent = link["name"]
