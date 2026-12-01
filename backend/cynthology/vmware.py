@@ -880,7 +880,16 @@ class Backup:
         workers = max(1, min(int(self.cfg.get("parallel", 1)), 8, len(vms) or 1))
         counter = iter(range(1, len(vms) + 1))
 
+        _, busy = in_use()
+
         def one(v):
+            if v["id"] in busy:
+                msg = f"{v['name']}: skipped - it's being restored right now (backed up next time)"
+                self.log(msg)
+                with self._lock:
+                    self.stats["errors"].append(msg)
+                self._done_vm(v["name"])
+                return
             own = None
             if workers > 1 and self.connect_fn:
                 own = self._local.vs = self.connect_fn()           # (each worker: its own vSphere session)
@@ -917,8 +926,12 @@ class Backup:
             if job is None:
                 continue
             keep = retain([m.get("time", 0) for _, m in vers], job)
+            pinned, _ = in_use()
             for i, (ver, _) in enumerate(vers):
                 if i not in keep:
+                    if (uuid, ver) in pinned:
+                        self.log(f"{vers[i][1].get('vm', uuid)} {ver}: kept for now - it's being restored or used (removed next time)")
+                        continue
                     self.repo.forget(uuid, ver)
         n, freed = self.repo.gc()
         if n:
@@ -1223,17 +1236,47 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
 # ---------- runs ----------
 
 def _write_status(**v) -> dict:
-    try:
-        with open(STATUS) as f:
-            st = json.load(f)
-    except (OSError, ValueError):
-        st = {}
-    st.update(v)
+    """Merge into status.json - under a lock, as a backup and a restore may run (and write) at the same time."""
+    import fcntl
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(STATUS + ".tmp", "w") as f:
-        json.dump(st, f)
-    os.replace(STATUS + ".tmp", STATUS)
+    with open(STATUS + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            with open(STATUS) as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        st.update(v)
+        tmp = f"{STATUS}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, STATUS)
     return st
+
+
+def in_use() -> tuple[set, set]:
+    """What a backup mustn't touch right now: versions being read ((uuid, version) - a restore, an instant
+    recovery or a browse session using them) and VMs being changed by a restore (their vSphere ids)."""
+    versions, vms = set(), set()
+    r = read_status().get("restore_busy")
+    if r and (DEV or _active(RUNIT)):
+        versions.add((r.get("uuid"), r.get("version")))
+        vms.update(r.get("vm_ids") or [])
+    try:
+        from . import instant
+        for x in instant.sessions():
+            if x.get("state") not in ("moved", "failed"):
+                versions.add((x.get("uuid"), x.get("version")))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import vmbrowse
+        b = vmbrowse.state()
+        if b:
+            versions.add((b.get("uuid"), b.get("version")))
+    except Exception:  # noqa: BLE001
+        pass
+    return versions, vms
 
 
 def _job_status(job_id: str, **v) -> None:
@@ -1383,6 +1426,8 @@ def run_restore(params: dict, vs=None, log=None) -> dict:
                 raise VMError("that backup doesn't exist (any more)")
             vs = vs or connect(cfg)
             mode = params.get("mode", "new")
+            _write_status(restore_busy={"uuid": params["uuid"], "version": params["version"],
+                                        "vm_ids": [m.get("id")] if mode == "replace" else [params.get("target")] if mode == "disk" else []})
             if mode == "disk":
                 say(f"restoring {params['disk']} of {m['vm']} ({params['version']}) to {params['datastore']} for {params['target']}")
                 restore_disk(vs, repo, m, params["disk"], params["datastore"], params["target"], say)
@@ -1404,11 +1449,11 @@ def run_restore(params: dict, vs=None, log=None) -> dict:
                 say(f"restoring {m['vm']} ({params['version']}) as {params['name']} to {params['datastore']}")
                 restore(vs, repo, m, params["name"], params["datastore"], params.get("host"), params.get("power_on", False), say)
             say("done")
-            return _write_status(restore_state="ok", restore_finished=int(time.time()), restore_progress=None)
+            return _write_status(restore_state="ok", restore_finished=int(time.time()), restore_progress=None, restore_busy=None)
         except (VMError, OSError, HTTPException) as e:
             msg = getattr(e, "detail", None) or str(e)
             say(f"failed: {msg}")
-            return _write_status(restore_state="failed", restore_error=str(msg)[:2000], restore_finished=int(time.time()), restore_progress=None)
+            return _write_status(restore_state="failed", restore_error=str(msg)[:2000], restore_finished=int(time.time()), restore_progress=None, restore_busy=None)
         finally:
             if repo:
                 repo.close()
@@ -1434,7 +1479,7 @@ def _start(unit: str, *args: str) -> None:
 def due(now: float | None = None) -> str | None:
     """The job to run now (its weekday and hour have come and it hasn't run since), or None."""
     c = config()
-    if not (c["password"] and c["share"]) or _active(UNIT) or _active(RUNIT):
+    if not (c["password"] and c["share"]) or _active(UNIT):
         return None
     now = now or time.time()
     t = time.localtime(now)
@@ -1662,8 +1707,6 @@ def run_now(b: RunReq | None = None, _=Depends(require_admin)):
     jobs = [j for j in c["jobs"] if j["vms"] and (b is None or b.job in (None, j["id"]))]
     if not (c["password"] and c["share"] and jobs):
         raise HTTPException(400, "connect, choose a shared folder and make a job with VMs first")
-    if _active(RUNIT):
-        raise HTTPException(409, "a restore is running - back up when it's done")
     if DEV:
         run_backup(job_id=jobs[0]["id"])
     else:
@@ -1716,8 +1759,22 @@ def post_restore(b: RestoreReq, _=Depends(require_admin)):
     if DEV:
         run_restore(params)
         return {"ok": True}
-    if _active(UNIT) or _active(RUNIT):
-        raise HTTPException(409, "wait for the running backup or restore to finish")
+    if _active(RUNIT):
+        raise HTTPException(409, "a restore is running - wait for it to finish")
+    if _active(UNIT) and b.mode in ("replace", "disk"):
+        st = read_status()
+        job = next((j for j in config()["jobs"] if j["id"] == st.get("job")), None)
+        try:
+            repo = open_repo()
+        except VMError as e:
+            raise _err(e)
+        try:
+            m = repo.manifest(b.uuid, b.version) or {}
+        finally:
+            repo.close()
+        changed = m.get("id") if b.mode == "replace" else b.target
+        if job is None or changed in job["vms"]:
+            raise HTTPException(409, "that VM is being backed up right now - restore over it when the backup is done")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     with open(os.path.join(DIR, "restore.json"), "w") as f:
         json.dump(params, f)

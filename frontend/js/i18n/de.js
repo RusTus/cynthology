@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1989 entries.
+// Generated from the English UI strings (see i18n.js). 1990 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1988,5 +1988,6 @@ i18nAdd("de", {
 "for": "seit",
 "starting…": "startet…",
 "working - this step doesn't report how far it is": "läuft – dieser Schritt meldet keinen Fortschritt",
-"Backups wait until the restore is done. The page updates by itself.": "Sicherungen warten, bis die Wiederherstellung fertig ist. Die Seite aktualisiert sich selbst."
+"Backups wait until the restore is done. The page updates by itself.": "Sicherungen warten, bis die Wiederherstellung fertig ist. Die Seite aktualisiert sich selbst.",
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Andere VMs können währenddessen gesichert werden; die VM, die gerade wiederhergestellt wird, wird bis dahin übersprungen. Die Seite aktualisiert sich selbst."
 });

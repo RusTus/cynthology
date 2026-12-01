@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1979 entries.
+// Generated from the English UI strings (see i18n.js). 1980 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1978,5 +1978,6 @@ i18nAdd("nl", {
 "for": "sinds",
 "starting…": "starten…",
 "working - this step doesn't report how far it is": "bezig – deze stap meldt geen voortgang",
-"Backups wait until the restore is done. The page updates by itself.": "Back-ups wachten tot het herstel klaar is. De pagina werkt zichzelf bij."
+"Backups wait until the restore is done. The page updates by itself.": "Back-ups wachten tot het herstel klaar is. De pagina werkt zichzelf bij.",
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Andere VM's kunnen intussen een back-up krijgen; de VM die hersteld wordt, wordt overgeslagen tot het klaar is. De pagina werkt zichzelf bij."
 });

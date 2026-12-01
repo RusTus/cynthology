@@ -754,3 +754,26 @@ def test_boot_test_api_remembers_the_host(share, monkeypatch):
     assert vmware.config()["boot_host"] == "host-1011" and seen == [("boot", None)]
     assert c.post("/api/vmware/check", json={"what": "boot", "host": "h; rm -rf /"}).status_code == 422
     assert c.post("/api/vmware/check", json={"what": "pieces"}).status_code == 200 and vmware.config()["boot_host"] == "host-1011"
+
+
+def test_backup_during_a_restore_skips_that_vm_and_keeps_its_version(share, monkeypatch):
+    vs = FakeVS(os.urandom(vmware.CHUNK + 10))
+    vmware._save_config({**vmware.config(), "host": "vc", "user": "u", "password": "p", "share": "vmbackups",
+                         "jobs": [{"id": "j1", "name": "One", "vms": ["vm-1"], "keep_last": 1, "cbt": False}]})
+    clock = iter(range(1_800_000_000, 1_800_000_000 + 10_000, 60))
+    monkeypatch.setattr(vmware.time, "time", lambda: next(clock))
+    assert vmware.run_backup(vs, job_id="j1")["state"] == "ok"
+    (v1, _), = vmware.open_repo().backups()["u-web"]
+    # a restore reads v1: the next backup's clean-up (keep 1) leaves it alone for now
+    vmware._write_status(restore_busy={"uuid": "u-web", "version": v1, "vm_ids": []})
+    assert vmware.run_backup(vs, job_id="j1")["state"] == "ok"
+    vers = [v for v, _ in vmware.open_repo().backups()["u-web"]]
+    assert v1 in vers and len(vers) == 2 and "kept for now" in open(vmware.LOG).read()
+    # the restore is over: the next clean-up removes it as usual
+    vmware._write_status(restore_busy=None)
+    assert vmware.run_backup(vs, job_id="j1")["state"] == "ok"
+    assert v1 not in [v for v, _ in vmware.open_repo().backups()["u-web"]]
+    # a restore changes vm-1 itself (over the original / a disk to it): the backup skips it, says so
+    vmware._write_status(restore_busy={"uuid": "u-web", "version": "x", "vm_ids": ["vm-1"]})
+    st = vmware.run_backup(vs, job_id="j1")
+    assert st["state"] != "ok" and "being restored" in " ".join(st.get("errors") or []) + open(vmware.LOG).read()

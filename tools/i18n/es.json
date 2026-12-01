@@ -2064,5 +2064,6 @@
 "for": "desde hace",
 "starting…": "iniciando…",
 "working - this step doesn't report how far it is": "en curso: este paso no indica su avance",
-"Backups wait until the restore is done. The page updates by itself.": "Las copias esperan a que termine la restauración. La página se actualiza sola."
+"Backups wait until the restore is done. The page updates by itself.": "Las copias esperan a que termine la restauración. La página se actualiza sola.",
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Mientras tanto se pueden copiar otras VM; la VM que se está restaurando se omite hasta que termine. La página se actualiza sola."
 }

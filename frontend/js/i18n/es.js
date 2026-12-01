@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2019 entries.
+// Generated from the English UI strings (see i18n.js). 2020 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2018,5 +2018,6 @@ i18nAdd("es", {
 "for": "desde hace",
 "starting…": "iniciando…",
 "working - this step doesn't report how far it is": "en curso: este paso no indica su avance",
-"Backups wait until the restore is done. The page updates by itself.": "Las copias esperan a que termine la restauración. La página se actualiza sola."
+"Backups wait until the restore is done. The page updates by itself.": "Las copias esperan a que termine la restauración. La página se actualiza sola.",
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Mientras tanto se pueden copiar otras VM; la VM que se está restaurando se omite hasta que termine. La página se actualiza sola."
 });

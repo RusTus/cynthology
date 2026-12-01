@@ -2064,5 +2064,6 @@
 "for",
 "starting…",
 "working - this step doesn't report how far it is",
-"Backups wait until the restore is done. The page updates by itself."
+"Backups wait until the restore is done. The page updates by itself.",
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself."
 ]

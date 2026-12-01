@@ -67,7 +67,7 @@ async function vmwOverview(p, go) {
       h("div", { class: "muted", style: "font-size:12px" }, t("Saved to"), " ", h("span", { class: "mono", translate: "no" }, d.path)),
       h("div", { class: "toolbar", style: "margin:0" },
         running ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/vmware/stop"), "Stopped"); vmwOverview(p, go); } }, t("Stop"))
-          : c.jobs.length === 1 ? h("button", { class: "btn primary", disabled: !!st.restoring, title: st.restoring ? t("A restore is running - back up when it's done") : "", onclick: async () => { await act(() => API.post("/api/vmware/run", { job: c.jobs[0].id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")) : null,
+          : c.jobs.length === 1 ? h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vmware/run", { job: c.jobs[0].id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now")) : null,
         h("button", { class: "btn", onclick: async () => {
           showLog(VMW.openLog === "backup" ? null : "backup");
         } }, t("Log")),
@@ -86,7 +86,7 @@ async function vmwOverview(p, go) {
           h("td", { translate: "no" }, j.name), h("td", {}, String(j.vms.length)),
           h("td", {}, VMW.when(js.finished || js.started)),
           h("td", {}, js.state ? h("span", { class: `pill ${jc}`, title: js.error || "" }, t(jl)) : "-"),
-          h("td", {}, h("button", { class: "btn", disabled: running || !!st.restoring, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
+          h("td", {}, h("button", { class: "btn", disabled: running, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
       }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
     vmwChecksCard(st, () => vmwOverview(p, go), d.config),
@@ -446,7 +446,7 @@ function vmwRestorePanel(st, showLog) {
     pct !== null ? h("div", { style: "display:flex;gap:10px;align-items:center" }, h("progress", { max: 100, value: pct, style: "flex:1;max-width:420px" }),
       h("span", { class: "muted", style: "font-size:12px" }, `${pct}% · ${fmtBytes(r.done || 0)} / ${fmtBytes(r.total || 0)}`))
       : h("div", { class: "muted", style: "font-size:12px" }, t("working - this step doesn't report how far it is")),
-    h("div", { class: "muted", style: "font-size:12px" }, t("Backups wait until the restore is done. The page updates by itself.")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.")),
     h("div", {}, h("button", { class: "btn", onclick: () => showLog("restore") }, t("Restore log"))));
 }
 
