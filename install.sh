@@ -19,6 +19,12 @@ echo "==> Installing packages"
 export DEBIAN_FRONTEND=noninteractive
 # (a flaky mirror connection must not fail the install: apt retries each download)
 printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80cynthology-retries
+# (the ISO / a Debian DVD install leaves the install medium in sources.list until the very end - apt refuses it
+#  ("no Release file") and nothing would install: packages come from the network mirror instead)
+if grep -qs '^deb cdrom:' /etc/apt/sources.list; then sed -i 's|^deb cdrom:|# deb cdrom:|' /etc/apt/sources.list; fi
+for f in /etc/apt/sources.list.d/*.sources; do
+  [ -f "$f" ] && grep -qs '^URIs: *cdrom:' "$f" && sed -i 's|^Enabled: *yes|Enabled: no|; /^URIs: *cdrom:/i Enabled: no' "$f"
+done
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
   python3 python3-fastapi python3-uvicorn python3-psutil python3-qrcode libpam0g ca-certificates curl sudo rsync util-linux acl openssl restic openssh-client openssh-server exfatprogs ntfs-3g dosfstools psmisc ifenslave nut-client nut-server \
