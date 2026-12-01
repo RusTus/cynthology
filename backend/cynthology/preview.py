@@ -9,6 +9,7 @@ Streaming: the browser's <video>/<audio>/PDF viewer can't send our Authorization
 makes many range requests, so it gets a short-lived link for exactly one file.
 """
 import hashlib
+import json
 import mimetypes
 import os
 import resource
@@ -236,104 +237,63 @@ def text(path: str, user=Depends(FILES_USER)):
 
 
 # ---------- email messages (.eml) ----------
-# Read with Python's own email parser - nothing to install. The page shows the HTML in a sandboxed frame
-# (no scripts, no same-origin) with a CSP that blocks remote images until asked (tracking pixels); pictures sent
-# inside the message (cid:) are put in as data: URLs here.
-EML_LIMIT = 60 << 20
+# Read by emlworker.py in its own process - unprivileged, with CPU / memory limits - since the message comes from
+# anyone. The page shows the (allowlist-sanitized) HTML in a sandboxed frame: no scripts, no same-origin, remote
+# pictures blocked by its CSP until asked; links open with noopener.
+
+def _eml_limits():
+    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+    resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
 
 
-def _eml(user, path: str):
-    import email
-    from email import policy
+def _eml_run(user, path: str, *args: str) -> bytes:
+    import stat as _stat
     share, full = files.resolve(user, path)
     if not os.path.isfile(full):
         raise HTTPException(404, "not a file")
     fd = safepath.open_file(share["path"], full, os.O_RDONLY | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as f:
-        import stat as _stat
+    try:
         if not _stat.S_ISREG(os.fstat(fd).st_mode):
             raise HTTPException(415, "not a file")
-        raw = f.read(EML_LIMIT + 1)
-    if len(raw) > EML_LIMIT:
+        os.set_blocking(fd, True)
+        backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cmd = [sys.executable, "-m", "cynthology.emlworker", args[0], str(fd), *args[1:]]
+        if not DEV:
+            cmd = ["setpriv", "--reuid=cyn-thumb", "--regid=cyn-thumb", "--clear-groups", "--no-new-privs",
+                   "--inh-caps=-all", "--bounding-set=-all", "--"] + cmd
+        if not _sem.acquire(timeout=20):
+            raise HTTPException(503, "busy - try again", headers={"Retry-After": "5"})
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=40, cwd=backend, preexec_fn=_eml_limits, pass_fds=(fd,),
+                               env={"PATH": "/usr/bin:/bin", "PYTHONPATH": backend, "HOME": "/nonexistent"})
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, "reading this message took too long - download it instead")
+        finally:
+            _sem.release()
+    finally:
+        os.close(fd)
+    if r.returncode == 3:
         raise HTTPException(413, "this message is too large to show here - download it")
-    return email.message_from_bytes(raw, policy=policy.default)
-
-
-def _parts(msg):
-    """-> (text, html, attachments [(part, name)], inline {cid: part})"""
-    text = html = None
-    atts, inline = [], {}
-    def leaves(m):                                     # (a forwarded message is one attachment, not opened up)
-        if m.get_content_type() == "message/rfc822" and m is not msg:
-            yield m
-        elif m.is_multipart():
-            for sub in m.iter_parts():
-                yield from leaves(sub)
-        else:
-            yield m
-    for part in leaves(msg):
-        ctype = part.get_content_type()
-        disp = part.get_content_disposition()
-        cid = (part.get("Content-ID") or "").strip().strip("<>")
-        if ctype == "text/plain" and disp != "attachment" and text is None:
-            text = _content(part)
-        elif ctype == "text/html" and disp != "attachment" and html is None:
-            html = _content(part)
-        else:
-            if cid and ctype.startswith("image/") and disp != "attachment":
-                inline[cid] = part
-            ext = "eml" if ctype == "message/rfc822" else (mimetypes.guess_extension(ctype) or ".bin").lstrip(".")
-            name = part.get_filename() or (f"{(part.get_content().get('Subject') or 'message')[:80]}.eml" if ctype == "message/rfc822"
-                                           else f"{cid or 'part'}.{ext}")
-            atts.append((part, name))
-    return text, html, atts, inline
-
-
-def _content(part) -> str:
-    try:
-        c = part.get_content()
-        return c if isinstance(c, str) else c.decode("utf-8", "replace")
-    except Exception:  # noqa: BLE001 - (unknown charset etc.)
-        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+    if r.returncode == 4:
+        raise HTTPException(404, "no such attachment")
+    if r.returncode != 0:
+        raise HTTPException(422, "this message can't be read - download it instead")
+    return r.stdout
 
 
 @router.get("/eml")
 def eml(path: str, user=Depends(FILES_USER)):
-    import base64
-    import re as _re
-    msg = _eml(user, path)
-    text, html, atts, inline = _parts(msg)
-    if html:
-        budget = [10 << 20]
-
-        def cid(m):
-            p = inline.get(m.group(2))
-            data = p.get_payload(decode=True) if p is not None else None
-            if not data or len(data) > budget[0]:
-                return m.group(0)
-            budget[0] -= len(data)
-            return f'{m.group(1)}data:{p.get_content_type()};base64,{base64.b64encode(data).decode()}'
-        html = _re.sub(r'''(src\s*=\s*["']?)cid:([^"'\s>]+)''', cid, html[:5 << 20], flags=_re.I)
-        # (no <meta> - e.g. a refresh that would load a web page in the frame - and no <base> of its own)
-        html = _re.sub(r"<\s*(meta|base)\b[^>]*>", "", html, flags=_re.I)
-    h = lambda k: str(msg.get(k, "") or "")[:2000]  # noqa: E731
-    return {"subject": h("Subject"), "from": h("From"), "to": h("To"), "cc": h("Cc"), "date": h("Date"),
-            "text": (text or "")[:2 << 20], "html": html or "",
-            "attachments": [{"index": i, "name": n[:300], "type": p.get_content_type(),
-                             "size": len(p.get_payload(decode=True) or (p.get_content().as_bytes() if p.get_content_type() == "message/rfc822" else b"")), "inline": bool((p.get("Content-ID") or "").strip())
-                             and p.get_content_disposition() != "attachment"} for i, (p, n) in enumerate(atts)]}
+    return json.loads(_eml_run(user, path, "info"))
 
 
 @router.get("/eml-part")
 def eml_part(path: str, index: int, user=Depends(FILES_USER)):
-    msg = _eml(user, path)
-    atts = _parts(msg)[2]
-    if not 0 <= index < len(atts):
+    if not 0 <= index < 10000:
         raise HTTPException(404, "no such attachment")
-    p, name = atts[index]
-    data = p.get_payload(decode=True)
-    if data is None:                                   # (a message attached as message/rfc822)
-        data = p.get_content().as_bytes() if p.get_content_type() == "message/rfc822" else b""
+    out = _eml_run(user, path, "part", str(index))
+    head, _, data = out.partition(b"\n")
+    name = json.loads(head).get("name", "")
     safe = "".join(ch for ch in name if ch.isprintable() and ch not in '"\\/')[:200] or "attachment"
     from urllib.parse import quote
     return Response(data, media_type="application/octet-stream",

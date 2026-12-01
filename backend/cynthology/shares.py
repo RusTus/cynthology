@@ -170,14 +170,33 @@ def _save_volume_copies(shares: list[dict]) -> None:
             pass
 
 
+META_FIELDS = {"name", "description", "smb", "nfs", "nfs_clients", "recycle_bin", "read_users", "write_users", "quota_gb",
+               "encrypted", "auto_unlock", "hidden", "hide_unreadable", "cipher", "tm_max_gb", "time_machine", "audit"}
+
+
+def _read_meta(path: str):
+    """A shares/pool metadata file on a volume: only a plain file (no link, no pipe), at most 1 MB."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > 1 << 20:
+            return None
+        return json.loads(os.read(fd, 1 << 20))
+    except (OSError, ValueError):
+        return None
+    finally:
+        os.close(fd)
+
+
 def adopt_pool_shares(pool: dict, only: list[str] | None = None) -> list[str]:
     """After importing a pool: bring back its shared folders (saved settings, or every top-level folder).
     only: just these folders (a volume taken over from a Synology - chosen on the page)."""
     mount = pool["mount"] if not DEV else os.path.join(STATE_DIR, "root", pool["mount"].lstrip("/"))
-    try:
-        saved = json.load(open(os.path.join(mount, SHARES_META)))
-    except (OSError, ValueError):
-        saved = None
+    # a volume taken over from another NAS: nothing on it is trusted - its folders become plain, admins-only shares
+    saved = None if only is not None else _read_meta(os.path.join(mount, SHARES_META))
     if saved is None:
         saved = []
         for name in sorted(os.listdir(mount)) if os.path.isdir(mount) else []:
@@ -187,7 +206,10 @@ def adopt_pool_shares(pool: dict, only: list[str] | None = None) -> list[str]:
                 valid_name(name)
             except HTTPException:
                 continue
-            saved.append(Share(name=name, pool_id=pool["id"], description="Imported").model_dump())
+            if name.lower() in ("home", "homes"):
+                continue                               # (reserved names - e.g. DSM's own "homes" folder)
+            extra = {"write_users": ["@cynthology-admin"]} if only is not None else {}
+            saved.append(Share(name=name, pool_id=pool["id"], description="Imported", **extra).model_dump())
     shares = load()
     have = {s["name"].lower() for s in shares}
     added = []
@@ -195,8 +217,10 @@ def adopt_pool_shares(pool: dict, only: list[str] | None = None) -> list[str]:
     for s in saved if isinstance(saved, list) else []:
         # the metadata file comes from disks we did not set up: validate it like user input
         try:
-            s = {k: v for k, v in s.items() if k not in ("path", "pool_id", "password", "usb", "mount")
-                 and isinstance(v, (str, int, float, bool, list, dict, type(None)))}
+            # (only the settings a shared folder has - never "homes", conversion state, keys or paths from the drive)
+            s = {k: v for k, v in s.items() if k in META_FIELDS and isinstance(v, (str, int, float, bool, list, dict, type(None)))}
+            if s.get("name", "").lower() in ("home", "homes"):
+                continue
             s["tm_max_gb"] = int(s.get("tm_max_gb") or 0)
             valid_name(s.get("name", ""), "share name")
             for u in list(s.get("read_users", [])) + list(s.get("write_users", [])):
@@ -692,7 +716,12 @@ def homes_share() -> dict | None:
 
 def home_path(user: str) -> str | None:
     h = homes_share()
-    return os.path.join(h["path"], user) if h else None
+    if not h:
+        return None
+    path = os.path.join(h["path"], user)
+    if os.path.islink(path) or os.path.islink(h["path"]):
+        return None                                    # (a home is never a link - it could point anywhere)
+    return path
 
 
 def ensure_home(user: str) -> str | None:
@@ -702,6 +731,8 @@ def ensure_home(user: str) -> str | None:
         return None
     valid_name(user, "user")
     path = os.path.join(h["path"], user)
+    if os.path.islink(path):
+        raise HTTPException(409, f"{user}'s home folder is a link - refusing to use it")
     if not os.path.isdir(path):
         if DEV:
             os.makedirs(path, exist_ok=True)

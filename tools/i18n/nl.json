@@ -2141,5 +2141,6 @@
 "Take over": "Overnemen",
 "no shared folders": "geen gedeelde mappen",
 "Setting this NAS's permissions on the folders taken over": "Rechten van deze NAS worden ingesteld op de overgenomen mappen",
-"files so far": "bestanden tot nu toe"
+"files so far": "bestanden tot nu toe",
+"The VM backups in this copy are encrypted. Enter their encryption password (VMware Backup's, not the copy's) to use them on this NAS.": "De VM-back-ups in deze kopie zijn versleuteld. Voer hun versleutelingswachtwoord in (dat van VMware-back-up, niet dat van de kopie) om ze op deze NAS te gebruiken."
 }

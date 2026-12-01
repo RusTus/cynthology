@@ -2141,5 +2141,6 @@
 "Take over": "Hacerse cargo",
 "no shared folders": "ninguna carpeta compartida",
 "Setting this NAS's permissions on the folders taken over": "Aplicando los permisos de este NAS a las carpetas recibidas",
-"files so far": "archivos hasta ahora"
+"files so far": "archivos hasta ahora",
+"The VM backups in this copy are encrypted. Enter their encryption password (VMware Backup's, not the copy's) to use them on this NAS.": "Las copias de VM de esta copia están cifradas. Introduzca su contraseña de cifrado (la de la copia de VMware, no la de la copia externa) para usarlas en este NAS."
 }

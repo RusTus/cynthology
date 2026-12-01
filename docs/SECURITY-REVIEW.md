@@ -79,3 +79,24 @@ Two independent read-only reviews, every finding checked against the code before
 | Low | A FIFO in a share could hang a download worker | Files opened O_NONBLOCK and checked to be regular |
 
 Accepted for now: fuse2fs/ntfs-3g run as root without a sandbox (read-only, admin-triggered); the debian base image is pulled by tag.
+
+## Review of 1.14-1.20 (Microsoft 365 restore, VMware offsite copy and encryption, email viewer, Synology import) - fixed in 1.20.1
+
+Four independent read-only reviews (one per area), every finding checked against the code before fixing.
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Critical | Synology import: a `.cynthology-shares.json` planted on the drives could make a folder the "homes" share; with a link in it, File Station wrote as root anywhere | A taken-over volume's metadata is ignored; folders become plain admins-only shares; "home"/"homes" never adopted; share metadata (also for own pools) only whitelisted fields, read link-/FIFO-safe, size-capped; a home folder that is a link is refused |
+| High | Taken-over volume mounted with suid and dev | `nosuid,nodev` for volumes from another machine |
+| High | VMware encryption state came only from `repo.json` in the share: a share writer could delete it (encryption off: plain backups written, clean-up deleting the encrypted versions) | This NAS keeps its own copy of repo.json (with the key): the file in the share is put back from it; clean-up stops instead of deleting anything it can't read; encryption can't be "turned on again" over an existing key |
+| High | `converted:false` in repo.json let plain (forged) manifests and pieces in, which "Finish encrypting" would then seal | The converted state comes from the NAS's copy; repo.json carries a MAC over all its fields (master key) |
+| Medium | Tampered wrapped key in repo.json would break disaster recovery silently | MAC checked on unlock and the file rewritten from the NAS's copy |
+| Medium | Bring back took the first matching path in a copy (look-alike `vms/` folders) | A VMware copy task holds only the VMware folder; only manifests directly under the snapshot's one path count |
+| Medium-High | Email viewer: a crafted .eml (MIME bomb) could tie up CPU/memory of the web service | Parsed by an unprivileged worker with CPU/memory limits; 25 MB, 1000 parts, depth 20 |
+| Medium | Email links could navigate the NAS tab (rel=opener, popups escaping the sandbox) | HTML rebuilt from an allowlist; every link `rel="noopener noreferrer"`; no meta/base/link/forms/objects; frame CSP `base-uri 'none'` |
+| Medium | M365 restore: one message with an unknown charset (anyone can send one) ended the restore, status stuck at "running" | Every item's error caught and recorded; the status always finishes |
+| Medium | M365 self-service restore: whole files in memory, no limits | OneDrive uploads streamed from disk; JSON capped; MemoryMax=1G; a 10-minute pause between a person's restores |
+| Medium | Adopted shares briefly open to all users; DSM's "homes" would be shared | Admins-only, 2770/660 |
+| Low | Read-only look could replay journals; mdadm.conf took in other NASes' arrays; offsite listing wrote repo.json; races (restore start, status files, bring back vs clean-up); forwarded mails restored empty; nested calendar files misread | No plain `ro` fallback, device set read-only meanwhile; only this NAS's arrays in mdadm.conf; key taken over only on an explicit unlock; locks; fixed |
+
+Accepted / documented: the configuration backup (password-encrypted) carries the VMware master key - anyone with that file and its password can read the backups; changing the VMware encryption password doesn't revoke the old one for copies of repo.json made before (offsite copies, snapshots); repo.json can be attacked offline with the password's strength (scrypt N=2^15, at least 10 characters).

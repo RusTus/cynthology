@@ -80,3 +80,19 @@ def test_dsm_system_partitions_are_recognised():
     assert storage._system_array({"level": "1", "parts": [part(2)]})
     assert not storage._system_array({"level": "5", "parts": [part(5)]})
     assert not storage._system_array({"level": "1", "parts": [part(5)]})
+
+
+def test_settings_file_on_foreign_drives_is_ignored(tmp_path, monkeypatch):
+    """A .cynthology-shares.json on drives from elsewhere could make a folder the "homes" share (with a link in it:
+    root writes anywhere). Taken-over volumes ignore it; folders become plain, admins-only shares."""
+    import json
+    c, saved = _syno_api(tmp_path, monkeypatch)
+    (v,) = c.get("/api/storage/other").json()
+    vol = tmp_path / "root/volume1"
+    (vol / "Users").mkdir(parents=True)
+    (vol / "homes").mkdir()
+    (vol / ".cynthology-shares.json").write_text(json.dumps([{"name": "Users", "homes": True, "write_users": ["@users"]}]))
+    r = c.post(f"/api/storage/other/{v['id']}/import", json={"shares": ["Users", "homes"], "confirm": "TAKE OVER"}).json()
+    assert r["shares"] == ["Users"]                                           # ("homes": a reserved name - never adopted)
+    s = saved[0]
+    assert not s.get("homes") and s["write_users"] == ["@cynthology-admin"]

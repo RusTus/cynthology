@@ -58,6 +58,21 @@ def unlock(repo_file: dict, password: str) -> bytes:
     return master
 
 
+def info_mac(repo_file: dict, master: bytes) -> str:
+    """A MAC over every field of repo.json (with the master key): the wrapped key, the KDF settings and the
+    "converted" flag can't be changed by someone who can write to the shared folder."""
+    body = json.dumps({k: v for k, v in repo_file.items() if k != "mac"}, sort_keys=True, separators=(",", ":")).encode()
+    return hmac.new(master[32:], b"cynthology-repo-json\0" + body, hashlib.sha256).hexdigest()
+
+
+def seal_info(repo_file: dict, master: bytes) -> dict:
+    return {**repo_file, "mac": info_mac(repo_file, master)}
+
+
+def info_ok(repo_file: dict, master: bytes) -> bool:
+    return matches(repo_file, master) and hmac.compare_digest(str(repo_file.get("mac", "")), info_mac(repo_file, master))
+
+
 def matches(repo_file: dict, master: bytes) -> bool:
     return len(master) == 64 and hmac.compare_digest(
         hmac.new(master[32:], b"cynthology-check", hashlib.sha256).hexdigest()[:16], str(repo_file.get("check", "")))

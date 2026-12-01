@@ -928,16 +928,21 @@ class Run:
 
 
 def _write_status(**v) -> dict:
-    try:
-        with open(STATUS) as f:
-            st = json.load(f)
-    except (OSError, ValueError):
-        st = {}
-    st.update(v)
+    """Merge into status.json - under a lock (a backup and a restore may both be writing)."""
+    import fcntl
     os.makedirs(DIR, mode=0o700, exist_ok=True)
-    with open(STATUS + ".tmp", "w") as f:
-        json.dump(st, f)
-    os.replace(STATUS + ".tmp", STATUS)
+    with open(STATUS + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            with open(STATUS) as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        st.update(v)
+        tmp = f"{STATUS}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, STATUS)
     return st
 
 
@@ -1380,6 +1385,10 @@ class RestoreReq(BaseModel):
     path: str = Field("", max_length=4096)
 
 
+_restore_lock = threading.Lock()
+_me_restored: dict[str, float] = {}
+
+
 def _start_restore(params: dict) -> None:
     from . import m365restore
     parts = [p for p in params["path"].split("/") if p]
@@ -1391,13 +1400,15 @@ def _start_restore(params: dict) -> None:
     if DEV:
         m365restore.run_restore(params)
         return
-    if subprocess.run(["systemctl", "is-active", "--quiet", RUNIT]).returncode == 0:
-        raise HTTPException(409, "a restore is running - wait for it to finish")
-    with open(os.path.join(DIR, "restore.json"), "w") as f:
-        json.dump(params, f)
-    run(["systemctl", "reset-failed", RUNIT], check=False)
-    run(["systemd-run", f"--unit={RUNIT}", "--collect", f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
-         "/usr/bin/python3", "-m", "cynthology.m365restore"])
+    with _restore_lock:                     # (check, write and start as one: two requests can't swap each other's)
+        if subprocess.run(["systemctl", "is-active", "--quiet", RUNIT]).returncode == 0:
+            raise HTTPException(409, "a restore is running - wait for it to finish")
+        with open(os.path.join(DIR, "restore.json"), "w") as f:
+            json.dump(params, f)
+        run(["systemctl", "reset-failed", RUNIT], check=False)
+        run(["systemd-run", f"--unit={RUNIT}", "--collect", "--property=MemoryMax=1G", "--property=Nice=10",
+             f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
+             "/usr/bin/python3", "-m", "cynthology.m365restore"])
 
 
 @router.post("/restore")
@@ -1422,7 +1433,10 @@ def me_restore(b: MeRestore, user=Depends(current_user)):
     if not who:
         raise HTTPException(404, "there is no Microsoft 365 backup for your account")
     _own_dir(user["user"], b.path)                        # (the same checks as browsing)
+    if time.time() - _me_restored.get(user["user"], 0) < 600:
+        raise HTTPException(429, "you started a restore a few minutes ago - wait a little before the next one")
     _start_restore({"user": who["id"], "path": b.path, "by": user["user"]})
+    _me_restored[user["user"]] = time.time()
     return {"ok": True}
 
 

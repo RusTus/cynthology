@@ -274,6 +274,8 @@ def mdadm_conf_lines(scan: str) -> list[str]:
     for ln in scan.splitlines():
         if not ln.startswith("ARRAY "):
             continue
+        if not (re.match(r"ARRAY /dev/md/(?:[^ /:]+:)?cyn\d+[a-z]\d*\b", ln) or re.search(r"\bname=(?:\S+:)?cyn\d+[a-z]\d*\b", ln)):
+            continue                    # (only this NAS's arrays - never another NAS's drives that happen to be running)
         ln = re.sub(r"^ARRAY /dev/md/[^ /:]+:(cyn\d+[a-z]\d*)\b", r"ARRAY /dev/md/\1", ln)
         ln = re.sub(r" spares=\d+", "", ln)
         uuid = re.search(r"UUID=(\S+)", ln)
@@ -1145,13 +1147,15 @@ def _ro_mount(v: dict, where: str) -> None:
     if DEV:
         return
     # read-only and without replaying journals: nothing is written to the drives
-    tries = (["ro,rescue=nologreplay"], ["ro,nologreplay"], ["ro"]) if v["fs"] == "btrfs" else (["ro,noload"], ["ro"])
+    tries = (["ro,rescue=nologreplay"], ["ro,nologreplay"]) if v["fs"] == "btrfs" else (["ro,noload"],)
     err = ""
+    run(["blockdev", "--setro", v["dev"]], check=False)      # (and the device itself read-only meanwhile)
     for (opts,) in tries:
         r = subprocess.run(["mount", "-t", v["fs"], "-o", opts + ",nodev,nosuid,noexec", v["dev"], where], capture_output=True, text=True)
         if r.returncode == 0:
             return
         err = (r.stderr or r.stdout).strip()
+    run(["blockdev", "--setrw", v["dev"]], check=False)
     raise HTTPException(409, f"the volume doesn't mount even read-only ({err[-300:]}) - nothing was changed. "
                         "If it had a read-write SSD cache, put the drives back in the Synology and remove the cache there first.")
 
@@ -1167,7 +1171,7 @@ def look_other(vid: str, _=Depends(require_admin)):
     try:
         base = where if not DEV else os.path.join(STATE_DIR, "root", "mock-synology")
         folders, system = [], []
-        for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        for name in sorted(os.listdir(base))[:2000] if os.path.isdir(base) else []:
             full = os.path.join(base, name)
             if not os.path.isdir(full) or os.path.islink(full):
                 continue
@@ -1177,12 +1181,21 @@ def look_other(vid: str, _=Depends(require_admin)):
             st = os.statvfs(where)
             used = (st.f_blocks - st.f_bfree) * st.f_frsize
         shares_now = {x["name"].lower() for x in __import__("cynthology.shares", fromlist=["load"]).load()}
-        return {"folders": [{"name": n, "valid": bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.+-]{0,63}", n)),
+        from .shares import valid_name
+
+        def ok(n):
+            try:
+                valid_name(n, "share name")
+                return n.lower() not in ("home", "homes")
+            except HTTPException:
+                return False
+        return {"folders": [{"name": n, "valid": ok(n),
                              "exists": n.lower() in shares_now} for n in folders],
                 "system": system, "used": used, "size": v["size"], "fs": v["fs"], "fs_label": v.get("fs_label", "")}
     finally:
         if not DEV:
             subprocess.run(["umount", where], capture_output=True)
+            subprocess.run(["blockdev", "--setrw", v["dev"]], capture_output=True)
 
 
 class TakeOver(BaseModel):
@@ -1232,7 +1245,8 @@ def import_other(vid: str, body: TakeOver, _=Depends(require_admin)):
         else:
             lv = arrays[0]["md"]
         uuid = run(["blkid", "-s", "UUID", "-o", "value", lv]).strip()
-        opts = "defaults,noatime,space_cache=v2" if v["fs"] == "btrfs" else "defaults,noatime"
+        # (from another machine: no setuid programs, no device files)
+        opts = "defaults,noatime,nosuid,nodev,space_cache=v2" if v["fs"] == "btrfs" else "defaults,noatime,nosuid,nodev"
         run(["mkdir", "-p", mount])
         _fstab_set(uuid, mount, f"UUID={uuid} {mount} {v['fs']} {opts},nofail 0 0")
         run(["systemctl", "daemon-reload"], check=False)

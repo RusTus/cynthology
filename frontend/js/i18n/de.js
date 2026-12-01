@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2065 entries.
+// Generated from the English UI strings (see i18n.js). 2066 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2064,5 +2064,6 @@ i18nAdd("de", {
 "Take over": "Übernehmen",
 "no shared folders": "keine freigegebenen Ordner",
 "Setting this NAS's permissions on the folders taken over": "Berechtigungen dieses NAS werden auf die übernommenen Ordner gesetzt",
-"files so far": "Dateien bisher"
+"files so far": "Dateien bisher",
+"The VM backups in this copy are encrypted. Enter their encryption password (VMware Backup's, not the copy's) to use them on this NAS.": "Die VM-Sicherungen in dieser Kopie sind verschlüsselt. Geben Sie ihr Verschlüsselungspasswort ein (das von VMware Backup, nicht das der Kopie), um sie auf diesem NAS zu nutzen."
 });

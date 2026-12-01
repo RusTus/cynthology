@@ -2141,5 +2141,6 @@
 "Take over",
 "no shared folders",
 "Setting this NAS's permissions on the folders taken over",
-"files so far"
+"files so far",
+"The VM backups in this copy are encrypted. Enter their encryption password (VMware Backup's, not the copy's) to use them on this NAS."
 ]

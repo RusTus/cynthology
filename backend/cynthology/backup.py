@@ -467,6 +467,8 @@ def _validate(body: Task) -> None:
     if any(s not in names for s in body.sources):
         raise HTTPException(400, "unknown shared folder")
     if vmoffsite.SRC in body.sources:
+        if len(body.sources) != 1:
+            raise HTTPException(400, "an offsite copy of the VMware backups backs up only them - make another task for shared folders")
         try:
             vmoffsite.folder()
         except Exception as e:  # noqa: BLE001

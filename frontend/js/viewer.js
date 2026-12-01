@@ -169,11 +169,12 @@ function openViewer(items, index) {
     const frameBox = h("div", { class: "eml-body" });
     const draw = () => {
       if (m.html) {
-        const csp = `default-src 'none'; form-action 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${remote ? " https: http:" : ""}`;
+        const csp = `default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${remote ? " https: http:" : ""}`;
         const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">` +
-          `<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${m.html}</body></html>`;
+          `<style>body{font-family:system-ui,sans-serif;margin:12px;color:#111;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${m.html}</body></html>`;
         // (sandbox without allow-scripts / allow-same-origin: nothing in the message runs or reaches the NAS)
         frameBox.replaceChildren(h("iframe", { sandbox: "allow-popups allow-popups-to-escape-sandbox", referrerpolicy: "no-referrer", srcdoc: doc, class: "eml-frame" }));
+        // (links: the NAS rebuilt the HTML - every link has target=_blank rel="noopener noreferrer", nothing else gets through)
       } else {
         frameBox.replaceChildren(h("pre", { class: "eml-text" }, m.text || t("(no text)")));
       }

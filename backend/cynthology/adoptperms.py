@@ -2,7 +2,7 @@
 
 DSM keeps its permissions in its own ACLs (extended attributes Linux doesn't use) and often leaves the plain
 Linux bits empty (---------), so the files would be unreadable here over SMB, SFTP and File Station. This sets
-what a shared folder made here has - group "users", folders 2775, files 664 (programs keep their x) - and then
+what a shared folder made here has - group "users", folders 2770, files 660 (programs keep their x) - and then
 the shared folder's own permission lists, like when they're saved. Never follows a link; DSM's own folders
 (@eaDir, #snapshot, #recycle ...) inside are left as they are. Runs in its own unit (python3 -m cynthology.adoptperms
 <share>...), progress in <state>/adoptperms.json.
@@ -39,7 +39,7 @@ def reset_tree(path: str, progress=lambda n: None) -> int:
         dirnames[:] = [d for d in dirnames if not d.startswith(("@", "#")) and not (dirpath == root and d == ".snapshots")]
         try:
             os.fchown(dfd, -1, gid)
-            os.fchmod(dfd, 0o2775)
+            os.fchmod(dfd, 0o2770)
         except OSError:
             pass                                        # (read-only snapshots and the like)
         for name in filenames:
@@ -50,7 +50,7 @@ def reset_tree(path: str, progress=lambda n: None) -> int:
                 fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dfd)
                 try:
                     os.fchown(fd, -1, gid)
-                    os.fchmod(fd, 0o664 | (st.st_mode & 0o111 and 0o110))
+                    os.fchmod(fd, 0o660 | (st.st_mode & 0o111 and 0o110))
                 finally:
                     os.close(fd)
             except OSError:

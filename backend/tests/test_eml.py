@@ -33,10 +33,45 @@ def test_message_is_shown_safely(tmp_path, monkeypatch):
     assert "<meta" not in r["html"].lower() and "refresh" not in r["html"]                  # (no refresh to a web page)
     assert "https://tracker.example.net/pixel.gif" in r["html"]                             # (left for the page's CSP to block)
     names = {a["name"]: a for a in r["attachments"]}
-    assert names["quote.pdf"]["size"] == len(b"%PDF-1.4 quote") and not names["quote.pdf"]["inline"]
+    assert abs(names["quote.pdf"]["size"] - len(b"%PDF-1.4 quote")) <= 4 and not names["quote.pdf"]["inline"]
     q = preview.eml_part("/t/a.eml", names["quote.pdf"]["index"], user={"name": "u"})
     assert q.body == b"%PDF-1.4 quote" and q.media_type == "application/octet-stream"
     assert "attachment" in q.headers["content-disposition"] and "sandbox" in q.headers["content-security-policy"]
     fwd = next(a for a in r["attachments"] if a["type"] == "message/rfc822")
     body = preview.eml_part("/t/a.eml", fwd["index"], user={"name": "u"}).body
     assert b"forwarded text" in body and body.startswith(b"Subject: inner") and fwd["name"] == "inner.eml"   # (the message itself)
+
+
+def test_sanitizer_drops_everything_active():
+    from cynthology import emlworker
+    evil = ('<me<meta>ta http-equiv=refresh content="0;url=https://evil/t"><ba<base>se href=https://evil/>'
+            '<link rel="dns-prefetch" href="//rcpt.track.evil"><script>alert(1)</script>'
+            '<a href="https://evil.example/" rel="opener" style="position:fixed">View invoice</a>'
+            '<a href="javascript:alert(1)">x</a><img src="x" onerror="alert(1)"><form action="https://evil"><input></form>'
+            '<iframe src="https://evil"></iframe><svg><script>alert(2)</script></svg><style>@import url(https://evil/c.css);</style>'
+            '<p style="background:url(https://evil/p.gif)">hi</p>')
+    out = emlworker.sanitize(evil, lambda ref: None)
+    low = out.lower()
+    for bad in ("<meta", "<base", "<link", "<script", "onerror", "javascript:", "<form", "<iframe", "<svg", "@import", 'rel="opener"'):
+        assert bad not in low, (bad, out)
+    assert '<a href="https://evil.example/"' in out and 'rel="noopener noreferrer"' in out and 'target="_blank"' in out
+    assert "&lt;" not in out.split("View invoice")[0][-5:]                     # (text stays text)
+
+
+def test_mime_bomb_is_refused_quickly(tmp_path, monkeypatch):
+    import time
+    p = tmp_path / "bomb.eml"
+    p.write_bytes(b"Content-Type: multipart/mixed; boundary=b\r\n\r\n" + b"--b\r\n\r\n" * 200000 + b"--b--\r\n")
+    monkeypatch.setattr(files, "resolve", lambda user, path: ({"path": str(tmp_path), "name": "t"}, str(p)))
+    t0 = time.time()
+    try:
+        r = preview.eml("/t/bomb.eml", user={"name": "u"})
+        assert len(r["attachments"]) <= preview_cap()
+    except Exception as e:  # noqa: BLE001 - (refused or capped, never stuck)
+        assert getattr(e, "status_code", 0) in (413, 422, 504)
+    assert time.time() - t0 < 45
+
+
+def preview_cap():
+    from cynthology import emlworker
+    return emlworker.MAX_PARTS

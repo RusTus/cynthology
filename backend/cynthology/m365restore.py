@@ -75,7 +75,13 @@ def eml_to_message(raw: bytes) -> tuple[dict, list[dict]]:
     out = {k: v for k, v in out.items() if v not in (None, [], "")}
     atts = []
     for part in msg.iter_attachments():
-        data = part.get_payload(decode=True) or b""
+        data = part.get_payload(decode=True)
+        if data is None and part.get_content_type() == "message/rfc822":       # (a forwarded message: the message itself)
+            try:
+                data = part.get_content().as_bytes()
+            except Exception:  # noqa: BLE001
+                data = b""
+        data = data or b""
         atts.append({"name": part.get_filename() or "attachment", "contentType": part.get_content_type(), "data": data,
                      "isInline": part.get_content_disposition() == "inline", "contentId": (part.get("Content-ID") or "").strip("<>") or None})
     if body is not None and body.get_content_type() == "text/html":     # (inline images of an HTML body)
@@ -84,6 +90,10 @@ def eml_to_message(raw: bytes) -> tuple[dict, list[dict]]:
                 atts.append({"name": "image", "contentType": part.get_content_type(), "data": part.get_payload(decode=True) or b"",
                              "isInline": True, "contentId": part["Content-ID"].strip("<>")})
     return out, atts
+
+
+def _why(e: Exception) -> str:
+    return str(getattr(e, "detail", None) or e) or type(e).__name__
 
 
 class Restorer:
@@ -149,9 +159,9 @@ class Restorer:
             if top in ("", what):
                 try:
                     fn(sub)
-                except GraphError as e:
-                    self.log(f"{what}: {e}")
-                    self.stats["errors"].append(f"{what}: {e}")
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"{what}: {_why(e)}")
+                    self.stats["errors"].append(f"{what}: {_why(e)}")
         return self.stats
 
     # ----- mail -----
@@ -186,9 +196,9 @@ class Restorer:
                     self._attach(created["id"], a)
                 self.stats["mail"] += 1
                 self.stats["bytes"] += len(raw)
-            except GraphError as e:
-                self.stats["errors"].append(f"{name}: {e}")
-                self.log(f"mail {name}: {e}")
+            except Exception as e:  # noqa: BLE001 - (one bad message - a strange charset, a damaged file - never stops the rest)
+                self.stats["errors"].append(f"{name}: {_why(e)}")
+                self.log(f"mail {name}: {_why(e)}")
 
     def _attach(self, mid: str, a: dict) -> None:
         if len(a["data"]) <= SMALL:
@@ -220,36 +230,51 @@ class Restorer:
         for folder, name, _, mtime in items:
             rel = "/".join([self.label, *prefix, *[p for p in folder.split("/") if p], name])
             try:
-                data = self._read(os.path.join(base, folder, name))
-                if mtime is None:
-                    mtime = os.path.getmtime(os.path.join(base, folder, name))
+                full = os.path.join(base, folder, name)
                 enc = urllib.parse.quote(rel)
-                if len(data) <= (4 << 20):
-                    item = self.g.send("PUT", f"/users/{self.uid}/drive/root:/{enc}:/content?@microsoft.graph.conflictBehavior=rename",
-                                       raw=data, ctype="application/octet-stream")
-                else:
-                    s = self.g.send("POST", f"/users/{self.uid}/drive/root:/{enc}:/createUploadSession",
-                                    {"item": {"@microsoft.graph.conflictBehavior": "rename"}})
-                    item = self._pieces(s["uploadUrl"], data)
+                fd = safepath.open_file(self.root, full, os.O_RDONLY | os.O_NONBLOCK)
+                try:
+                    st = os.fstat(fd)
+                    if not stat.S_ISREG(st.st_mode):
+                        raise GraphError(0, "BadFile", f"{name}: not a file")
+                    size = st.st_size
+                    mtime = mtime or st.st_mtime
+                    if size <= (4 << 20):
+                        data = os.pread(fd, size, 0)
+                        item = self.g.send("PUT", f"/users/{self.uid}/drive/root:/{enc}:/content?@microsoft.graph.conflictBehavior=rename",
+                                           raw=data, ctype="application/octet-stream")
+                    else:                                  # (big files: piece by piece from the disk, never all in memory)
+                        s = self.g.send("POST", f"/users/{self.uid}/drive/root:/{enc}:/createUploadSession",
+                                        {"item": {"@microsoft.graph.conflictBehavior": "rename"}})
+                        item = {}
+                        for start in range(0, size, PIECE):
+                            item = self.g.put_upload(s["uploadUrl"], os.pread(fd, min(PIECE, size - start), start), start, size)
+                finally:
+                    os.close(fd)
                 if item.get("id") and mtime:
                     when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime))
                     self.g.send("PATCH", f"/users/{self.uid}/drive/items/{item['id']}", {"fileSystemInfo": {"lastModifiedDateTime": when}})
                 self.stats["files"] += 1
-                self.stats["bytes"] += len(data)
-            except GraphError as e:
-                self.stats["errors"].append(f"{name}: {e}")
-                self.log(f"file {name}: {e}")
+                self.stats["bytes"] += size
+            except Exception as e:  # noqa: BLE001
+                self.stats["errors"].append(f"{name}: {_why(e)}")
+                self.log(f"file {name}: {_why(e)}")
 
     # ----- calendars and contacts (from the .json copies, which hold everything) -----
     def _jsons(self, part: str, sub: str) -> list[tuple[str, list]]:
         base = self._full(part)
         out = []
-        for _, name, _, _ in self._walk(base):
+        for folder, name, _, _ in self._walk(base):
             if not name.endswith(".json"):
                 continue
             if sub and os.path.splitext(name)[0] != os.path.splitext(os.path.basename(sub))[0]:
                 continue
-            out.append((os.path.splitext(name)[0], json.loads(self._read(os.path.join(base, name), 512 << 20) or b"[]")))
+            try:
+                items = json.loads(self._read(os.path.join(base, folder, name), 64 << 20) or b"[]")
+            except Exception as e:  # noqa: BLE001 - (damaged or too large: noted, the others still restored)
+                self.stats["errors"].append(f"{name}: {_why(e)}")
+                continue
+            out.append((os.path.splitext(name)[0], items if isinstance(items, list) else []))
         return out
 
     def calendars(self, sub: str) -> None:
@@ -269,7 +294,7 @@ class Restorer:
                 try:
                     self.g.send("POST", f"/users/{self.uid}/calendars/{cal['id']}/events", new)
                     self.stats["events"] += 1
-                except GraphError as e:
+                except Exception as e:  # noqa: BLE001
                     self.stats["errors"].append(f"{ev.get('subject', '?')}: {e}")
                     self.log(f"event {ev.get('subject', '?')}: {e}")
 
@@ -282,9 +307,9 @@ class Restorer:
                 try:
                     self.g.send("POST", f"/users/{self.uid}/contactFolders/{folder['id']}/contacts", new)
                     self.stats["contacts"] += 1
-                except GraphError as e:
-                    self.stats["errors"].append(f"{c.get('displayName', '?')}: {e}")
-                    self.log(f"contact {c.get('displayName', '?')}: {e}")
+                except Exception as e:  # noqa: BLE001
+                    self.stats["errors"].append(f"{c.get('displayName', '?')}: {_why(e)}")
+                    self.log(f"contact {c.get('displayName', '?')}: {_why(e)}")
 
 
 # ---------- runs ----------
@@ -300,6 +325,16 @@ def run_restore(params: dict, g: Graph | None = None, log=None) -> dict:
             if log:
                 log(line)
         m365._write_status(restore={"state": "running", "started": int(time.time()), "path": params.get("path", ""), "user": params.get("upn", "")})
+        try:
+            return _run(params, g, say)
+        except Exception as e:  # noqa: BLE001 - (whatever happens, the status never stays "running")
+            say(f"failed: {_why(e)}")
+            return m365._write_status(restore={"state": "failed", "error": _why(e)[:500], "finished": int(time.time())})
+
+
+def _run(params: dict, g, say) -> dict:
+    from . import m365
+    if True:
         try:
             c = config()
             db = m365._db()

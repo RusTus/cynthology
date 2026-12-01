@@ -130,8 +130,11 @@ def test_offsite_copy_of_encrypted_backups_onto_a_new_nas(share, tmp_path, monke
     shutil.rmtree(share / "VMware")
     vmware._save_config({**vmware.config(), "repo_key": ""})
     with pytest.raises(RuntimeError, match="encrypted"):
-        vmoffsite.versions("c1", snap)                                     # (the copy's repo.json is taken over...)
-    assert c.post("/api/vmware/encryption/unlock", json={"password": PW}).status_code == 200   # (...and the password opens it)
+        vmoffsite.versions("c1", snap)                                     # (only listing: nothing written here)
+    assert not (share / "VMware/repo.json").exists()
+    assert c.post(f"/api/vmware/offsite/c1/unlock", json={"snap": snap, "password": "wrong password!!"}).status_code == 403
+    r = c.post(f"/api/vmware/offsite/c1/unlock", json={"snap": snap, "password": PW})
+    assert r.status_code == 200, r.text
     assert [v["version"] for v in vmoffsite.versions("c1", snap)] == [ver]
     vmoffsite.bring_back("c1", snap, "u-web", ver, log=lambda x: None)
     assert _disk_of(vmware.open_repo()) == disk
@@ -150,3 +153,43 @@ def test_disk_images_from_encrypted_backups(share):  # noqa: F811
     assert open(path, "rb").read() == disk                # (what Browse files and Instant Recovery start from)
     repo.work.remove("test/disk.img")
     repo.close()
+
+
+
+def test_tampering_with_repo_json_in_the_share_changes_nothing(share):  # noqa: F811
+    """Someone who can write to the shared folder deletes or edits repo.json: the NAS keeps its own copy."""
+    import json
+    _cfg()
+    c = _api()
+    c.post("/api/vmware/encryption", json={"password": PW})
+    disk = os.urandom(vmware.CHUNK + 3)
+    assert vmware.run_backup(FakeVS(disk), job_id="j1")["state"] == "ok"
+    rj = share / "VMware/repo.json"
+    original = json.loads(rj.read_text())
+    rj.unlink()                                                             # (gone: encryption "off"?)
+    assert vmware.run_backup(FakeVS(disk), job_id="j1")["state"] == "ok"
+    assert json.loads(rj.read_text()) == original                           # (put back from the NAS's copy)
+    repo = vmware.open_repo()
+    assert repo.crypto and len(repo.backups()["u-web"]) == 2 and _disk_of(repo) == disk
+    blobs = [open(os.path.join(dp, f), "rb").read() for dp, _, fs in os.walk(share / "VMware/chunks") for f in fs]
+    assert all(b.startswith(vmcrypt.MAGIC) for b in blobs)                  # (nothing stored readable)
+    repo.close()
+    rj.write_text(json.dumps({**original, "converted": False}))             # (let plain, forged manifests in?)
+    plant = share / "VMware/vms/u-web/20991231-000000"
+    plant.mkdir(parents=True)
+    (plant / "manifest.json").write_text('{"vm": "web", "time": 4102444800, "files": []}')
+    repo = vmware.open_repo()
+    assert repo.strict and "20991231-000000" not in [v for v, _ in repo.backups()["u-web"]]
+    assert json.loads(rj.read_text()) == original
+    repo.close()
+    # a plain (no key) clean-up never deletes encrypted versions it can't read
+    vmware._save_config({**vmware.config(), "repo_key": "", "repo_info": {}})
+    rj.unlink()
+    r = vmware.Repo(str(share), "VMware")
+    with pytest.raises(vmware.VMError, match="clean-up stopped"):
+        r.gc()
+    r.close()
+    assert len(list((share / "VMware/vms/u-web").iterdir())) >= 2
+    # turning encryption on again can't replace the key while this NAS has one
+    vmware._save_config({**vmware.config(), "repo_key": base64.b64encode(b"x" * 64).decode()})
+    assert c.post("/api/vmware/encryption", json={"password": "another long password"}).status_code == 409

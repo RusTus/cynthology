@@ -133,6 +133,16 @@ def _manifest(t: dict, snap: str, path: str, repo) -> dict:
     return m
 
 
+def unlock_from_copy(tid: str, snap: str, password: str) -> None:
+    """A new NAS: take the copy's repo.json (only into an empty folder) and open it with the password."""
+    from . import vmware
+    t = _task(tid)
+    if not re.fullmatch(r"[0-9a-f]{8,64}|latest", snap):
+        raise RuntimeError("bad snapshot")
+    adopt_key_file(t, snap, _base(t, snap))
+    vmware.unlock_with_password(password)
+
+
 def adopt_key_file(t: dict, snap: str, base: str) -> bool:
     """On a NAS whose VMware folder is new (no repo.json, no backups): take the copy's repo.json, so the copy's
     encrypted backups can be unlocked here with their password. -> True if one was taken."""
@@ -144,9 +154,12 @@ def adopt_key_file(t: dict, snap: str, base: str) -> bool:
     if not isinstance(info, dict) or not info.get("encrypted"):
         return False
     c = vmware.config()
-    repo = vmware.Repo(vmware.backup_root(c), vmware._base(c)) if not c.get("repo_key") else None
-    if repo is None:
+    if c.get("repo_key"):
         return False
+    try:
+        repo = vmware.Repo(vmware.backup_root(c), vmware._base(c))
+    except vmware.VMError:
+        return False                                       # (it has an encrypted repo.json already - taken earlier)
     try:
         if repo.info or repo.backups():
             return False
@@ -156,15 +169,36 @@ def adopt_key_file(t: dict, snap: str, base: str) -> bool:
         repo.close()
 
 
+def _base(t: dict, snap: str) -> str:
+    """The VMware folder in a snapshot: the snapshot's one backed-up path (a copy task backs up nothing else).
+    Only manifests right under it count - never a look-alike "vms/" folder someone made deeper inside."""
+    from . import backup
+    r = backup.restic(t, "snapshots", "--json", snap, timeout=300)
+    if r.returncode != 0:
+        raise RuntimeError(backup._err(r))
+    try:
+        snaps = json.loads(r.stdout or "[]")
+    except ValueError:
+        snaps = []
+    paths = snaps[0].get("paths", []) if len(snaps) == 1 else []
+    if len(paths) != 1 or not paths[0].startswith("/"):
+        raise RuntimeError("this copy holds more than the VMware backup folder - it can't be used to bring versions back")
+    return paths[0].rstrip("/")
+
+
+def _manifests_at(t: dict, snap: str) -> tuple[str, list[str]]:
+    base = _base(t, snap)
+    return base, [p for p in _snapshot_manifests(t, snap) if MANIFEST_RE.fullmatch(p).group(1) == base]
+
+
 def versions(tid: str, snap: str) -> list[dict]:
     """The VM backup versions in one of the copy's snapshots, newest first (with whether this NAS has them)."""
     from . import vmware
     if not re.fullmatch(r"[0-9a-f]{8,64}|latest", snap):
         raise RuntimeError("bad snapshot")
     t = _task(tid)
-    found = [(p, *MANIFEST_RE.fullmatch(p).group(2, 3)) for p in _snapshot_manifests(t, snap)]
-    if found:
-        adopt_key_file(t, snap, MANIFEST_RE.fullmatch(found[0][0]).group(1))
+    _, paths = _manifests_at(t, snap)
+    found = [(p, *MANIFEST_RE.fullmatch(p).group(2, 3)) for p in paths]
     try:
         repo = vmware.open_repo()
     except vmware.VMError as e:
@@ -193,14 +227,20 @@ def bring_back(tid: str, snap: str, uuid: str, ver: str, log=print) -> dict:
     if not re.fullmatch(r"[0-9a-f]{8,64}|latest", snap) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", uuid) or not re.fullmatch(r"\d{8}-\d{6}", ver):
         raise RuntimeError("bad request")
     t = _task(tid)
+    with copy_hold():                       # (the clean-up waits: nothing brought back is removed half-way)
+        return _bring_back(t, snap, uuid, ver, log)
+
+
+def _bring_back(t: dict, snap: str, uuid: str, ver: str, log) -> dict:
+    from . import vmware
     repo = vmware.open_repo()
     work_rel = f"offsite/{snap}-{ver}"
     _status(state="running", vm=uuid, version=ver, task=t["name"], started=int(time.time()), step="reading the copy", done=0, total=0, error="")
     try:
-        path = next((p for p in _snapshot_manifests(t, snap) if p.endswith(f"/vms/{uuid}/{ver}/manifest.json")), None)
-        if path is None:
+        base, paths = _manifests_at(t, snap)
+        path = f"{base}/vms/{uuid}/{ver}/manifest.json"
+        if path not in paths:
             raise RuntimeError("that version isn't in this copy")
-        base = MANIFEST_RE.fullmatch(path).group(1)
         m = _manifest(t, snap, path, repo)
         _status(vm=m.get("vm", uuid))
         chunks = sorted({h for f in m["files"] for h in f.get("chunks", []) if not str(h).startswith("0:")})

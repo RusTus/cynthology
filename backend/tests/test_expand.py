@@ -71,9 +71,13 @@ def test_mdadm_conf_lines_clean_and_stable():
             "ARRAY /dev/md/cyn1t1 metadata=1.2 UUID=aa\n"
             "ARRAY /dev/md/cyntest:cyn1t3 metadata=1.2 UUID=bb\n"
             "ARRAY /dev/md/oldname:cyn2c metadata=1.2 UUID=cc\n"
-            "ARRAY /dev/md/other:data metadata=1.2 UUID=dd\n")
-    assert mdadm_conf_lines(scan) == ["ARRAY /dev/md/cyn1t1 metadata=1.2 UUID=aa", "ARRAY /dev/md/cyn1t3 metadata=1.2 UUID=bb",
-                                      "ARRAY /dev/md/cyn2c metadata=1.2 UUID=cc", "ARRAY /dev/md/other:data metadata=1.2 UUID=dd"]
+            "ARRAY /dev/md/other:data metadata=1.2 UUID=dd\n"           # (another NAS's drives: never into this NAS's config)
+            "ARRAY /dev/md0 metadata=0.90 UUID=ee\n"
+            "ARRAY /dev/md127 metadata=1.2 name=cyntest:cyn3t1 UUID=ff\n")  # (ours, under a plain device name)
+    assert mdadm_conf_lines(scan)[:3] == ["ARRAY /dev/md/cyn1t1 metadata=1.2 UUID=aa", "ARRAY /dev/md/cyn1t3 metadata=1.2 UUID=bb",
+                                          "ARRAY /dev/md/cyn2c metadata=1.2 UUID=cc"]
+    rest = mdadm_conf_lines(scan)[3:]
+    assert len(rest) == 1 and "UUID=ff" in rest[0] and not any("UUID=dd" in x or "UUID=ee" in x for x in mdadm_conf_lines(scan))
 
 
 def test_mdadm_conf_lines_one_per_array_no_spare_count():

@@ -83,7 +83,8 @@ def config() -> dict:
     return {"host": c.get("host", ""), "port": int(c.get("port", 443)), "user": c.get("user", ""),
             "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
             "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "parallel": int(c.get("parallel", 2)),
-            "boot_host": str(c.get("boot_host", "")), "repo_key": str(c.get("repo_key", "")), "jobs": [_job(j) for j in jobs]}
+            "boot_host": str(c.get("boot_host", "")), "repo_key": str(c.get("repo_key", "")),
+            "repo_info": c.get("repo_info") if isinstance(c.get("repo_info"), dict) else {}, "jobs": [_job(j) for j in jobs]}
 
 
 def _job(j: dict) -> dict:
@@ -131,7 +132,7 @@ def _save_config(c: dict) -> None:
 
 
 def _public(c: dict) -> dict:
-    return {**{k: v for k, v in c.items() if k not in ("password", "cert", "repo_key")}, "has_password": bool(c["password"])}
+    return {**{k: v for k, v in c.items() if k not in ("password", "cert", "repo_key", "repo_info")}, "has_password": bool(c["password"])}
 
 
 # ---------- certificates ----------
@@ -545,8 +546,11 @@ WORK = ".cynthology-work/vmware"
 
 
 class Repo:
-    def __init__(self, root: str, base: str, key: bytes | None = None):
-        """key: the master key of an encrypted folder (vmcrypt.py) - needed when repo.json says it's encrypted."""
+    def __init__(self, root: str, base: str, key: bytes | None = None, trusted: dict | None = None):
+        """key: the master key of an encrypted folder (vmcrypt.py), when this NAS has it. trusted: this NAS's own copy
+        of repo.json - what the folder's encryption state really is. The file in the shared folder is only a copy (for
+        another NAS to unlock with the password): if it's gone or changed, it's written back from this NAS's copy, so
+        nobody who can write to the shared folder can turn encryption off, change the "converted" state or the key."""
         from . import vmcrypt
         self.root = os.path.realpath(root)
         self.base = base
@@ -554,14 +558,31 @@ class Repo:
         self.work = _work_store(self.root)
         for old in (".browse", ".restore", ".instant"):         # (1.12-1.13 kept them in the shared folder)
             self.store.remove(old)
-        self.info = self.read_info()
+        self._key = key
+        try:
+            on_disk = self.read_info()
+        except VMError:
+            on_disk = {}
         self.crypto, self.strict = None, False
-        if self.info.get("encrypted"):
-            if not key or not vmcrypt.matches(self.info, key):
+        if key:                                                   # (this NAS knows the folder is encrypted)
+            info = trusted if trusted and vmcrypt.matches(trusted, key) else None
+            if info is None:                                       # (1.19: no copy kept yet - the file, if it's ours)
+                if not (on_disk.get("encrypted") and vmcrypt.matches(on_disk, key)):
+                    self.close()
+                    raise VMError("the VMware backup folder's repo.json is missing or isn't this NAS's - refusing to use the "
+                                  "folder (its backups are encrypted with this NAS's key)")
+                info = on_disk
+            info = vmcrypt.seal_info({k: v for k, v in info.items() if k != "mac"}, key)
+            if on_disk != info:
+                self.write_info(info, remember=False)              # (put back what someone changed or removed)
+            self.info = info
+            self.crypto = vmcrypt.Crypto(key)
+            self.strict = bool(info.get("converted", True))       # (while existing backups are being encrypted: both kinds)
+        else:
+            self.info = on_disk
+            if on_disk.get("encrypted"):
                 self.close()
                 raise VMError("the VMware backups are encrypted - unlock them with their password (VMware Backup > Settings)")
-            self.crypto = vmcrypt.Crypto(key)
-            self.strict = bool(self.info.get("converted", True))   # (while existing backups are being encrypted: both kinds)
 
     def read_info(self) -> dict:
         raw = self.store.read("repo.json", 64 << 10)
@@ -571,10 +592,15 @@ class Repo:
             raise VMError("the VMware backup folder's repo.json is damaged")
         return d if isinstance(d, dict) else {}
 
-    def write_info(self, d: dict) -> None:
+    def write_info(self, d: dict, remember: bool = True) -> None:
+        from . import vmcrypt
+        if self._key and d.get("encrypted"):
+            d = vmcrypt.seal_info({k: v for k, v in d.items() if k != "mac"}, self._key)
         data = json.dumps(d, indent=1).encode()
         self.store.write("repo.json", lambda w: (w(data), len(data))[1])
         self.info = d
+        if remember and self._key:
+            _remember_info(d)
 
     def work_path(self, rel: str) -> str:
         return os.path.join(self.work.root, WORK, rel)
@@ -711,11 +737,17 @@ class Repo:
 
     def gc(self) -> tuple[int, int]:
         """Remove pieces no finished backup uses, and unfinished backups. -> (pieces removed, bytes freed)."""
+        from . import vmcrypt
         used = set()
         for u in self._listdir("vms"):
             for v in self._listdir(f"vms/{u}"):
                 m = self.manifest(u, v)
                 if m is None:
+                    blob = self.manifest_blob(u, v) or b""
+                    if blob.startswith(vmcrypt.MAGIC) or (blob and not self.crypto):
+                        # (a manifest that's there but can't be read with what this NAS has - never a reason to delete
+                        #  anything: the whole clean-up stops)
+                        raise VMError(f"clean-up stopped: the backup {u} {v} can't be read here (encrypted, or damaged)")
                     self.store.remove(f"vms/{u}/{v}")            # (a backup that never finished)
                     continue
                 for f in m.get("files", []):
@@ -1382,7 +1414,15 @@ def open_repo(cfg: dict | None = None) -> Repo:
     import base64
     cfg = cfg or config()
     key = base64.b64decode(cfg["repo_key"]) if cfg.get("repo_key") else None
-    return Repo(backup_root(cfg), _base(cfg), key)
+    return Repo(backup_root(cfg), _base(cfg), key, cfg.get("repo_info") or None)
+
+
+def _remember_info(info: dict) -> None:
+    """This NAS's own copy of repo.json (see Repo)."""
+    with _lock:
+        c = config()
+        c["repo_info"] = info
+        _save_config(c)
 
 
 def _logger(lf, extra=None):
@@ -1936,7 +1976,7 @@ def encryption_state(_=Depends(require_admin)):
     if st and st.get("state") == "running" and not DEV and not _active(UNIT):
         st = {**st, "state": "stopped"}                 # (interrupted - "Finish encrypting" carries on)
     try:
-        repo = Repo(backup_root(c), _base(c), base64_key(c))
+        repo = Repo(backup_root(c), _base(c), base64_key(c), c.get("repo_info") or None)
     except VMError as e:
         return {"encrypted": True, "unlocked": False, "error": str(e), "progress": st}
     try:
@@ -1961,18 +2001,22 @@ def encryption_on(b: EncPassword, _=Depends(require_admin)):
     if _active(UNIT) or _active(RUNIT):
         raise HTTPException(409, "wait for the running backup or restore to finish")
     c = config()
+    if c.get("repo_key"):
+        raise HTTPException(409, "the backups are encrypted already (this NAS has their key)")
     repo = _plain_repo()
     if repo is None or repo.info.get("encrypted"):
         raise HTTPException(409, "the backups are encrypted already")
     try:
         has = bool(repo.backups())
         info, master = vmcrypt.new_repo_file(b.password)
-        repo.write_info({**info, "converted": not has})
+        info = vmcrypt.seal_info({**info, "converted": not has}, master)
+        repo.write_info(info)
     finally:
         repo.close()
     with _lock:
         c = config()
         c["repo_key"] = base64.b64encode(master).decode()
+        c["repo_info"] = info
         _save_config(c)
     if has:
         if DEV:
@@ -1996,6 +2040,11 @@ def encryption_continue(_=Depends(require_admin)):
 @router.post("/encryption/unlock")
 def encryption_unlock(b: EncPassword, _=Depends(require_admin)):
     """On a NAS that doesn't have the key (a new one, a reinstall): the password opens the backups."""
+    unlock_with_password(b.password)
+    return {"ok": True}
+
+
+def unlock_with_password(password: str) -> None:
     import base64
 
     from . import vmcrypt
@@ -2012,14 +2061,16 @@ def encryption_unlock(b: EncPassword, _=Depends(require_admin)):
     if not info.get("encrypted"):
         raise HTTPException(400, "these backups aren't encrypted")
     try:
-        master = vmcrypt.unlock(info, b.password)
+        master = vmcrypt.unlock(info, password)
     except vmcrypt.BadPassword:
         raise HTTPException(403, "that isn't the password of these backups")
+    if info.get("mac") and not vmcrypt.info_ok(info, master):
+        raise HTTPException(409, "the folder's repo.json was changed after it was written - its settings can't be trusted")
     with _lock:
         c = config()
         c["repo_key"] = base64.b64encode(master).decode()
+        c["repo_info"] = vmcrypt.seal_info({k: v for k, v in info.items() if k != "mac"}, master)
         _save_config(c)
-    return {"ok": True}
 
 
 @router.post("/encryption/password")
@@ -2029,7 +2080,7 @@ def encryption_password(b: EncPassword, _=Depends(require_admin)):
     c = config()
     key = base64_key(c)
     try:
-        repo = Repo(backup_root(c), _base(c), key)
+        repo = Repo(backup_root(c), _base(c), key, c.get("repo_info") or None)
     except VMError as e:
         raise HTTPException(409, str(e))
     try:
@@ -2072,7 +2123,7 @@ def offsite_versions(tid: str, snap: str, _=Depends(require_admin)):
     from . import vmoffsite
     try:
         return {"versions": vmoffsite.versions(tid, snap)}
-    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+    except (RuntimeError, OSError, ValueError, VMError, subprocess.TimeoutExpired) as e:
         raise _offsite_err(e)
 
 
@@ -2092,6 +2143,22 @@ def offsite_bring_back(tid: str, b: BringBack, _=Depends(require_admin)):
     try:
         vmoffsite.start_bring_back(tid, b.snap, b.uuid, b.version)
     except (RuntimeError, OSError) as e:
+        raise _offsite_err(e)
+    return {"ok": True}
+
+
+class CopyUnlock(BaseModel):
+    snap: str = Field(pattern=r"^([0-9a-f]{8,64}|latest)$")
+    password: str = Field(min_length=10, max_length=200)
+
+
+@router.post("/offsite/{tid}/unlock")
+def offsite_unlock(tid: str, b: CopyUnlock, _=Depends(require_admin)):
+    """A new NAS: open the encrypted VM backups of an offsite copy with their password."""
+    from . import vmoffsite
+    try:
+        vmoffsite.unlock_from_copy(tid, b.snap, b.password)
+    except (RuntimeError, OSError, VMError, subprocess.TimeoutExpired) as e:
         raise _offsite_err(e)
     return {"ok": True}
 

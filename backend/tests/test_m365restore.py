@@ -91,3 +91,19 @@ def test_self_service_restore_is_off_unless_allowed(env):
     assert cl.get("/api/m365/me").json()["can_restore"] is True
     assert cl.post("/api/m365/me/restore", json={"path": "../bob@contoso.com"}).status_code == 400
     assert cl.post("/api/m365/me/restore", json={"path": "SharePoint"}).status_code == 400
+
+
+def test_one_strange_message_doesnt_stop_the_restore(env):
+    """A received mail with an unknown charset (anyone can send one) used to end the whole restore."""
+    t, g, base, _ = env
+    t.add_mail("m1", "f-inbox", "Hello there")
+    m365.run_backup(g)
+    inbox = next(p for p in base.rglob("Inbox") if p.is_dir())
+    (inbox / "zz bogus.eml").write_bytes(b"Subject: x\r\nContent-Type: text/plain; charset=bogus-xx\r\n\r\nhi\r\n")
+    w = Writes()
+    wg = m365.Graph("contoso.onmicrosoft.com", "r", "s", opener=w.opener, sleep=lambda s: None)
+    c = m365.config()
+    c.update(restore_client_id="1a2b3c4d-1111-2222-3333-444455556667", restore_secret="r")
+    m365._save_config(c)
+    st = m365restore.run_restore({"user": "u-alice", "path": "Mail"}, g=wg)["restore"]
+    assert st["state"] in ("ok", "partial") and st["mail"] >= 1, st          # (the rest still restored, it finished)

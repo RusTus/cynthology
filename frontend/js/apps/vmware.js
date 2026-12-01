@@ -535,7 +535,16 @@ async function vmwBringBack(x, refresh) {
   const load = async () => {
     list.replaceChildren(h("span", { class: "muted" }, t("Reading the copy…")));
     let vers;
-    try { vers = (await API.get(`/api/vmware/offsite/${x.id}/versions?snap=${encodeURIComponent(snap)}`)).versions; } catch (e) { return list.replaceChildren(h("span", { class: "err" }, e.message)); }
+    try { vers = (await API.get(`/api/vmware/offsite/${x.id}/versions?snap=${encodeURIComponent(snap)}`)).versions; } catch (e) {
+      if (!/encrypted/i.test(e.message)) return list.replaceChildren(h("span", { class: "err" }, e.message));
+      // (a new NAS: the copy's VM backups are encrypted - their password opens them here)
+      const pw = h("input", { type: "password", autocomplete: "off" });
+      return list.replaceChildren(h("div", { class: "note warn", style: "margin:0" }, t("The VM backups in this copy are encrypted. Enter their encryption password (VMware Backup's, not the copy's) to use them on this NAS.")),
+        h("label", {}, t("Password"), pw),
+        h("div", {}, h("button", { class: "btn primary", onclick: async () => {
+          try { await API.post(`/api/vmware/offsite/${x.id}/unlock`, { snap, password: pw.value }); toast(t("Unlocked")); load(); } catch (err) { toast(err.message); }
+        } }, t("Unlock"))));
+    }
     list.replaceChildren(...(vers.length ? vers.map((v) => h("div", { style: "display:flex;gap:8px;align-items:center" },
       h("b", { translate: "no" }, v.vm), h("span", { class: "muted" }, `${VMW.ver(v.version)} · ${fmtBytes(v.size)}`),
       v.here ? h("span", { class: "pill ok", style: "margin-left:auto" }, t("already here"))
