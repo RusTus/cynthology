@@ -96,3 +96,30 @@ reproducción, y las grabaciones antiguas se eliminan tras los días que elija.
 ## Active Backup for PCs
 
 Consulte [Mantener sus datos a salvo](backup.md).
+
+## Servidor de correo
+
+Correo en su propio dominio para los usuarios del NAS (menú principal > **Servidor de correo**, administradores):
+buzones `<user>@<domain>`, webmail, calendarios y contactos compartidos y ActiveSync para teléfonos. Postfix,
+Dovecot y SOGo de Debian, configurados aquí.
+
+1. **Instalar** y luego **Ajustes**: el dominio de correo (p. ej. `example.com`), el nombre del servidor (p. ej.
+   `mail.example.com`; el certificado del NAS debe cubrirlo), el volumen de los buzones y quién recibe uno.
+2. **Registros DNS**: añada los registros A, MX, SPF, DKIM y DMARC que se muestran en el proveedor DNS de su dominio
+   y pida a su proveedor de internet DNS inverso (PTR) para su dirección pública. Redirija el puerto 25 (recepción) y
+   465/587/993 (aplicaciones) al NAS y permita *Servidor de correo* en el cortafuegos.
+3. **Activar** y luego *Enviar un mensaje de prueba* a una dirección externa: «DKIM: pass» y «SPF: pass» en sus
+   detalles indican que todo está bien.
+
+- **Contraseñas:** todos inician sesión con su usuario y contraseña del NAS, en el webmail y en las aplicaciones.
+- **Webmail, calendarios, contactos:** `https://<NAS>/SOGo` (lo sirve Web Station). Teléfonos: añada una cuenta de
+  *Exchange* con el nombre del NAS. Aplicaciones de calendario/contactos: `https://<NAS>/SOGo/dav/<user>/`.
+- **Aplicaciones de correo:** IMAP puerto 993 (SSL), envío 587 (STARTTLS) o 465 (SSL), con el usuario y la
+  contraseña del NAS.
+- **¿No puede enviar por el puerto 25?** Muchas conexiones domésticas lo bloquean: configure un relé en Ajustes (el
+  servidor SMTP de su proveedor o un servicio como SMTP2GO, Mailgun o Amazon SES).
+- **Los alias** (p. ej. `info@`) entregan a una o más personas. Nadie puede enviar con la dirección de otro.
+- Los buzones se guardan en `@mail` en el volumen elegido (no es una carpeta compartida); sus instantáneas los
+  incluyen.
+- Las cuentas de dominio (Active Directory) pueden usar IMAP y las aplicaciones; el webmail es por ahora para usuarios
+  locales del NAS. El filtrado de spam llegará más adelante.

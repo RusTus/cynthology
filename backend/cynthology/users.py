@@ -60,6 +60,7 @@ def apply_password(name: str, pw: str, revoke_apps: bool = False) -> None:
     check_password(pw)
     run(["chpasswd"], input=f"{name}:{pw}\n")
     run(["smbpasswd", "-s", name], input=f"{pw}\n{pw}\n")
+    _mail_sync()
     from .auth import end_sessions
     end_sessions(name)
     from . import webdav
@@ -67,6 +68,15 @@ def apply_password(name: str, pw: str, revoke_apps: bool = False) -> None:
     if revoke_apps:
         from . import ncsync
         ncsync.remove_user(name)
+
+
+def _mail_sync() -> None:
+    """Webmail takes the NAS password: the Mail Server's copy of the accounts follows every change."""
+    try:
+        from . import mailserver
+        mailserver.sync_users()
+    except Exception:  # noqa: BLE001 - (never stands in the way of the change itself)
+        pass
 
 
 def _refresh_privileges() -> None:
@@ -96,6 +106,7 @@ def create_user(body: UserCreate, _=Depends(require_admin)):
     if DEV:
         _DEV_USERS.append({"name": body.name, "uid": 1000 + len(_DEV_USERS), "full_name": body.full_name,
                            "groups": groups.split(",")})
+    _mail_sync()
     return {"ok": True}
 
 
@@ -128,6 +139,7 @@ def delete_user(name: str, _=Depends(require_admin)):
     _refresh_privileges()
     if DEV:
         _DEV_USERS[:] = [u for u in _DEV_USERS if u["name"] != name]
+    _mail_sync()
     return {"ok": True}
 
 

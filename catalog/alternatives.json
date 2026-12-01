@@ -272,5 +272,17 @@
     "package": "homeassistant"
    }
   ]
+ },
+ {
+  "synology": "MailPlus / Mail Server",
+  "category": "Productivity",
+  "options": [
+   {
+    "kind": "builtin",
+    "open": "mail",
+    "name": "Mail Server",
+    "description": "Built in: email on your own domain (Postfix, Dovecot), webmail, shared calendars and contacts, and ActiveSync for phones (SOGo)."
+   }
+  ]
  }
 ]

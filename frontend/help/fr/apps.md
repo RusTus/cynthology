@@ -98,3 +98,32 @@ la relecture ; les anciens enregistrements sont supprimés après le nombre de j
 ## Active Backup pour les PC
 
 Voir [Protéger vos données](backup.md).
+
+## Serveur de messagerie
+
+Des e-mails sur votre propre domaine pour les utilisateurs du NAS (menu principal > **Serveur de messagerie**,
+administrateurs) : boîtes `<user>@<domain>`, webmail, calendriers et contacts partagés, et ActiveSync pour
+les téléphones. Postfix, Dovecot et SOGo de Debian, configurés ici.
+
+1. **Installer**, puis **Paramètres** : le domaine de messagerie (p. ex. `example.com`), le nom du serveur (p. ex.
+   `mail.example.com` – le certificat du NAS doit le couvrir), le volume des boîtes et qui en reçoit une.
+2. **Enregistrements DNS** : ajoutez les enregistrements A, MX, SPF, DKIM et DMARC affichés chez le fournisseur DNS
+   de votre domaine, et demandez à votre fournisseur d'accès un DNS inverse (PTR) pour votre adresse publique.
+   Redirigez le port 25 (réception) et 465/587/993 (applications) vers le NAS et autorisez *Serveur de messagerie*
+   dans le pare-feu.
+3. **Activer**, puis *Envoyer un message de test* à une adresse ailleurs : « DKIM: pass » et « SPF: pass » dans ses
+   détails signifient que tout est correct.
+
+- **Mots de passe :** chacun se connecte avec son nom d'utilisateur et son mot de passe du NAS – au webmail et dans
+  les applications.
+- **Webmail, calendriers, contacts :** `https://<NAS>/SOGo` (servi par Web Station). Téléphones : ajoutez un compte
+  *Exchange* avec le nom du NAS. Applications calendrier/contacts : `https://<NAS>/SOGo/dav/<user>/`.
+- **Applications de messagerie :** IMAP port 993 (SSL), envoi 587 (STARTTLS) ou 465 (SSL), avec le nom d'utilisateur
+  et le mot de passe du NAS.
+- **Impossible d'envoyer sur le port 25 ?** Beaucoup de connexions domestiques le bloquent : configurez un relais
+  dans les Paramètres (serveur SMTP de votre fournisseur ou un service comme SMTP2GO, Mailgun ou Amazon SES).
+- **Les alias** (p. ex. `info@`) distribuent à une ou plusieurs personnes. Personne ne peut envoyer avec l'adresse
+  d'un autre.
+- Les boîtes sont dans `@mail` sur le volume choisi (pas un dossier partagé) ; ses instantanés les incluent.
+- Les comptes de domaine (Active Directory) peuvent utiliser IMAP et les applications ; le webmail est pour l'instant
+  réservé aux utilisateurs locaux du NAS. Le filtrage du spam viendra plus tard.

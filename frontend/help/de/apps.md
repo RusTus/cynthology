@@ -98,3 +98,29 @@ Wiedergabe. Alte Aufnahmen werden nach der von Ihnen gewählten Anzahl an Tagen 
 ## Active Backup for PCs
 
 Siehe [Ihre Daten schützen](backup.md).
+
+## Mailserver
+
+E-Mail auf Ihrer eigenen Domain für die Benutzer des NAS (Hauptmenü > **Mailserver**, Administratoren): Postfächer
+`<user>@<domain>`, Webmail, gemeinsame Kalender und Kontakte sowie ActiveSync für Telefone. Postfix, Dovecot und
+SOGo von Debian, hier eingerichtet.
+
+1. **Installieren**, dann **Einstellungen**: die Mail-Domain (z. B. `example.com`), der Name des Mailservers (z. B.
+   `mail.example.com` – das Zertifikat des NAS sollte ihn abdecken), das Volume für die Postfächer und wer eines erhält.
+2. **DNS-Einträge**: Tragen Sie die angezeigten A-, MX-, SPF-, DKIM- und DMARC-Einträge beim DNS-Anbieter Ihrer
+   Domain ein und bitten Sie Ihren Internetanbieter um Reverse-DNS (PTR) für Ihre öffentliche Adresse. Leiten Sie
+   Port 25 (Empfang) und 465/587/993 (Mail-Apps) an das NAS weiter und erlauben Sie *Mailserver* in der Firewall.
+3. **Einschalten**, dann *Testnachricht senden* an eine Adresse anderswo: „DKIM: pass" und „SPF: pass" in ihren
+   Details bedeuten, dass alles stimmt.
+
+- **Passwörter:** Alle melden sich mit Benutzername und Passwort des NAS an – in der Webmail und in Mail-Apps.
+- **Webmail, Kalender, Kontakte:** `https://<NAS>/SOGo` (über Web Station). Telefone: ein *Exchange*-Konto mit dem
+  Namen des NAS hinzufügen. Kalender-/Kontakte-Apps: `https://<NAS>/SOGo/dav/<user>/`.
+- **Mail-Apps:** IMAP Port 993 (SSL), Senden 587 (STARTTLS) oder 465 (SSL), mit Benutzername und Passwort des NAS.
+- **Kein Senden über Port 25 möglich?** Viele Heimanschlüsse sperren ihn: Richten Sie unter Einstellungen ein Relay
+  ein (den SMTP-Server Ihres Anbieters oder einen Dienst wie SMTP2GO, Mailgun oder Amazon SES).
+- **Aliasse** (z. B. `info@`) stellen an eine oder mehrere Personen zu. Niemand kann mit der Adresse eines anderen
+  senden.
+- Postfächer liegen in `@mail` auf dem gewählten Volume (kein freigegebener Ordner); seine Snapshots schließen sie ein.
+- Domänenkonten (Active Directory) können IMAP und Mail-Apps nutzen; die Webmail ist vorerst für lokale Benutzer des
+  NAS. Spamfilterung folgt später.

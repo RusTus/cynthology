@@ -162,6 +162,9 @@ def render(st: dict, root: str, php_ver: str | None, ipv6: bool | None = None, p
     claimed: set[int] = set()
     from . import pkgweb
     pkg_lines = pkgweb.render_nginx(pkgweb.load()) if pkgs is None else pkgs
+    if pkgs is None:
+        from . import mailserver
+        pkg_lines = pkg_lines + mailserver.nginx_lines()            # (webmail, ActiveSync, CalDAV/CardDAV)
     pkg_done = False
     for s in sorted(sites, key=lambda s: s["type"] != "port"):
         listen = []

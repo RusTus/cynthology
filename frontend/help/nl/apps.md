@@ -97,3 +97,30 @@ terugkijken. Oude opnamen worden verwijderd na het aantal dagen dat u kiest.
 ## Active Backup voor pc's
 
 Zie [Uw gegevens veilig houden](backup.md).
+
+## Mailserver
+
+E-mail op uw eigen domein voor de gebruikers van de NAS (hoofdmenu > **Mailserver**, beheerders): mailboxen
+`<user>@<domain>`, webmail, gedeelde agenda's en contactpersonen, en ActiveSync voor telefoons. Postfix, Dovecot
+en SOGo van Debian, hier ingesteld.
+
+1. **Installeren**, dan **Instellingen**: het maildomein (bijv. `example.com`), de naam van de mailserver (bijv.
+   `mail.example.com` – het certificaat van de NAS moet die dekken), het volume voor de mailboxen en wie er een krijgt.
+2. **DNS-records**: voeg de getoonde A-, MX-, SPF-, DKIM- en DMARC-records toe bij de DNS-provider van uw domein en
+   vraag uw internetprovider om reverse DNS (PTR) voor uw publieke adres. Stuur poort 25 (ontvangen) en 465/587/993
+   (mail-apps) door naar de NAS en sta *Mailserver* toe in de firewall.
+3. **Inschakelen**, dan *Testbericht versturen* naar een adres elders: "DKIM: pass" en "SPF: pass" in de details
+   betekenen dat alles klopt.
+
+- **Wachtwoorden:** iedereen meldt zich aan met de gebruikersnaam en het wachtwoord van de NAS – in de webmail en in
+  mail-apps.
+- **Webmail, agenda's, contactpersonen:** `https://<NAS>/SOGo` (via Web Station). Telefoons: voeg een
+  *Exchange*-account toe met de naam van de NAS. Agenda-/contacten-apps: `https://<NAS>/SOGo/dav/<user>/`.
+- **Mail-apps:** IMAP poort 993 (SSL), verzenden 587 (STARTTLS) of 465 (SSL), met de gebruikersnaam en het
+  wachtwoord van de NAS.
+- **Verzenden via poort 25 lukt niet?** Veel thuisverbindingen blokkeren die: stel onder Instellingen een relay in
+  (de SMTP-server van uw provider of een dienst als SMTP2GO, Mailgun of Amazon SES).
+- **Aliassen** (bijv. `info@`) leveren af bij een of meer personen. Niemand kan versturen met het adres van een ander.
+- Mailboxen staan in `@mail` op het gekozen volume (geen gedeelde map); de snapshots ervan bevatten ze.
+- Domeinaccounts (Active Directory) kunnen IMAP en mail-apps gebruiken; de webmail is voorlopig voor lokale
+  NAS-gebruikers. Spamfiltering volgt later.

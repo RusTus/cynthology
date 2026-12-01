@@ -96,3 +96,28 @@ playback, and old recordings removed after the days you choose.
 ## Active Backup for PCs
 
 See [Keeping your data safe](backup.md).
+
+## Mail Server
+
+Email on your own domain for the NAS's users (main menu > **Mail Server**, administrators): `<user>@<domain>`
+mailboxes, webmail, shared calendars and contacts, and ActiveSync for phones. Debian's Postfix, Dovecot and SOGo,
+set up here.
+
+1. **Install**, then **Settings**: the mail domain (e.g. `example.com`), the mail server's name (e.g.
+   `mail.example.com` - the NAS's certificate should cover it), the volume for the mailboxes and who gets one.
+2. **DNS records**: add the shown A, MX, SPF, DKIM and DMARC records at your domain's DNS provider, and ask your
+   internet provider for reverse DNS (PTR) for your public address. Forward port 25 (receiving) and 465/587/993
+   (mail apps) to the NAS, and allow *Mail Server* in the firewall.
+3. **Turn on**, then *Send a test message* to an address elsewhere: "DKIM: pass" and "SPF: pass" in its details
+   mean it's set up right.
+
+- **Passwords:** everyone signs in with their NAS user name and password - in webmail and in mail apps.
+- **Webmail, calendars, contacts:** `https://<NAS>/SOGo` (Web Station serves it). Phones: add an *Exchange*
+  account with the NAS's name. Calendar/contact apps: `https://<NAS>/SOGo/dav/<user>/`.
+- **Mail apps:** IMAP port 993 (SSL), sending 587 (STARTTLS) or 465 (SSL), with the NAS user name and password.
+- **Can't send on port 25?** Many home connections block it: set a relay under Settings (your provider's SMTP
+  server or a service like SMTP2GO, Mailgun or Amazon SES).
+- **Aliases** (e.g. `info@`) deliver to one or more people. Nobody can send as someone else's address.
+- Mailboxes are kept in `@mail` on the chosen volume (not a shared folder); its snapshots include them.
+- Domain accounts (Active Directory) can use IMAP and mail apps; webmail is for local NAS users for now.
+  Spam filtering comes later.

@@ -45,6 +45,8 @@ SERVICES = {
     "vault": ("Backup Vault (backups from other NAS boxes)", [("tcp", "VAULT_PORT")]),
     "snmp": ("SNMP (monitoring tools)", [("udp", "161")]),
     "pbs": ("Proxmox Backup Server (Proxmox VE hosts)", [("tcp", "8007")]),
+    "mail": ("Mail Server (SMTP 25, sending 465/587, IMAP 143/993, filters 4190)",
+             [("tcp", "25"), ("tcp", "465"), ("tcp", "587"), ("tcp", "143"), ("tcp", "993"), ("tcp", "4190")]),
 }
 
 
