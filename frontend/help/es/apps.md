@@ -122,4 +122,8 @@ Dovecot y SOGo de Debian, configurados aquí.
 - Los buzones se guardan en `@mail` en el volumen elegido (no es una carpeta compartida); sus instantáneas los
   incluyen.
 - Las cuentas de dominio (Active Directory) pueden usar IMAP y las aplicaciones; el webmail es por ahora para usuarios
-  locales del NAS. El filtrado de spam llegará más adelante.
+  locales del NAS.
+- **Spam y virus:** Rspamd revisa el correo entrante. El spam probable va a la carpeta *Junk* de la persona, el spam
+  seguro se rechaza; elija el rigor en **Spam y virus**, y opcionalmente greylisting. Mover un mensaje a *Junk* (o
+  sacarlo) enseña al filtro. El análisis de virus de los adjuntos necesita ClamAV (*Instalar ClamAV*, alrededor de
+  1 GB de RAM). Un Mail Server instalado antes de 1.21.3 muestra primero *Instalar filtro de spam*.

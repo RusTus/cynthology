@@ -123,4 +123,9 @@ SOGo von Debian, hier eingerichtet.
   senden.
 - Postfächer liegen in `@mail` auf dem gewählten Volume (kein freigegebener Ordner); seine Snapshots schließen sie ein.
 - Domänenkonten (Active Directory) können IMAP und Mail-Apps nutzen; die Webmail ist vorerst für lokale Benutzer des
-  NAS. Spamfilterung folgt später.
+  NAS.
+- **Spam & Viren:** Rspamd prüft eingehende Mail. Wahrscheinlicher Spam kommt in den *Junk*-Ordner der Person,
+  eindeutiger Spam wird abgewiesen; wie streng, legen Sie unter **Spam & Viren** fest, wahlweise mit Greylisting.
+  Eine Nachricht nach *Junk* verschieben (oder heraus) bringt dem Filter etwas bei. Virenprüfung von Anhängen braucht
+  ClamAV (*ClamAV installieren*, etwa 1 GB RAM). Ein vor 1.21.3 installierter Mail Server zeigt dort zuerst
+  *Spamfilter installieren*.

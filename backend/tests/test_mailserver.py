@@ -80,3 +80,21 @@ def test_webmail_locations_only_when_on(monkeypatch):
     monkeypatch.setattr(m, "config", lambda: C)
     lines = "\n".join(m.nginx_lines())
     assert "location ^~ /SOGo " in lines and "/Microsoft-Server-ActiveSync" in lines and "/.well-known/caldav" in lines
+
+
+def test_spam_filter_config():
+    main = m.postfix_main(C, "/v")
+    assert "inet:127.0.0.1:11332" in main                                          # (Rspamd milter before OpenDKIM)
+    assert "11332" not in m.postfix_main({**C, "spam": False}, "/v")
+    f = m.rspamd_files(C)
+    assert m.REDIS_SOCK in f["redis.conf"] and "6379" not in f["redis.conf"]       # (its own Redis, never port 6379)
+    assert "add_header = 6" in f["actions.conf"].replace(".0", "") and "reject = 15" in f["actions.conf"].replace(".0", "")
+    assert "clamav" not in f.get("antivirus.conf", "")
+    assert "clamd.ctl" in m.rspamd_files({**C, "virus": True})["antivirus.conf"]
+    strict = m.rspamd_files({**C, "spam_level": "strict"})["actions.conf"]
+    assert "add_header = 4.5" in strict and "reject = 10" in strict
+    assert "bind_socket" in f["worker-controller.inc"] and "127.0.0.1:11334" in f["worker-controller.inc"]
+    d = m.dovecot_conf(C, "/volume1/@mail", (999, 998))
+    assert "imapsieve_from Junk" in d and "learn_spam" in d and "sieve_pipe_bin_dir" in d
+    assert "imapsieve" not in m.dovecot_conf({**C, "spam": False}, "/volume1/@mail", (999, 998))
+    assert "Trash" in m.SIEVE_FILES["learn-ham.sieve"]                              # (deleting junk isn't "this is good mail")

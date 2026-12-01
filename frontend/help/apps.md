@@ -120,4 +120,7 @@ set up here.
 - **Aliases** (e.g. `info@`) deliver to one or more people. Nobody can send as someone else's address.
 - Mailboxes are kept in `@mail` on the chosen volume (not a shared folder); its snapshots include them.
 - Domain accounts (Active Directory) can use IMAP and mail apps; webmail is for local NAS users for now.
-  Spam filtering comes later.
+- **Spam & viruses:** Rspamd checks incoming mail. Likely spam goes to the person's *Junk* folder, certain spam is
+  refused; choose how strict under **Spam & viruses**, and optionally greylisting. Moving a message into *Junk* (or
+  out of it) teaches the filter. Virus scanning of attachments needs ClamAV (*Install ClamAV*, about 1 GB of RAM).
+  A Mail Server installed before 1.21.3 shows *Install spam filter* there first.

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2110 entries.
+// Generated from the English UI strings (see i18n.js). 2133 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2109,5 +2109,28 @@ i18nAdd("nl", {
 "Mail Server on": "Mailserver ingeschakeld",
 "Value": "Waarde",
 "It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.": "Het opende alleen in een herstelmodus (het bestandssysteem is niet helemaal consistent) – het kan worden bekeken, maar niet overgenomen. Kopieer wat u nodig hebt vanaf de Synology zelf, bijv. met de migratie-assistent.",
-"Classic": "Klassiek"
+"Classic": "Klassiek",
+"Spam & viruses": "Spam & virussen",
+"Rspamd (spam filter)": "Rspamd (spamfilter)",
+"Redis (spam filter's memory)": "Redis (geheugen van het spamfilter)",
+"ClamAV (virus scanner)": "ClamAV (virusscanner)",
+"Relaxed - only obvious spam goes to Junk": "Soepel - alleen duidelijke spam gaat naar Junk",
+"Strict - more goes to Junk; check it now and then": "Streng - meer gaat naar Junk; kijk er af en toe in",
+"Incoming mail is checked by Rspamd. Likely spam goes to each person's Junk folder; certain spam is refused. When someone moves a message into Junk, or out of it, the filter learns from it.": "Binnenkomende mail wordt door Rspamd gecontroleerd. Waarschijnlijke spam gaat naar ieders Junk-map; zekere spam wordt geweigerd. Als iemand een bericht naar Junk verplaatst, of eruit haalt, leert het filter daarvan.",
+"The spam filter isn't installed yet (Mail Server installed by an earlier version).": "Het spamfilter is nog niet geïnstalleerd (Mail Server geïnstalleerd door een eerdere versie).",
+"Install spam filter": "Spamfilter installeren",
+"Filter spam": "Spam filteren",
+"How strict": "Hoe streng",
+"Greylisting: ask doubtful senders to try again a few minutes later (real servers do; many spam senders don't)": "Greylisting: twijfelachtige afzenders vragen het een paar minuten later opnieuw te proberen (echte servers doen dat; veel spamafzenders niet)",
+"Scan attachments for viruses (ClamAV) and refuse infected mail": "Bijlagen op virussen scannen (ClamAV) en besmette mail weigeren",
+"ClamAV keeps its virus list in memory: it needs about 1 GB of RAM.": "ClamAV houdt zijn viruslijst in het geheugen: het heeft ongeveer 1 GB RAM nodig.",
+"Install ClamAV": "ClamAV installeren",
+"What the filter has seen": "Wat het filter heeft gezien",
+"Checked": "Gecontroleerd",
+"Refused": "Geweigerd",
+"To Junk": "Naar Junk",
+"Greylisted": "Gegreylist",
+"Learned": "Geleerd",
+"good mail": "goede mail",
+"The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules.": "Het filter oordeelt op wat het geleerd heeft na ongeveer 200 spam- en 200 goede berichten; tot dan gebruikt het zijn ingebouwde regels."
 });

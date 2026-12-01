@@ -35,17 +35,39 @@ DIR = os.path.join(STATE_DIR, "mail")
 CFG = os.path.join(DIR, "config.json")
 ROOT = os.path.join(STATE_DIR, "root") if DEV else "/"
 PACKAGES = ["postfix", "dovecot-imapd", "dovecot-lmtpd", "dovecot-sieve", "dovecot-managesieved", "sogo", "sogo-activesync",
-            "memcached", "opendkim", "opendkim-tools", "mariadb-server"]
+            "memcached", "opendkim", "opendkim-tools", "mariadb-server", "rspamd", "redis-server"]
+VIRUS_PACKAGES = ["clamav-daemon", "clamav-freshclam"]
+SPAM_LEVELS = {"relaxed": (8, 6, 20), "normal": (6, 4, 15), "strict": (4.5, 3, 10)}   # (to Junk, greylist, refuse)
 TLS_CERT, TLS_KEY = "/etc/cynthology/tls/cert.pem", "/etc/cynthology/tls/key.pem"
 SOGO_PORT = 20000
 LOCAL_SUBMIT = 10587                 # (SOGo sends here: localhost only, the person's own password)
 DKIM_SELECTOR = "cyn"
 DOMAIN_RE = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 LOCAL_RE = re.compile(r"[a-z0-9][a-z0-9._+-]{0,63}")
+# The mail server's own Redis (on a socket, not port 6379 - that may be taken by a Redis package or container)
+REDIS_SOCK = "/run/cyn-mail-redis/redis.sock"
+REDIS_UNIT = "cyn-mail-redis"
+REDIS_SERVICE = f"""[Unit]
+Description=Cynthology mail server Redis (spam learning)
+After=network.target
+
+[Service]
+User=redis
+Group=redis
+RuntimeDirectory=cyn-mail-redis
+RuntimeDirectoryMode=0750
+StateDirectory=cyn-mail-redis
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket {REDIS_SOCK} --unixsocketperm 770 --dir /var/lib/cyn-mail-redis --save 900 1 --maxmemory 256mb --maxmemory-policy volatile-ttl --supervised systemd --daemonize no
+Type=notify
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+"""
 SERVICES = ["postfix", "dovecot", "opendkim", "memcached", "mariadb", "sogo"]
 DEFAULTS = {"enabled": False, "domain": "", "hostname": "", "users": [], "all_users": True, "pool_id": None,
             "relay": {"host": "", "port": 587, "user": "", "password": ""}, "max_mb": 50, "aliases": {},
-            "db_password": "", "webmail": True}
+            "db_password": "", "webmail": True, "spam": True, "spam_level": "normal", "greylist": False, "virus": False}
 
 
 def config() -> dict:
@@ -140,8 +162,10 @@ def postfix_main(c: dict, mail_root: str) -> str:
         "smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination",
         "smtpd_recipient_restrictions = reject_non_fqdn_recipient, reject_unknown_recipient_domain, "
         "permit_sasl_authenticated, reject_unauth_destination, reject_unlisted_recipient",
-        "smtpd_milters = inet:127.0.0.1:8891",
+        "smtpd_milters = " + ("inet:127.0.0.1:11332, " if _spam(c) else "") + "inet:127.0.0.1:8891",
         "non_smtpd_milters = inet:127.0.0.1:8891",
+        "milter_protocol = 6",
+        "milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}",
         "milter_default_action = accept",
     ]
     r = c["relay"]
@@ -181,8 +205,92 @@ def maps(c: dict) -> dict[str, str]:
     }
 
 
+SIEVE_DIR = "/etc/dovecot/sieve"
+
+
+def dovecot_spam(c: dict) -> tuple[str, str]:
+    """(imap plugins, settings): spam goes to Junk; moving mail into / out of Junk teaches the spam filter."""
+    if not _spam(c):
+        return "", ""
+    plugins = "  mail_plugins {\n    imap_sieve = yes\n  }\n"
+    conf = f"""
+# spam filter (Rspamd): marked mail goes to Junk; moving mail in or out of Junk teaches it
+sieve_script spam_to_junk {{
+  type = before
+  path = {SIEVE_DIR}/spam-to-junk.sieve
+}}
+sieve_plugins {{
+  sieve_imapsieve = yes
+  sieve_extprograms = yes
+}}
+sieve_global_extensions {{
+  vnd.dovecot.pipe = yes
+}}
+sieve_pipe_bin_dir = {SIEVE_DIR}/bin
+mailbox Junk {{
+  sieve_script learn_spam {{
+    type = before
+    cause = copy
+    path = {SIEVE_DIR}/learn-spam.sieve
+  }}
+}}
+imapsieve_from Junk {{
+  sieve_script learn_ham {{
+    type = before
+    cause = copy
+    path = {SIEVE_DIR}/learn-ham.sieve
+  }}
+}}
+"""
+    return plugins, conf
+
+
+SIEVE_FILES = {
+    "spam-to-junk.sieve": 'require ["fileinto"];\nif anyof (header :contains "X-Spam-Status" "Yes,", header :is "X-Spam" "Yes") {\n  fileinto "Junk";\n  stop;\n}\n',
+    "learn-spam.sieve": 'require ["vnd.dovecot.pipe", "copy", "imapsieve"];\npipe :copy "rspamd-learn" ["spam"];\n',
+    "learn-ham.sieve": 'require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];\n'
+                       'if environment :matches "imap.mailbox" "*" {\n  set "mailbox" "${1}";\n}\n'
+                       'if string "${mailbox}" "Trash" {\n  stop;\n}\npipe :copy "rspamd-learn" ["ham"];\n',
+}
+LEARN_SCRIPT = "#!/bin/sh\n# (Dovecot runs this as the mail user when mail is moved into / out of Junk)\ncase \"$1\" in spam|ham) ;; *) exit 0;; esac\n" \
+               "exec /usr/bin/rspamc -h 127.0.0.1:11334 \"learn_$1\"\n"
+
+
+def rspamd_files(c: dict) -> dict[str, str]:
+    """/etc/rspamd/local.d/* (pure)."""
+    junk, grey, refuse = SPAM_LEVELS.get(c.get("spam_level") or "normal", SPAM_LEVELS["normal"])
+    return {
+        "worker-proxy.inc": 'milter = yes;\ntimeout = 120s;\nbind_socket = "127.0.0.1:11332";\nupstream "local" {\n  default = yes;\n  self_scan = yes;\n}\n',
+        "worker-controller.inc": 'bind_socket = "127.0.0.1:11334";\n',
+        "redis.conf": f'servers = "{REDIS_SOCK}";\n',
+        "classifier-bayes.conf": 'backend = "redis";\nautolearn = true;\n',
+        "actions.conf": f"reject = {refuse};\nadd_header = {junk};\ngreylist = {grey if c.get('greylist') else 'null'};\n",
+        "greylist.conf": f"enabled = {'true' if c.get('greylist') else 'false'};\n",
+        "milter_headers.conf": 'use = ["x-spamd-bar", "x-spam-level", "x-spam-status", "authentication-results"];\n'
+                               'authenticated_headers = ["authentication-results"];\n',
+        "dkim_signing.conf": "enabled = false;\n",          # (OpenDKIM signs)
+        "arc.conf": "enabled = false;\n",
+        "antivirus.conf": ('clamav {\n  action = "reject";\n  message = "This message contains a virus: ${VIRUS}";\n  scan_mime_parts = true;\n'
+                           '  symbol = "CLAM_VIRUS";\n  type = "clamav";\n  servers = "/run/clamav/clamd.ctl";\n}\n') if c.get("virus") else "",
+    }
+
+
+def spam_installed() -> bool:
+    return DEV or (os.path.exists("/usr/bin/rspamd") and os.path.exists("/usr/bin/redis-server"))
+
+
+def _spam(c: dict) -> bool:
+    """Spam filtering is on and its programs are there (a Mail Server installed before 1.21.3 lacks them)."""
+    return bool(c.get("spam")) and spam_installed()
+
+
+def virus_installed() -> bool:
+    return DEV or os.path.exists("/usr/sbin/clamd")
+
+
 def dovecot_conf(c: dict, mail_root: str, vmail: tuple[int, int]) -> str:
     uid, gid = vmail
+    imap_plugins, spam = dovecot_spam(c)
     return f"""# Generated by Cynthology Mail Server. Changes here are overwritten.
 dovecot_config_version = 2.4.1
 dovecot_storage_version = 2.4.1
@@ -270,8 +378,8 @@ protocol lmtp {{
 }}
 protocol imap {{
   mail_max_userip_connections = 50
-}}
-"""
+{imap_plugins}}}
+{spam}"""
 
 
 def dovecot_users(c: dict, mail_root: str) -> str:
@@ -534,6 +642,11 @@ def apply(c: dict | None = None) -> None:
     _w("/etc/dovecot/dovecot.conf", dovecot_conf(c, root, ids))
     _w("/etc/dovecot/cyn-users", dovecot_users(c, root), 0o640, (0, grp.getgrnam("dovecot").gr_gid) if not DEV else None)
     _w("/etc/opendkim.conf", opendkim_conf(c))
+    for name, text in rspamd_files(c).items():
+        _w(f"/etc/rspamd/local.d/{name}", text)
+    for name, text in SIEVE_FILES.items():
+        _w(f"{SIEVE_DIR}/{name}", text)
+    _w(f"{SIEVE_DIR}/bin/rspamd-learn", LEARN_SCRIPT, 0o755)
     _w("/etc/sogo/sogo.conf", sogo_conf(c, db_port()), 0o640, (0, grp.getgrnam("sogo").gr_gid) if not DEV else None)
     if DEV:
         return
@@ -543,6 +656,12 @@ def apply(c: dict | None = None) -> None:
             run(["postconf", "-P", f"{svc}/{o}"])
     dkim_key(c)
     setup_db(c)
+    for name in SIEVE_FILES:                       # (compiled here: the mail user can't write in /etc)
+        t = subprocess.run(["sievec", f"{SIEVE_DIR}/{name}"], capture_output=True, text=True)
+        if t.returncode != 0:
+            raise HTTPException(400, f"the {name} filter didn't compile: " + (t.stderr or t.stdout).strip()[-300:])
+    if c.get("virus") and not virus_installed():
+        raise HTTPException(400, "virus scanning needs ClamAV - install it first (Spam & viruses)")
     t = subprocess.run(["postfix", "check"], capture_output=True, text=True)
     if t.returncode != 0:
         raise HTTPException(400, "Postfix rejected the settings: " + (t.stderr or t.stdout).strip()[-300:])
@@ -554,9 +673,16 @@ def apply(c: dict | None = None) -> None:
         _w(f"/etc/systemd/system/{svc}.service.d/cynthology.conf",
            "[Service]\nTimeoutStartSec=5min\nRestart=on-failure\nRestartSec=15s\n\n[Unit]\nStartLimitIntervalSec=0\n")
     run(["systemctl", "daemon-reload"], check=False)
-    for svc in SERVICES:
+    if _spam(c):
+        _w(f"/etc/systemd/system/{REDIS_UNIT}.service", REDIS_SERVICE)
+        run(["usermod", "-aG", "redis", "_rspamd"], check=False)
+    for svc in SERVICES + ([REDIS_UNIT, "rspamd"] if _spam(c) else []) + (["clamav-daemon", "clamav-freshclam"] if c.get("virus") else []):
         run(["systemctl", "enable", svc], check=False)
         run(["systemctl", "restart", svc], check=False)
+    if not _spam(c):
+        run(["systemctl", "disable", "--now", "rspamd", REDIS_UNIT], check=False)
+    if not c.get("virus") and virus_installed():
+        run(["systemctl", "disable", "--now", "clamav-daemon"], check=False)
     sync_users(c)
     _web(True)
 
@@ -623,6 +749,10 @@ class Settings(BaseModel):
     relay_password: str | None = Field(None, max_length=512)       # (None: keep the stored one)
     aliases: dict[str, list[str]] = Field({}, max_length=500)
     webmail: bool = True
+    spam: bool = True
+    spam_level: str = Field("normal", pattern="^(relaxed|normal|strict)$")
+    greylist: bool = False
+    virus: bool = False
 
 
 def _public(c: dict) -> dict:
@@ -643,7 +773,9 @@ def overview(_=Depends(require_admin)):
     if not DEV and installed() and shutil.which("postqueue"):
         out = subprocess.run(["postqueue", "-j"], capture_output=True, text=True).stdout
         queue = len([ln for ln in out.splitlines() if ln.strip()])
-    return {"config": _public(c), "installed": installed(), "services": {s: _active(s) for s in SERVICES},
+    svcs = SERVICES + (["rspamd", REDIS_UNIT] if _spam(c) else []) + (["clamav-daemon"] if c.get("virus") else [])
+    return {"config": _public(c), "installed": installed(), "services": {s: _active(s) for s in svcs},
+            "virus_installed": virus_installed(), "spam_installed": spam_installed(), "spam_stats": spam_stats() if c.get("enabled") and _spam(c) else None,
             "users": local_users(), "mail_users": mail_users(c) if c["domain"] else [], "queue": queue,
             "pools": [{"id": p["id"], "label": p["label"], "mount": p["mount"]} for p in load_pools()]}
 
@@ -656,8 +788,55 @@ def install(_=Depends(require_admin)):
     script = ("set -e; export DEBIAN_FRONTEND=noninteractive; "
               "echo 'postfix postfix/main_mailer_type select No configuration' | debconf-set-selections; apt-get update -q; "
               "P=/usr/sbin/policy-rc.d; if [ ! -e $P ]; then printf '#!/bin/sh\\nexit 101\\n' > $P; chmod 755 $P; trap 'rm -f $P' EXIT; fi; "
-              f"apt-get install -y -q --no-install-recommends {' '.join(PACKAGES)}; echo 'Mail Server installed.'")
+              "R=$(dpkg -s redis-server >/dev/null 2>&1 && echo y || true); "
+              f"apt-get install -y -q --no-install-recommends {' '.join(PACKAGES)}; "
+              # (the mail server runs its own Redis on a socket; Debian's would want port 6379)
+              "[ -n \"$R\" ] || systemctl disable redis-server >/dev/null 2>&1 || true; echo 'Mail Server installed.'")
     return {"job": ct.start_job("Install Mail Server", ["sh", "-c", script])}
+
+
+def spam_stats() -> dict | None:
+    """What the spam filter has seen (rspamc stat)."""
+    if DEV or not shutil.which("rspamc"):
+        return None
+    try:
+        r = subprocess.run(["rspamc", "-h", "127.0.0.1:11334", "-j", "stat"], capture_output=True, text=True, timeout=10)
+        d = json.loads(r.stdout)
+    except (ValueError, subprocess.TimeoutExpired):
+        return None
+    acts = d.get("actions") or {}
+    files = {x.get("symbol"): int(x.get("revision") or 0) for x in d.get("statfiles") or [] if isinstance(x, dict)}
+    return {"scanned": int(d.get("scanned") or 0), "junk": int(acts.get("add header") or 0) + int(acts.get("rewrite subject") or 0),
+            "refused": int(acts.get("reject") or 0), "greylisted": int(acts.get("greylist") or 0),
+            "learned_spam": files.get("BAYES_SPAM", 0), "learned_ham": files.get("BAYES_HAM", 0)}
+
+
+@router.post("/spam/install")
+def install_spam(_=Depends(require_admin)):
+    """Rspamd + Redis, for a Mail Server installed before the spam filter came along."""
+    from . import containers as ct
+    if DEV:
+        return {"job": None}
+    script = ("set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -q; "
+              "R=$(dpkg -s redis-server >/dev/null 2>&1 && echo y || true); "
+              "apt-get install -y -q --no-install-recommends rspamd redis-server; "
+              "[ -n \"$R\" ] || systemctl disable --now redis-server >/dev/null 2>&1 || true; "
+              "echo 'Spam filter installed.'")
+    return {"job": ct.start_job("Install spam filter", ["sh", "-c", script])}
+
+
+@router.post("/virus/install")
+def install_virus(_=Depends(require_admin)):
+    """ClamAV for mail (its scanner stays in memory: about 1 GB of RAM)."""
+    from . import containers as ct
+    if DEV:
+        return {"job": None}
+    script = ("set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -q; "
+              f"apt-get install -y -q --no-install-recommends {' '.join(VIRUS_PACKAGES)}; "
+              "systemctl enable --now clamav-freshclam; echo 'Waiting for the first virus signatures...'; "
+              "for i in $(seq 1 60); do [ -e /var/lib/clamav/main.cvd ] || [ -e /var/lib/clamav/main.cld ] && break; sleep 10; done; "
+              "systemctl enable --now clamav-daemon; echo 'ClamAV installed.'")
+    return {"job": ct.start_job("Install ClamAV for mail", ["sh", "-c", script])}
 
 
 @router.put("/settings")
@@ -684,7 +863,10 @@ def put_settings(b: Settings, _=Depends(require_admin)):
         al[a] = sorted(set(to))
     c = config()
     c.update(domain=domain, hostname=host, all_users=b.all_users, users=sorted(u for u in b.users if u in known),
-             pool_id=b.pool_id, max_mb=b.max_mb, aliases=al, webmail=b.webmail)
+             pool_id=b.pool_id, max_mb=b.max_mb, aliases=al, webmail=b.webmail, spam=b.spam, spam_level=b.spam_level,
+             greylist=b.greylist, virus=b.virus)
+    if b.virus and not virus_installed():
+        raise HTTPException(400, "virus scanning needs ClamAV - install it first (Spam & viruses)")
     c["relay"].update(host=rh, port=b.relay_port, user=b.relay_user.strip())
     if b.relay_password is not None:
         c["relay"]["password"] = b.relay_password

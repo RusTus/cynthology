@@ -123,4 +123,9 @@ en SOGo van Debian, hier ingesteld.
 - **Aliassen** (bijv. `info@`) leveren af bij een of meer personen. Niemand kan versturen met het adres van een ander.
 - Mailboxen staan in `@mail` op het gekozen volume (geen gedeelde map); de snapshots ervan bevatten ze.
 - Domeinaccounts (Active Directory) kunnen IMAP en mail-apps gebruiken; de webmail is voorlopig voor lokale
-  NAS-gebruikers. Spamfiltering volgt later.
+  NAS-gebruikers.
+- **Spam & virussen:** Rspamd controleert binnenkomende mail. Waarschijnlijke spam gaat naar de *Junk*-map van de
+  persoon, zekere spam wordt geweigerd; kies hoe streng onder **Spam & virussen**, en eventueel greylisting. Een
+  bericht naar *Junk* verplaatsen (of eruit halen) leert het filter. Virusscan van bijlagen vereist ClamAV
+  (*ClamAV installeren*, ongeveer 1 GB RAM). Een Mail Server die vóór 1.21.3 is geïnstalleerd toont daar eerst
+  *Spamfilter installeren*.

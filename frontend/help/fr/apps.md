@@ -126,4 +126,9 @@ les téléphones. Postfix, Dovecot et SOGo de Debian, configurés ici.
   d'un autre.
 - Les boîtes sont dans `@mail` sur le volume choisi (pas un dossier partagé) ; ses instantanés les incluent.
 - Les comptes de domaine (Active Directory) peuvent utiliser IMAP et les applications ; le webmail est pour l'instant
-  réservé aux utilisateurs locaux du NAS. Le filtrage du spam viendra plus tard.
+  réservé aux utilisateurs locaux du NAS.
+- **Spam et virus :** Rspamd vérifie le courrier entrant. Le spam probable va dans le dossier *Junk* de la personne,
+  le spam certain est refusé ; choisissez la sévérité dans **Spam et virus**, et éventuellement le greylisting.
+  Déplacer un message vers *Junk* (ou l'en sortir) instruit le filtre. L'analyse antivirus des pièces jointes
+  nécessite ClamAV (*Installer ClamAV*, environ 1 Go de RAM). Un Mail Server installé avant 1.21.3 affiche d'abord
+  *Installer le filtre anti-spam*.

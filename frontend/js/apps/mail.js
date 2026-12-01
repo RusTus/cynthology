@@ -7,13 +7,20 @@ WM.register("mail", {
       overview: { label: "Overview", render: (p) => mailOverview(p, (k) => show(k)) },
       settings: { label: "Settings", render: (p) => mailSettings(p, () => show("overview")) },
       aliases: { label: "Aliases", render: (p) => mailAliases(p) },
+      spam: { label: "Spam & viruses", render: (p) => mailSpam(p) },
       dns: { label: "DNS records", render: (p) => mailDns(p) },
     }, body);
   },
 });
 
 const MAIL_SVC = { postfix: "Postfix (sending and receiving)", dovecot: "Dovecot (mailboxes, IMAP)", opendkim: "OpenDKIM (signing)",
-  memcached: "memcached", mariadb: "MariaDB (webmail's database)", sogo: "SOGo (webmail, calendars, contacts)" };
+  memcached: "memcached", mariadb: "MariaDB (webmail's database)", sogo: "SOGo (webmail, calendars, contacts)",
+  rspamd: "Rspamd (spam filter)", "cyn-mail-redis": "Redis (spam filter's memory)", "clamav-daemon": "ClamAV (virus scanner)" };
+
+// the whole settings body as saved now (each page changes its own part)
+const mailBody = (c) => ({ domain: c.domain, hostname: c.hostname, all_users: c.all_users, users: [...c.users], pool_id: c.pool_id,
+  max_mb: c.max_mb, relay_host: c.relay.host, relay_port: c.relay.port, relay_user: c.relay.user, relay_password: null,
+  aliases: c.aliases, webmail: c.webmail, spam: c.spam, spam_level: c.spam_level, greylist: c.greylist, virus: c.virus });
 
 async function mailOverview(p, go) {
   let d;
@@ -44,7 +51,7 @@ async function mailOverview(p, go) {
             : h("button", { class: on ? "btn" : "btn primary", onclick: async () => {
               await act(() => API.post("/api/mail/enabled", { enabled: !on }), on ? "Mail Server turned off" : "Mail Server on"); mailOverview(p, go);
             } }, on ? t("Turn off") : t("Turn on")))),
-      on ? h("div", { style: "display:grid;gap:4px" }, Object.entries(MAIL_SVC).map(([k, label]) => h("div", { style: "display:flex;gap:8px;align-items:center" },
+      on ? h("div", { style: "display:grid;gap:4px" }, Object.entries(MAIL_SVC).filter(([k]) => k in d.services).map(([k, label]) => h("div", { style: "display:flex;gap:8px;align-items:center" },
         h("span", { class: `pill ${d.services[k] ? "ok" : "err"}` }, d.services[k] ? "✓" : "✗"), h("span", {}, t(label))))) : null),
     on ? h("div", { class: "card", style: "display:grid;gap:8px;margin-top:12px" },
       h("b", {}, t("For people")),
@@ -72,8 +79,7 @@ function mailTestCard() {
 async function mailSettings(p, done) {
   const d = await API.get("/api/mail");
   const c = d.config;
-  const f = { domain: c.domain, hostname: c.hostname, all_users: c.all_users, users: [...c.users], pool_id: c.pool_id ?? d.pools[0]?.id ?? null,
-    max_mb: c.max_mb, relay_host: c.relay.host, relay_port: c.relay.port, relay_user: c.relay.user, relay_password: null, aliases: c.aliases, webmail: c.webmail };
+  const f = { ...mailBody(c), pool_id: c.pool_id ?? d.pools[0]?.id ?? null };
   const field = (label, input, help) => h("label", {}, t(label), input, help ? h("div", { class: "muted", style: "font-size:12px" }, t(help)) : null);
   const inp = (k, attrs = {}) => h("input", { value: f[k] ?? "", oninput: (e) => (f[k] = attrs.type === "number" ? +e.target.value : e.target.value), ...attrs });
   const userBox = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" });
@@ -127,9 +133,46 @@ async function mailAliases(p) {
         h("button", { class: "btn", onclick: () => { al.push({ a: "", to: [] }); draw(); } }, t("Add alias")),
         h("button", { class: "btn primary", onclick: async () => {
           const aliases = Object.fromEntries(al.filter((x) => x.a).map((x) => [x.a, x.to]));
-          await act(() => API.put("/api/mail/settings", { domain: c.domain, hostname: c.hostname, all_users: c.all_users, users: c.users, pool_id: c.pool_id,
-            max_mb: c.max_mb, relay_host: c.relay.host, relay_port: c.relay.port, relay_user: c.relay.user, relay_password: null, aliases, webmail: c.webmail }), "Saved");
+          await act(() => API.put("/api/mail/settings", { ...mailBody(c), aliases }), "Saved");
         } }, t("Save")))));
+}
+
+async function mailSpam(p) {
+  const d = await API.get("/api/mail");
+  const c = d.config;
+  if (!c.domain) return p.replaceChildren(h("h2", {}, t("Spam & viruses")), h("div", { class: "muted" }, t("Set the mail domain first (Settings).")));
+  const f = mailBody(c);
+  const out = h("pre", { class: "mono update-log hidden" });
+  const install = (url, label) => h("button", { class: "btn primary", onclick: async (e) => {
+    e.target.disabled = true;
+    const r = await act(() => API.post(url), "Installing");
+    if (r?.job) followJob(r.job, out, async () => { if (c.enabled) await act(() => API.put("/api/mail/settings", f), "Saved"); mailSpam(p); });
+  } }, t(label));
+  const st = d.spam_stats;
+  const LEVELS = [["relaxed", "Relaxed - only obvious spam goes to Junk"], ["normal", "Normal"], ["strict", "Strict - more goes to Junk; check it now and then"]];
+  p.replaceChildren(h("h2", {}, t("Spam & viruses")),
+    h("div", { class: "card form", style: "max-width:760px" },
+      h("div", { class: "muted", style: "font-size:13px" }, t("Incoming mail is checked by Rspamd. Likely spam goes to each person's Junk folder; certain spam is refused. When someone moves a message into Junk, or out of it, the filter learns from it.")),
+      !d.spam_installed ? h("div", { class: "note warn" }, t("The spam filter isn't installed yet (Mail Server installed by an earlier version)."), " ",
+        install("/api/mail/spam/install", "Install spam filter")) : null,
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.spam, onchange: (e) => (f.spam = e.target.checked) }), t("Filter spam")),
+      h("label", {}, t("How strict"), h("select", { onchange: (e) => (f.spam_level = e.target.value) },
+        LEVELS.map(([v, l]) => h("option", { value: v, selected: f.spam_level === v }, t(l))))),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.greylist, onchange: (e) => (f.greylist = e.target.checked) }),
+        t("Greylisting: ask doubtful senders to try again a few minutes later (real servers do; many spam senders don't)")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.virus, disabled: !d.virus_installed, onchange: (e) => (f.virus = e.target.checked) }),
+        t("Scan attachments for viruses (ClamAV) and refuse infected mail")),
+      !d.virus_installed ? h("div", { class: "muted", style: "font-size:13px" }, t("ClamAV keeps its virus list in memory: it needs about 1 GB of RAM."), " ",
+        install("/api/mail/virus/install", "Install ClamAV")) : null,
+      out,
+      h("div", { class: "toolbar", style: "margin:0" }, h("button", { class: "btn primary", onclick: async () => {
+        await act(() => API.put("/api/mail/settings", f), "Saved"); mailSpam(p);
+      } }, t("Save")))),
+    st ? h("div", { class: "card", style: "max-width:760px;margin-top:12px;display:grid;gap:4px" },
+      h("b", {}, t("What the filter has seen")),
+      h("div", {}, `${t("Checked")}: ${st.scanned ?? 0} · ${t("Refused")}: ${st.refused ?? 0} · ${t("To Junk")}: ${st.junk ?? 0} · ${t("Greylisted")}: ${st.greylisted ?? 0}`),
+      h("div", { class: "muted", style: "font-size:13px" }, `${t("Learned")}: ${st.learned_spam ?? 0} ${t("spam")}, ${st.learned_ham ?? 0} ${t("good mail")}`),
+      h("div", { class: "muted", style: "font-size:12px" }, t("The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules."))) : null);
 }
 
 async function mailDns(p) {
