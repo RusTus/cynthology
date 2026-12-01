@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1943 entries.
+// Generated from the English UI strings (see i18n.js). 1962 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1942,5 +1942,24 @@ i18nAdd("nl", {
 "and restore this backup in its place?": "en deze back-up op zijn plaats terugzetten?",
 "As a new VM": "Als nieuwe VM",
 "Over the original VM": "Over de oorspronkelijke VM",
-"One disk, attached to another VM": "Eén schijf, gekoppeld aan een andere VM"
+"One disk, attached to another VM": "Eén schijf, gekoppeld aan een andere VM",
+"message(s)": "bericht(en)",
+"file(s)": "bestand(en)",
+"event(s)": "afspra(a)k(en)",
+"contact(s)": "contactpersoon/-personen",
+"problem(s)": "probleem/problemen",
+"Restoring into Microsoft 365": "Terugzetten naar Microsoft 365",
+"Restores use a second app registration with write permissions, so the backup's own app stays read-only. Nothing is overwritten: everything goes into new folders, calendars and contact folders named \"Restored from NAS <date>\".": "Terugzetten gebruikt een tweede app-registratie met schrijfrechten, zodat de app van de back-up alleen-lezen blijft. Er wordt niets overschreven: alles komt in nieuwe mappen, agenda's en contactmappen met de naam \"Restored from NAS <datum>\".",
+"In Microsoft Entra: App registrations > New registration (e.g. 'Cynthology Restore').": "In Microsoft Entra: App-registraties > Nieuwe registratie (bijv. 'Cynthology Restore').",
+"API permissions > Add a permission > Microsoft Graph > Application permissions:": "API-machtigingen > Een machtiging toevoegen > Microsoft Graph > Toepassingsmachtigingen:",
+"Certificates & secrets > New client secret; enter it here with the Application (client) ID.": "Certificaten en geheimen > Nieuw clientgeheim; vul het hier in met de toepassings-id (client).",
+"People may restore their own backup into their own account (My Microsoft 365 Backup)": "Iedereen mag de eigen back-up naar het eigen account terugzetten (Mijn Microsoft 365-back-up)",
+"Ready to restore": "Klaar om terug te zetten",
+"Connect the restore app first (Settings > Restoring into Microsoft 365)": "Koppel eerst de app voor terugzetten (Instellingen > Terugzetten naar Microsoft 365)",
+"Only this folder or file inside it (optional)": "Alleen deze map of dit bestand erin (optioneel)",
+"Everything goes into new places named \"Restored from NAS <date>\" in this person's account - nothing is overwritten. Calendar attendees aren't invited again.": "Alles komt op nieuwe plekken met de naam \"Restored from NAS <datum>\" in het account van deze persoon – er wordt niets overschreven. Deelnemers aan afspraken worden niet opnieuw uitgenodigd.",
+"into your Microsoft 365 account? It goes into new folders named \"Restored from NAS <date>\" - nothing is overwritten.": "naar uw Microsoft 365-account? Het komt in nieuwe mappen met de naam \"Restored from NAS <datum>\" – er wordt niets overschreven.",
+"Restore started - it can take a while": "Terugzetten gestart – dat kan even duren",
+"Restore to Microsoft 365": "Terugzetten naar Microsoft 365",
+"Calendars": "Agenda's"
 });

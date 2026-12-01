@@ -70,6 +70,12 @@ freigegebenen Ordner auf dem NAS – inkrementell (nur, was sich seit dem letzte
   durchsuchen und herunterzuladen – keine fremden, obwohl der freigegebene Ordner für sie geschlossen bleibt. Sie legen
   fest, wer wer ist: als Liste `NAS user = Microsoft 365 address` oder über den Benutzernamen (Teil der Adresse vor dem
   @). Die E-Mail-Adresse, die Benutzer in ihrem eigenen Profil eintragen, wird nie verwendet.
+- **In Microsoft 365 wiederherstellen:** Unter Einstellungen > *In Microsoft 365 wiederherstellen* verbinden Sie eine
+  zweite App-Registrierung mit Schreibrechten (Mail.ReadWrite, Files.ReadWrite.All, Calendars.ReadWrite,
+  Contacts.ReadWrite) – die App der Sicherung bleibt nur lesend. Danach bringt **Wiederherstellen…** neben einem Benutzer
+  Mails, OneDrive-Dateien, Kalender und Kontakte in neue Ordner namens *Restored from NAS <Datum>* zurück; nichts wird
+  überschrieben, und Kalenderteilnehmer werden nicht erneut eingeladen. Wenn Sie es erlauben, können Benutzer ihre eigene
+  Sicherung auch selbst über **Meine Microsoft 365-Sicherung** in ihr eigenes Konto zurückholen.
 
 ## 5. VMware Backup – virtuelle Maschinen auf ESXi und vCenter
 

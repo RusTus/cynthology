@@ -137,7 +137,9 @@ def config() -> dict:
             "calendars": bool(c.get("calendars", "client_id" not in c)), "contacts": bool(c.get("contacts", "client_id" not in c)),
             "sharepoint": bool(c.get("sharepoint", False)), "sites": list(c.get("sites", [])),
             "portal": bool(c.get("portal", False)), "portal_match": bool(c.get("portal_match", False)),
-            "portal_map": dict(c.get("portal_map", {}))}
+            "portal_map": dict(c.get("portal_map", {})),
+            "restore_client_id": c.get("restore_client_id", ""), "restore_secret": c.get("restore_secret", ""),
+            "portal_restore": bool(c.get("portal_restore", False))}
 
 
 def _save_config(c: dict) -> None:
@@ -151,7 +153,8 @@ def _save_config(c: dict) -> None:
 
 
 def _public(c: dict) -> dict:
-    return {**{k: v for k, v in c.items() if k != "secret"}, "has_secret": bool(c["secret"])}
+    return {**{k: v for k, v in c.items() if k not in ("secret", "restore_secret")}, "has_secret": bool(c["secret"]),
+            "has_restore_secret": bool(c.get("restore_secret"))}
 
 
 # ---------- Microsoft Graph ----------
@@ -186,7 +189,8 @@ class Graph:
         self._token, self._exp = d["access_token"], time.time() + int(d.get("expires_in", 3600))
         return self._token
 
-    def _request(self, url: str, auth: bool = True, timeout: int = 120, prefer: str | None = None):
+    def _request(self, url: str, auth: bool = True, timeout: int = 120, prefer: str | None = None,
+                 method: str = "GET", body: bytes | None = None, ctype: str | None = None):
         if url.startswith("/"):
             url = GRAPH + url
         if not url.startswith("https://graph.microsoft.com/"):
@@ -196,10 +200,12 @@ class Graph:
         for attempt in range(8):
             # (delta queries return only 10 messages a page unless asked for more)
             headers = {"User-Agent": "Cynthology-M365-Backup", "Prefer": prefer or "odata.maxpagesize=200"}
+            if ctype:
+                headers["Content-Type"] = ctype
             if auth:
                 headers["Authorization"] = "Bearer " + self.token()
             try:
-                return self._open(urllib.request.Request(url, headers=headers), timeout)
+                return self._open(urllib.request.Request(url, headers=headers, data=body, method=method), timeout)
             except urllib.error.HTTPError as e:
                 if e.code == 401 and auth and not refreshed:
                     self.token(force=True)
@@ -228,6 +234,41 @@ class Graph:
     def get(self, url: str, prefer: str | None = None) -> dict:
         with self._request(url, prefer=prefer) as r:
             return json.loads(r.read())
+
+    def send(self, method: str, url: str, data=None, raw: bytes | None = None, ctype: str = "application/json") -> dict:
+        """POST/PUT/PATCH to Graph (restoring). data: JSON; raw: bytes as they are."""
+        body = raw if raw is not None else (json.dumps(data).encode() if data is not None else b"")
+        with self._request(url, method=method, body=body, ctype=ctype, prefer="return=representation") as r:
+            out = r.read()
+        return json.loads(out) if out else {}
+
+    def put_upload(self, url: str, chunk: bytes, start: int, total: int) -> dict:
+        """A piece of a large file to an upload session (its address is pre-signed: no token is sent with it, and only
+        Microsoft's file hosts are accepted)."""
+        host = urllib.parse.urlsplit(url).hostname or ""
+        if not url.startswith("https://") or not (host.endswith(".sharepoint.com") or host.endswith(".svc.ms")
+                                                   or host.endswith(".files.1drv.com") or host == "graph.microsoft.com"
+                                                   or host in ("outlook.office.com", "outlook.office365.com")):
+            raise GraphError(0, "BadUrl", f"unexpected upload address ({host})")
+        req = urllib.request.Request(url, data=chunk, method="PUT", headers={
+            "Content-Length": str(len(chunk)), "Content-Range": f"bytes {start}-{start + len(chunk) - 1}/{total}",
+            "User-Agent": "Cynthology-M365-Backup"})
+        for attempt in range(6):
+            try:
+                with self._open(req, 600) as r:
+                    out = r.read()
+                return json.loads(out) if out else {}
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 504) and attempt < 5:
+                    self._sleep(min(2 ** attempt * 2, 60))
+                    continue
+                raise GraphError(e.code, "", f"upload: {e}")
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                if attempt < 5:
+                    self._sleep(min(2 ** attempt * 2, 60))
+                    continue
+                raise GraphError(0, "Network", str(e))
+        raise GraphError(0, "Retries", "upload gave up")
 
     def pages(self, url: str, prefer: str | None = None):
         """Every item of a (paged) list; the last page's deltaLink is kept in .delta_link."""
@@ -1051,6 +1092,7 @@ def overview(_=Depends(require_admin)):
         st = {**st, "state": "stopped", "progress": None}
     return {"config": _public(c), "status": {**st, "running": running}, "users": users, "sites": sites,
             "permissions": PERMISSIONS, "intervals": INTERVALS,
+            "restore_permissions": ["Mail.ReadWrite", "Files.ReadWrite.All", "Calendars.ReadWrite", "Contacts.ReadWrite"],
             "shares": [x["name"] for x in shares_mod.load() if not x.get("usb") and not x.get("homes")],
             "share_open_to_users": bool(s and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
             "path": f"{c['share']}/{c['folder']}" if c["share"] else ""}
@@ -1223,6 +1265,7 @@ def me(user=Depends(current_user)):
     if not who:
         return {"enabled": True, "linked": False}
     return {"enabled": True, "linked": True, **{k: v for k, v in who.items() if k not in ("id", "dir")},
+            "can_restore": bool(c["portal_restore"] and c["restore_client_id"] and c["restore_secret"]),
             "last_run": read_status().get("finished")}
 
 
@@ -1291,6 +1334,105 @@ def me_file(ticket: str):
         return StreamingResponse(files_mod.zip_stream([(full, label)], root=root), media_type="application/zip",
                                  headers=files_mod._disposition(label + ".zip"))
     return files_mod.file_response(root, full, headers=files_mod._disposition(name))
+
+
+# ---------- restoring into Microsoft 365 (m365restore.py) ----------
+
+RUNIT = "cyn-m365-restore"
+
+
+class RestoreSettings(BaseModel):
+    client_id: str = Field("", max_length=64)
+    secret: str | None = Field(None, max_length=1024)      # None = keep the stored one
+    portal_restore: bool = False
+
+
+@router.put("/restore-settings")
+def put_restore_settings(b: RestoreSettings, _=Depends(require_admin)):
+    cid = b.client_id.strip()
+    if cid and not GUID_RE.match(cid):
+        raise HTTPException(400, "client ID: the restore app's Application (client) ID - a GUID")
+    with _lock:
+        c = config()
+        c.update(restore_client_id=cid, restore_secret=c["restore_secret"] if b.secret is None else b.secret.strip(),
+                 portal_restore=b.portal_restore)
+        if not cid:
+            c.update(restore_secret="", portal_restore=False)
+        _save_config(c)
+    return overview(None)
+
+
+@router.post("/restore-test")
+def restore_test(_=Depends(require_admin)):
+    """Sign in with the restore app and show which of its permissions are granted."""
+    from . import m365restore
+    try:
+        g = m365restore.restore_graph()
+        roles = set(m365restore.token_roles(g))
+    except GraphError as e:
+        raise HTTPException(400, f"Microsoft refused the sign-in: {e.message}")
+    return {"ok": all(p in roles for p in m365restore.PERMISSIONS),
+            "checks": [{"permission": p, "ok": p in roles} for p in m365restore.PERMISSIONS]}
+
+
+class RestoreReq(BaseModel):
+    user: str = Field(max_length=100)
+    path: str = Field("", max_length=4096)
+
+
+def _start_restore(params: dict) -> None:
+    from . import m365restore
+    parts = [p for p in params["path"].split("/") if p]
+    if any(p in (".", "..") or p.startswith(".") or "\x00" in p for p in parts) or (parts and parts[0] not in ("Mail", "OneDrive", "Calendar", "Contacts")):
+        raise HTTPException(400, "choose mail, OneDrive files, a calendar or contacts to restore")
+    c = config()
+    if not (c["restore_client_id"] and c["restore_secret"]):
+        raise HTTPException(400, "connect the restore app first (Settings > Restoring)")
+    if DEV:
+        m365restore.run_restore(params)
+        return
+    if subprocess.run(["systemctl", "is-active", "--quiet", RUNIT]).returncode == 0:
+        raise HTTPException(409, "a restore is running - wait for it to finish")
+    with open(os.path.join(DIR, "restore.json"), "w") as f:
+        json.dump(params, f)
+    run(["systemctl", "reset-failed", RUNIT], check=False)
+    run(["systemd-run", f"--unit={RUNIT}", "--collect", f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
+         "/usr/bin/python3", "-m", "cynthology.m365restore"])
+
+
+@router.post("/restore")
+def admin_restore(b: RestoreReq, user=Depends(require_admin)):
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,100}", b.user):
+        raise HTTPException(400, "bad account")
+    _start_restore({"user": b.user, "path": b.path, "by": user["user"]})
+    return {"ok": True}
+
+
+class MeRestore(BaseModel):
+    path: str = Field("", max_length=4096)
+
+
+@router.post("/me/restore")
+def me_restore(b: MeRestore, user=Depends(current_user)):
+    """People restore their own backup - only into their own account, and only if the administrator allows it."""
+    c = config()
+    if not c["portal_restore"]:
+        raise HTTPException(403, "restoring isn't turned on - ask your administrator")
+    who = owner_of(user["user"], c)
+    if not who:
+        raise HTTPException(404, "there is no Microsoft 365 backup for your account")
+    _own_dir(user["user"], b.path)                        # (the same checks as browsing)
+    _start_restore({"user": who["id"], "path": b.path, "by": user["user"]})
+    return {"ok": True}
+
+
+@router.get("/restore-log")
+def restore_log(_=Depends(require_admin)):
+    try:
+        with open(LOG + ".restore", errors="replace") as f:
+            return {"log": f.read()[-60000:]}
+    except FileNotFoundError:
+        return {"log": ""}
 
 
 # ---------- schedule ----------

@@ -68,6 +68,12 @@ naar een gedeelde map op de NAS – incrementeel (alleen wat sinds de vorige kee
   downloaden – niet die van een ander, ook al blijft de gedeelde map voor hen dicht. U bepaalt wie wie is: een lijst
   `NAS user = Microsoft 365 address`, of op gebruikersnaam (het deel van het adres vóór de @). Het e-mailadres dat
   mensen in hun eigen profiel invullen, wordt nooit gebruikt.
+- **Terugzetten naar Microsoft 365:** koppel onder Instellingen > *Terugzetten naar Microsoft 365* een tweede
+  app-registratie met schrijfrechten (Mail.ReadWrite, Files.ReadWrite.All, Calendars.ReadWrite, Contacts.ReadWrite) – de
+  app van de back-up blijft alleen-lezen. Daarna zet **Herstellen…** naast een gebruiker e-mail, OneDrive-bestanden,
+  agenda's en contactpersonen terug in nieuwe mappen met de naam *Restored from NAS <datum>*; er wordt niets
+  overschreven en deelnemers worden niet opnieuw uitgenodigd. Als u het toestaat, kan iedereen de eigen back-up ook zelf
+  terugzetten via **Mijn Microsoft 365-back-up**.
 
 ## 5. VMware-back-up – virtuele machines op ESXi en vCenter
 

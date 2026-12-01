@@ -66,6 +66,11 @@ administrators).
   (main menu) to browse and download their own mail, files, calendars and contacts - nobody else's, even though the
   shared folder stays closed to them. You decide who is who: list `NAS user = Microsoft 365 address`, or match by user
   name (the part of the address before the @). The email address people enter in their own profile is never used.
+- **Restoring into Microsoft 365:** under Settings > *Restoring into Microsoft 365*, connect a second app registration
+  with write permissions (Mail.ReadWrite, Files.ReadWrite.All, Calendars.ReadWrite, Contacts.ReadWrite) - the backup's
+  own app stays read-only. Then **Restore…** next to a user puts mail, OneDrive files, calendars and contacts back into
+  new folders named *Restored from NAS <date>*; nothing is overwritten, and calendar attendees aren't invited again.
+  If you allow it, people can also restore their own backup into their own account from **My Microsoft 365 Backup**.
 
 ## 5. VMware Backup - virtual machines on ESXi and vCenter
 

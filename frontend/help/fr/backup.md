@@ -70,6 +70,12 @@ exécution) et selon un planning (menu principal > **Sauvegarde Microsoft 365**,
   calendriers et contacts – rien d'autre, même si le dossier partagé leur reste fermé. C'est vous qui décidez qui est
   qui : une liste `NAS user = Microsoft 365 address`, ou par nom d'utilisateur (la partie de l'adresse avant le @).
   L'adresse e-mail que chacun saisit dans son profil n'est jamais utilisée.
+- **Restaurer dans Microsoft 365 :** sous Paramètres > *Restaurer dans Microsoft 365*, connectez une deuxième
+  inscription d'application avec droits d'écriture (Mail.ReadWrite, Files.ReadWrite.All, Calendars.ReadWrite,
+  Contacts.ReadWrite) – l'application de sauvegarde reste en lecture seule. Ensuite, **Restaurer…** à côté d'un
+  utilisateur remet courriels, fichiers OneDrive, calendriers et contacts dans de nouveaux dossiers nommés
+  *Restored from NAS <date>* ; rien n'est écrasé et les participants aux événements ne sont pas réinvités. Si vous
+  l'autorisez, chacun peut aussi restaurer sa propre sauvegarde dans son compte depuis **Ma sauvegarde Microsoft 365**.
 
 ## 5. Sauvegarde VMware – machines virtuelles sur ESXi et vCenter
 

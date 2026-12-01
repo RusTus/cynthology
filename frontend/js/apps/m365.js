@@ -44,6 +44,11 @@ async function m365Overview(p, go) {
         `${sum.users} ${t("user(s)")} · ${sum.mail_new} ${t("new message(s)")} · ${sum.files_new} ${t("new or changed file(s)")} · ${fmtBytes(sum.bytes)}`
         + (sum.sites ? ` · ${sum.sites} ${t("SharePoint site(s)")}` : "")) : null,
       st.error ? h("div", { class: "err", style: "font-size:13px;white-space:pre-wrap" }, st.error) : null,
+      st.restore ? h("div", { style: "font-size:13px" }, h("b", {}, t("Restore") + ": "),
+        st.restore.state === "running" ? `${t("running")} - ${st.restore.user || ""} ${st.restore.path || ""}`
+          : st.restore.state === "failed" ? h("span", { class: "err" }, st.restore.error || t("Failed"))
+            : `${st.restore.user} → "${st.restore.label}": ${st.restore.mail || 0} ${t("message(s)")}, ${st.restore.files || 0} ${t("file(s)")}, ${st.restore.events || 0} ${t("event(s)")}, ${st.restore.contacts || 0} ${t("contact(s)")}${(st.restore.errors || []).length ? ` - ${st.restore.errors.length} ${t("problem(s)")}` : ""}`,
+        " ", h("a", { href: "#", onclick: async (e) => { e.preventDefault(); const r = await API.get("/api/m365/restore-log"); modal(t("Restore log"), h("pre", { class: "mono update-log" }, r.log || "-")); } }, t("Log"))) : null,
       h("div", { class: "muted", style: "font-size:12px" }, t("Saved to"), " ", h("span", { class: "mono", translate: "no" }, d.path)),
       h("div", { class: "toolbar", style: "margin:0" },
         running ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/m365/stop"), "Stopped"); m365Overview(p, go); } }, t("Stop"))
@@ -65,7 +70,8 @@ async function m365Overview(p, go) {
         h("td", {}, String(u.mail)), h("td", {}, String(u.files)), h("td", {}, String(u.events || 0)), h("td", {}, String(u.contacts || 0)),
         h("td", {}, fmtBytes(u.bytes)),
         h("td", {}, M365.when(u.last_ok)),
-        h("td", {}, u.error ? h("span", { class: "pill err", title: u.error }, t("problem")) : null))))
+        h("td", {}, u.error ? h("span", { class: "pill err", title: u.error }, t("problem")) : null,
+          h("button", { class: "btn", style: "margin-left:6px", onclick: () => m365RestoreDialog(u, !!(c.restore_client_id && c.has_restore_secret), () => m365Overview(p, go)) }, t("Restore…"))))))
       : h("p", { class: "muted" }, running ? t("The first backup is running - users appear as they're done.") : t("No backups yet - press Back up now.")),
     d.sites?.length ? [h("h3", { class: "section-title" }, "SharePoint"),
       h("table", { class: "fs-table" },
@@ -170,7 +176,55 @@ async function m365Settings(p, done) {
         c.has_secret ? h("button", { class: "btn danger", onclick: async () => {
           if (!confirm(t("Disconnect Microsoft 365? The tenant details are removed from the NAS. The backed-up mail and files stay in the shared folder."))) return;
           await act(() => API.post("/api/m365/forget"), "Disconnected"); done();
-        } }, t("Disconnect")) : null)));
+        } }, t("Disconnect")) : null)),
+    m365RestoreCard(d, done));
+}
+
+// restoring into Microsoft 365: its own app registration (write rights), so the backup's app stays read-only
+function m365RestoreCard(d, done) {
+  const c = d.config;
+  const r = { client_id: c.restore_client_id || "", secret: null, portal_restore: !!c.portal_restore };
+  const out = h("div");
+  return h("div", { class: "card form", style: "max-width:760px;margin-top:12px" },
+    h("b", {}, t("Restoring into Microsoft 365")),
+    h("div", { class: "muted", style: "font-size:13px" }, t("Restores use a second app registration with write permissions, so the backup's own app stays read-only. Nothing is overwritten: everything goes into new folders, calendars and contact folders named \"Restored from NAS <date>\".")),
+    h("ol", { style: "margin:0;padding-left:20px;font-size:13px" },
+      h("li", {}, t("In Microsoft Entra: App registrations > New registration (e.g. 'Cynthology Restore').")),
+      h("li", {}, t("API permissions > Add a permission > Microsoft Graph > Application permissions:"), " ",
+        ...d.restore_permissions.map((x, i) => [i ? ", " : "", h("span", { class: "mono", translate: "no" }, x)]), ". ", t("Then"), " ", h("b", {}, t("Grant admin consent")), "."),
+      h("li", {}, t("Certificates & secrets > New client secret; enter it here with the Application (client) ID."))),
+    h("label", {}, t("Application (client) ID"), h("input", { class: "mono", value: r.client_id, translate: "no", placeholder: "1a2b3c4d-…", oninput: (e) => (r.client_id = e.target.value.trim()) })),
+    h("label", {}, t("Client secret"), h("input", { type: "password", autocomplete: "new-password", placeholder: c.has_restore_secret ? t("(saved - leave empty to keep it)") : "", oninput: (e) => (r.secret = e.target.value || null) })),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: r.portal_restore, onchange: (e) => (r.portal_restore = e.target.checked) }),
+      t("People may restore their own backup into their own account (My Microsoft 365 Backup)")),
+    h("div", { class: "toolbar", style: "margin:0" },
+      h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/m365/restore-settings", r), "Saved"); done(); } }, t("Save")),
+      c.restore_client_id ? h("button", { class: "btn", onclick: async (e) => {
+        e.target.disabled = true;
+        try {
+          const x = await API.post("/api/m365/restore-test");
+          out.replaceChildren(h("div", { class: x.ok ? "note" : "note warn" }, h("b", {}, x.ok ? "✓ " + t("Ready to restore") : t("Something is missing")),
+            x.checks.map((k) => h("div", { style: "font-size:13px" }, `${k.ok ? "✓" : "✗"} `, h("span", { class: "mono", translate: "no" }, k.permission)))));
+        } catch (ex) { out.replaceChildren(h("div", { class: "note warn" }, ex.message)); }
+        e.target.disabled = false;
+      } }, t("Test")) : null),
+    out);
+}
+
+// what to restore of one person's backup (admin)
+function m365RestoreDialog(u, canRestore, refresh) {
+  if (!canRestore) return toast(t("Connect the restore app first (Settings > Restoring into Microsoft 365)"));
+  const f = { part: "", sub: "" };
+  const form = h("div", { class: "form" },
+    h("label", {}, t("What"), h("select", { onchange: (e) => (f.part = e.target.value) },
+      [["", "Everything"], ["Mail", "Mail"], ["OneDrive", "OneDrive files"], ["Calendar", "Calendars"], ["Contacts", "Contacts"]].map(([v, l]) => h("option", { value: v }, t(l))))),
+    h("label", {}, t("Only this folder or file inside it (optional)"), h("input", { class: "mono", translate: "no", placeholder: "Inbox/Projects", oninput: (e) => (f.sub = e.target.value.trim()) })),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Everything goes into new places named \"Restored from NAS <date>\" in this person's account - nothing is overwritten. Calendar attendees aren't invited again.")));
+  const close = modal(`${t("Restore")}: ${u.name}`, form, [["Cancel", null], [t("Restore"), async () => {
+    const path = f.part ? [f.part, ...f.sub.split("/").filter(Boolean)].join("/") : "";
+    try { await API.post("/api/m365/restore", { user: u.id, path }); toast(t("Restore started")); close(); setTimeout(refresh, 1500); }
+    catch (e) { toast(e.message); }
+  }, "primary"]]);
 }
 
 // ---------- My Microsoft 365 Backup: a person's own backed-up mail, files, calendars and contacts ----------
@@ -204,7 +258,12 @@ async function m365Me(body, path) {
         `${me.mail} ${t("messages")} · ${me.files} ${t("files")} · ${me.events || 0} ${t("events")} · ${me.contacts || 0} ${t("contacts")} · ${fmtBytes(me.bytes)} · ${t("Last good backup")}: ${M365.when(me.last_ok)}`),
       h("div", { class: "muted", style: "font-size:12px" }, t("Messages are .eml files (open them with Outlook, Thunderbird or Apple Mail), calendars .ics and contacts .vcf - import them into any calendar or address book."))),
     h("div", { class: "toolbar", style: "margin:0;justify-content:space-between" }, crumbs,
-      h("button", { class: "btn", onclick: () => { download(path); toast(t("Downloading as a .zip file")); } }, t("Download this folder"))),
+      h("div", { style: "display:flex;gap:6px" },
+        me.can_restore && path ? h("button", { class: "btn", onclick: async () => {
+          if (!confirm(`${t("Restore")} "${path}" ${t("into your Microsoft 365 account? It goes into new folders named \"Restored from NAS <date>\" - nothing is overwritten.")}`)) return;
+          try { await API.post("/api/m365/me/restore", { path }); toast(t("Restore started - it can take a while")); } catch (e) { toast(e.message); }
+        } }, t("Restore to Microsoft 365")) : null,
+        h("button", { class: "btn", onclick: () => { download(path); toast(t("Downloading as a .zip file")); } }, t("Download this folder")))),
     list));
   let offset = 0;
   const more = async () => {

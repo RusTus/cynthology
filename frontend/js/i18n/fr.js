@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1951 entries.
+// Generated from the English UI strings (see i18n.js). 1968 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1950,5 +1950,22 @@ i18nAdd("fr", {
 "and restore this backup in its place?": "et restaurer cette sauvegarde à sa place ?",
 "As a new VM": "Comme nouvelle VM",
 "Over the original VM": "À la place de la VM d'origine",
-"One disk, attached to another VM": "Un disque, ajouté à une autre VM"
+"One disk, attached to another VM": "Un disque, ajouté à une autre VM",
+"file(s)": "fichier(s)",
+"event(s)": "événement(s)",
+"problem(s)": "problème(s)",
+"Restoring into Microsoft 365": "Restaurer dans Microsoft 365",
+"Restores use a second app registration with write permissions, so the backup's own app stays read-only. Nothing is overwritten: everything goes into new folders, calendars and contact folders named \"Restored from NAS <date>\".": "Les restaurations utilisent une deuxième inscription d'application avec droits d'écriture, pour que l'application de sauvegarde reste en lecture seule. Rien n'est écrasé : tout va dans de nouveaux dossiers, calendriers et dossiers de contacts nommés \"Restored from NAS <date>\".",
+"In Microsoft Entra: App registrations > New registration (e.g. 'Cynthology Restore').": "Dans Microsoft Entra : Inscriptions d'applications > Nouvelle inscription (p. ex. 'Cynthology Restore').",
+"API permissions > Add a permission > Microsoft Graph > Application permissions:": "Autorisations d'API > Ajouter une autorisation > Microsoft Graph > Autorisations d'application :",
+"Certificates & secrets > New client secret; enter it here with the Application (client) ID.": "Certificats et secrets > Nouveau secret client ; saisissez-le ici avec l'ID d'application (client).",
+"People may restore their own backup into their own account (My Microsoft 365 Backup)": "Chacun peut restaurer sa propre sauvegarde dans son propre compte (Ma sauvegarde Microsoft 365)",
+"Ready to restore": "Prêt à restaurer",
+"Connect the restore app first (Settings > Restoring into Microsoft 365)": "Connectez d'abord l'application de restauration (Paramètres > Restaurer dans Microsoft 365)",
+"Only this folder or file inside it (optional)": "Seulement ce dossier ou fichier à l'intérieur (facultatif)",
+"Everything goes into new places named \"Restored from NAS <date>\" in this person's account - nothing is overwritten. Calendar attendees aren't invited again.": "Tout va dans de nouveaux emplacements nommés \"Restored from NAS <date>\" dans le compte de cette personne – rien n'est écrasé. Les participants aux événements ne sont pas réinvités.",
+"into your Microsoft 365 account? It goes into new folders named \"Restored from NAS <date>\" - nothing is overwritten.": "dans votre compte Microsoft 365 ? Cela va dans de nouveaux dossiers nommés \"Restored from NAS <date>\" – rien n'est écrasé.",
+"Restore started - it can take a while": "Restauration lancée – cela peut prendre un moment",
+"Restore to Microsoft 365": "Restaurer dans Microsoft 365",
+"Calendars": "Calendriers"
 });

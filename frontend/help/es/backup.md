@@ -68,6 +68,12 @@ principal > **Copia de seguridad de Microsoft 365**, administradores).
   contactos, y los de nadie más, aunque la carpeta compartida siga cerrada para ellos. Usted decide quién es quién: una
   lista `NAS user = Microsoft 365 address` o por nombre de usuario (la parte de la dirección antes de la @). Nunca se usa
   la dirección de correo que cada uno escribe en su propio perfil.
+- **Restaurar en Microsoft 365:** en Ajustes > *Restaurar en Microsoft 365*, conecte un segundo registro de aplicación
+  con permisos de escritura (Mail.ReadWrite, Files.ReadWrite.All, Calendars.ReadWrite, Contacts.ReadWrite); la aplicación
+  de la copia sigue siendo de solo lectura. Después, **Restaurar…** junto a un usuario devuelve correo, archivos de
+  OneDrive, calendarios y contactos a carpetas nuevas llamadas *Restored from NAS <fecha>*; no se sobrescribe nada y no se
+  vuelve a invitar a los asistentes. Si lo permite, cada persona puede restaurar su propia copia en su cuenta desde
+  **Mi copia de Microsoft 365**.
 
 ## 5. Copia de seguridad de VMware: máquinas virtuales en ESXi y vCenter
 
