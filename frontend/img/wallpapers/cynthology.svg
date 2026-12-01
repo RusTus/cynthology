@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- Cynthology wallpaper: a cairn on a ridge, mountains at dusk under an aurora -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050b16"/>
+      <stop offset=".45" stop-color="#0b1f33"/>
+      <stop offset=".75" stop-color="#14425a"/>
+      <stop offset="1" stop-color="#1f6b7d"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx=".72" cy=".28" r=".55">
+      <stop offset="0" stop-color="#3fb2c4" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#2a7f9c" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#0b1f33" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx=".18" cy=".18" r=".45">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#2dd4bf" stop-opacity=".35"/>
+      <stop offset=".6" stop-color="#60a5fa" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c4a62"/><stop offset="1" stop-color="#123347"/></linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11324a"/><stop offset="1" stop-color="#0b2234"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1b2a"/><stop offset="1" stop-color="#050d16"/></linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fe3ef"/><stop offset="1" stop-color="#2a9bb0"/></linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
+    <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#glowA)"/>
+  <rect width="1920" height="1080" fill="url(#glowB)"/>
+
+  <!-- stars -->
+  <g fill="#e8f4f6">
+    <circle cx="112" cy="84" r="1.4" opacity=".8"/><circle cx="260" cy="150" r="1" opacity=".6"/><circle cx="388" cy="62" r="1.6" opacity=".9"/>
+    <circle cx="520" cy="190" r="1" opacity=".5"/><circle cx="640" cy="96" r="1.3" opacity=".7"/><circle cx="760" cy="40" r="1" opacity=".6"/>
+    <circle cx="880" cy="140" r="1.5" opacity=".8"/><circle cx="1010" cy="70" r="1" opacity=".55"/><circle cx="1130" cy="168" r="1.2" opacity=".65"/>
+    <circle cx="1250" cy="52" r="1.7" opacity=".9"/><circle cx="1390" cy="120" r="1" opacity=".5"/><circle cx="1510" cy="34" r="1.3" opacity=".75"/>
+    <circle cx="1640" cy="150" r="1" opacity=".55"/><circle cx="1770" cy="80" r="1.5" opacity=".85"/><circle cx="1870" cy="190" r="1" opacity=".5"/>
+    <circle cx="190" cy="250" r="1" opacity=".45"/><circle cx="450" cy="300" r="1.1" opacity=".4"/><circle cx="980" cy="260" r="1" opacity=".4"/>
+    <circle cx="1320" cy="280" r="1.2" opacity=".45"/><circle cx="1700" cy="300" r="1" opacity=".4"/><circle cx="60" cy="330" r="1" opacity=".35"/>
+    <circle cx="1585" cy="230" r="2.2" opacity=".95"/><circle cx="330" cy="210" r="2" opacity=".9"/>
+  </g>
+
+  <!-- aurora ribbons -->
+  <g filter="url(#soft)" opacity=".9">
+    <path d="M-100 320 C 300 180, 700 380, 1100 220 S 1800 120, 2050 260 L 2050 330 C 1700 220, 1300 340, 1000 300 S 300 300, -100 400 Z" fill="url(#aurora)"/>
+    <path d="M-100 420 C 400 300, 800 470, 1250 330 S 1800 300, 2050 380 L 2050 420 C 1700 360, 1300 420, 1000 410 S 300 420, -100 470 Z" fill="url(#aurora)" opacity=".6"/>
+  </g>
+
+  <!-- topographic lines -->
+  <g fill="none" stroke="#3fb2c4" stroke-opacity=".08" stroke-width="1.5">
+    <path d="M0 560 C 300 520, 520 600, 820 560 S 1400 500, 1920 560"/>
+    <path d="M0 600 C 320 560, 560 640, 860 600 S 1420 540, 1920 600"/>
+    <path d="M0 640 C 340 600, 600 680, 900 640 S 1440 580, 1920 640"/>
+  </g>
+
+  <!-- mountain ridges -->
+  <path d="M0 690 L 60 662 L 110 676 L 175 618 L 210 634 L 262 590 L 300 612 L 352 640 L 410 600 L 455 548 L 478 560 L 520 528 L 566 582 L 612 610 L 668 572 L 720 596 L 770 640 L 828 604 L 880 566 L 920 520 L 948 534 L 990 498 L 1036 546 L 1090 586 L 1150 560 L 1206 600 L 1262 574 L 1318 540 L 1372 566 L 1430 616 L 1488 584 L 1540 540 L 1580 512 L 1612 526 L 1660 566 L 1716 600 L 1776 570 L 1832 590 L 1920 556 L 1920 1080 L 0 1080 Z" fill="url(#far)" opacity=".9"/>
+  <!-- snow on the far peaks -->
+  <g fill="#bfe9f0" opacity=".18">
+    <path d="M520 528 L 498 546 L 512 544 L 522 552 L 534 540 L 546 546 Z"/><path d="M990 498 L 966 520 L 982 516 L 992 526 L 1004 512 L 1016 520 Z"/>
+    <path d="M1580 512 L 1558 532 L 1572 528 L 1582 538 L 1594 524 L 1604 530 Z"/>
+  </g>
+  <rect y="600" width="1920" height="120" fill="#2a7f9c" opacity=".08" filter="url(#soft)"/>
+  <path d="M0 780 L 90 744 L 160 700 L 230 724 L 300 754 L 380 712 L 450 684 L 520 650 L 590 690 L 660 742 L 740 716 L 820 688 L 880 700 L 950 740 L 1030 772 L 1110 730 L 1180 692 L 1240 676 L 1300 708 L 1380 752 L 1450 722 L 1530 694 L 1600 712 L 1680 760 L 1760 736 L 1840 708 L 1920 722 L 1920 1080 L 0 1080 Z" fill="url(#mid)"/>
+  <rect y="720" width="1920" height="110" fill="#1f6b7d" opacity=".07" filter="url(#soft)"/>
+  <!-- the near ridge, rising to the cairn's summit at the right third -->
+  <path d="M0 902 L 120 880 L 230 850 L 330 866 L 430 884 L 540 852 L 640 822 L 750 846 L 860 872 L 960 838 L 1080 802 L 1170 780 L 1250 758 L 1310 746 L 1360 742 L 1412 750 L 1470 770 L 1550 796 L 1640 828 L 1720 818 L 1800 808 L 1860 826 L 1920 840 L 1920 1080 L 0 1080 Z" fill="url(#near)"/>
+  <path d="M1080 802 L 1170 780 L 1250 758 L 1310 746 L 1360 742 L 1412 750 L 1470 770" fill="none" stroke="#3fb2c4" stroke-opacity=".35" stroke-width="2"/>
+
+  <!-- the cairn: three stones, glowing -->
+  <g transform="translate(1360 742)">
+    <ellipse cx="0" cy="-60" rx="80" ry="70" fill="#3fb2c4" opacity=".35" filter="url(#halo)"/>
+    <rect x="-42" y="-26" width="84" height="26" rx="13" fill="url(#stone)"/>
+    <rect x="-31" y="-55" width="62" height="24" rx="12" fill="url(#stone)"/>
+    <rect x="-20" y="-81" width="40" height="22" rx="11" fill="url(#stone)"/>
+    <g fill="#e8f4f6" opacity=".35">
+      <rect x="-34" y="-23" width="40" height="5" rx="2.5"/><rect x="-24" y="-52" width="28" height="4" rx="2"/><rect x="-14" y="-78" width="18" height="4" rx="2"/>
+    </g>
+  </g>
+
+  <!-- wordmark -->
+  <g transform="translate(1840 1020)" text-anchor="end" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+    <text font-size="44" font-weight="300" letter-spacing="10" fill="#e8f4f6" fill-opacity=".85">CYNTHOLOGY</text>
+    <text y="30" font-size="15" letter-spacing="5" fill="#7fe3ef" fill-opacity=".6">YOUR DATA. YOUR HARDWARE.</text>
+  </g>
+</svg>

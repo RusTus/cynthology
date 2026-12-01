@@ -549,6 +549,11 @@ def apply(c: dict | None = None) -> None:
     t = subprocess.run(["doveconf", "-n"], capture_output=True, text=True)
     if t.returncode != 0:
         raise HTTPException(400, "Dovecot rejected the settings: " + (t.stderr or t.stdout).strip()[-300:])
+    # (a busy boot - everything starting at once - must not leave mail down: more time to start, and another try)
+    for svc in ("postfix", "dovecot", "sogo", "opendkim"):
+        _w(f"/etc/systemd/system/{svc}.service.d/cynthology.conf",
+           "[Service]\nTimeoutStartSec=5min\nRestart=on-failure\nRestartSec=15s\n\n[Unit]\nStartLimitIntervalSec=0\n")
+    run(["systemctl", "daemon-reload"], check=False)
     for svc in SERVICES:
         run(["systemctl", "enable", svc], check=False)
         run(["systemctl", "restart", svc], check=False)

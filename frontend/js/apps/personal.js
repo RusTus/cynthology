@@ -211,6 +211,7 @@ const WALLPAPERS = {
   forest: "linear-gradient(135deg, #0f2a22, #2d6a4f)",
   graphite: "linear-gradient(135deg, #15181d, #3a414c)",
   aurora: "radial-gradient(ellipse at 20% 10%, #2dd4bf55, transparent 55%), radial-gradient(ellipse at 80% 30%, #7c3aed66, transparent 50%), linear-gradient(160deg, #0b1220, #12253a)",
+  cynthology: 'center / cover no-repeat url("/static/img/wallpapers/cynthology.svg"), #0b1f33',
 };
 const PREFS = { date: "auto", time: "auto", icons: "normal", wall: "default", resume: false };
 let _wallUrl = null;
