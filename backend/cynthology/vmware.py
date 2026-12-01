@@ -476,6 +476,22 @@ class VSphere:
         folder = self._props(dc, ["vmFolder"])["vmFolder"]
         return self._wait(folder.RegisterVM_Task(path=vmx_path, name=name, asTemplate=False, pool=pool, host=host), "registering the VM")._moId
 
+    def attach_disk(self, vm_id: str, path: str) -> None:
+        """Add an existing disk file to a VM, on a free slot of its first SCSI controller."""
+        vim = self.vim
+        devs = self._props(self._vm(vm_id), ["config.hardware.device"]).get("config.hardware.device") or []
+        ctl = next((d for d in devs if isinstance(d, vim.vm.device.VirtualSCSIController)), None)
+        if ctl is None:
+            raise VMError("the VM has no SCSI controller to attach the disk to")
+        used = {d.unitNumber for d in devs if getattr(d, "controllerKey", None) == ctl.key}
+        unit = next((u for u in range(16) if u != 7 and u not in used), None)
+        if unit is None:
+            raise VMError("the VM's SCSI controller has no free slot")
+        disk = vim.vm.device.VirtualDisk(controllerKey=ctl.key, unitNumber=unit, key=-101,
+                                         backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(fileName=path, diskMode="persistent"))
+        spec = vim.vm.ConfigSpec(deviceChange=[vim.vm.device.VirtualDeviceSpec(operation="add", device=disk)])
+        self._wait(self._vm(vm_id).ReconfigVM_Task(spec=spec), "attaching the disk")
+
     def power_on(self, vm_id: str) -> None:
         self._wait(self._vm(vm_id).PowerOnVM_Task(), "starting the VM")
 
@@ -928,12 +944,16 @@ _VMX_DROP = re.compile(r"^(uuid\.bios|uuid\.location|vc\.uuid|sched\.swap\.deriv
                        r"migrate\.hostLog|checkpoint\.vmState|ctkEnabled|scsi\d+:\d+\.ctkEnabled|sata\d+:\d+\.ctkEnabled|nvme\d+:\d+\.ctkEnabled)\s*=", re.I)
 
 
-def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str]) -> str:
+_VMX_IDENTITY = re.compile(r"^(uuid\.bios|uuid\.location|vc\.uuid|ethernet\d+\.generatedAddress(Offset)?)\s*=", re.I)
+
+
+def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str], keep_identity: bool = False) -> str:
     """The VM's settings for the copy: its new name, its disks (the restored ones, in its own folder), and a new
-    identity (BIOS UUID, MAC addresses: the original may still be running). Changed block tracking starts afresh."""
+    identity (BIOS UUID, MAC addresses: the original may still be running) - or, replacing the original, its own
+    identity kept. Changed block tracking starts afresh."""
     out = []
     for line in vmx.splitlines():
-        if _VMX_DROP.match(line.strip()):
+        if _VMX_DROP.match(line.strip()) and not (keep_identity and _VMX_IDENTITY.match(line.strip())):
             continue
         m = re.match(r'^(\s*displayName\s*=\s*)"', line)
         if m:
@@ -945,7 +965,7 @@ def rewrite_vmx(vmx: str, name: str, disk_names: dict[str, str]) -> str:
             out.append(f'{m.group(1)}"{disk_names.get(base, base)}"')
             continue
         out.append(line)
-    out.append('uuid.action = "create"')
+    out.append(f'uuid.action = "{"keep" if keep_identity else "create"}"')
     return "\n".join(out) + "\n"
 
 
@@ -1099,12 +1119,13 @@ def _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, vmname, log) -> 
     return final
 
 
-def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print) -> str:
+def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | None, power_on: bool, log=print,
+            keep_identity: bool = False, folder_name: str | None = None) -> str:
     m = _v2(m)
     plan = plan_restore(m)
     by_path = {f["path"]: f for f in m["files"]}
     dc, dc_path = vs.datastore_datacenter(datastore)
-    folder = f"[{datastore}] {safe_name(name)}"
+    folder = f"[{datastore}] {safe_name(folder_name or name)}"
     vs.mkdir(folder, dc)
     total = sum(f["size"] for f in m["files"])
     done = 0
@@ -1171,7 +1192,7 @@ def restore(vs, repo: Repo, m: dict, name: str, datastore: str, host_id: str | N
         disk_names[d["current"]] = use
         disk_names[d["links"][0]["descriptor"].rsplit("/", 1)[-1]] = use
     cfg = next(f for f in m["files"] if f["kind"] == "config")
-    put(cfg, plan["files"][cfg["path"]], rewrite_vmx(text_of(cfg), name, disk_names))
+    put(cfg, plan["files"][cfg["path"]], rewrite_vmx(text_of(cfg), name, disk_names, keep_identity))
     vmx_new = f"{folder}/{plan['files'][m['vmx']]}"
     vid = vs.register(vmx_new, name, dc, host_id)
     log(f"registered as {name}")
@@ -1279,6 +1300,52 @@ def run_backup(vs=None, log=None, job_id: str | None = None) -> dict:
                 vs.close()
 
 
+def restore_disk(vs, repo: Repo, m: dict, label: str, datastore: str, target_vm: str, log=print) -> str:
+    """One backed-up disk onto a datastore (merged and thin like a whole restore) and attached to a VM.
+    -> its datastore path."""
+    m = _v2(m)
+    plan = plan_restore(m)
+    di = next((i for i, d in enumerate(m["disks"]) if d["label"] == label), None)
+    if di is None:
+        raise VMError("no such disk in this backup")
+    d, md = plan["disks"][di], m["disks"][di]
+    by_path = {f["path"]: f for f in m["files"]}
+    dc, dc_path = vs.datastore_datacenter(datastore)
+    target_name = vs._props(vs._vm(target_vm), ["name"]).get("name", target_vm) if hasattr(vs, "_props") else target_vm
+    folder = f"[{datastore}] {safe_name(target_name)}-disk-{time.strftime('%Y%m%d-%H%M%S')}"
+    vs.mkdir(folder, dc)
+    use = None
+    if d["chained"] and _flatten_here(vs):
+        use = _restore_flattened(vs, repo, m, md, d, folder, dc, dc_path, target_name, log)
+    if not use:
+        parent, thin, adapter = None, False, "lsiLogic"
+        for i, link in enumerate(d["links"]):
+            df = by_path[link["descriptor"]]
+            text = b"".join(repo.blocks(df["chunks"])).decode("utf-8", "replace")
+            if i == 0:
+                thin, adapter = _descriptor_info(text)
+            for e in md["chain"][i]["extents"]:
+                f = by_path[e]
+                log(f"uploading {f['name']} ({_fmt(f['size'])})")
+                vs.upload(f"{folder}/{link['extents'][f['name']]}", dc_path, f["size"], repo.blocks(f["chunks"]))
+            data = rewrite_descriptor(text, link["extents"], parent if i else None).encode()
+            vs.upload(f"{folder}/{link['name']}", dc_path, len(data), [data])
+            parent = link["name"]
+        use = d["links"][-1]["name"] if d["chained"] else d["final"]
+        if d["chained"]:
+            try:
+                vs.copy_disk(f"{folder}/{use}", f"{folder}/{d['final']}", dc, thin, adapter)
+                for link in reversed(d["links"]):
+                    vs.delete_disk(f"{folder}/{link['name']}", dc)
+                use = d["final"]
+            except VMError as e:
+                log(f"couldn't merge the disk's snapshot files ({e}) - attached as they are")
+    path = f"{folder}/{use}"
+    vs.attach_disk(target_vm, path)
+    log(f"{label} restored to {path} and attached to {target_name}")
+    return path
+
+
 def run_restore(params: dict, vs=None, log=None) -> dict:
     cfg = config()
     with open(LOG + ".restore", "w") as lf:
@@ -1292,8 +1359,27 @@ def run_restore(params: dict, vs=None, log=None) -> dict:
             if not m:
                 raise VMError("that backup doesn't exist (any more)")
             vs = vs or connect(cfg)
-            say(f"restoring {m['vm']} ({params['version']}) as {params['name']} to {params['datastore']}")
-            restore(vs, repo, m, params["name"], params["datastore"], params.get("host"), params.get("power_on", False), say)
+            mode = params.get("mode", "new")
+            if mode == "disk":
+                say(f"restoring {params['disk']} of {m['vm']} ({params['version']}) to {params['datastore']} for {params['target']}")
+                restore_disk(vs, repo, m, params["disk"], params["datastore"], params["target"], say)
+            elif mode == "replace":
+                vid = m["id"]
+                cur = vs._props(vs._vm(vid), ["name", "runtime.powerState"])
+                if not cur:
+                    raise VMError("the original VM isn't there any more - restore it as a new VM instead")
+                old = f"{cur['name']}-before-restore-{time.strftime('%Y%m%d-%H%M')}"[:80]
+                if cur.get("runtime.powerState") == "poweredOn":
+                    say(f"powering off {cur['name']}")
+                    vs._wait(vs._vm(vid).PowerOffVM_Task(), "powering off the original")
+                vs._wait(vs._vm(vid).Rename_Task(newName=old), "renaming the original")
+                say(f"the original is kept, powered off, as {old}")
+                say(f"restoring {m['vm']} ({params['version']}) over it, with its own identity")
+                restore(vs, repo, m, cur["name"], params["datastore"], params.get("host"), params.get("power_on", False), say,
+                        keep_identity=True, folder_name=f"{cur['name']}-restored-{time.strftime('%Y%m%d-%H%M')}")
+            else:
+                say(f"restoring {m['vm']} ({params['version']}) as {params['name']} to {params['datastore']}")
+                restore(vs, repo, m, params["name"], params["datastore"], params.get("host"), params.get("power_on", False), say)
             say("done")
             return _write_status(restore_state="ok", restore_finished=int(time.time()), restore_progress=None)
         except (VMError, OSError, HTTPException) as e:
@@ -1577,10 +1663,13 @@ def get_log(which: str = "backup", _=Depends(require_admin)):
 class RestoreReq(BaseModel):
     uuid: str = Field(max_length=100)
     version: str = Field(max_length=20)
-    name: str = Field(min_length=1, max_length=80)
+    name: str = Field("restored", min_length=1, max_length=80)
     datastore: str = Field(min_length=1, max_length=200)
     host: str | None = Field(None, max_length=80)
     power_on: bool = False
+    mode: str = Field("new", pattern="^(new|replace|disk)$")     # (a new VM / over the original / one disk to a VM)
+    disk: str | None = Field(None, max_length=200)
+    target: str | None = Field(None, max_length=80)
 
 
 @router.post("/restore")
@@ -1591,6 +1680,8 @@ def post_restore(b: RestoreReq, _=Depends(require_admin)):
         raise HTTPException(400, "the new VM's name can't contain / \\ : * ? \" < > |")
     if re.search(r"[\[\]\x00-\x1f]", b.datastore):
         raise HTTPException(400, "bad datastore")
+    if b.mode == "disk" and not (b.disk and b.target and re.fullmatch(r"vm-\d{1,10}|\d{1,10}", b.target)):
+        raise HTTPException(400, "choose the disk and the VM to attach it to")
     params = {**b.model_dump(), "name": b.name.strip()}
     if DEV:
         run_restore(params)

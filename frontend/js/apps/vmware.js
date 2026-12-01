@@ -141,19 +141,36 @@ function vmwVersions(b, done, go) {
 async function vmwRestore(b, v, done) {
   let inv;
   try { inv = await API.get("/api/vmware/inventory"); } catch (e) { return toast(e.message); }
-  const f = { name: `${b.vm}-restored`, datastore: inv.datastores.find((x) => x.ok)?.name || "", host: inv.hosts[0]?.id || "", power_on: false };
-  const form = h("div", { class: "form" },
+  const disks = [...new Set(v.files.filter((x) => x.kind === "extent").map((x) => x.disk))];
+  const f = { mode: "new", name: `${b.vm}-restored`, datastore: inv.datastores.find((x) => x.ok)?.name || "", host: inv.hosts[0]?.id || "", power_on: false,
+    disk: disks[0] || "", target: inv.vms.find((x) => x.name !== b.vm)?.id || "" };
+  const original = inv.vms.find((x) => x.id === b.id);
+  const body = h("div", { class: "form" });
+  const draw = () => body.replaceChildren(
     h("p", { class: "muted", style: "margin:0;font-size:13px" }, `${t("Version")}: ${VMW.ver(v.version)} · ${fmtBytes(v.size)}`),
-    h("label", {}, t("Name of the restored VM"), h("input", { value: f.name, translate: "no", oninput: (e) => (f.name = e.target.value) })),
+    h("div", { style: "display:grid;gap:4px" }, [["new", "As a new VM"], ["replace", "Over the original VM"], ["disk", "One disk, attached to another VM"]].map(([k, l]) =>
+      h("label", { class: "check" }, h("input", { type: "radio", name: "vmw-rmode", checked: f.mode === k, disabled: k === "replace" && !original,
+        onchange: () => { f.mode = k; draw(); } }), t(l), k === "replace" && !original ? h("span", { class: "muted" }, ` (${t("the original isn't there any more")})`) : null))),
+    f.mode === "new" ? h("label", {}, t("Name of the restored VM"), h("input", { value: f.name, translate: "no", oninput: (e) => (f.name = e.target.value) })) : null,
+    f.mode === "disk" ? [
+      h("label", {}, t("Disk"), h("select", { onchange: (e) => (f.disk = e.target.value) }, disks.map((x) => h("option", { value: x, selected: x === f.disk, translate: "no" }, x)))),
+      h("label", {}, t("Attach it to"), h("select", { onchange: (e) => (f.target = e.target.value) },
+        inv.vms.map((x) => h("option", { value: x.id, selected: x.id === f.target, translate: "no" }, x.name))))] : null,
     h("label", {}, t("Datastore"), h("select", { onchange: (e) => (f.datastore = e.target.value) },
-      inv.datastores.filter((x) => x.ok).map((x) => h("option", { value: x.name, selected: x.name === f.datastore, translate: "no" }, `${x.name} (${fmtBytes(x.free)} ${t("free")})`)))),
-    inv.hosts.length > 1 ? h("label", {}, t("Host"), h("select", { onchange: (e) => (f.host = e.target.value) },
-      inv.hosts.map((x) => h("option", { value: x.id, translate: "no" }, x.name)))) : null,
-    h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (f.power_on = e.target.checked) }), t("Start it after restoring")),
-    h("div", { class: "muted", style: "font-size:12px" }, t("The VM is restored as a new VM next to the original (which isn't touched), with a new identity and new network card addresses. Disconnect its network first if the original is still running.")));
-  const close = modal(`${t("Restore")} ${b.vm}`, form, [["Cancel", null], [t("Restore"), async () => {
+      inv.datastores.filter((x) => x.ok && !x.name.startsWith("cyn-instant-")).map((x) => h("option", { value: x.name, selected: x.name === f.datastore, translate: "no" }, `${x.name} (${fmtBytes(x.free)} ${t("free")})`)))),
+    f.mode !== "disk" && inv.hosts.length > 1 ? h("label", {}, t("Host"), h("select", { onchange: (e) => (f.host = e.target.value) },
+      inv.hosts.map((x) => h("option", { value: x.id, selected: x.id === f.host, translate: "no" }, x.name)))) : null,
+    f.mode !== "disk" ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.power_on, onchange: (e) => (f.power_on = e.target.checked) }), t("Start it after restoring")) : null,
+    h("div", { class: f.mode === "replace" ? "note warn" : "muted", style: "font-size:12px" },
+      f.mode === "new" ? t("The VM is restored as a new VM next to the original (which isn't touched), with a new identity and new network card addresses. Disconnect its network first if the original is still running.")
+        : f.mode === "replace" ? t("The original VM is powered off and renamed (…-before-restore-<date>) - it's kept until you delete it. The backup is restored under its name, with its identity and network card addresses.")
+          : t("The disk is restored to the datastore and added to the VM as an extra disk; nothing on the VM is replaced.")));
+  draw();
+  const close = modal(`${t("Restore")} ${b.vm}`, body, [["Cancel", null], [t("Restore"), async () => {
+    if (f.mode === "replace" && !confirm(`${t("Power off and rename")} ${original.name}, ${t("and restore this backup in its place?")}`)) return;
     try {
-      await API.post("/api/vmware/restore", { uuid: b.uuid, version: v.version, name: f.name, datastore: f.datastore, host: f.host || null, power_on: f.power_on });
+      await API.post("/api/vmware/restore", { uuid: b.uuid, version: v.version, name: f.name, datastore: f.datastore, host: f.host || null,
+        power_on: f.power_on, mode: f.mode, disk: f.mode === "disk" ? f.disk : null, target: f.mode === "disk" ? f.target : null });
       toast(t("Restore started")); close(); done();
     } catch (e) { toast(e.message); }
   }, "primary"]]);

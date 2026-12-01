@@ -662,3 +662,79 @@ def test_sesparse_cannot_write_past_the_disk(tmp_path):
         os.close(s)
         os.close(o)
     assert os.path.getsize(out) == cap
+
+
+class ReplaceVS(FakeVS):
+    """FakeVS plus the original VM's state and the calls a restore over it makes."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.calls = []
+        self.attached = []
+
+    class _T:
+        def __init__(self, outer, what):
+            self.outer, self.what = outer, what
+
+        def PowerOffVM_Task(self):
+            self.outer.calls.append("off")
+
+        def Rename_Task(self, newName):
+            self.outer.calls.append(("rename", newName))
+
+    def _vm(self, vid):
+        return ReplaceVS._T(self, vid)
+
+    def _props(self, obj, paths):
+        return {"name": "web", "runtime.powerState": "poweredOn"}
+
+    def _wait(self, task, what):
+        return None
+
+    def attach_disk(self, vm, path):
+        self.attached.append((vm, path))
+
+
+def test_restore_over_the_original_keeps_it_renamed(share):
+    vs = ReplaceVS(os.urandom(4096))
+    vs.files["[ds1] web/web.vmx"] = b'displayName = "web"\nuuid.bios = "56 4d aa"\nethernet0.generatedAddress = "00:50:56:01:02:03"\nscsi0:0.fileName = "web-000009.vmdk"\n'
+    _cfg(cbt=False)
+    vmware.run_backup(vs)
+    ver, m = vmware.open_repo().backups()["u-web"][-1]
+    st = vmware.run_restore({"uuid": "u-web", "version": ver, "name": "x", "datastore": "ds1", "mode": "replace"}, vs)
+    assert st["restore_state"] == "ok", open(vmware.LOG + ".restore").read()
+    assert vs.calls[0] == "off" and vs.calls[1][0] == "rename" and vs.calls[1][1].startswith("web-before-restore-")
+    assert vs.registered[0][1] == "web"                                   # (the original's name)
+    vmx = next(bytes(v) for k, v in vs.files.items() if k.endswith(".vmx") and "-restored-" in k)
+    assert b'uuid.bios = "56 4d aa"' in vmx and b"00:50:56:01:02:03" in vmx and b'uuid.action = "keep"' in vmx   # (its identity)
+
+
+def test_one_disk_restored_and_attached(share):
+    vs = ReplaceVS(os.urandom(vmware.CHUNK + 10))
+    _cfg(cbt=False)
+    vmware.run_backup(vs)
+    ver, m = vmware.open_repo().backups()["u-web"][-1]
+    st = vmware.run_restore({"uuid": "u-web", "version": ver, "name": "x", "datastore": "ds1", "mode": "disk", "disk": "Hard disk 1",
+                             "target": "vm-7"}, vs)
+    assert st["restore_state"] == "ok", open(vmware.LOG + ".restore").read()
+    (vm, path), = vs.attached
+    assert vm == "vm-7" and path.startswith("[ds1] web-disk-") and path.endswith("/web.vmdk")
+    assert not vs.registered                                              # (no new VM)
+
+
+@needs_vcsim
+def test_attach_disk_against_vcsim(sim):
+    p = vmware.probe("127.0.0.1", sim)
+    vs = vmware.VSphere("127.0.0.1", "user", "pass", p["pem"], sim)
+    vm = vs.vms()[0]["id"]
+    before = len(vs._props(vs._vm(vm), ["config.hardware.device"])["config.hardware.device"])
+    dc, dcp = vs.datastore_datacenter("LocalDS_0")
+    vs.mkdir("[LocalDS_0] extra", dc)
+    desc = b'# Disk DescriptorFile\nversion=1\ncreateType="vmfs"\nRW 2048 VMFS "d-flat.vmdk"\n'
+    vs.upload("[LocalDS_0] extra/d-flat.vmdk", dcp, 1 << 20, [bytes(1 << 20)])
+    vs.upload("[LocalDS_0] extra/d.vmdk", dcp, len(desc), [desc])
+    vs.attach_disk(vm, "[LocalDS_0] extra/d.vmdk")
+    devs = vs._props(vs._vm(vm), ["config.hardware.device"])["config.hardware.device"]
+    assert len(devs) == before + 1
+    assert any(getattr(getattr(d, "backing", None), "fileName", "") == "[LocalDS_0] extra/d.vmdk" for d in devs)
+    vs.close()

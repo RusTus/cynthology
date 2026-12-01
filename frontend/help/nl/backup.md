@@ -94,6 +94,9 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
 - **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
   nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
   `-flat.vmdk` van een schijf is de ruwe schijfimage.
+  Het kan ook **over de oorspronkelijke VM** (die wordt uitgeschakeld en bewaard, hernoemd tot …-before-restore-<datum>;
+  de teruggezette VM krijgt zijn naam en identiteit), of alleen **één schijf**, teruggezet op een datastore en gekoppeld
+  aan een VM naar keuze.
 - **Direct herstel:** *Versies > Direct herstel* start de VM in seconden rechtstreeks vanuit de back-up: de NAS deelt die
   versie via NFS als tijdelijke datastore met de gekozen ESXi-host (de back-up zelf wordt niet gewijzigd), en de VM
   wordt daar geregistreerd en gestart – met losgekoppeld netwerk, tenzij u anders kiest. Daarna verplaatst *Naar

@@ -96,6 +96,9 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
 - **Wiederherstellen:** *Wiederherstellen* legt eine Version als **neue** VM neben dem Original auf einem Datenspeicher
   ab, mit neuer Identität und neuen Netzwerkkarten-Adressen. Unter *Versionen* können Sie auch jede Datei
   herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.
+  Sie kann auch **über die ursprüngliche VM** gehen (diese wird ausgeschaltet und umbenannt aufbewahrt, …-before-restore-
+  <Datum>; die wiederhergestellte VM erhält ihren Namen und ihre Identität) oder nur **eine Festplatte** betreffen, die
+  auf einen Datenspeicher zurückkommt und an eine VM Ihrer Wahl angehängt wird.
 - **Sofortwiederherstellung:** *Versionen > Sofortwiederherstellung* startet die VM in Sekunden direkt aus der
   Sicherung: Das NAS stellt diese Version dem gewählten ESXi-Host per NFS als temporären Datenspeicher bereit (die
   Sicherung selbst wird nicht verändert), und die VM wird dort registriert und gestartet – mit getrenntem Netzwerk,

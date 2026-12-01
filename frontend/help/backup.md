@@ -91,6 +91,8 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.
+  It can also go **over the original VM** (which is powered off and kept, renamed …-before-restore-<date>; the restored
+  VM gets its name and identity), or just **one disk**, restored to a datastore and attached to a VM you choose.
 - **Instant recovery:** *Versions > Instant recovery* starts the VM straight from the backup in seconds: the NAS
   shares that version with the chosen ESXi host over NFS as a temporary datastore (the backup itself isn't changed),
   and the VM is registered and started there - network disconnected unless you choose otherwise. Then *Move to

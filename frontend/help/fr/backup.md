@@ -99,6 +99,9 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
 - **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
   l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
+  Elle peut aussi se faire **à la place de la VM d'origine** (éteinte et conservée, renommée …-before-restore-<date> ; la
+  VM restaurée reprend son nom et son identité), ou ne porter que sur **un disque**, restauré sur une banque de données
+  et ajouté à la VM de votre choix.
 - **Restauration instantanée :** *Versions > Restauration instantanée* démarre la VM en quelques secondes directement
   depuis la sauvegarde : le NAS partage cette version avec l'hôte ESXi choisi en NFS comme banque de données temporaire
   (la sauvegarde n'est pas modifiée), et la VM y est enregistrée et démarrée – réseau déconnecté sauf si vous choisissez

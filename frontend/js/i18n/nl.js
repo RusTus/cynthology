@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1934 entries.
+// Generated from the English UI strings (see i18n.js). 1943 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1933,5 +1933,14 @@ i18nAdd("nl", {
 "Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Start de nieuwste back-up van elke VM in een taak met direct herstel, zonder netwerk, wacht tot hij draait, bewaart een schermafbeelding en verwijdert hem weer",
 "Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "De nieuwste back-up van elke VM in uw taken testen door hem te starten? Elke wordt een paar minuten op een host gestart, zonder netwerk.",
 "Check started": "Controle gestart",
-"Boot test started": "Starttest gestart"
+"Boot test started": "Starttest gestart",
+"the original isn't there any more": "het origineel bestaat niet meer",
+"Attach it to": "Koppelen aan",
+"The original VM is powered off and renamed (…-before-restore-<date>) - it's kept until you delete it. The backup is restored under its name, with its identity and network card addresses.": "De oorspronkelijke VM wordt uitgeschakeld en hernoemd (…-before-restore-<datum>) – hij blijft tot u hem verwijdert. De back-up wordt onder zijn naam teruggezet, met zijn identiteit en netwerkkaartadressen.",
+"The disk is restored to the datastore and added to the VM as an extra disk; nothing on the VM is replaced.": "De schijf wordt op de datastore teruggezet en als extra schijf aan de VM toegevoegd; op de VM wordt niets vervangen.",
+"Power off and rename": "Uitschakelen en hernoemen:",
+"and restore this backup in its place?": "en deze back-up op zijn plaats terugzetten?",
+"As a new VM": "Als nieuwe VM",
+"Over the original VM": "Over de oorspronkelijke VM",
+"One disk, attached to another VM": "Eén schijf, gekoppeld aan een andere VM"
 });

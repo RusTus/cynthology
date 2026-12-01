@@ -2019,5 +2019,14 @@
 "Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Inicia la copia más reciente de cada VM de una tarea con recuperación instantánea, sin red, espera a que arranque, guarda una captura y la elimina",
 "Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "¿Probar el arranque de la copia más reciente de cada VM de sus tareas? Cada una se inicia unos minutos en un host, con la red desconectada.",
 "Check started": "Comprobación iniciada",
-"Boot test started": "Prueba de arranque iniciada"
+"Boot test started": "Prueba de arranque iniciada",
+"the original isn't there any more": "la original ya no existe",
+"Attach it to": "Añadirlo a",
+"The original VM is powered off and renamed (…-before-restore-<date>) - it's kept until you delete it. The backup is restored under its name, with its identity and network card addresses.": "La VM original se apaga y se renombra (…-before-restore-<fecha>); se conserva hasta que la elimine. La copia se restaura con su nombre, su identidad y sus direcciones de tarjeta de red.",
+"The disk is restored to the datastore and added to the VM as an extra disk; nothing on the VM is replaced.": "El disco se restaura en el almacén de datos y se añade a la VM como disco adicional; no se sustituye nada en la VM.",
+"Power off and rename": "Apagar y renombrar",
+"and restore this backup in its place?": "y restaurar esta copia en su lugar?",
+"As a new VM": "Como VM nueva",
+"Over the original VM": "Sobre la VM original",
+"One disk, attached to another VM": "Un disco, añadido a otra VM"
 }

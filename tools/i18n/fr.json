@@ -2019,5 +2019,14 @@
 "Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Démarre la sauvegarde la plus récente de chaque VM d'une tâche par restauration instantanée, sans réseau, attend qu'elle démarre, garde une capture d'écran et la supprime",
 "Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "Tester le démarrage de la sauvegarde la plus récente de chaque VM de vos tâches ? Chacune est démarrée quelques minutes sur un hôte, réseau déconnecté.",
 "Check started": "Vérification lancée",
-"Boot test started": "Test de démarrage lancé"
+"Boot test started": "Test de démarrage lancé",
+"the original isn't there any more": "l'originale n'existe plus",
+"Attach it to": "L'ajouter à",
+"The original VM is powered off and renamed (…-before-restore-<date>) - it's kept until you delete it. The backup is restored under its name, with its identity and network card addresses.": "La VM d'origine est éteinte et renommée (…-before-restore-<date>) – elle est conservée jusqu'à ce que vous la supprimiez. La sauvegarde est restaurée sous son nom, avec son identité et ses adresses de carte réseau.",
+"The disk is restored to the datastore and added to the VM as an extra disk; nothing on the VM is replaced.": "Le disque est restauré sur la banque de données et ajouté à la VM comme disque supplémentaire ; rien n'est remplacé sur la VM.",
+"Power off and rename": "Éteindre et renommer",
+"and restore this backup in its place?": "et restaurer cette sauvegarde à sa place ?",
+"As a new VM": "Comme nouvelle VM",
+"Over the original VM": "À la place de la VM d'origine",
+"One disk, attached to another VM": "Un disque, ajouté à une autre VM"
 }

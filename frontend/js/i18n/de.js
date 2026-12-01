@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1944 entries.
+// Generated from the English UI strings (see i18n.js). 1953 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1943,5 +1943,14 @@ i18nAdd("de", {
 "Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Startet die neueste Sicherung jeder VM einer Aufgabe per Sofortwiederherstellung ohne Netzwerk, wartet, bis sie läuft, behält ein Bildschirmfoto und entfernt sie wieder",
 "Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "Die neueste Sicherung jeder VM Ihrer Aufgaben testweise starten? Jede wird für ein paar Minuten auf einem Host gestartet, ohne Netzwerk.",
 "Check started": "Prüfung gestartet",
-"Boot test started": "Starttest begonnen"
+"Boot test started": "Starttest begonnen",
+"the original isn't there any more": "die ursprüngliche gibt es nicht mehr",
+"Attach it to": "Anhängen an",
+"The original VM is powered off and renamed (…-before-restore-<date>) - it's kept until you delete it. The backup is restored under its name, with its identity and network card addresses.": "Die ursprüngliche VM wird ausgeschaltet und umbenannt (…-before-restore-<Datum>) – sie bleibt, bis Sie sie löschen. Die Sicherung wird unter ihrem Namen wiederhergestellt, mit ihrer Identität und ihren Netzwerkkarten-Adressen.",
+"The disk is restored to the datastore and added to the VM as an extra disk; nothing on the VM is replaced.": "Die Festplatte wird auf den Datenspeicher wiederhergestellt und der VM als zusätzliche Festplatte hinzugefügt; an der VM wird nichts ersetzt.",
+"Power off and rename": "Ausschalten und umbenennen:",
+"and restore this backup in its place?": "und diese Sicherung an ihrer Stelle wiederherstellen?",
+"As a new VM": "Als neue VM",
+"Over the original VM": "Über die ursprüngliche VM",
+"One disk, attached to another VM": "Eine Festplatte, an eine andere VM angehängt"
 });
