@@ -2111,5 +2111,12 @@
 "Encryption turned on": "Verschlüsselung eingeschaltet",
 "New password (10+ characters)": "Neues Passwort (mind. 10 Zeichen)",
 "Again": "Wiederholen",
-"Password (10+ characters)": "Passwort (mind. 10 Zeichen)"
+"Password (10+ characters)": "Passwort (mind. 10 Zeichen)",
+"To": "An",
+"Cc": "Cc",
+"(no text)": "(kein Text)",
+"(no subject)": "(kein Betreff)",
+"Show images from the internet": "Bilder aus dem Internet anzeigen",
+"Pictures from the internet are blocked (they can tell the sender you opened it).": "Bilder aus dem Internet sind blockiert (sie können dem Absender verraten, dass Sie die Nachricht geöffnet haben).",
+"Couldn't download it": "Herunterladen fehlgeschlagen"
 }

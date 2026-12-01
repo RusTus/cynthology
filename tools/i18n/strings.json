@@ -2111,5 +2111,12 @@
 "Encryption turned on",
 "New password (10+ characters)",
 "Again",
-"Password (10+ characters)"
+"Password (10+ characters)",
+"To",
+"Cc",
+"(no text)",
+"(no subject)",
+"Show images from the internet",
+"Pictures from the internet are blocked (they can tell the sender you opened it).",
+"Couldn't download it"
 ]

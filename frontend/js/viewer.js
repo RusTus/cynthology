@@ -6,6 +6,7 @@ const PREVIEW_KIND = (() => {
   "mp4 m4v mov mkv webm avi wmv mpg mpeg 3gp ts mts m2ts".split(" ").forEach((e) => (m[e] = "video"));
   "mp3 m4a aac flac ogg oga opus wav".split(" ").forEach((e) => (m[e] = "audio"));
   m.pdf = "pdf";
+  m.eml = "email";
   "txt md log csv json xml yml yaml ini conf cfg sh py js css html htm srt nfo toml env sql c h cpp java go rs".split(" ").forEach((e) => (m[e] = "text"));
   return m;
 })();
@@ -121,6 +122,8 @@ function openViewer(items, index) {
         await showPdf(it);
       } else if (kind === "text") {
         await showText(it);
+      } else if (kind === "email") {
+        await showEml(it);
       } else {
         stage.replaceChildren(noPreview(it));
       }
@@ -156,6 +159,46 @@ function openViewer(items, index) {
     }
     if (doc.numPages > 200) pages.append(h("div", { class: "muted" }, t("Only the first 200 pages are shown - download the file for the rest.")));
     cleanup.push(() => doc.destroy());
+  }
+  // an email message: headers, the message (HTML in a sandboxed frame: no scripts; remote pictures only when asked),
+  // attachments to download
+  async function showEml(it) {
+    const m = await API.get(`/api/preview/eml?path=${encodeURIComponent(it.path)}`);
+    if (items[i] !== it) return;
+    let remote = false;
+    const frameBox = h("div", { class: "eml-body" });
+    const draw = () => {
+      if (m.html) {
+        const csp = `default-src 'none'; form-action 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${remote ? " https: http:" : ""}`;
+        const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">` +
+          `<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${m.html}</body></html>`;
+        // (sandbox without allow-scripts / allow-same-origin: nothing in the message runs or reaches the NAS)
+        frameBox.replaceChildren(h("iframe", { sandbox: "allow-popups allow-popups-to-escape-sandbox", referrerpolicy: "no-referrer", srcdoc: doc, class: "eml-frame" }));
+      } else {
+        frameBox.replaceChildren(h("pre", { class: "eml-text" }, m.text || t("(no text)")));
+      }
+    };
+    const hasRemote = /\bsrc\s*=\s*["']?https?:/i.test(m.html || "");
+    const head = (k, v) => v ? h("div", { class: "eml-h" }, h("span", { class: "muted" }, t(k) + ": "), h("span", { translate: "no" }, v)) : null;
+    const save = async (a) => {
+      const r = await fetch(`/api/preview/eml-part?path=${encodeURIComponent(it.path)}&index=${a.index}`, { headers: { Authorization: `Bearer ${API.token}` } });
+      if (!r.ok) return toast(t("Couldn't download it"));
+      const u = URL.createObjectURL(await r.blob());
+      const el = h("a", { href: u, download: a.name }); document.body.append(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 10000);
+    };
+    const atts = m.attachments.filter((a) => !a.inline);
+    const imgBtn = hasRemote ? h("button", { class: "btn", onclick: () => { remote = true; imgBtn.remove(); draw(); } }, t("Show images from the internet")) : null;
+    stage.replaceChildren(h("div", { class: "eml" },
+      h("div", { class: "eml-head" },
+        h("div", { class: "eml-subject", translate: "no" }, m.subject || t("(no subject)")),
+        head("From", m.from), head("To", m.to), head("Cc", m.cc), head("Date", m.date ? new Date(m.date).toLocaleString() : ""),
+        atts.length ? h("div", { class: "eml-atts" }, atts.map((a) => h("button", { class: "btn", title: a.type, onclick: () => save(a) },
+          `📎 ${a.name} (${fmtBytes(a.size)})`))) : null,
+        imgBtn ? h("div", { class: "muted", style: "font-size:12px;display:flex;gap:8px;align-items:center" },
+          t("Pictures from the internet are blocked (they can tell the sender you opened it)."), imgBtn) : null),
+      frameBox));
+    draw();
   }
   async function showText(it) {
     const d = await API.get(`/api/preview/text?path=${encodeURIComponent(it.path)}`);

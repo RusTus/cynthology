@@ -341,6 +341,13 @@ audio.viewer-media { width: min(600px, 90vw); }
 .viewer-pdf canvas { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 .viewer-textbox { width: min(1000px, 100%); height: 100%; display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
 .viewer-text { flex: 1; min-height: 300px; width: 100%; background: #0f141a; color: #e6ebf0; border: 1px solid #36414d; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; resize: none; }
+.eml { display: grid; grid-template-rows: auto 1fr; gap: 10px; width: min(1000px, 100%); height: 100%; align-self: stretch; }
+.eml-head { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; font-size: 13px; }
+.eml-subject { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+.eml-atts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.eml-body { min-height: 0; display: flex; }
+.eml-frame { flex: 1; width: 100%; min-height: 60vh; border: 0; border-radius: 10px; background: #fff; }
+.eml-text { flex: 1; margin: 0; white-space: pre-wrap; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; font-size: 13px; }
 .viewer-none { display: grid; gap: 10px; justify-items: center; text-align: center; }
 .viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border: 0; border-radius: 10px;
   background: rgba(255,255,255,.08); color: #fff; font-size: 34px; cursor: pointer; }

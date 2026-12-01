@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2026 entries.
+// Generated from the English UI strings (see i18n.js). 2032 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2025,5 +2025,11 @@ i18nAdd("nl", {
 "Encryption turned on": "Versleuteling ingeschakeld",
 "New password (10+ characters)": "Nieuw wachtwoord (10+ tekens)",
 "Again": "Nogmaals",
-"Password (10+ characters)": "Wachtwoord (10+ tekens)"
+"Password (10+ characters)": "Wachtwoord (10+ tekens)",
+"To": "Aan",
+"(no text)": "(geen tekst)",
+"(no subject)": "(geen onderwerp)",
+"Show images from the internet": "Afbeeldingen van internet tonen",
+"Pictures from the internet are blocked (they can tell the sender you opened it).": "Afbeeldingen van internet zijn geblokkeerd (ze kunnen de afzender laten weten dat u het bericht hebt geopend).",
+"Couldn't download it": "Downloaden mislukt"
 });
