@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1914 entries.
+// Generated from the English UI strings (see i18n.js). 1934 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1913,5 +1913,25 @@ i18nAdd("nl", {
 "VMs backed up at the same time": "VM's tegelijk geback-upt",
 "Job": "Taak",
 "VMs": "VM's",
-"Result": "Resultaat"
+"Result": "Resultaat",
+"Boot-test the new backups after each run (each VM is started from its backup with Instant Recovery, network off, and removed again)": "De nieuwe back-ups na elke run testen door ze te starten (elke VM wordt via direct herstel vanuit zijn back-up gestart, zonder netwerk, en weer verwijderd)",
+"Checks": "Controles",
+"Integrity": "Integriteit",
+"Checking…": "Bezig met controleren…",
+"pieces intact": "stukken intact",
+"damaged": "beschadigd",
+"missing": "ontbreken",
+"not checked yet": "nog niet gecontroleerd",
+"(every Sunday at 04:00)": "(elke zondag om 04:00)",
+"Affected": "Getroffen",
+"Make a new backup of these VMs; versions with damaged pieces can't be restored completely.": "Maak een nieuwe back-up van deze VM's; versies met beschadigde stukken kunnen niet volledig worden teruggezet.",
+"Boot test": "Starttest",
+"All started": "Alle gestart",
+"Problems": "Problemen",
+"not tested yet": "nog niet getest",
+"Check backups": "Back-ups controleren",
+"Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Start de nieuwste back-up van elke VM in een taak met direct herstel, zonder netwerk, wacht tot hij draait, bewaart een schermafbeelding en verwijdert hem weer",
+"Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "De nieuwste back-up van elke VM in uw taken testen door hem te starten? Elke wordt een paar minuten op een host gestart, zonder netwerk.",
+"Check started": "Controle gestart",
+"Boot test started": "Starttest gestart"
 });

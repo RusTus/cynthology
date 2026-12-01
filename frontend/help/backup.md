@@ -84,6 +84,10 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - **Backup jobs:** each job has its VMs, its days and time, and its keep rules - the last N backups plus one per day,
   week and month for as long as you choose (e.g. last 7, weekly 4, monthly 12). A VM is in one job. Under Settings,
   choose how many VMs are backed up at the same time.
+- **Checks:** every Sunday the NAS reads every backed-up piece again and compares its checksum (*Check backups* runs it
+  now), and names the VMs' versions with damaged or missing pieces. *Boot test* starts the newest backup of each VM with
+  Instant Recovery, network disconnected, waits until it's up (VMware Tools answer), keeps a screenshot as proof, and
+  removes it again - after every run of a job too, if you tick that in the job.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.

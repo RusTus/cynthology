@@ -86,6 +86,10 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
 - **Tareas de copia:** cada tarea tiene sus VM, sus días y hora, y sus reglas de conservación: las últimas N copias más
   una por día, semana y mes durante el tiempo que elija (p. ej. últimas 7, semanales 4, mensuales 12). Una VM está en
   una sola tarea. En Ajustes, elija cuántas VM se copian a la vez.
+- **Comprobaciones:** cada domingo el NAS vuelve a leer cada fragmento copiado y compara su suma de control (*Comprobar
+  las copias* lo hace ahora) y nombra las versiones con fragmentos dañados o que faltan. *Prueba de arranque* inicia la
+  copia más reciente de cada VM con recuperación instantánea, sin red, espera a que arranque (responden las VMware
+  Tools), guarda una captura como prueba y la elimina; también tras cada ejecución de una tarea si lo marca en ella.
 - **Restaurar:** *Restaurar* devuelve una versión a un almacén de datos como una VM **nueva** junto a la original, con una
   identidad nueva y direcciones de tarjeta de red nuevas. En *Versiones* también puede descargar cada archivo: el
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.

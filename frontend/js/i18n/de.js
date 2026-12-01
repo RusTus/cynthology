@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1924 entries.
+// Generated from the English UI strings (see i18n.js). 1944 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1923,5 +1923,25 @@ i18nAdd("de", {
 "in job": "in Aufgabe",
 "VMs backed up at the same time": "Gleichzeitig gesicherte VMs",
 "Job": "Aufgabe",
-"Result": "Ergebnis"
+"Result": "Ergebnis",
+"Boot-test the new backups after each run (each VM is started from its backup with Instant Recovery, network off, and removed again)": "Die neuen Sicherungen nach jedem Lauf testweise starten (jede VM wird per Sofortwiederherstellung aus ihrer Sicherung gestartet, ohne Netzwerk, und wieder entfernt)",
+"Checks": "Prüfungen",
+"Integrity": "Integrität",
+"Checking…": "Wird geprüft…",
+"pieces intact": "Teile intakt",
+"damaged": "beschädigt",
+"missing": "fehlend",
+"not checked yet": "noch nicht geprüft",
+"(every Sunday at 04:00)": "(jeden Sonntag um 04:00)",
+"Affected": "Betroffen",
+"Make a new backup of these VMs; versions with damaged pieces can't be restored completely.": "Sichern Sie diese VMs neu; Versionen mit beschädigten Teilen lassen sich nicht vollständig wiederherstellen.",
+"Boot test": "Starttest",
+"All started": "Alle gestartet",
+"Problems": "Probleme",
+"not tested yet": "noch nicht getestet",
+"Check backups": "Sicherungen prüfen",
+"Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Startet die neueste Sicherung jeder VM einer Aufgabe per Sofortwiederherstellung ohne Netzwerk, wartet, bis sie läuft, behält ein Bildschirmfoto und entfernt sie wieder",
+"Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "Die neueste Sicherung jeder VM Ihrer Aufgaben testweise starten? Jede wird für ein paar Minuten auf einem Host gestartet, ohne Netzwerk.",
+"Check started": "Prüfung gestartet",
+"Boot test started": "Starttest begonnen"
 });

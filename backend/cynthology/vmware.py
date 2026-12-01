@@ -91,7 +91,8 @@ def _job(j: dict) -> dict:
             "enabled": bool(j.get("enabled", True)), "days": sorted({int(d) for d in j.get("days", range(7)) if 0 <= int(d) <= 6}),
             "hour": int(j.get("hour", 1)), "minute": int(j.get("minute", 0)),
             "keep_last": int(j.get("keep_last", 7)), "keep_daily": int(j.get("keep_daily", 0)), "keep_weekly": int(j.get("keep_weekly", 0)),
-            "keep_monthly": int(j.get("keep_monthly", 0)), "quiesce": bool(j.get("quiesce", True)), "cbt": bool(j.get("cbt", True))}
+            "keep_monthly": int(j.get("keep_monthly", 0)), "quiesce": bool(j.get("quiesce", True)), "cbt": bool(j.get("cbt", True)),
+            "boottest": bool(j.get("boottest", False))}
 
 
 def job_cfg(c: dict, job: dict) -> dict:
@@ -1385,6 +1386,7 @@ class Job(BaseModel):
     keep_monthly: int = Field(0, ge=0, le=240)
     quiesce: bool = True
     cbt: bool = True
+    boottest: bool = False
 
 
 def _host(h: str) -> str:
@@ -1869,6 +1871,44 @@ def instant_stop(sid: str, _=Depends(require_admin)):
     return {"ok": True}
 
 
+# ----- checking the backups (vmverify.py) -----
+
+CUNIT = "cyn-vmware-check"
+
+
+class CheckReq(BaseModel):
+    what: str = Field("pieces", pattern="^(pieces|boot)$")
+    job: str | None = Field(None, max_length=20)
+
+
+@router.post("/check")
+def start_check(b: CheckReq, _=Depends(require_admin)):
+    if _active(UNIT) or _active(RUNIT) or _active(CUNIT):
+        raise HTTPException(409, "wait for the running backup, restore or check to finish")
+    if DEV:
+        from . import vmverify
+        vmverify.run_checks(b.what, b.job)
+        return {"ok": True}
+    args = ["/usr/bin/python3", "-m", "cynthology.vmverify", b.what] + ([b.job] if b.job else [])
+    run(["systemctl", "reset-failed", CUNIT], check=False)
+    run(["systemd-run", f"--unit={CUNIT}", "--collect", "--property=Nice=10", "--property=IOSchedulingClass=idle",
+         f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend", *args])
+    return {"ok": True}
+
+
+@router.get("/boottest/{name}")
+def boottest_shot(name: str, _=Depends(require_admin)):
+    from fastapi.responses import FileResponse
+
+    from . import vmverify
+    if not re.fullmatch(r"[0-9a-f]{8}\.png", name):
+        raise HTTPException(404, "not found")
+    path = os.path.join(vmverify.SHOTS, name)
+    if not os.path.isfile(path):
+        raise HTTPException(404, "not found")
+    return FileResponse(path, media_type="image/png", headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+
+
 @router.post("/forget-connection")
 def forget_connection(_=Depends(require_admin)):
     """Disconnect: the host details go (the backups stay in the shared folder)."""
@@ -1884,7 +1924,13 @@ def forget_connection(_=Depends(require_admin)):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "run":
-        after_run(run_backup(job_id=sys.argv[2] if len(sys.argv) > 2 else None))
+        jid = sys.argv[2] if len(sys.argv) > 2 else None
+        st = run_backup(job_id=jid)
+        after_run(st)
+        job = next((j for j in config()["jobs"] if jid in (None, j["id"])), None)
+        if job and job.get("boottest") and st.get("state") in ("ok", "partial"):
+            from . import vmverify
+            vmverify.run_checks("boot", job["id"])
     elif cmd == "restore":
         with open(os.path.join(DIR, "restore.json")) as f:
             st = run_restore(json.load(f))
@@ -1898,5 +1944,15 @@ if __name__ == "__main__":
         if j:
             _start(UNIT, "run", j)
             print("started", j)
+        else:
+            lt = time.localtime()
+            last = (read_status().get("verify") or {}).get("started") or 0
+            c = config()
+            if (lt.tm_wday == 6 and lt.tm_hour == 4 and time.time() - last > 20 * 3600 and c["share"] and c["jobs"]
+                    and not (_active(UNIT) or _active(RUNIT) or _active("cyn-vmware-check"))):
+                run(["systemd-run", "--unit=cyn-vmware-check", "--collect", "--property=Nice=10", "--property=IOSchedulingClass=idle",
+                     f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
+                     "/usr/bin/python3", "-m", "cynthology.vmverify", "pieces"])          # (weekly integrity check, Sundays)
+                print("started the weekly check")
     else:
         print("usage: python3 -m cynthology.vmware run|restore|due")

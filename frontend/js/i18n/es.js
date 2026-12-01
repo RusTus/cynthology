@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1954 entries.
+// Generated from the English UI strings (see i18n.js). 1974 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -1953,5 +1953,25 @@ i18nAdd("es", {
 "VMs backed up at the same time": "VM copiadas a la vez",
 "Job": "Tarea",
 "VMs": "VM",
-"Result": "Resultado"
+"Result": "Resultado",
+"Boot-test the new backups after each run (each VM is started from its backup with Instant Recovery, network off, and removed again)": "Probar el arranque de las copias nuevas tras cada ejecución (cada VM se inicia desde su copia con recuperación instantánea, sin red, y se elimina de nuevo)",
+"Checks": "Comprobaciones",
+"Integrity": "Integridad",
+"Checking…": "Comprobando…",
+"pieces intact": "fragmentos intactos",
+"damaged": "dañados",
+"missing": "faltan",
+"not checked yet": "aún sin comprobar",
+"(every Sunday at 04:00)": "(cada domingo a las 04:00)",
+"Affected": "Afectadas",
+"Make a new backup of these VMs; versions with damaged pieces can't be restored completely.": "Haga una copia nueva de estas VM; las versiones con fragmentos dañados no se pueden restaurar por completo.",
+"Boot test": "Prueba de arranque",
+"All started": "Todas arrancaron",
+"Problems": "Problemas",
+"not tested yet": "aún sin probar",
+"Check backups": "Comprobar las copias",
+"Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Inicia la copia más reciente de cada VM de una tarea con recuperación instantánea, sin red, espera a que arranque, guarda una captura y la elimina",
+"Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "¿Probar el arranque de la copia más reciente de cada VM de sus tareas? Cada una se inicia unos minutos en un host, con la red desconectada.",
+"Check started": "Comprobación iniciada",
+"Boot test started": "Prueba de arranque iniciada"
 });

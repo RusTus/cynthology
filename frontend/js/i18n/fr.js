@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1922 entries.
+// Generated from the English UI strings (see i18n.js). 1942 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1921,5 +1921,25 @@ i18nAdd("fr", {
 "VMs backed up at the same time": "VM sauvegardées en même temps",
 "Job": "Tâche",
 "VMs": "VM",
-"Result": "Résultat"
+"Result": "Résultat",
+"Boot-test the new backups after each run (each VM is started from its backup with Instant Recovery, network off, and removed again)": "Tester le démarrage des nouvelles sauvegardes après chaque exécution (chaque VM est démarrée depuis sa sauvegarde par restauration instantanée, sans réseau, puis supprimée)",
+"Checks": "Vérifications",
+"Integrity": "Intégrité",
+"Checking…": "Vérification…",
+"pieces intact": "morceaux intacts",
+"damaged": "endommagés",
+"missing": "manquants",
+"not checked yet": "pas encore vérifié",
+"(every Sunday at 04:00)": "(chaque dimanche à 04:00)",
+"Affected": "Concernées",
+"Make a new backup of these VMs; versions with damaged pieces can't be restored completely.": "Refaites une sauvegarde de ces VM ; les versions aux morceaux endommagés ne peuvent pas être restaurées entièrement.",
+"Boot test": "Test de démarrage",
+"All started": "Toutes ont démarré",
+"Problems": "Problèmes",
+"not tested yet": "pas encore testé",
+"Check backups": "Vérifier les sauvegardes",
+"Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again": "Démarre la sauvegarde la plus récente de chaque VM d'une tâche par restauration instantanée, sans réseau, attend qu'elle démarre, garde une capture d'écran et la supprime",
+"Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected.": "Tester le démarrage de la sauvegarde la plus récente de chaque VM de vos tâches ? Chacune est démarrée quelques minutes sur un hôte, réseau déconnecté.",
+"Check started": "Vérification lancée",
+"Boot test started": "Test de démarrage lancé"
 });

@@ -83,6 +83,7 @@ async function vmwOverview(p, go) {
           h("td", {}, h("button", { class: "btn", disabled: running, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
       }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
+    vmwChecksCard(st, () => vmwOverview(p, go)),
     h("h3", { class: "section-title" }, t("Backups")),
     d.backups.length ? h("table", { class: "fs-table" },
       h("tr", {}, ...["VM", "Versions", "Last backup", "Size", ""].map((x) => h("th", { style: x === "" ? "width:220px" : x === "VM" ? "" : "width:150px" }, x ? t(x) : ""))),
@@ -259,7 +260,9 @@ async function vmwJob(j, c, done) {
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.quiesce, onchange: (e) => (f.quiesce = e.target.checked) }),
       t("Application-consistent snapshots (VMware Tools quiesce the guest first)")),
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.cbt, onchange: (e) => (f.cbt = e.target.checked) }),
-      t("Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)")));
+      t("Read only what changed (VMware changed block tracking - turned on for the VMs; once a month everything is read)")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!f.boottest, onchange: (e) => (f.boottest = e.target.checked) }),
+      t("Boot-test the new backups after each run (each VM is started from its backup with Instant Recovery, network off, and removed again)")));
   const close = modal(j ? `${t("Edit")}: ${j.name}` : t("New backup job"), form, [["Cancel", null], [t("Save"), async () => {
     try {
       await API.put(`/api/vmware/jobs/${j ? j.id : "new"}`, { ...f, vms: [...f.vms], days: [...f.days].sort(), names: Object.fromEntries([...f.vms].map((id) => [id, f.names[id] || id])) });
@@ -399,4 +402,48 @@ async function vmwInstantMove(x, refresh) {
       try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); setTimeout(refresh, 1500); }
       catch (e) { toast(e.message); }
     }, "primary"]]);
+}
+
+// checking the backups (vmverify.py): integrity of the pieces, boot tests
+function vmwChecksCard(st, refresh) {
+  const v = st.verify || {}, bt = st.boottests || {};
+  const busy = v.state === "running" || bt.state === "running";
+  if (busy) setTimeout(() => refresh(), 6000);
+  const shot = (name) => {
+    const img = h("img", { style: "max-width:220px;border-radius:6px;border:1px solid var(--line);cursor:zoom-in", alt: "" });
+    fetch(`/api/vmware/boottest/${name}`, { headers: { Authorization: `Bearer ${API.token}` } })
+      .then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) { img.src = URL.createObjectURL(b); img.onclick = () => window.open(img.src); } });
+    return img;
+  };
+  return h("div", {},
+    h("h3", { class: "section-title" }, t("Checks")),
+    h("div", { class: "card", style: "display:grid;gap:10px" },
+      h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("b", {}, t("Integrity")),
+        v.state === "running" ? h("span", { class: "pill info" }, v.total ? `${t("Checking…")} ${v.done || 0} / ${v.total}` : t("Checking…"))
+          : v.state === "ok" ? h("span", { class: "pill ok" }, `${v.pieces} ${t("pieces intact")}`)
+            : v.state === "damaged" ? h("span", { class: "pill err" }, `${v.bad_count} ${t("damaged")}, ${v.missing_count} ${t("missing")}`)
+              : v.state === "failed" ? h("span", { class: "pill err", title: v.error || "" }, t("Failed")) : h("span", { class: "muted" }, t("not checked yet")),
+        v.finished ? h("span", { class: "muted" }, VMW.when(v.finished)) : null,
+        h("span", { class: "muted", style: "font-size:12px" }, t("(every Sunday at 04:00)"))),
+      v.affected?.length ? h("div", { class: "err", style: "font-size:13px" }, `${t("Affected")}: `,
+        v.affected.slice(0, 8).map((a) => `${a.vm} ${VMW.ver(a.version)}`).join(", "),
+        h("div", { class: "muted" }, t("Make a new backup of these VMs; versions with damaged pieces can't be restored completely."))) : null,
+      h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("b", {}, t("Boot test")),
+        bt.state === "running" ? h("span", { class: "pill info" }, t("Testing…"))
+          : bt.state === "ok" ? h("span", { class: "pill ok" }, t("All started"))
+            : bt.state === "failed" ? h("span", { class: "pill err", title: bt.error || "" }, t("Problems")) : h("span", { class: "muted" }, t("not tested yet")),
+        bt.finished ? h("span", { class: "muted" }, VMW.when(bt.finished)) : null),
+      (bt.results || []).length ? h("div", { style: "display:flex;gap:14px;flex-wrap:wrap" }, bt.results.map((r) => h("div", { style: "display:grid;gap:4px;max-width:230px" },
+        h("div", {}, h("span", { class: `pill ${r.ok ? "ok" : "err"}` }, r.ok ? "✓" : "✗"), " ", h("b", { translate: "no" }, r.vm)),
+        h("div", { class: "muted", style: "font-size:12px" }, `${VMW.ver(r.version)} · ${r.detail}`),
+        r.shot ? shot(r.shot) : null))) : null,
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: "btn", disabled: busy, onclick: async () => { await act(() => API.post("/api/vmware/check", { what: "pieces" }), "Check started"); setTimeout(refresh, 1500); } }, t("Check backups")),
+        h("button", { class: "btn", disabled: busy, title: t("Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again"),
+          onclick: async () => {
+            if (!confirm(t("Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected."))) return;
+            await act(() => API.post("/api/vmware/check", { what: "boot" }), "Boot test started"); setTimeout(refresh, 1500);
+          } }, t("Boot test")))));
 }

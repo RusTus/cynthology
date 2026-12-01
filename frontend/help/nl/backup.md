@@ -86,6 +86,11 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
 - **Back-uptaken:** elke taak heeft zijn VM's, dagen en tijd, en zijn bewaarregels – de laatste N back-ups plus één per
   dag, week en maand zo lang u wilt (bijv. laatste 7, wekelijks 4, maandelijks 12). Een VM zit in één taak. Onder
   Instellingen kiest u hoeveel VM's tegelijk een back-up krijgen.
+- **Controles:** elke zondag leest de NAS elk geback-upt stuk opnieuw en vergelijkt de controlesom (*Back-ups
+  controleren* doet het meteen) en noemt de versies met beschadigde of ontbrekende stukken. *Starttest* start de
+  nieuwste back-up van elke VM met direct herstel, zonder netwerk, wacht tot hij draait (VMware Tools antwoorden),
+  bewaart een schermafbeelding als bewijs en verwijdert hem weer – ook na elke run van een taak als u dat in de taak
+  aanvinkt.
 - **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
   nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
   `-flat.vmdk` van een schijf is de ruwe schijfimage.

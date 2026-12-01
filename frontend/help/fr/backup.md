@@ -91,6 +91,11 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
   dernières sauvegardes plus une par jour, semaine et mois aussi longtemps que vous le voulez (p. ex. dernières 7,
   hebdomadaires 4, mensuelles 12). Une VM appartient à une seule tâche. Dans les Paramètres, choisissez combien de VM
   sont sauvegardées en même temps.
+- **Vérifications :** chaque dimanche, le NAS relit chaque morceau sauvegardé et compare sa somme de contrôle (*Vérifier
+  les sauvegardes* le lance tout de suite), et nomme les versions aux morceaux endommagés ou manquants. *Test de
+  démarrage* démarre la sauvegarde la plus récente de chaque VM par restauration instantanée, réseau déconnecté, attend
+  qu'elle tourne (VMware Tools répondent), garde une capture d'écran comme preuve et la supprime – aussi après chaque
+  exécution d'une tâche si vous le cochez dans la tâche.
 - **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
   l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
