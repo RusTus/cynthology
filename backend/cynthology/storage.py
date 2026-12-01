@@ -1142,22 +1142,45 @@ def get_other(_=Depends(require_admin)):
     return other_volumes()
 
 
-def _ro_mount(v: dict, where: str) -> None:
+def _ro_mount(v: dict, where: str) -> str:
     os.makedirs(where, mode=0o700, exist_ok=True)
     if DEV:
         return
     # read-only and without replaying journals: nothing is written to the drives
-    tries = (["ro,rescue=nologreplay"], ["ro,nologreplay"]) if v["fs"] == "btrfs" else (["ro,noload"],)
+    # (last two btrfs tries: an older copy of the tree root, then "rescue=all" - still read-only; a volume that only
+    #  opens that way can be looked into and copied from, but isn't taken over)
+    tries = ((["ro,rescue=nologreplay"], ""), (["ro,nologreplay"], ""), (["ro,rescue=usebackuproot,nologreplay"], "backup root"),
+             (["ro,rescue=all"], "rescue")) if v["fs"] == "btrfs" else ((["ro,noload"], ""),)
     err = ""
+    since = time.time()
     run(["blockdev", "--setro", v["dev"]], check=False)      # (and the device itself read-only meanwhile)
-    for (opts,) in tries:
+    for (opts,), how in tries:
         r = subprocess.run(["mount", "-t", v["fs"], "-o", opts + ",nodev,nosuid,noexec", v["dev"], where], capture_output=True, text=True)
         if r.returncode == 0:
-            return
+            return how
         err = (r.stderr or r.stdout).strip()
     run(["blockdev", "--setrw", v["dev"]], check=False)
-    raise HTTPException(409, f"the volume doesn't mount even read-only ({err[-300:]}) - nothing was changed. "
-                        "If it had a read-write SSD cache, put the drives back in the Synology and remove the cache there first.")
+    raise HTTPException(409, f"the volume doesn't mount even read-only - nothing was changed. {_mount_why(v, since) or err[-300:]}")
+
+
+def _mount_why(v: dict, since: float) -> str:
+    """What the kernel said about it, and the state of its RAID arrays - for the page (the reason is never in mount's
+    own message)."""
+    k = subprocess.run(["journalctl", "-k", "--no-pager", "-o", "cat", "--since", f"@{int(since) - 2}"], capture_output=True, text=True).stdout
+    lines = [ln.strip() for ln in k.splitlines() if re.search(r"btrfs|ext4|md/|md\d|device-mapper|raid|I/O error|superblock", ln, re.I)]
+    arrays = []
+    for a in v.get("arrays", []):
+        try:
+            st = _md_info(a["dev"])
+            arrays.append(f"{os.path.basename(a['dev'])}: RAID {st['level']}, {len(st['parts'])} of {st['devices']} drives, {st['state'] or '?'}")
+        except Exception:  # noqa: BLE001
+            pass
+    out = ""
+    if lines:
+        out += "Kernel: " + " | ".join(dict.fromkeys(lines[-6:]))[:700]
+    if arrays:
+        out += (" - " if out else "") + "Arrays: " + "; ".join(arrays)
+    return out
 
 
 @router.post("/other/{vid}/look")
@@ -1167,7 +1190,7 @@ def look_other(vid: str, _=Depends(require_admin)):
     if not v["importable"]:
         raise HTTPException(400, f"can't open it: {v['why_not']}")
     where = os.path.join(OTHER_MNT, vid)
-    _ro_mount(v, where)
+    how = _ro_mount(v, where)
     try:
         base = where if not DEV else os.path.join(STATE_DIR, "root", "mock-synology")
         folders, system = [], []
@@ -1191,7 +1214,8 @@ def look_other(vid: str, _=Depends(require_admin)):
                 return False
         return {"folders": [{"name": n, "valid": ok(n),
                              "exists": n.lower() in shares_now} for n in folders],
-                "system": system, "used": used, "size": v["size"], "fs": v["fs"], "fs_label": v.get("fs_label", "")}
+                "system": system, "used": used, "size": v["size"], "fs": v["fs"], "fs_label": v.get("fs_label", ""),
+                "rescue": how == "rescue", "how": how}
     finally:
         if not DEV:
             subprocess.run(["umount", where], capture_output=True)
@@ -1212,6 +1236,14 @@ def import_other(vid: str, body: TakeOver, _=Depends(require_admin)):
         raise HTTPException(400, f"can't import: {v['why_not']}")
     if body.confirm.strip().upper() != "TAKE OVER":
         raise HTTPException(400, "type TAKE OVER to confirm")
+    if not DEV:                     # (before anything is renamed: it must open normally - else nothing is touched)
+        where = os.path.join(OTHER_MNT, vid)
+        how = _ro_mount(v, where)
+        subprocess.run(["umount", where], capture_output=True)
+        subprocess.run(["blockdev", "--setrw", v["dev"]], capture_output=True)
+        if how:
+            raise HTTPException(409, "this volume only opens in a recovery mode - it isn't taken over (nothing was changed). "
+                                     "Copy what you need from the Synology itself, e.g. with the Migration Assistant.")
     pools = load_pools()
     n = max([p["id"] for p in pools] + [0]) + 1
     while not DEV and os.path.ismount(f"/volume{n}"):

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2148 entries.
+// Generated from the English UI strings (see i18n.js). 2149 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2147,5 +2147,6 @@ i18nAdd("es", {
 "the key receivers check signatures with (DKIM)": "la clave con la que los receptores comprueban las firmas (DKIM)",
 "Mail Server turned off": "Servidor de correo desactivado",
 "Mail Server on": "Servidor de correo activado",
-"Value": "Valor"
+"Value": "Valor",
+"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.": "Solo se abrió en un modo de recuperación (su sistema de archivos no es del todo coherente): se puede consultar, pero no hacerse cargo de él. Copie lo que necesite desde el propio Synology, p. ej. con el asistente de migración."
 });

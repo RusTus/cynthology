@@ -97,6 +97,7 @@ async function otherLook(v, go) {
   const conf = h("input", { placeholder: "TAKE OVER", autocomplete: "off" });
   const close = modal(`${v.label}`, h("div", { class: "form" },
     h("div", { class: "muted", style: "font-size:13px" }, `${v.fs} ${r.fs_label ? `"${r.fs_label}"` : ""} · ${fmtBytes(r.used)} ${t("used of")} ${fmtBytes(r.size)}`),
+    r.how ? h("div", { class: "note warn", style: "margin:0;font-size:13px" }, t("It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.")) : null,
     h("b", {}, t("Folders on it - ticked ones become shared folders")),
     r.folders.length ? h("div", { style: "display:grid;gap:4px;max-height:220px;overflow:auto" }, r.folders.map((f) => h("label", { class: "check" },
       h("input", { type: "checkbox", checked: pick.has(f.name), disabled: !f.valid || f.exists, onchange: (e) => (e.target.checked ? pick.add(f.name) : pick.delete(f.name)) }),

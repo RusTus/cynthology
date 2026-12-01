@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2108 entries.
+// Generated from the English UI strings (see i18n.js). 2109 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2107,5 +2107,6 @@ i18nAdd("nl", {
 "the key receivers check signatures with (DKIM)": "de sleutel waarmee ontvangers handtekeningen controleren (DKIM)",
 "Mail Server turned off": "Mailserver uitgeschakeld",
 "Mail Server on": "Mailserver ingeschakeld",
-"Value": "Waarde"
+"Value": "Waarde",
+"It only opened in a recovery mode (its file system isn't quite consistent) - it can be looked at, but not taken over. Copy what you need from the Synology itself, e.g. with the Migration Assistant.": "Het opende alleen in een herstelmodus (het bestandssysteem is niet helemaal consistent) – het kan worden bekeken, maar niet overgenomen. Kopieer wat u nodig hebt vanaf de Synology zelf, bijv. met de migratie-assistent."
 });
