@@ -39,8 +39,13 @@ for i in $(seq 1 120); do
   fi
   sleep 5
 done
-[ "${code:-}" = 200 ] || [ "${code:-}" = 302 ] || [ "${code:-}" = 307 ] || { echo "Cynthology isn't answering"; tail -60 "$W/boot.log"; exit 1; }
-SSH="sshpass -p Passw0rd!iso ssh -p 2223 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null nasadmin@127.0.0.1"
+SSH="sshpass -p Passw0rd!iso ssh -p 2223 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 nasadmin@127.0.0.1"
+if ! { [ "${code:-}" = 200 ] || [ "${code:-}" = 302 ] || [ "${code:-}" = 307 ]; }; then
+  echo "Cynthology isn't answering - the install log from the VM:"
+  $SSH 'sudo -S cat /var/log/cynthology-install.log' <<< 'Passw0rd!iso' > "$W/cynthology-install.log" 2>&1 || true
+  tail -80 "$W/cynthology-install.log"; echo "--- /etc/issue"; $SSH cat /etc/issue || true
+  exit 1
+fi
 $SSH 'grep -q "Cynthology installed" /var/log/cynthology-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cynthology-ui' \
   || { $SSH 'sudo -S tail -60 /var/log/cynthology-install.log' <<< 'Passw0rd!iso' || true; exit 1; }
 echo "==> ISO install OK"
