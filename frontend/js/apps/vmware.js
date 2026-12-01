@@ -385,8 +385,8 @@ async function vmwInstantCard(refresh) {
   try { d = await API.get("/api/vmware/instant"); } catch { return null; }
   if (!d.sessions.length) return null;
   const label = { starting: "Starting…", preparing: "Putting it together…", exporting: "Sharing it with the host…", registering: "Registering…",
-    running: "Running from the NAS", moving: "Moving to the datastore…", cleaning: "Cleaning up…", failed: "Failed" };
-  const busy = d.sessions.some((x) => x.boottest || (x.state !== "running" && x.state !== "failed"));
+    running: "Running from the NAS", moving: "Moving to the datastore…", cleaning: "Cleaning up…", failed: "Failed", moved: "Moved" };
+  const busy = d.sessions.some((x) => x.boottest || !["running", "failed", "moved"].includes(x.state));
   const logBox = h("pre", { class: "mono update-log hidden" }, d.log || "");
   if (busy) setTimeout(() => document.body.contains(logBox) && refresh(), 4000);
   return h("div", {},
@@ -396,11 +396,15 @@ async function vmwInstantCard(refresh) {
         h("b", { translate: "no" }, x.name),
         x.boottest && x.state === "running"
           ? h("span", { class: "pill info" }, x.test_until ? `${t("Boot test - waiting for the guest to start")} (${t("up to")} ${Math.max(1, Math.ceil((x.test_until - Date.now() / 1000) / 60))} min)` : t("Boot test - starting"))
-          : h("span", { class: `pill ${x.state === "running" ? "ok" : x.state === "failed" ? "err" : "info"}` }, t(label[x.state] || x.state)),
+          : h("span", { class: `pill ${x.state === "running" || x.state === "moved" ? "ok" : x.state === "failed" ? "err" : "info"}` }, t(label[x.state] || x.state)),
         h("span", { class: "muted", translate: "no" }, `${x.vm} · ${VMW.ver(x.version)}`),
+        x.state === "moving" ? h("span", { style: "display:flex;gap:8px;align-items:center;min-width:220px" },
+          h("progress", { max: 100, value: x.progress || 0, style: "width:160px" }), h("span", { class: "muted", translate: "no" }, `${x.progress || 0}% → ${x.target || ""}`)) : null,
+        x.state === "moved" ? h("span", { class: "muted" }, `${t("now runs from")} `, h("b", { translate: "no" }, x.target || ""), ` · ${VMW.when(x.finished)}`) : null,
         x.error ? h("span", { class: "err", style: "font-size:12px" }, x.error) : null,
         h("div", { style: "margin-left:auto;display:flex;gap:6px" },
           x.state === "running" && !x.boottest ? h("button", { class: "btn primary", onclick: () => vmwInstantMove(x, refresh) }, t("Move to datastore")) : null,
+          x.state === "moved" ? h("button", { class: "btn", onclick: async () => { await act(() => API.del(`/api/vmware/instant/${x.id}`), "Done"); refresh(); } }, t("Dismiss")) : null,
           (x.state === "running" || x.state === "failed") ? h("button", { class: "btn danger", onclick: async () => {
             if (!confirm(x.boottest ? t("Stop the boot test and remove its test VM?") : t("Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was)."))) return;
             await act(() => API.post(`/api/vmware/instant/${x.id}/stop`), "Stopping"); setTimeout(refresh, 1500);

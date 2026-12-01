@@ -139,11 +139,11 @@ def power_off_and_unregister(vs, vm_id: str) -> None:
     vm.UnregisterVM()
 
 
-def relocate(vs, vm_id: str, datastore: str) -> None:
+def relocate(vs, vm_id: str, datastore: str, progress=None) -> None:
     target = next((o for o, d in vs._all(vs.vim.Datastore, ["summary.name"]) if d.get("summary.name") == datastore), None)
     if target is None:
         raise RuntimeError(f"datastore '{datastore}' not found")
-    vs._wait(vs._vm(vm_id).RelocateVM_Task(spec=vs.vim.vm.RelocateSpec(datastore=target)), "moving the VM's storage")
+    vs._wait(vs._vm(vm_id).RelocateVM_Task(spec=vs.vim.vm.RelocateSpec(datastore=target)), "moving the VM's storage", progress)
 
 
 # ---------- the recovery folder ----------
@@ -240,7 +240,7 @@ def start(params: dict, vs=None, repo=None, log=print) -> dict:
             repo.close()
 
 
-def cleanup(sid: str, vs, repo, log=print) -> None:
+def cleanup(sid: str, vs, repo, log=print, keep: bool = False) -> None:
     """Release the datastore, the export and the folder (the VM must be gone from the datastore first)."""
     s = next((x for x in sessions() if x["id"] == sid), None)
     if not s:
@@ -262,7 +262,10 @@ def cleanup(sid: str, vs, repo, log=print) -> None:
             repo.work.remove(s["rel"])
         except Exception as e:  # noqa: BLE001
             log(f"removing the work folder: {e}")
-    _remove(sid)
+    if keep:                                   # (a finished move stays on the page until it's dismissed)
+        _update(sid, state="moved", finished=int(time.time()), progress=100)
+    else:
+        _remove(sid)
     log("cleaned up")
 
 
@@ -307,14 +310,15 @@ def move(sid: str, datastore: str, vs=None, repo=None, log=print) -> None:
     vs = vs or connect()
     repo = repo or open_repo()
     try:
-        _update(sid, state="moving", target=datastore)
         log(f"moving {s['name']}'s storage to {datastore} - it keeps running")
-        relocate(vs, s["vm_id"], datastore)
+        _update(sid, state="moving", target=datastore, progress=0)
+        relocate(vs, s["vm_id"], datastore, lambda p: _update(sid, progress=p))
         left = datastore_vms(vs, s["ds_id"]) if s.get("ds_id") else []
         if left:
             raise RuntimeError("the VM still uses the NAS's datastore after moving")
-        log("moved; releasing the NAS's datastore")
-        cleanup(sid, vs, repo, log)
+        log(f"moved to {datastore}; releasing the NAS's datastore")
+        cleanup(sid, vs, repo, log, keep=True)
+        log(f"{s['name']} now runs from {datastore} - done")
     except Exception as e:  # noqa: BLE001
         _update(sid, state="running", error=f"moving failed: {getattr(e, 'detail', None) or getattr(e, 'msg', None) or e}"[:500])
         raise

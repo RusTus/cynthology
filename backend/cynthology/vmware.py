@@ -303,10 +303,17 @@ class VSphere:
         return cur, self._dc_path(cur)
 
     # --- snapshots ---
-    def _wait(self, task, what: str):
+    def _wait(self, task, what: str, progress=None):
+        last = None
         while True:
-            info = self._props(task, ["info.state", "info.error", "info.result"])
+            info = self._props(task, ["info.state", "info.error", "info.result"] + (["info.progress"] if progress else []))
             st = info.get("info.state")
+            if progress and info.get("info.progress") is not None and info.get("info.progress") != last:
+                last = info.get("info.progress")
+                try:
+                    progress(int(last))
+                except Exception:  # noqa: BLE001 - (only for the page)
+                    pass
             if st == "success":
                 return info.get("info.result")
             if st == "error":
@@ -1942,7 +1949,7 @@ def instant_start(b: InstantReq, _=Depends(require_admin)):
         raise HTTPException(400, "choose a host")
     if safe_name(b.name) != b.name.strip() or not b.name.strip():
         raise HTTPException(400, "the VM's name can't contain / \\ : * ? \" < > |")
-    if len(instant.sessions()) >= 5:
+    if len([x for x in instant.sessions() if x.get("state") != "moved"]) >= 5:
         raise HTTPException(409, "five instant recoveries are running - move or stop one first")
     try:
         repo = open_repo()
@@ -1976,6 +1983,17 @@ def instant_move(sid: str, b: MoveReq, _=Depends(require_admin)):
     except Exception:
         instant._update(sid, state="running")
         raise
+    return {"ok": True}
+
+
+@router.delete("/instant/{sid}")
+def instant_dismiss(sid: str, _=Depends(require_admin)):
+    """Take a finished move off the list (the VM itself is on its datastore and isn't touched)."""
+    from . import instant
+    s = next((x for x in instant.sessions() if x["id"] == sid), None)
+    if not s or s.get("state") != "moved":
+        raise HTTPException(409, "only finished moves can be dismissed - use Stop")
+    instant._remove(sid)
     return {"ok": True}
 
 

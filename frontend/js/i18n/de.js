@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1980 entries.
+// Generated from the English UI strings (see i18n.js). 1982 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1979,5 +1979,7 @@ i18nAdd("de", {
 "on host": "auf Host",
 "No connected host to start the test VMs on": "Kein verbundener Host, um die Test-VMs zu starten",
 "The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.": "Die neueste Sicherung jeder VM in Ihren Aufträgen wird auf diesem Host direkt vom NAS gestartet (ein vorübergehender NFS-Datenspeicher), ohne Netzwerkverbindung. Sie gilt als gut, wenn VMware Tools im Gast antworten – oder, ohne VMware Tools, wenn sie nach 10 Minuten noch läuft. Ein Screenshot wird aufbewahrt, dann werden die Test-VM und der Datenspeicher wieder entfernt.",
-"Also used for the boot tests after scheduled backups.": "Wird auch für die Starttests nach geplanten Sicherungen verwendet."
+"Also used for the boot tests after scheduled backups.": "Wird auch für die Starttests nach geplanten Sicherungen verwendet.",
+"Dismiss": "Ausblenden",
+"now runs from": "läuft jetzt von"
 });

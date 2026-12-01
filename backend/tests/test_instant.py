@@ -24,7 +24,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(instant, "add_nfs_datastore", lambda vs, h, ip, path, name: calls.append(("mount", ip, path, name)) or "datastore-9")
     monkeypatch.setattr(instant, "remove_datastore", lambda vs, h, ds: calls.append(("unmount", ds)))
     monkeypatch.setattr(instant, "datastore_vms", lambda vs, ds: [])
-    monkeypatch.setattr(instant, "relocate", lambda vs, vm, ds: calls.append(("relocate", vm, ds)))
+    monkeypatch.setattr(instant, "relocate", lambda vs, vm, ds, progress=None: [progress and progress(50), calls.append(("relocate", vm, ds))])
     monkeypatch.setattr(instant, "power_off_and_unregister", lambda vs, vm: calls.append(("remove", vm)))
     return s, calls
 
@@ -58,7 +58,9 @@ def test_runs_from_the_backup_then_moves_away(env):
     assert b"".join(repo.blocks(ext["chunks"])) == disk
     instant.move(s["id"], "fast-ssd", vs=vs, repo=repo, log=lambda x: None)
     assert ("relocate", "vm-2", "fast-ssd") in calls and ("unmount", "datastore-9") in calls
-    assert not folder.exists() and instant.sessions() == [] and "rw" not in open(instant.EXPORTS).read()
+    assert not folder.exists() and "rw" not in open(instant.EXPORTS).read()
+    done = instant.sessions()
+    assert len(done) == 1 and done[0]["state"] == "moved" and done[0]["progress"] == 100 and done[0]["target"]   # (stays until dismissed)
     repo.close()
 
 
