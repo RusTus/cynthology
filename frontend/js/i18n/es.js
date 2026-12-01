@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2006 entries.
+// Generated from the English UI strings (see i18n.js). 2010 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2005,5 +2005,9 @@ i18nAdd("es", {
 "Boot test - waiting for the guest to start": "Prueba de arranque: esperando a que arranque el invitado",
 "up to": "hasta",
 "Boot test - starting": "Prueba de arranque: iniciando",
-"Stop the boot test and remove its test VM?": "¿Detener la prueba de arranque y eliminar su VM de prueba?"
+"Stop the boot test and remove its test VM?": "¿Detener la prueba de arranque y eliminar su VM de prueba?",
+"on host": "en el host",
+"No connected host to start the test VMs on": "No hay ningún host conectado para iniciar las VM de prueba",
+"The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.": "La copia más reciente de cada VM de sus tareas se inicia en este host directamente desde el NAS (un almacén de datos NFS temporal), con la red desconectada. Se considera correcta cuando VMware Tools responde en el invitado o, sin VMware Tools, si sigue en marcha tras 10 minutos. Se guarda una captura de pantalla y luego se eliminan la VM de prueba y el almacén de datos.",
+"Also used for the boot tests after scheduled backups.": "También se usa para las pruebas de arranque tras las copias programadas."
 });

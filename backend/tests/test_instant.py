@@ -86,3 +86,32 @@ def test_stop_and_failed_start_clean_up(env):
 def test_exports_rendering():
     out = instant.render_exports([{"path": '/v/x"y', "host_ip": "192.0.2.1", "fsid": "f1"}, {"path": "", "host_ip": "x", "fsid": "f"}])
     assert out.count("\n") == 2 and '"/v/xy" 192.0.2.1(' in out
+
+
+def test_stop_when_vcenter_already_removed_everything(env, monkeypatch):
+    """The VM and the datastore are already gone in vCenter: Stop still clears the entry (it used to fail and stay)."""
+    share, calls = env
+    vs = FakeVS(os.urandom(4096))
+    vs.power_on = lambda vid: None
+    _cfg(cbt=False)
+    vmware.run_backup(vs)
+    repo = vmware.open_repo()
+    ver, _ = repo.backups()["u-web"][-1]
+    s = instant.new_session({"uuid": "u-web", "version": ver, "name": "a", "host": "h"})
+    instant.start({"id": s["id"], "uuid": "u-web", "version": ver, "name": "a", "host": "h"}, vs=vs, repo=repo, log=lambda x: None)
+
+    def gone(*a):
+        raise RuntimeError("vmodl.fault.ManagedObjectNotFound")
+    monkeypatch.setattr(instant, "power_off_and_unregister", gone)
+    monkeypatch.setattr(instant, "remove_datastore", gone)
+    monkeypatch.setattr(instant, "_datastore_exists", lambda vs, ds: False)
+    instant.stop(s["id"], vs=vs, repo=repo, log=lambda x: None)
+    assert instant.sessions() == [] and not (share.parent / ".cynthology-work/vmware/instant" / s["id"]).exists()
+    # still there, but the host won't let go: the entry stays, with the reason
+    s = instant.new_session({"uuid": "u-web", "version": ver, "name": "b", "host": "h"})
+    instant.start({"id": s["id"], "uuid": "u-web", "version": ver, "name": "b", "host": "h"}, vs=vs, repo=repo, log=lambda x: None)
+    monkeypatch.setattr(instant, "_datastore_exists", lambda vs, ds: True)
+    with pytest.raises(RuntimeError, match="couldn't release"):
+        instant.stop(s["id"], vs=vs, repo=repo, log=lambda x: None)
+    assert len(instant.sessions()) == 1
+    repo.close()

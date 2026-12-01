@@ -43,7 +43,12 @@ class BootVS(FakeVS):
         return vid
 
     def _props(self, obj, paths):
-        return {"guest.toolsRunningStatus": self.guest, "guest.guestHeartbeatStatus": "green", "runtime.powerState": self.power_state}
+        # (like vCenter: a property path that doesn't exist is an error - the simulator quietly ignores it)
+        real = {"guest.toolsRunningStatus": self.guest, "guestHeartbeatStatus": "green", "runtime.powerState": self.power_state}
+        bad = [p for p in paths if p not in real]
+        if bad:
+            raise ValueError(f"InvalidProperty: {bad}")
+        return {p: real[p] for p in paths}
 
 
 def test_boot_test_passes_and_cleans_up(env, monkeypatch):

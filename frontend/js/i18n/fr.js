@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1972 entries.
+// Generated from the English UI strings (see i18n.js). 1976 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1971,5 +1971,9 @@ i18nAdd("fr", {
 "Boot test - waiting for the guest to start": "Test de démarrage – attente du démarrage de l'invité",
 "up to": "jusqu'à",
 "Boot test - starting": "Test de démarrage – lancement",
-"Stop the boot test and remove its test VM?": "Arrêter le test de démarrage et supprimer sa VM de test ?"
+"Stop the boot test and remove its test VM?": "Arrêter le test de démarrage et supprimer sa VM de test ?",
+"on host": "sur l'hôte",
+"No connected host to start the test VMs on": "Aucun hôte connecté pour démarrer les VM de test",
+"The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.": "La sauvegarde la plus récente de chaque VM de vos tâches est démarrée sur cet hôte directement depuis le NAS (une banque de données NFS temporaire), réseau déconnecté. Elle est jugée bonne quand VMware Tools répond dans l'invité – ou, sans VMware Tools, si elle tourne encore après 10 minutes. Une capture d'écran est conservée, puis la VM de test et la banque de données sont supprimées.",
+"Also used for the boot tests after scheduled backups.": "Utilisé aussi pour les tests de démarrage après les sauvegardes planifiées."
 });

@@ -249,13 +249,29 @@ def cleanup(sid: str, vs, repo, log=print) -> None:
         try:
             remove_datastore(vs, s["host"], s["ds_id"])
         except Exception as e:  # noqa: BLE001
-            raise RuntimeError(f"the host couldn't release datastore {s.get('ds_name')}: {getattr(e, 'msg', None) or e}")
+            if _datastore_exists(vs, s["ds_id"]):
+                raise RuntimeError(f"the host couldn't release datastore {s.get('ds_name')}: {getattr(e, 'msg', None) or e}")
+            log(f"datastore {s.get('ds_name')} was already gone")
     _update(sid, path="", state="cleaning")
-    apply_exports()
+    try:
+        apply_exports()
+    except Exception as e:  # noqa: BLE001 - (the folder is removed below either way; the export goes with the next change)
+        log(f"updating the NFS exports: {e}")
     if s.get("rel") and repo is not None:
-        repo.work.remove(s["rel"])
+        try:
+            repo.work.remove(s["rel"])
+        except Exception as e:  # noqa: BLE001
+            log(f"removing the work folder: {e}")
     _remove(sid)
     log("cleaned up")
+
+
+def _datastore_exists(vs, ds_id: str) -> bool:
+    try:
+        vs._props(vs.vim.Datastore(ds_id, vs.si._stub), ["summary.name"])
+        return True
+    except Exception as e:  # noqa: BLE001
+        return "ManagedObjectNotFound" not in type(e).__name__ + str(e)
 
 
 def stop(sid: str, vs=None, repo=None, log=print) -> None:

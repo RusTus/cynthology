@@ -83,7 +83,7 @@ async function vmwOverview(p, go) {
           h("td", {}, h("button", { class: "btn", disabled: running, onclick: async () => { await act(() => API.post("/api/vmware/run", { job: j.id }), "Backup started"); setTimeout(() => vmwOverview(p, go), 1500); } }, t("Back up now"))));
       }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
-    vmwChecksCard(st, () => vmwOverview(p, go)),
+    vmwChecksCard(st, () => vmwOverview(p, go), d.config),
     h("h3", { class: "section-title" }, t("Backups")),
     d.backups.length ? h("table", { class: "fs-table" },
       h("tr", {}, ...["VM", "Versions", "Last backup", "Size", ""].map((x) => h("th", { style: x === "" ? "width:220px" : x === "VM" ? "" : "width:150px" }, x ? t(x) : ""))),
@@ -424,7 +424,7 @@ async function vmwInstantMove(x, refresh) {
 }
 
 // checking the backups (vmverify.py): integrity of the pieces, boot tests
-function vmwChecksCard(st, refresh) {
+function vmwChecksCard(st, refresh, cfg = {}) {
   const v = st.verify || {}, bt = st.boottests || {};
   const busy = v.state === "running" || bt.state === "running";
   if (busy) setTimeout(() => refresh(), 6000);
@@ -450,10 +450,12 @@ function vmwChecksCard(st, refresh) {
         h("div", { class: "muted" }, t("Make a new backup of these VMs; versions with damaged pieces can't be restored completely."))) : null,
       h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
         h("b", {}, t("Boot test")),
-        bt.state === "running" ? h("span", { class: "pill info" }, t("Testing…"))
+        bt.state === "running" ? h("span", { class: "pill info" }, bt.current ? `${t("Testing…")} ${bt.current} (${(bt.results || []).length + 1} / ${bt.total || 1})` : t("Testing…"))
           : bt.state === "ok" ? h("span", { class: "pill ok" }, t("All started"))
             : bt.state === "failed" ? h("span", { class: "pill err", title: bt.error || "" }, t("Problems")) : h("span", { class: "muted" }, t("not tested yet")),
-        bt.finished ? h("span", { class: "muted" }, VMW.when(bt.finished)) : null),
+        bt.finished ? h("span", { class: "muted" }, VMW.when(bt.finished)) : null,
+        bt.host ? h("span", { class: "muted", translate: "no" }, `${t("on host")} ${bt.host}`) : null,
+        bt.state === "failed" && bt.error ? h("span", { class: "err", style: "font-size:12px" }, bt.error) : null),
       (bt.results || []).length ? h("div", { style: "display:flex;gap:14px;flex-wrap:wrap" }, bt.results.map((r) => h("div", { style: "display:grid;gap:4px;max-width:230px" },
         h("div", {}, h("span", { class: `pill ${r.ok ? "ok" : "err"}` }, r.ok ? "✓" : "✗"), " ", h("b", { translate: "no" }, r.vm)),
         h("div", { class: "muted", style: "font-size:12px" }, `${VMW.ver(r.version)} · ${r.detail}`),
@@ -461,8 +463,22 @@ function vmwChecksCard(st, refresh) {
       h("div", { class: "toolbar", style: "margin:0" },
         h("button", { class: "btn", disabled: busy, onclick: async () => { await act(() => API.post("/api/vmware/check", { what: "pieces" }), "Check started"); setTimeout(refresh, 1500); } }, t("Check backups")),
         h("button", { class: "btn", disabled: busy, title: t("Starts the newest backup of each VM in a job with Instant Recovery, network off, waits for it to come up, keeps a screenshot, and removes it again"),
-          onclick: async () => {
-            if (!confirm(t("Boot-test the newest backup of every VM in your jobs? Each one is started on a host for a few minutes, with its network disconnected."))) return;
-            await act(() => API.post("/api/vmware/check", { what: "boot" }), "Boot test started"); setTimeout(refresh, 1500);
-          } }, t("Boot test")))));
+          onclick: () => vmwBootTest(cfg, refresh) }, t("Boot test")))));
+}
+
+async function vmwBootTest(cfg, refresh) {
+  let inv;
+  try { inv = await API.get("/api/vmware/inventory"); } catch (e) { return toast(e.message); }
+  const hosts = inv.hosts.filter((x) => x.state === "connected");
+  if (!hosts.length) return toast(t("No connected host to start the test VMs on"));
+  let host = hosts.find((x) => x.id === cfg.boot_host)?.id || hosts[0].id;
+  const close = modal(t("Boot test"), h("div", { class: "form" },
+    h("p", { style: "margin:0;font-size:13px" }, t("The newest backup of every VM in your jobs is started on this host straight from the NAS (a temporary NFS datastore), with its network disconnected. It counts as good when VMware Tools in the guest answer - or, without VMware Tools, when it's still running after 10 minutes. A screenshot is kept, then the test VM and the datastore are removed again.")),
+    h("label", {}, t("Host"), h("select", { onchange: (e) => (host = e.target.value) },
+      hosts.map((x) => h("option", { value: x.id, selected: x.id === host, translate: "no" }, x.name)))),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Also used for the boot tests after scheduled backups."))),
+    [["Cancel", null], [t("Start"), async () => {
+      try { await API.post("/api/vmware/check", { what: "boot", host }); toast(t("Boot test started")); close(); setTimeout(refresh, 1500); }
+      catch (e) { toast(e.message); }
+    }, "primary"]]);
 }

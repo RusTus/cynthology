@@ -83,7 +83,7 @@ def config() -> dict:
     return {"host": c.get("host", ""), "port": int(c.get("port", 443)), "user": c.get("user", ""),
             "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
             "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "parallel": int(c.get("parallel", 2)),
-            "jobs": [_job(j) for j in jobs]}
+            "boot_host": str(c.get("boot_host", "")), "jobs": [_job(j) for j in jobs]}
 
 
 def _job(j: dict) -> dict:
@@ -1631,6 +1631,7 @@ def delete_job(job_id: str, _=Depends(require_admin)):
 
 class RunReq(BaseModel):
     job: str | None = Field(None, max_length=20)
+    host: str = Field("", pattern=r"^[A-Za-z0-9_.:-]{0,80}$")         # (boot tests: the host to start them on; remembered)
 
 
 @router.post("/run")
@@ -1996,6 +1997,11 @@ class CheckReq(BaseModel):
 def start_check(b: CheckReq, _=Depends(require_admin)):
     if _active(UNIT) or _active(RUNIT) or _active(CUNIT):
         raise HTTPException(409, "wait for the running backup, restore or check to finish")
+    if b.what == "boot" and b.host:
+        with _lock:
+            c = config()
+            c["boot_host"] = b.host
+            _save_config(c)
     if DEV:
         from . import vmverify
         vmverify.run_checks(b.what, b.job)

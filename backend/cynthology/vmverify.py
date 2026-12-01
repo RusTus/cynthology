@@ -80,6 +80,7 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             res["detail"] = st.get("error") or "it didn't start"
             return res
         vm_id = st["vm_id"]
+        log(f"{name} is running - waiting up to {wait // 60} minutes for the guest to start (VMware Tools answering)")
         deadline = time.time() + wait
         try:
             instant._update(s["id"], test_until=int(deadline))
@@ -87,12 +88,12 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             pass
         tools = None
         while time.time() < deadline:
-            d = vs._props(vs._vm(vm_id), ["guest.toolsRunningStatus", "guest.guestHeartbeatStatus", "runtime.powerState"])
+            d = vs._props(vs._vm(vm_id), ["guest.toolsRunningStatus", "guestHeartbeatStatus", "runtime.powerState"])
             if d.get("runtime.powerState") != "poweredOn":
                 res["detail"] = "the VM switched itself off"
                 break
             tools = d.get("guest.toolsRunningStatus")
-            if tools == "guestToolsRunning" and d.get("guest.guestHeartbeatStatus") in ("green", "yellow"):
+            if tools == "guestToolsRunning" and d.get("guestHeartbeatStatus") in ("green", "yellow"):
                 res["ok"] = True
                 res["detail"] = "the guest started and VMware Tools answered"
                 break
@@ -109,7 +110,7 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             log(f"{name}: no screenshot ({e})")
         return res
     except Exception as e:  # noqa: BLE001
-        res["detail"] = str(getattr(e, "detail", None) or e)
+        res["detail"] = _why(e)
         return res
     finally:
         try:
@@ -118,6 +119,17 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             log(f"{name}: removing the test VM: {e}")
         res["finished"] = int(time.time())
         log(f"boot test {vm_name} {version}: {'ok' if res['ok'] else 'FAILED'} - {res['detail']}")
+
+
+def _why(e) -> str:
+    """A readable reason (vSphere faults print as a whole object dump)."""
+    msg = getattr(e, "detail", None) or getattr(e, "msg", None)
+    if msg:
+        return str(msg)
+    if hasattr(e, "faultMessage") or type(e).__module__.startswith("pyVmomi"):
+        name = getattr(e, "name", "") or ""
+        return f"vSphere: {type(e).__name__.split('.')[-1]}{' (' + str(name) + ')' if name else ''}"
+    return str(e)
 
 
 def _screenshot(vs, vm_id: str, sid: str) -> str:
@@ -156,20 +168,23 @@ def run_checks(what: str = "pieces", job_id: str | None = None, vs=None, repo=No
                 return vmware._write_status(verify={**r, "state": state, "finished": int(time.time())})
             c = vmware.config()
             vs = vs or vmware.connect(c)
-            hosts = [h for h in vs.hosts() if h.get("state") == "connected"] or vs.hosts()
-            if not hosts:
-                raise RuntimeError("no host to start the test VMs on")
+            hosts = [h for h in vs.hosts() if h.get("state") == "connected"]
+            host = next((h for h in hosts if h["id"] == c.get("boot_host")), None)
+            if host is None and c.get("boot_host"):
+                raise RuntimeError("the host chosen for boot tests isn't connected (or is gone) - choose another under Checks > Boot test")
+            host = host or (hosts[0] if hosts else None)
+            if host is None:
+                raise RuntimeError("no connected host to start the test VMs on")
             wanted = {v for j in c["jobs"] if job_id in (None, j["id"]) for v in j["vms"]}
             results = []
-            for uuid, vers in repo.backups().items():
-                ver, m = vers[-1]
-                if m.get("id") not in wanted:
-                    continue
-                say(f"boot test: {m['vm']} ({ver})")
-                results.append(boot_test(vs, repo, uuid, ver, hosts[0]["id"], m["vm"], log=say))
-                vmware._write_status(boottests={"state": "running", "results": results})
+            todo = [(uuid, vers[-1]) for uuid, vers in repo.backups().items() if vers[-1][1].get("id") in wanted]
+            for uuid, (ver, m) in todo:
+                say(f"boot test: {m['vm']} ({ver}) on host {host['name']} - starting it from the NAS, network disconnected")
+                vmware._write_status(boottests={"state": "running", "results": results, "current": m["vm"], "host": host["name"],
+                                                "total": len(todo), "started": int(time.time())})
+                results.append(boot_test(vs, repo, uuid, ver, host["id"], m["vm"], log=say))
             state = "ok" if all(r["ok"] for r in results) else "failed"
-            st = vmware._write_status(boottests={"state": state, "results": results, "finished": int(time.time())})
+            st = vmware._write_status(boottests={"state": state, "results": results, "host": host["name"], "finished": int(time.time())})
             if state == "failed":
                 from .notify import notify
                 notify("warning", "VMware backup boot test failed",
