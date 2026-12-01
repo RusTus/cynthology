@@ -24,10 +24,11 @@ import shutil
 import subprocess
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .auth import require_admin
+from .auth import current_user, require_admin
 from .util import DEV, STATE_DIR, run, write_atomic
 
 router = APIRouter(prefix="/api/mail", tags=["mail"])
@@ -928,3 +929,94 @@ def test_mail(b: TestMail, user=Depends(require_admin)):
     if not DEV:
         run(["/usr/sbin/sendmail", "-f", f"postmaster@{c['domain']}", "--", to], input=msg)
     return {"ok": True}
+
+
+# ---------- for each person: My Mail ----------
+
+def _mailbox_size(path: str) -> int | None:
+    if DEV:
+        return 734003200
+    try:
+        out = subprocess.run(["du", "-sb", path], capture_output=True, text=True, timeout=15).stdout
+        return int(out.split()[0])
+    except (subprocess.TimeoutExpired, ValueError, IndexError):
+        return None
+
+
+def _web_host(request: Request) -> str:
+    """The NAS's name as this person reaches it (for calendar/contacts set-up), if it looks like a host name."""
+    h = (request.url.hostname or "").lower()
+    return h if (DOMAIN_RE.fullmatch(h) or re.fullmatch(r"[0-9.]+|[0-9a-f:]+|[a-z0-9-]+", h)) else ""
+
+
+@router.get("/me")
+def me(request: Request, user=Depends(current_user)):
+    """The signed-in person's own mailbox: addresses, size, how to connect apps."""
+    c = config()
+    u = user["user"]
+    if not (c["enabled"] and c["domain"] and installed()) or u not in mail_users(c):
+        return {"mailbox": False}
+    d = c["domain"]
+    al = sorted(f"{a}@{d}" for a, to in aliases(c).items() if u in to)
+    host = c["hostname"] or f"mail.{d}"
+    return {"mailbox": True, "user": u, "address": f"{u}@{d}", "aliases": al, "mail_host": host,
+            "web_host": _web_host(request), "webmail": bool(c["webmail"]), "spam": _spam(c),
+            "size": _mailbox_size(os.path.join(mail_root(c), u)), "max_mb": c["max_mb"]}
+
+
+def _x(v) -> str:
+    return str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def apple_profile(user: str, address: str, mail_host: str, web_host: str, dav: bool) -> str:
+    """An Apple configuration profile (iPhone, iPad, Mac): mail, and calendars + contacts when webmail is on.
+    It holds no password - the device asks for it."""
+    import uuid
+    ns = uuid.uuid5(uuid.NAMESPACE_DNS, f"{address}.cynthology")
+    uid = lambda k: str(uuid.uuid5(ns, k)).upper()       # (stable: installing it again replaces it)
+    rev = ".".join(reversed(address.split("@")[1].split(".")))
+
+    def dct(d: dict) -> str:
+        out = []
+        for k, v in d.items():
+            out.append(f"<key>{_x(k)}</key>")
+            if isinstance(v, bool):
+                out.append("<true/>" if v else "<false/>")
+            elif isinstance(v, int):
+                out.append(f"<integer>{v}</integer>")
+            else:
+                out.append(f"<string>{_x(v)}</string>")
+        return "<dict>" + "".join(out) + "</dict>"
+
+    payloads = [dct({
+        "PayloadType": "com.apple.mail.managed", "PayloadVersion": 1, "PayloadIdentifier": f"{rev}.cynthology.mail.{user}",
+        "PayloadUUID": uid("mail"), "PayloadDisplayName": address,
+        "EmailAccountDescription": address, "EmailAccountType": "EmailTypeIMAP", "EmailAddress": address,
+        "IncomingMailServerHostName": mail_host, "IncomingMailServerPortNumber": 993, "IncomingMailServerUseSSL": True,
+        "IncomingMailServerUsername": user, "IncomingMailServerAuthentication": "EmailAuthPassword",
+        "OutgoingMailServerHostName": mail_host, "OutgoingMailServerPortNumber": 587, "OutgoingMailServerUseSSL": True,
+        "OutgoingMailServerUsername": user, "OutgoingMailServerAuthentication": "EmailAuthPassword",
+        "OutgoingPasswordSameAsIncomingPassword": True})]
+    if dav and web_host:
+        for kind, typ in (("CalDAV", "com.apple.caldav.account"), ("CardDAV", "com.apple.carddav.account")):
+            payloads.append(dct({
+                "PayloadType": typ, "PayloadVersion": 1, "PayloadIdentifier": f"{rev}.cynthology.{kind.lower()}.{user}",
+                "PayloadUUID": uid(kind), "PayloadDisplayName": f"{address} ({'calendars' if kind == 'CalDAV' else 'contacts'})",
+                f"{kind}AccountDescription": address, f"{kind}HostName": web_host, f"{kind}Port": 443, f"{kind}UseSSL": True,
+                f"{kind}Username": user, f"{kind}PrincipalURL": f"https://{web_host}/SOGo/dav/{user}/"}))
+    top = dct({"PayloadType": "Configuration", "PayloadVersion": 1, "PayloadIdentifier": f"{rev}.cynthology.{user}",
+               "PayloadUUID": uid("profile"), "PayloadDisplayName": f"Mail - {address}",
+               "PayloadDescription": "Mail, calendars and contacts on your Cynthology NAS", "PayloadRemovalDisallowed": False})
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">'
+            + top[:-len("</dict>")] + "<key>PayloadContent</key><array>" + "".join(payloads) + "</array></dict></plist>\n")
+
+
+@router.get("/me/apple-profile")
+def me_apple_profile(request: Request, user=Depends(current_user)):
+    info = me(request, user)
+    if not info["mailbox"]:
+        raise HTTPException(404, "you don't have a mailbox on this NAS")
+    body = apple_profile(info["user"], info["address"], info["mail_host"], info["web_host"], info["webmail"])
+    return Response(body, media_type="application/x-apple-aspen-config",
+                    headers={"Content-Disposition": f'attachment; filename="mail-{info["user"]}.mobileconfig"'})

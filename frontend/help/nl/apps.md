@@ -114,6 +114,9 @@ en SOGo van Debian, hier ingesteld.
 
 - **Wachtwoorden:** iedereen meldt zich aan met de gebruikersnaam en het wachtwoord van de NAS – in de webmail en in
   mail-apps.
+- **Mijn mail** (hoofdmenu, voor iedereen met een mailbox): het eigen adres en aliassen, een webmailknop, de
+  instellingen voor mail-apps en een instellingsbestand dat mail, agenda's en contacten toevoegt aan een iPhone, iPad
+  of Mac. Afwezigheidsbericht, doorsturen en filters staan in de webmail onder *Voorkeuren > Mail*.
 - **Webmail, agenda's, contactpersonen:** `https://<NAS>/SOGo` (via Web Station). Telefoons: voeg een
   *Exchange*-account toe met de naam van de NAS. Agenda-/contacten-apps: `https://<NAS>/SOGo/dav/<user>/`.
 - **Mail-apps:** IMAP poort 993 (SSL), verzenden 587 (STARTTLS) of 465 (SSL), met de gebruikersnaam en het

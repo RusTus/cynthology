@@ -111,6 +111,9 @@ set up here.
 3. **Turn on**, then *Send a test message* to an address elsewhere: "DKIM: pass" and "SPF: pass" in its details
    mean it's set up right.
 
+- **My Mail** (main menu, for everyone with a mailbox): their address and aliases, a webmail button, the
+  settings for mail apps, and a set-up file that adds mail, calendars and contacts to an iPhone, iPad or Mac.
+  Out of office replies, forwarding and filters are in webmail under *Preferences > Mail*.
 - **Passwords:** everyone signs in with their NAS user name and password - in webmail and in mail apps.
 - **Webmail, calendars, contacts:** `https://<NAS>/SOGo` (Web Station serves it). Phones: add an *Exchange*
   account with the NAS's name. Calendar/contact apps: `https://<NAS>/SOGo/dav/<user>/`.

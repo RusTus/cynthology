@@ -204,3 +204,46 @@ function followJob(job, out, after) {
   };
   tick();
 }
+
+// My Mail: each person's own mailbox (any user with one)
+WM.register("mymail", {
+  name: "My Mail", icon: "✉", color: "#2563eb", w: 760, h: 640,
+  async open(body) {
+    let d;
+    try { d = await API.get("/api/mail/me"); } catch (e) { return body.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+    if (!d.mailbox) return body.replaceChildren(h("div", { class: "pad" }, h("div", { class: "muted" }, t("You don't have a mailbox on this NAS. Ask your administrator."))));
+    const web = d.web_host || location.hostname;
+    const row = (k, v) => h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, h("span", { class: "muted", style: "min-width:170px" }, t(k)), h("span", { translate: "no", class: "mono", style: "font-size:13px" }, v));
+    body.replaceChildren(h("div", { class: "pad", style: "display:grid;gap:12px;overflow:auto" },
+      h("div", { class: "card", style: "display:grid;gap:8px" },
+        h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+          h("b", { translate: "no", style: "font-size:18px" }, d.address),
+          h("div", { style: "margin-left:auto;display:flex;gap:6px" },
+            d.webmail ? h("a", { class: "btn primary", href: `https://${web}/SOGo/`, target: "_blank", rel: "noopener" }, t("Open webmail")) : null)),
+        d.aliases.length ? h("div", { class: "muted", style: "font-size:13px" }, t("Mail to these addresses comes to you too:"), " ", h("span", { translate: "no" }, d.aliases.join(", "))) : null,
+        d.size != null ? h("div", { class: "muted", style: "font-size:13px" }, `${t("Mailbox size")}: ${fmtBytes(d.size)}`) : null),
+      d.webmail ? h("div", { class: "card", style: "display:grid;gap:6px" },
+        h("b", {}, t("Out of office, forwarding and filters")),
+        h("div", { class: "muted", style: "font-size:13px" }, t("Set an automatic reply while you're away, forward your mail to another address, or sort mail into folders: in webmail, under Preferences > Mail.")),
+        h("div", {}, h("a", { class: "btn", href: `https://${web}/SOGo/so/${encodeURIComponent(d.user)}/Preferences`, target: "_blank", rel: "noopener" }, t("Open mail preferences")))) : null,
+      d.spam ? h("div", { class: "card", style: "display:grid;gap:6px" },
+        h("b", {}, t("Spam")),
+        h("div", { class: "muted", style: "font-size:13px" }, t("Likely spam goes to your Junk folder. Move spam that got through into Junk, and good mail that landed there back to your inbox: the filter learns from both."))) : null,
+      h("div", { class: "card", style: "display:grid;gap:6px" },
+        h("b", {}, t("Mail apps (Outlook, Thunderbird, phones)")),
+        row("User name", d.user), row("Password", t("your NAS password")),
+        row("Incoming (IMAP)", `${d.mail_host} · 993 · SSL/TLS`),
+        row("Outgoing (SMTP)", `${d.mail_host} · 587 · STARTTLS`),
+        d.webmail ? row("Exchange / ActiveSync", web) : null,
+        d.webmail ? row("Calendars and contacts", `https://${web}/SOGo/dav/${d.user}/`) : null,
+        h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px" },
+          h("button", { class: "btn", onclick: async () => {
+            const r = await fetch("/api/mail/me/apple-profile", { headers: { Authorization: `Bearer ${API.token}` } });
+            if (!r.ok) return toast(t("Couldn't make the file"));
+            const a = h("a", { href: URL.createObjectURL(await r.blob()), download: `mail-${d.user}.mobileconfig` });
+            document.body.append(a); a.click(); a.remove();
+          } }, t("iPhone, iPad and Mac set-up file")),
+          h("span", { class: "muted", style: "font-size:12px" }, t("Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.")))),
+      ));
+  },
+});

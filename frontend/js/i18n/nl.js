@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2133 entries.
+// Generated from the English UI strings (see i18n.js). 2150 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2132,5 +2132,22 @@ i18nAdd("nl", {
 "Greylisted": "Gegreylist",
 "Learned": "Geleerd",
 "good mail": "goede mail",
-"The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules.": "Het filter oordeelt op wat het geleerd heeft na ongeveer 200 spam- en 200 goede berichten; tot dan gebruikt het zijn ingebouwde regels."
+"The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules.": "Het filter oordeelt op wat het geleerd heeft na ongeveer 200 spam- en 200 goede berichten; tot dan gebruikt het zijn ingebouwde regels.",
+"My Mail": "Mijn mail",
+"You don't have a mailbox on this NAS. Ask your administrator.": "U hebt geen mailbox op deze NAS. Vraag het uw beheerder.",
+"Open webmail": "Webmail openen",
+"Mail to these addresses comes to you too:": "Mail aan deze adressen komt ook bij u:",
+"Mailbox size": "Grootte mailbox",
+"Out of office, forwarding and filters": "Afwezigheid, doorsturen en filters",
+"Set an automatic reply while you're away, forward your mail to another address, or sort mail into folders: in webmail, under Preferences > Mail.": "Een automatisch antwoord als u weg bent, uw mail doorsturen naar een ander adres of in mappen sorteren: in de webmail, onder Voorkeuren > Mail.",
+"Open mail preferences": "Mailvoorkeuren openen",
+"Likely spam goes to your Junk folder. Move spam that got through into Junk, and good mail that landed there back to your inbox: the filter learns from both.": "Waarschijnlijke spam gaat naar uw Junk-map. Verplaats spam die erdoor kwam naar Junk, en goede mail die daar belandde terug naar uw inbox: het filter leert van beide.",
+"Mail apps (Outlook, Thunderbird, phones)": "Mail-apps (Outlook, Thunderbird, telefoons)",
+"your NAS password": "uw NAS-wachtwoord",
+"Incoming (IMAP)": "Inkomend (IMAP)",
+"Outgoing (SMTP)": "Uitgaand (SMTP)",
+"Calendars and contacts": "Agenda's en contactpersonen",
+"Couldn't make the file": "Het bestand kon niet worden gemaakt",
+"iPhone, iPad and Mac set-up file": "Instellingsbestand voor iPhone, iPad en Mac",
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Open het op het apparaat en installeer het via Instellingen > Algemeen > VPN en apparaatbeheer. Het vraagt om uw wachtwoord; het bevat het niet."
 });

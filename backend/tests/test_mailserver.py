@@ -98,3 +98,19 @@ def test_spam_filter_config():
     assert "imapsieve_from Junk" in d and "learn_spam" in d and "sieve_pipe_bin_dir" in d
     assert "imapsieve" not in m.dovecot_conf({**C, "spam": False}, "/volume1/@mail", (999, 998))
     assert "Trash" in m.SIEVE_FILES["learn-ham.sieve"]                              # (deleting junk isn't "this is good mail")
+
+
+def test_apple_profile():
+    import plistlib
+    x = m.apple_profile("bob", "bob@example.com", "mail.example.com", "nas.example.com", True)
+    p = plistlib.loads(x.encode())
+    kinds = [q["PayloadType"] for q in p["PayloadContent"]]
+    assert kinds == ["com.apple.mail.managed", "com.apple.caldav.account", "com.apple.carddav.account"]
+    mail = p["PayloadContent"][0]
+    assert mail["IncomingMailServerHostName"] == "mail.example.com" and mail["IncomingMailServerUsername"] == "bob"
+    assert "IncomingPassword" not in mail                                          # (never a password in the file)
+    assert p["PayloadContent"][1]["CalDAVPrincipalURL"] == "https://nas.example.com/SOGo/dav/bob/"
+    assert p["PayloadUUID"] == plistlib.loads(m.apple_profile("bob", "bob@example.com", "mail.example.com", "", True).encode())["PayloadUUID"]
+    assert len(plistlib.loads(m.apple_profile("bob", "bob@example.com", "mail.example.com", "", True).encode())["PayloadContent"]) == 1
+    evil = m.apple_profile("bob", "bob@ex<ample.com", "m&x", "", False)
+    plistlib.loads(evil.encode())                                                  # (escaped: still valid XML)

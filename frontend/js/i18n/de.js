@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2143 entries.
+// Generated from the English UI strings (see i18n.js). 2160 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2142,5 +2142,22 @@ i18nAdd("de", {
 "Learned": "Gelernt",
 "spam": "Spam",
 "good mail": "gute Mail",
-"The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules.": "Nach etwa 200 Spam- und 200 guten Nachrichten urteilt der Filter auch nach dem Gelernten; bis dahin nutzt er seine eingebauten Regeln."
+"The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules.": "Nach etwa 200 Spam- und 200 guten Nachrichten urteilt der Filter auch nach dem Gelernten; bis dahin nutzt er seine eingebauten Regeln.",
+"My Mail": "Meine Mail",
+"You don't have a mailbox on this NAS. Ask your administrator.": "Sie haben auf diesem NAS kein Postfach. Fragen Sie Ihren Administrator.",
+"Open webmail": "Webmail öffnen",
+"Mail to these addresses comes to you too:": "Mail an diese Adressen erhalten Sie auch:",
+"Mailbox size": "Postfachgröße",
+"Out of office, forwarding and filters": "Abwesenheit, Weiterleitung und Filter",
+"Set an automatic reply while you're away, forward your mail to another address, or sort mail into folders: in webmail, under Preferences > Mail.": "Eine automatische Antwort während Ihrer Abwesenheit, Weiterleitung an eine andere Adresse oder Sortieren in Ordner: in der Webmail unter Einstellungen > Mail.",
+"Open mail preferences": "Mail-Einstellungen öffnen",
+"Likely spam goes to your Junk folder. Move spam that got through into Junk, and good mail that landed there back to your inbox: the filter learns from both.": "Wahrscheinlicher Spam kommt in Ihren Junk-Ordner. Verschieben Sie durchgerutschten Spam nach Junk und gute Mail von dort zurück in den Posteingang: der Filter lernt aus beidem.",
+"Mail apps (Outlook, Thunderbird, phones)": "Mail-Apps (Outlook, Thunderbird, Telefone)",
+"your NAS password": "Ihr NAS-Passwort",
+"Incoming (IMAP)": "Eingang (IMAP)",
+"Outgoing (SMTP)": "Ausgang (SMTP)",
+"Calendars and contacts": "Kalender und Kontakte",
+"Couldn't make the file": "Die Datei konnte nicht erstellt werden",
+"iPhone, iPad and Mac set-up file": "Einrichtungsdatei für iPhone, iPad und Mac",
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Auf dem Gerät öffnen und unter Einstellungen > Allgemein > VPN & Geräteverwaltung installieren. Es fragt nach Ihrem Passwort; es enthält es nicht."
 });

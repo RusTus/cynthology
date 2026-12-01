@@ -116,6 +116,10 @@ les téléphones. Postfix, Dovecot et SOGo de Debian, configurés ici.
 
 - **Mots de passe :** chacun se connecte avec son nom d'utilisateur et son mot de passe du NAS – au webmail et dans
   les applications.
+- **Mon courrier** (menu principal, pour chaque personne ayant une boîte) : son adresse et ses alias, un bouton
+  webmail, les réglages des applications de messagerie et un fichier de configuration qui ajoute courrier,
+  calendriers et contacts à un iPhone, iPad ou Mac. Absence, transfert et filtres : dans le webmail, *Préférences >
+  Courrier*.
 - **Webmail, calendriers, contacts :** `https://<NAS>/SOGo` (servi par Web Station). Téléphones : ajoutez un compte
   *Exchange* avec le nom du NAS. Applications calendrier/contacts : `https://<NAS>/SOGo/dav/<user>/`.
 - **Applications de messagerie :** IMAP port 993 (SSL), envoi 587 (STARTTLS) ou 465 (SSL), avec le nom d'utilisateur

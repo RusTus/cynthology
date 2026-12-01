@@ -112,6 +112,9 @@ Dovecot y SOGo de Debian, configurados aquí.
    detalles indican que todo está bien.
 
 - **Contraseñas:** todos inician sesión con su usuario y contraseña del NAS, en el webmail y en las aplicaciones.
+- **Mi correo** (menú principal, para quien tenga buzón): su dirección y alias, un botón de webmail, los ajustes
+  para aplicaciones de correo y un archivo de configuración que añade correo, calendarios y contactos a un iPhone,
+  iPad o Mac. Fuera de la oficina, reenvío y filtros: en el webmail, *Preferencias > Correo*.
 - **Webmail, calendarios, contactos:** `https://<NAS>/SOGo` (lo sirve Web Station). Teléfonos: añada una cuenta de
   *Exchange* con el nombre del NAS. Aplicaciones de calendario/contactos: `https://<NAS>/SOGo/dav/<user>/`.
 - **Aplicaciones de correo:** IMAP puerto 993 (SSL), envío 587 (STARTTLS) o 465 (SSL), con el usuario y la
