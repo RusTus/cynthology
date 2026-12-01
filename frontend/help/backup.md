@@ -114,6 +114,10 @@ administrators). Nothing is installed in the VMs or on the hosts.
   password, and after the first copy only new pieces are sent. It can run right after each VMware backup. If this NAS
   is lost, set up the same task on the new one and use *Bring back…* to copy a VM's version back (only the pieces
   that are missing); it's then in Backups as usual and kept at least 14 days.
+- **Encryption:** *Settings > Encryption* encrypts the VM backups with a password (AES-256-GCM, pieces and
+  manifests; backups already there are encrypted in the background). This NAS keeps the key, so backups run on their
+  own; on another NAS - after a disaster, from an offsite copy - the password opens them (*Unlock*). Without it they
+  can't be opened anywhere else: keep it outside this NAS. The configuration backup carries the key too.
 
 ## 6. Proxmox Backup Server - for Proxmox VE hosts
 

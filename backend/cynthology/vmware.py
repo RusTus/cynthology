@@ -83,7 +83,7 @@ def config() -> dict:
     return {"host": c.get("host", ""), "port": int(c.get("port", 443)), "user": c.get("user", ""),
             "password": c.get("password", ""), "cert": c.get("cert", ""), "fingerprint": c.get("fingerprint", ""),
             "share": c.get("share", ""), "folder": c.get("folder", "VMware"), "parallel": int(c.get("parallel", 2)),
-            "boot_host": str(c.get("boot_host", "")), "jobs": [_job(j) for j in jobs]}
+            "boot_host": str(c.get("boot_host", "")), "repo_key": str(c.get("repo_key", "")), "jobs": [_job(j) for j in jobs]}
 
 
 def _job(j: dict) -> dict:
@@ -131,7 +131,7 @@ def _save_config(c: dict) -> None:
 
 
 def _public(c: dict) -> dict:
-    return {**{k: v for k, v in c.items() if k not in ("password", "cert")}, "has_password": bool(c["password"])}
+    return {**{k: v for k, v in c.items() if k not in ("password", "cert", "repo_key")}, "has_password": bool(c["password"])}
 
 
 # ---------- certificates ----------
@@ -545,13 +545,36 @@ WORK = ".cynthology-work/vmware"
 
 
 class Repo:
-    def __init__(self, root: str, base: str):
+    def __init__(self, root: str, base: str, key: bytes | None = None):
+        """key: the master key of an encrypted folder (vmcrypt.py) - needed when repo.json says it's encrypted."""
+        from . import vmcrypt
         self.root = os.path.realpath(root)
         self.base = base
         self.store = Store(self.root, base)
         self.work = _work_store(self.root)
         for old in (".browse", ".restore", ".instant"):         # (1.12-1.13 kept them in the shared folder)
             self.store.remove(old)
+        self.info = self.read_info()
+        self.crypto, self.strict = None, False
+        if self.info.get("encrypted"):
+            if not key or not vmcrypt.matches(self.info, key):
+                self.close()
+                raise VMError("the VMware backups are encrypted - unlock them with their password (VMware Backup > Settings)")
+            self.crypto = vmcrypt.Crypto(key)
+            self.strict = bool(self.info.get("converted", True))   # (while existing backups are being encrypted: both kinds)
+
+    def read_info(self) -> dict:
+        raw = self.store.read("repo.json", 64 << 10)
+        try:
+            d = json.loads(raw) if raw else {}
+        except ValueError:
+            raise VMError("the VMware backup folder's repo.json is damaged")
+        return d if isinstance(d, dict) else {}
+
+    def write_info(self, d: dict) -> None:
+        data = json.dumps(d, indent=1).encode()
+        self.store.write("repo.json", lambda w: (w(data), len(data))[1])
+        self.info = d
 
     def work_path(self, rel: str) -> str:
         return os.path.join(self.work.root, WORK, rel)
@@ -574,11 +597,34 @@ class Repo:
         """-> (the piece's name, bytes newly stored)."""
         if data == ZERO[:len(data)]:
             return f"0:{len(data)}", 0
-        h = hashlib.sha256(data).hexdigest()
+        h = self.crypto.name(data) if self.crypto else hashlib.sha256(data).hexdigest()
         if self.has(h):
             return h, 0
-        self.store.write(f"chunks/{h[:2]}/{h}", lambda w: (w(data), len(data))[1])
+        blob = self.crypto.seal(f"piece:{h}", data) if self.crypto else data
+        self.store.write(f"chunks/{h[:2]}/{h}", lambda w: (w(blob), len(blob))[1])
         return h, len(data)
+
+    def put_raw(self, h: str, blob: bytes) -> int:
+        """Store a piece as it came (an offsite copy's), after checking it. -> bytes newly stored."""
+        self.check_blob(h, blob)
+        if self.has(h):
+            return 0
+        self.store.write(f"chunks/{h[:2]}/{h}", lambda w: (w(blob), len(blob))[1])
+        return len(blob)
+
+    def check_blob(self, h: str, blob: bytes) -> bytes:
+        """A piece file's content -> the data, if it's what its name says (else VMError)."""
+        from . import vmcrypt
+        if self.crypto and blob.startswith(vmcrypt.MAGIC):
+            try:
+                return self.crypto.open_piece(h, blob)
+            except ValueError as e:
+                raise VMError(f"damaged backup: piece {h[:12]}… {e}")
+        if self.crypto and self.strict:
+            raise VMError(f"damaged backup: piece {h[:12]}… isn't encrypted")
+        if len(blob) > CHUNK or hashlib.sha256(blob).hexdigest() != h:
+            raise VMError(f"damaged backup: piece {h[:12]}… doesn't match its checksum")
+        return blob
 
     def get(self, h: str) -> bytes:
         if h.startswith("0:"):
@@ -587,15 +633,15 @@ class Repo:
             return bytes(int(h[2:]))
         if not re.fullmatch(r"[0-9a-f]{64}", h):
             raise VMError("damaged backup (bad piece name)")
+        from . import vmcrypt
         fd = safepath.open_file(self.root, os.path.join(self.root, self.base, "chunks", h[:2], h), os.O_RDONLY | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as f:
             st = os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode) or st.st_size > CHUNK:
+            limit = CHUNK + (vmcrypt.OVERHEAD if self.crypto else 0)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > limit:
                 raise VMError(f"damaged backup: piece {h[:12]}… isn't a piece")
-            data = f.read(CHUNK)
-        if hashlib.sha256(data).hexdigest() != h:
-            raise VMError(f"damaged backup: piece {h[:12]}… doesn't match its checksum")
-        return data
+            blob = f.read(limit)
+        return self.check_blob(h, blob)
 
     def blocks(self, chunks: list[str]):
         for h in chunks:
@@ -606,7 +652,7 @@ class Repo:
         return f"vms/{safe_name(uuid)}"
 
     def save_manifest(self, uuid: str, ver: str, m: dict) -> None:
-        data = json.dumps(m, indent=1).encode()
+        data = self.crypto.seal_manifest(uuid, ver, m) if self.crypto else json.dumps(m, indent=1).encode()
         self.store.write(f"{self.vm_dir(uuid)}/{ver}/manifest.json", lambda w: (w(data), len(data))[1])
 
     def _listdir(self, rel: str) -> list[str]:
@@ -619,18 +665,37 @@ class Repo:
         finally:
             os.close(fd)
 
-    def manifest(self, uuid: str, ver: str) -> dict | None:
+    def manifest_blob(self, uuid: str, ver: str) -> bytes | None:
         if not re.fullmatch(r"\d{8}-\d{6}", ver or ""):
             return None
         try:
-            fd = safepath.open_file(self.root, os.path.join(self.root, self.base, self.vm_dir(uuid), ver, "manifest.json"))
+            fd = safepath.open_file(self.root, os.path.join(self.root, self.base, self.vm_dir(uuid), ver, "manifest.json"),
+                                    os.O_RDONLY | os.O_NONBLOCK)
         except Exception:  # noqa: BLE001
             return None
-        with os.fdopen(fd) as f:
-            try:
-                return json.load(f)
-            except ValueError:
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
                 return None
+            return f.read(64 << 20)
+
+    def manifest(self, uuid: str, ver: str) -> dict | None:
+        blob = self.manifest_blob(uuid, ver)
+        return None if blob is None else self.parse_manifest(uuid, ver, blob)
+
+    def parse_manifest(self, uuid: str, ver: str, blob: bytes) -> dict | None:
+        from . import vmcrypt
+        try:
+            if blob.startswith(vmcrypt.MAGIC):
+                if not self.crypto:
+                    return None
+                m = self.crypto.open_manifest(uuid, ver, blob)
+            elif self.crypto and self.strict:
+                return None                              # (an encrypted folder takes only encrypted manifests)
+            else:
+                m = json.loads(blob)
+        except ValueError:
+            return None
+        return m if isinstance(m, dict) else None
 
     def backups(self) -> dict[str, list[tuple[str, dict]]]:
         """uuid -> [(version, manifest)], oldest first; unfinished backups left out."""
@@ -1314,8 +1379,10 @@ def _base(cfg: dict) -> str:
 
 
 def open_repo(cfg: dict | None = None) -> Repo:
+    import base64
     cfg = cfg or config()
-    return Repo(backup_root(cfg), _base(cfg))
+    key = base64.b64decode(cfg["repo_key"]) if cfg.get("repo_key") else None
+    return Repo(backup_root(cfg), _base(cfg), key)
 
 
 def _logger(lf, extra=None):
@@ -1571,10 +1638,11 @@ def _host(h: str) -> str:
 @router.get("")
 def overview(_=Depends(require_admin)):
     c = config()
-    backups = []
+    backups, repo_error, encrypted = [], "", False
     if c["share"]:
         try:
             repo = open_repo(c)
+            encrypted = bool(repo.crypto)
             try:
                 for uuid, vers in repo.backups().items():
                     last = vers[-1][1]
@@ -1585,7 +1653,9 @@ def overview(_=Depends(require_admin)):
                         for v, m in reversed(vers)]})
             finally:
                 repo.close()
-        except (VMError, HTTPException, OSError):
+        except VMError as e:
+            repo_error, encrypted = str(e), "encrypted" in str(e)
+        except (HTTPException, OSError):
             pass
     st = read_status()
     running, restoring = _active(UNIT), _active(RUNIT)
@@ -1597,7 +1667,8 @@ def overview(_=Depends(require_admin)):
     return {"config": _public(c), "status": {**st, "running": running, "restoring": restoring},
             "backups": sorted(backups, key=lambda b: b["vm"].lower()),
             "shares": [x["name"] for x in shares_mod.load() if not x.get("usb") and not x.get("homes")],
-            "share_open_to_users": bool(s and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
+            "share_open_to_users": bool(s and not encrypted and ("@users" in s.get("read_users", []) + s.get("write_users", []))),
+            "encrypted": encrypted, "repo_error": repo_error,
             "path": f"{c['share']}/{c['folder']}" if c["share"] else ""}
 
 
@@ -1798,6 +1869,176 @@ def post_restore(b: RestoreReq, _=Depends(require_admin)):
 class Forget(BaseModel):
     uuid: str = Field(max_length=100)
     version: str = Field(max_length=20)
+
+
+# ----- encryption (vmcrypt.py) -----
+
+def encrypt_existing(log=print) -> dict:
+    """Encrypt the backups that aren't yet (after encryption was turned on): each version's pieces are stored again
+    encrypted, then its manifest; the plain pieces go with the clean-up. Safe to stop and run again."""
+    from . import vmoffsite
+    repo = open_repo()
+    try:
+        if not repo.crypto:
+            raise VMError("encryption isn't turned on")
+        todo = [(u, v) for u, vers in repo.backups().items() for v, _ in vers
+                if not (repo.manifest_blob(u, v) or b"").startswith(b"CYN1")]
+        _write_status(encrypting={"state": "running", "done": 0, "total": len(todo), "started": int(time.time())})
+        log(f"encrypting {len(todo)} backup version(s)")
+        names: dict[str, str] = {}
+        for i, (u, v) in enumerate(todo):
+            m = repo.manifest(u, v)
+            for f in m.get("files", []):
+                new = []
+                for h in f.get("chunks", []):
+                    if str(h).startswith("0:"):
+                        new.append(h)
+                        continue
+                    if h not in names:
+                        names[h], _ = repo.put(repo.get(h))
+                    new.append(names[h])
+                f["chunks"] = new
+            repo.save_manifest(u, v, m)
+            _write_status(encrypting={"state": "running", "done": i + 1, "total": len(todo), "vm": m.get("vm", u)})
+        repo.write_info({**repo.info, "converted": True})
+        repo.strict = True
+        with vmoffsite.gc_allowed() as ok:
+            n, freed = repo.gc() if ok else (0, 0)
+        log(f"encrypted; {n} unencrypted piece(s) removed ({_fmt(freed)})")
+        return _write_status(encrypting={"state": "ok", "done": len(todo), "total": len(todo), "finished": int(time.time())})
+    except (VMError, OSError) as e:
+        log(f"failed: {e}")
+        return _write_status(encrypting={"state": "failed", "error": str(getattr(e, "detail", None) or e)[:500], "finished": int(time.time())})
+    finally:
+        repo.close()
+
+
+class EncPassword(BaseModel):
+    password: str = Field(min_length=10, max_length=200)
+
+
+def _plain_repo():
+    """The folder without a key (to read repo.json / see whether it holds backups)."""
+    c = config()
+    if not c["share"]:
+        raise HTTPException(400, "choose a shared folder first")
+    try:
+        return Repo(backup_root(c), _base(c))
+    except VMError:
+        return None                                    # (encrypted, and this NAS has no key)
+
+
+@router.get("/encryption")
+def encryption_state(_=Depends(require_admin)):
+    from . import vmcrypt
+    c = config()
+    st = read_status().get("encrypting")
+    if st and st.get("state") == "running" and not DEV and not _active(UNIT):
+        st = {**st, "state": "stopped"}                 # (interrupted - "Finish encrypting" carries on)
+    try:
+        repo = Repo(backup_root(c), _base(c), base64_key(c))
+    except VMError as e:
+        return {"encrypted": True, "unlocked": False, "error": str(e), "progress": st}
+    try:
+        info = repo.info
+        return {"encrypted": bool(info.get("encrypted")), "unlocked": bool(repo.crypto), "converted": bool(info.get("converted", True)),
+                "cipher": info.get("cipher"), "progress": st, "has_key": bool(c.get("repo_key")) and vmcrypt.matches(info, base64_key(c) or b"")}
+    finally:
+        repo.close()
+
+
+def base64_key(c: dict) -> bytes | None:
+    import base64
+    return base64.b64decode(c["repo_key"]) if c.get("repo_key") else None
+
+
+@router.post("/encryption")
+def encryption_on(b: EncPassword, _=Depends(require_admin)):
+    """Turn encryption on (the backups already there are encrypted in the background)."""
+    import base64
+
+    from . import vmcrypt
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    c = config()
+    repo = _plain_repo()
+    if repo is None or repo.info.get("encrypted"):
+        raise HTTPException(409, "the backups are encrypted already")
+    try:
+        has = bool(repo.backups())
+        info, master = vmcrypt.new_repo_file(b.password)
+        repo.write_info({**info, "converted": not has})
+    finally:
+        repo.close()
+    with _lock:
+        c = config()
+        c["repo_key"] = base64.b64encode(master).decode()
+        _save_config(c)
+    if has:
+        if DEV:
+            encrypt_existing()
+        else:
+            _start(UNIT, "encrypt")
+    return {"ok": True, "converting": has}
+
+
+@router.post("/encryption/continue")
+def encryption_continue(_=Depends(require_admin)):
+    if _active(UNIT) or _active(RUNIT):
+        raise HTTPException(409, "wait for the running backup or restore to finish")
+    if DEV:
+        encrypt_existing()
+    else:
+        _start(UNIT, "encrypt")
+    return {"ok": True}
+
+
+@router.post("/encryption/unlock")
+def encryption_unlock(b: EncPassword, _=Depends(require_admin)):
+    """On a NAS that doesn't have the key (a new one, a reinstall): the password opens the backups."""
+    import base64
+
+    from . import vmcrypt
+    c = config()
+    s = Store(backup_root(c), _base(c))
+    try:
+        raw = s.read("repo.json", 64 << 10)
+    finally:
+        s.close()
+    try:
+        info = json.loads(raw) if raw else {}
+    except ValueError:
+        info = {}
+    if not info.get("encrypted"):
+        raise HTTPException(400, "these backups aren't encrypted")
+    try:
+        master = vmcrypt.unlock(info, b.password)
+    except vmcrypt.BadPassword:
+        raise HTTPException(403, "that isn't the password of these backups")
+    with _lock:
+        c = config()
+        c["repo_key"] = base64.b64encode(master).decode()
+        _save_config(c)
+    return {"ok": True}
+
+
+@router.post("/encryption/password")
+def encryption_password(b: EncPassword, _=Depends(require_admin)):
+    """A new password for the same key (nothing is encrypted again; the old password stops working)."""
+    from . import vmcrypt
+    c = config()
+    key = base64_key(c)
+    try:
+        repo = Repo(backup_root(c), _base(c), key)
+    except VMError as e:
+        raise HTTPException(409, str(e))
+    try:
+        if not repo.crypto:
+            raise HTTPException(409, "the backups aren't encrypted")
+        repo.write_info(vmcrypt.rewrap(repo.info, key, b.password))
+    finally:
+        repo.close()
+    return {"ok": True}
 
 
 # ----- offsite copies (vmoffsite.py) -----
@@ -2227,6 +2468,9 @@ if __name__ == "__main__":
         if job and job.get("boottest") and st.get("state") in ("ok", "partial"):
             from . import vmverify
             vmverify.run_checks("boot", job["id"])
+    elif cmd == "encrypt":
+        with open(LOG, "a") as lf:
+            encrypt_existing(_logger(lf))
     elif cmd == "restore":
         with open(os.path.join(DIR, "restore.json")) as f:
             st = run_restore(json.load(f))

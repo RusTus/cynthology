@@ -125,6 +125,11 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
   direkt nach jeder VMware-Sicherung laufen. Geht dieses NAS verloren, richten Sie denselben Auftrag auf dem neuen ein
   und holen mit *Zurückholen…* die Version einer VM zurück (nur die fehlenden Teile); sie ist dann wie gewohnt in den
   Sicherungen und bleibt mindestens 14 Tage erhalten.
+- **Verschlüsselung:** *Einstellungen > Verschlüsselung* verschlüsselt die VM-Sicherungen mit einem Passwort
+  (AES-256-GCM, Teile und Manifeste; vorhandene Sicherungen werden im Hintergrund verschlüsselt). Dieses NAS bewahrt den
+  Schlüssel auf, damit Sicherungen von selbst laufen; auf einem anderen NAS – nach einem Ausfall, aus einer externen
+  Kopie – öffnet sie das Passwort (*Entsperren*). Ohne es lassen sie sich nirgends sonst öffnen: Bewahren Sie es
+  außerhalb dieses NAS auf. Auch die Konfigurationssicherung enthält den Schlüssel.
 
 ## 6. Proxmox Backup Server – für Proxmox-VE-Hosts
 

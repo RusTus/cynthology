@@ -36,6 +36,17 @@ def check_pieces(repo, log=print, progress=lambda done, total: None) -> dict:
         if not re.fullmatch(r"[0-9a-f]{64}", h):
             bad.append(h)
             continue
+        if repo.crypto:                                  # (encrypted: decrypting checks it)
+            from .vmware import VMError
+            try:
+                total += len(repo.get(h))
+            except VMError:
+                bad.append(h)
+            except Exception:  # noqa: BLE001 - (gone, or a link: missing either way)
+                missing.append(h)
+            if i % 200 == 0:
+                progress(i, len(used))
+            continue
         path = os.path.join(repo.root, repo.base, "chunks", h[:2], h)
         try:
             fd = safepath.open_file(repo.root, path, os.O_RDONLY | os.O_NONBLOCK)

@@ -12,7 +12,6 @@ written, so each copy only sends what's new. Such a task can run right after eac
 """
 import contextlib
 import fcntl
-import hashlib
 import json
 import os
 import re
@@ -109,15 +108,52 @@ def snapshots(tid: str) -> list[dict]:
     return sorted(out, key=lambda s: s["time"], reverse=True)
 
 
-def _manifest(t: dict, snap: str, path: str) -> dict:
+def _dump(t: dict, snap: str, path: str, limit: int = 64 << 20) -> bytes:
     from . import backup
-    r = backup.restic(t, "dump", snap, path, timeout=300)
+    repo, env = backup.repo_and_env(t)
+    cmd = ["restic", "-r", repo]
+    if "CYN_SFTP_COMMAND" in env:
+        cmd += ["-o", f"sftp.command={env.pop('CYN_SFTP_COMMAND')}"]
+    r = subprocess.run(cmd + ["dump", snap, path], env=env, capture_output=True, timeout=300)
     if r.returncode != 0:
-        raise RuntimeError(backup._err(r))
-    m = json.loads(r.stdout)
+        raise RuntimeError((r.stderr.decode("utf-8", "replace").strip().splitlines() or ["restic dump failed"])[-1])
+    return r.stdout[:limit]
+
+
+def _manifest(t: dict, snap: str, path: str, repo) -> dict:
+    """A manifest from the copy (encrypted ones need this NAS to have the folder's key)."""
+    from . import vmcrypt
+    mm = MANIFEST_RE.fullmatch(path)
+    blob = _dump(t, snap, path)
+    if blob.startswith(vmcrypt.MAGIC) and not (repo and repo.crypto):
+        raise RuntimeError("this copy holds encrypted VMware backups - unlock them with their password first (VMware Backup > Settings)")
+    m = repo.parse_manifest(mm.group(2), mm.group(3), blob) if repo else json.loads(blob)
     if not isinstance(m, dict) or not isinstance(m.get("files"), list):
         raise RuntimeError("that copy's manifest isn't readable")
     return m
+
+
+def adopt_key_file(t: dict, snap: str, base: str) -> bool:
+    """On a NAS whose VMware folder is new (no repo.json, no backups): take the copy's repo.json, so the copy's
+    encrypted backups can be unlocked here with their password. -> True if one was taken."""
+    from . import vmware
+    try:
+        info = json.loads(_dump(t, snap, f"{base}/repo.json", 64 << 10))
+    except (RuntimeError, ValueError):
+        return False
+    if not isinstance(info, dict) or not info.get("encrypted"):
+        return False
+    c = vmware.config()
+    repo = vmware.Repo(vmware.backup_root(c), vmware._base(c)) if not c.get("repo_key") else None
+    if repo is None:
+        return False
+    try:
+        if repo.info or repo.backups():
+            return False
+        repo.write_info({**info, "converted": True})
+        return True
+    finally:
+        repo.close()
 
 
 def versions(tid: str, snap: str) -> list[dict]:
@@ -127,14 +163,16 @@ def versions(tid: str, snap: str) -> list[dict]:
         raise RuntimeError("bad snapshot")
     t = _task(tid)
     found = [(p, *MANIFEST_RE.fullmatch(p).group(2, 3)) for p in _snapshot_manifests(t, snap)]
+    if found:
+        adopt_key_file(t, snap, MANIFEST_RE.fullmatch(found[0][0]).group(1))
     try:
         repo = vmware.open_repo()
-    except Exception:  # noqa: BLE001 - (a new NAS: nothing here yet)
-        repo = None
+    except vmware.VMError as e:
+        raise RuntimeError(str(e))
     out = []
     try:
         for path, uuid, ver in sorted(found, key=lambda x: x[2], reverse=True)[:300]:
-            m = _manifest(t, snap, path)
+            m = _manifest(t, snap, path, repo)
             out.append({"uuid": uuid, "version": ver, "vm": m.get("vm", uuid), "size": sum(f.get("size", 0) for f in m["files"]),
                         "here": bool(repo and repo.manifest(uuid, ver))})
     finally:
@@ -163,9 +201,9 @@ def bring_back(tid: str, snap: str, uuid: str, ver: str, log=print) -> dict:
         if path is None:
             raise RuntimeError("that version isn't in this copy")
         base = MANIFEST_RE.fullmatch(path).group(1)
-        m = _manifest(t, snap, path)
+        m = _manifest(t, snap, path, repo)
         _status(vm=m.get("vm", uuid))
-        chunks = sorted({h for f in m["files"] for h in f.get("chunks", []) if not h.startswith("0:")})
+        chunks = sorted({h for f in m["files"] for h in f.get("chunks", []) if not str(h).startswith("0:")})
         if any(not re.fullmatch(r"[0-9a-f]{64}", h) for h in chunks):
             raise RuntimeError("that copy's manifest is damaged")
         need = [h for h in chunks if not repo.has(h)]
@@ -187,10 +225,11 @@ def bring_back(tid: str, snap: str, uuid: str, ver: str, log=print) -> dict:
                 with os.fdopen(fd, "rb") as f:
                     if not stat.S_ISREG(os.fstat(fd).st_mode):
                         raise RuntimeError(f"piece {h[:12]}… in the copy isn't a file")
-                    data = f.read(vmware.CHUNK + 1)
-                if len(data) > vmware.CHUNK or hashlib.sha256(data).hexdigest() != h:
-                    raise RuntimeError(f"piece {h[:12]}… from the copy doesn't match its checksum")
-                repo.put(data)
+                    blob = f.read(vmware.CHUNK + 4096)
+                try:
+                    repo.put_raw(h, blob)               # (checked first: its checksum, or its encryption)
+                except vmware.VMError as e:
+                    raise RuntimeError(f"from the copy: {e}")
                 if i % 50 == 0:
                     _status(step="storing the pieces", done=i + 1, total=len(need))
         repo.save_manifest(uuid, ver, {**m, "brought_back": int(time.time())})     # (kept 14 days by the clean-up)

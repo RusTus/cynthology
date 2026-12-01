@@ -75,6 +75,9 @@ async function vmwOverview(p, go) {
         h("button", { class: "btn", onclick: () => vmwOverview(p, go) }, "⟳")),
       logBox),
     st.restoring ? vmwRestorePanel(st, showLog) : null,
+    d.repo_error ? h("div", { class: "note warn", style: "margin-top:10px" }, d.repo_error) : null,
+    (st.encrypting || {}).state === "running" ? h("div", { class: "note", style: "margin-top:10px" },
+      `🔒 ${t("Encrypting the existing backups…")} ${st.encrypting.done || 0} / ${st.encrypting.total || 0}`) : null,
     d.share_open_to_users ? h("div", { class: "note warn", style: "margin-top:10px" },
       t("Everyone who may open this shared folder can read the VMs' disks. Choose a shared folder only administrators can open (Settings).")) : null,
     c.jobs.length > 1 ? [h("h3", { class: "section-title" }, t("Backup jobs")), h("table", { class: "fs-table" },
@@ -249,7 +252,62 @@ async function vmwSettings(p, done) {
         h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/vmware/settings", f), "Saved"); done(); } }, t("Save")))),
     h("div", { class: "card form", style: "max-width:820px;margin-top:12px" },
       h("b", {}, t("Backup jobs")), jobBox,
-      h("div", { class: "muted", style: "font-size:12px" }, t("A VM's own snapshots are backed up as they are; a restore merges them into one disk."))));
+      h("div", { class: "muted", style: "font-size:12px" }, t("A VM's own snapshots are backed up as they are; a restore merges them into one disk."))),
+    await vmwEncryptionCard(done));
+}
+
+// encryption of the backups (vmcrypt.py)
+async function vmwEncryptionCard(done) {
+  let e;
+  try { e = await API.get("/api/vmware/encryption"); } catch { return null; }
+  const field = (label, input) => h("label", {}, t(label), input);
+  const card = h("div", { class: "card form", style: "max-width:820px;margin-top:12px" }, h("b", {}, "🔒 " + t("Encryption")));
+  const pr = e.progress || {};
+  if (pr.state === "running") setTimeout(() => document.body.contains(card) && done(), 4000);
+  const pw = () => h("input", { type: "password", autocomplete: "new-password", minlength: 10 });
+  if (e.encrypted && !e.unlocked) {
+    const p1 = pw();
+    card.append(h("div", { class: "note warn", style: "margin:0" }, t("These backups are encrypted, and this NAS doesn't have their key (a new NAS, or a reinstall). Enter their password to use them.")),
+      field("Password", p1),
+      h("div", { class: "toolbar", style: "margin:0" }, h("button", { class: "btn primary", onclick: async () => {
+        await act(() => API.post("/api/vmware/encryption/unlock", { password: p1.value }), "Unlocked"); done();
+      } }, t("Unlock"))));
+    return card;
+  }
+  if (e.encrypted) {
+    const p1 = pw(), p2 = pw();
+    card.append(h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        h("span", { class: "pill ok" }, t("Encrypted")), h("span", { class: "muted" }, "AES-256-GCM"),
+        pr.state === "running" ? [h("span", { class: "pill info" }, `${t("Encrypting the existing backups…")} ${pr.done || 0} / ${pr.total || 0}`),
+          h("progress", { max: pr.total || 1, value: pr.done || 0, style: "width:160px" })]
+          : pr.state === "failed" ? h("span", { class: "err" }, pr.error || t("Failed")) : null,
+        !e.converted && pr.state !== "running" ? h("button", { class: "btn", onclick: async () => {
+          await act(() => API.post("/api/vmware/encryption/continue"), "Encrypting"); done();
+        } }, t("Finish encrypting the existing backups")) : null),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Pieces and manifests are unreadable without the key. This NAS keeps the key, so backups run on their own; the password opens them anywhere else (a new NAS, an offsite copy).")),
+      h("details", {}, h("summary", {}, t("Change the password")),
+        field("New password (10+ characters)", p1), field("Again", p2),
+        h("button", { class: "btn", onclick: async () => {
+          if (p1.value !== p2.value) return toast(t("The two passwords differ"));
+          await act(() => API.post("/api/vmware/encryption/password", { password: p1.value }), "Password changed"); done();
+        } }, t("Change the password"))));
+    return card;
+  }
+  const p1 = pw(), p2 = pw();
+  const saved = h("input", { type: "checkbox" });
+  card.append(h("div", { class: "muted", style: "font-size:13px" }, t("Encrypt the VM backups with a password (AES-256-GCM): then nobody who can open the shared folder - or an offsite copy - can read the VMs' disks. Backups already there are encrypted in the background. Restores, browsing and Instant Recovery work as before.")),
+    h("div", { class: "note warn", style: "margin:0" }, h("b", {}, t("Without the password the backups can't be opened on another NAS")), " - ",
+      t("e.g. after this one dies. Write it down or keep it in a password manager, not only on this NAS.")),
+    field("Password (10+ characters)", p1), field("Again", p2),
+    h("label", { class: "check" }, saved, t("I have saved the password somewhere safe")),
+    h("div", { class: "toolbar", style: "margin:0" }, h("button", { class: "btn primary", onclick: async () => {
+      if (p1.value !== p2.value) return toast(t("The two passwords differ"));
+      if (!saved.checked) return toast(t("Please confirm you saved the password"));
+      const r = await act(() => API.post("/api/vmware/encryption", { password: p1.value }), "Encryption turned on");
+      if (r?.converting) toast(t("The existing backups are being encrypted - backups wait until it's done"));
+      done();
+    } }, t("Encrypt the backups"))));
+  return card;
 }
 
 function vmwKeepText(j) {

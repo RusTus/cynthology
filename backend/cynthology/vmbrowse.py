@@ -93,6 +93,14 @@ def assemble(repo, chunks: list[str], size: int, rel: str, verify: bool = False,
                 continue                                    # (a hole)
             if not re.fullmatch(r"[0-9a-f]{64}", h):
                 raise RuntimeError("damaged backup (bad piece name)")
+            if repo.crypto:                                 # (encrypted pieces: decrypted and checked, never reflinked)
+                data = repo.get(h)
+                if i * CHUNK + len(data) > size + CHUNK:
+                    raise RuntimeError(f"damaged backup (piece {h[:12]}… isn't a piece)")
+                os.pwrite(out, data, i * CHUNK)
+                if progress:
+                    progress(min(size, (i + 1) * CHUNK), size)
+                continue
             src = safepath.open_file(repo.root, os.path.join(repo.root, repo.base, "chunks", h[:2], h), os.O_RDONLY | os.O_NONBLOCK)
             try:
                 st = os.fstat(src)

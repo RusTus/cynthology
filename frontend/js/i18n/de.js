@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2017 entries.
+// Generated from the English UI strings (see i18n.js). 2036 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2016,5 +2016,24 @@ i18nAdd("de", {
 "Add another copy…": "Weitere Kopie hinzufügen…",
 "Set up an offsite copy…": "Externe Kopie einrichten…",
 "Copy started": "Kopie gestartet",
-"VMware offsite copy": "Externe VMware-Kopie"
+"VMware offsite copy": "Externe VMware-Kopie",
+"Encrypting the existing backups…": "Vorhandene Sicherungen werden verschlüsselt…",
+"Encryption": "Verschlüsselung",
+"These backups are encrypted, and this NAS doesn't have their key (a new NAS, or a reinstall). Enter their password to use them.": "Diese Sicherungen sind verschlüsselt, und dieses NAS hat ihren Schlüssel nicht (ein neues NAS oder eine Neuinstallation). Geben Sie ihr Passwort ein, um sie zu nutzen.",
+"Encrypted": "Verschlüsselt",
+"Finish encrypting the existing backups": "Verschlüsselung der vorhandenen Sicherungen abschließen",
+"Pieces and manifests are unreadable without the key. This NAS keeps the key, so backups run on their own; the password opens them anywhere else (a new NAS, an offsite copy).": "Teile und Manifeste sind ohne den Schlüssel unlesbar. Dieses NAS bewahrt den Schlüssel auf, damit Sicherungen von selbst laufen; das Passwort öffnet sie überall sonst (ein neues NAS, eine externe Kopie).",
+"Change the password": "Passwort ändern",
+"The two passwords differ": "Die beiden Passwörter unterscheiden sich",
+"Encrypt the VM backups with a password (AES-256-GCM): then nobody who can open the shared folder - or an offsite copy - can read the VMs' disks. Backups already there are encrypted in the background. Restores, browsing and Instant Recovery work as before.": "Verschlüsseln Sie die VM-Sicherungen mit einem Passwort (AES-256-GCM): Dann kann niemand, der den freigegebenen Ordner – oder eine externe Kopie – öffnen kann, die Festplatten der VMs lesen. Vorhandene Sicherungen werden im Hintergrund verschlüsselt. Wiederherstellen, Durchsuchen und Sofortwiederherstellung funktionieren wie bisher.",
+"Without the password the backups can't be opened on another NAS": "Ohne das Passwort lassen sich die Sicherungen auf keinem anderen NAS öffnen",
+"e.g. after this one dies. Write it down or keep it in a password manager, not only on this NAS.": "z. B. wenn dieses ausfällt. Schreiben Sie es auf oder bewahren Sie es in einem Passwortmanager auf, nicht nur auf diesem NAS.",
+"Please confirm you saved the password": "Bitte bestätigen Sie, dass Sie das Passwort gespeichert haben",
+"The existing backups are being encrypted - backups wait until it's done": "Die vorhandenen Sicherungen werden verschlüsselt – Sicherungen warten, bis es fertig ist",
+"Encrypt the backups": "Sicherungen verschlüsseln",
+"Unlocked": "Entsperrt",
+"Encryption turned on": "Verschlüsselung eingeschaltet",
+"New password (10+ characters)": "Neues Passwort (mind. 10 Zeichen)",
+"Again": "Wiederholen",
+"Password (10+ characters)": "Passwort (mind. 10 Zeichen)"
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2047 entries.
+// Generated from the English UI strings (see i18n.js). 2066 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2046,5 +2046,24 @@ i18nAdd("es", {
 "Add another copy…": "Añadir otra copia…",
 "Set up an offsite copy…": "Configurar una copia externa…",
 "Copy started": "Copia iniciada",
-"VMware offsite copy": "Copia externa de VMware"
+"VMware offsite copy": "Copia externa de VMware",
+"Encrypting the existing backups…": "Cifrando las copias existentes…",
+"Encryption": "Cifrado",
+"These backups are encrypted, and this NAS doesn't have their key (a new NAS, or a reinstall). Enter their password to use them.": "Estas copias están cifradas y este NAS no tiene su clave (un NAS nuevo o una reinstalación). Introduzca su contraseña para usarlas.",
+"Encrypted": "Cifrado",
+"Finish encrypting the existing backups": "Terminar de cifrar las copias existentes",
+"Pieces and manifests are unreadable without the key. This NAS keeps the key, so backups run on their own; the password opens them anywhere else (a new NAS, an offsite copy).": "Las piezas y los manifiestos son ilegibles sin la clave. Este NAS guarda la clave, así que las copias se hacen solas; la contraseña las abre en cualquier otro sitio (un NAS nuevo, una copia externa).",
+"Change the password": "Cambiar la contraseña",
+"The two passwords differ": "Las dos contraseñas no coinciden",
+"Encrypt the VM backups with a password (AES-256-GCM): then nobody who can open the shared folder - or an offsite copy - can read the VMs' disks. Backups already there are encrypted in the background. Restores, browsing and Instant Recovery work as before.": "Cifre las copias de VM con una contraseña (AES-256-GCM): así nadie que pueda abrir la carpeta compartida, o una copia externa, podrá leer los discos de las VM. Las copias existentes se cifran en segundo plano. Restaurar, explorar y la recuperación instantánea funcionan como antes.",
+"Without the password the backups can't be opened on another NAS": "Sin la contraseña, las copias no se pueden abrir en otro NAS",
+"e.g. after this one dies. Write it down or keep it in a password manager, not only on this NAS.": "p. ej. si este falla. Anótela o guárdela en un gestor de contraseñas, no solo en este NAS.",
+"Please confirm you saved the password": "Confirme que ha guardado la contraseña",
+"The existing backups are being encrypted - backups wait until it's done": "Las copias existentes se están cifrando: las copias esperan a que termine",
+"Encrypt the backups": "Cifrar las copias",
+"Unlocked": "Desbloqueado",
+"Encryption turned on": "Cifrado activado",
+"New password (10+ characters)": "Contraseña nueva (10 caracteres o más)",
+"Again": "Repetir",
+"Password (10+ characters)": "Contraseña (10 caracteres o más)"
 });
