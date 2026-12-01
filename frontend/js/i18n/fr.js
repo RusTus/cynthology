@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1887 entries.
+// Generated from the English UI strings (see i18n.js). 1907 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -1886,5 +1886,25 @@ i18nAdd("fr", {
 "daily": "quotidiennes",
 "weekly": "hebdomadaires",
 "monthly": "mensuelles",
-"yearly": "annuelles"
+"yearly": "annuelles",
+"Start the VM straight from this backup in seconds - then move it to a datastore while it runs": "Démarrer la VM directement depuis cette sauvegarde en quelques secondes – puis la déplacer vers une banque de données pendant qu'elle tourne",
+"Instant recovery": "Restauration instantanée",
+"The VM starts straight from the backup in seconds: the NAS shares this version with the host over NFS as a datastore. The backup itself isn't changed. Then move it to one of your datastores while it keeps running, or stop it.": "La VM démarre en quelques secondes directement depuis la sauvegarde : le NAS partage cette version avec l'hôte en NFS comme banque de données. La sauvegarde elle-même n'est pas modifiée. Ensuite, déplacez-la vers l'une de vos banques de données pendant qu'elle tourne, ou arrêtez-la.",
+"Name of the VM": "Nom de la VM",
+"Start it": "La démarrer",
+"Connect its network (leave off while the original is running)": "Connecter son réseau (laisser désactivé tant que l'originale tourne)",
+"The host mounts the NAS over NFS: if the NAS's firewall is on, allow NFS for that host.": "L'hôte monte le NAS en NFS : si le pare-feu du NAS est activé, autorisez NFS pour cet hôte.",
+"Instant recovery started": "Restauration instantanée lancée",
+"Move to datastore": "Déplacer vers une banque de données",
+"Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was).": "Arrêter et supprimer cette VM ? Ce qu'elle a modifié en tournant depuis le NAS est perdu (la sauvegarde reste intacte).",
+"The VM keeps running while its disks move to the datastore (vMotion of its storage - needs vCenter). When it's done, the NAS's temporary datastore is removed.": "La VM continue de tourner pendant que ses disques sont déplacés vers la banque de données (Storage vMotion – nécessite vCenter). Ensuite, la banque de données temporaire du NAS est supprimée.",
+"Move": "Déplacer",
+"Moving": "Déplacement",
+"Stopping": "Arrêt",
+"Putting it together…": "Assemblage…",
+"Sharing it with the host…": "Partage avec l'hôte…",
+"Registering…": "Enregistrement…",
+"Running from the NAS": "Tourne depuis le NAS",
+"Moving to the datastore…": "Déplacement vers la banque de données…",
+"Cleaning up…": "Nettoyage…"
 });

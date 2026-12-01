@@ -86,6 +86,11 @@ VMware**, administradores). No se instala nada en las VM ni en los hosts.
 - **Restaurar:** *Restaurar* devuelve una versión a un almacén de datos como una VM **nueva** junto a la original, con una
   identidad nueva y direcciones de tarjeta de red nuevas. En *Versiones* también puede descargar cada archivo: el
   `-flat.vmdk` de un disco es la imagen de disco sin procesar.
+- **Recuperación instantánea:** *Versiones > Recuperación instantánea* inicia la VM en segundos directamente desde la
+  copia: el NAS comparte esa versión con el host ESXi elegido por NFS como almacén de datos temporal (la copia no se
+  modifica), y la VM se registra e inicia allí, con la red desconectada salvo que elija lo contrario. Después, *Mover
+  a un almacén de datos* la lleva a su propio almacenamiento mientras sigue en marcha (Storage vMotion, requiere
+  vCenter), o *Detener* la elimina. Si el cortafuegos del NAS está activado, permita NFS para el host.
 - **Archivos sueltos:** *Versiones > Explorar archivos* abre uno de los discos de la VM de solo lectura en la pestaña
   *Archivos* (particiones, LVM dentro de la VM, ext2/3/4, XFS, NTFS, FAT y btrfs) para descargar archivos o carpetas
   enteras. Se cierra cuando termina o tras 30 minutos sin uso.

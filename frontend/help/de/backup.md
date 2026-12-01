@@ -89,6 +89,12 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
 - **Wiederherstellen:** *Wiederherstellen* legt eine Version als **neue** VM neben dem Original auf einem Datenspeicher
   ab, mit neuer Identität und neuen Netzwerkkarten-Adressen. Unter *Versionen* können Sie auch jede Datei
   herunterladen – die `-flat.vmdk` einer Festplatte ist das rohe Festplatten-Image.
+- **Sofortwiederherstellung:** *Versionen > Sofortwiederherstellung* startet die VM in Sekunden direkt aus der
+  Sicherung: Das NAS stellt diese Version dem gewählten ESXi-Host per NFS als temporären Datenspeicher bereit (die
+  Sicherung selbst wird nicht verändert), und die VM wird dort registriert und gestartet – mit getrenntem Netzwerk,
+  sofern Sie nichts anderes wählen. Mit *Auf Datenspeicher verschieben* wechselt sie im laufenden Betrieb auf Ihren
+  eigenen Speicher (Storage vMotion, benötigt vCenter), *Beenden* entfernt sie. Ist die Firewall des NAS
+  eingeschaltet, erlauben Sie NFS für den Host.
 - **Einzelne Dateien:** *Versionen > Dateien durchsuchen* öffnet eine Festplatte der VM schreibgeschützt im Reiter
   *Dateien* – Partitionen, LVM in der VM, ext2/3/4, XFS, NTFS, FAT und btrfs –, um Dateien oder ganze Ordner
   herunterzuladen. Sie wird geschlossen, wenn Sie fertig sind, oder nach 30 Minuten ohne Nutzung.

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1890 entries.
+// Generated from the English UI strings (see i18n.js). 1910 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1889,5 +1889,25 @@ i18nAdd("de", {
 "daily": "täglich",
 "weekly": "wöchentlich",
 "monthly": "monatlich",
-"yearly": "jährlich"
+"yearly": "jährlich",
+"Start the VM straight from this backup in seconds - then move it to a datastore while it runs": "Die VM in Sekunden direkt aus dieser Sicherung starten – dann im laufenden Betrieb auf einen Datenspeicher verschieben",
+"Instant recovery": "Sofortwiederherstellung",
+"The VM starts straight from the backup in seconds: the NAS shares this version with the host over NFS as a datastore. The backup itself isn't changed. Then move it to one of your datastores while it keeps running, or stop it.": "Die VM startet in Sekunden direkt aus der Sicherung: Das NAS stellt diese Version dem Host per NFS als Datenspeicher bereit. Die Sicherung selbst wird nicht verändert. Verschieben Sie die VM dann im laufenden Betrieb auf einen Ihrer Datenspeicher oder beenden Sie sie.",
+"Name of the VM": "Name der VM",
+"Start it": "Starten",
+"Connect its network (leave off while the original is running)": "Netzwerk verbinden (aus lassen, solange das Original läuft)",
+"The host mounts the NAS over NFS: if the NAS's firewall is on, allow NFS for that host.": "Der Host bindet das NAS per NFS ein: Ist die Firewall des NAS eingeschaltet, erlauben Sie NFS für diesen Host.",
+"Instant recovery started": "Sofortwiederherstellung gestartet",
+"Move to datastore": "Auf Datenspeicher verschieben",
+"Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was).": "Diese VM beenden und entfernen? Was sie während des Laufs vom NAS geändert hat, geht verloren (die Sicherung selbst bleibt unverändert).",
+"The VM keeps running while its disks move to the datastore (vMotion of its storage - needs vCenter). When it's done, the NAS's temporary datastore is removed.": "Die VM läuft weiter, während ihre Festplatten auf den Datenspeicher verschoben werden (Storage vMotion – benötigt vCenter). Danach wird der temporäre Datenspeicher des NAS entfernt.",
+"Move": "Verschieben",
+"Moving": "Wird verschoben",
+"Stopping": "Wird beendet",
+"Putting it together…": "Wird zusammengestellt…",
+"Sharing it with the host…": "Wird für den Host freigegeben…",
+"Registering…": "Wird registriert…",
+"Running from the NAS": "Läuft vom NAS",
+"Moving to the datastore…": "Wird auf den Datenspeicher verschoben…",
+"Cleaning up…": "Wird aufgeräumt…"
 });

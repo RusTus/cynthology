@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1879 entries.
+// Generated from the English UI strings (see i18n.js). 1899 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1878,5 +1878,25 @@ i18nAdd("nl", {
 "daily": "dagelijks",
 "weekly": "wekelijks",
 "monthly": "maandelijks",
-"yearly": "jaarlijks"
+"yearly": "jaarlijks",
+"Start the VM straight from this backup in seconds - then move it to a datastore while it runs": "De VM in seconden rechtstreeks vanuit deze back-up starten – en hem daarna tijdens het draaien naar een datastore verplaatsen",
+"Instant recovery": "Direct herstel",
+"The VM starts straight from the backup in seconds: the NAS shares this version with the host over NFS as a datastore. The backup itself isn't changed. Then move it to one of your datastores while it keeps running, or stop it.": "De VM start in seconden rechtstreeks vanuit de back-up: de NAS deelt deze versie via NFS als datastore met de host. De back-up zelf wordt niet gewijzigd. Verplaats de VM daarna tijdens het draaien naar een van uw datastores, of stop hem.",
+"Name of the VM": "Naam van de VM",
+"Start it": "Starten",
+"Connect its network (leave off while the original is running)": "Netwerk verbinden (uit laten zolang het origineel draait)",
+"The host mounts the NAS over NFS: if the NAS's firewall is on, allow NFS for that host.": "De host koppelt de NAS via NFS: staat de firewall van de NAS aan, sta dan NFS toe voor die host.",
+"Instant recovery started": "Direct herstel gestart",
+"Move to datastore": "Naar datastore verplaatsen",
+"Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was).": "Deze VM stoppen en verwijderen? Wat hij veranderde terwijl hij vanaf de NAS draaide, gaat verloren (de back-up zelf blijft zoals hij was).",
+"The VM keeps running while its disks move to the datastore (vMotion of its storage - needs vCenter). When it's done, the NAS's temporary datastore is removed.": "De VM blijft draaien terwijl zijn schijven naar de datastore gaan (Storage vMotion – vereist vCenter). Daarna wordt de tijdelijke datastore van de NAS verwijderd.",
+"Move": "Verplaatsen",
+"Moving": "Bezig met verplaatsen",
+"Stopping": "Bezig met stoppen",
+"Putting it together…": "Bezig met samenstellen…",
+"Sharing it with the host…": "Bezig met delen met de host…",
+"Registering…": "Bezig met registreren…",
+"Running from the NAS": "Draait vanaf de NAS",
+"Moving to the datastore…": "Bezig met verplaatsen naar de datastore…",
+"Cleaning up…": "Bezig met opruimen…"
 });

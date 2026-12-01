@@ -86,6 +86,11 @@ beheerders). Er wordt niets geïnstalleerd in de VM's of op de hosts.
 - **Herstellen:** *Herstellen* zet een versie op een datastore terug als **nieuwe** VM naast het origineel, met een
   nieuwe identiteit en nieuwe netwerkkaartadressen. Onder *Versies* kunt u ook elk bestand downloaden – de
   `-flat.vmdk` van een schijf is de ruwe schijfimage.
+- **Direct herstel:** *Versies > Direct herstel* start de VM in seconden rechtstreeks vanuit de back-up: de NAS deelt die
+  versie via NFS als tijdelijke datastore met de gekozen ESXi-host (de back-up zelf wordt niet gewijzigd), en de VM
+  wordt daar geregistreerd en gestart – met losgekoppeld netwerk, tenzij u anders kiest. Daarna verplaatst *Naar
+  datastore verplaatsen* hem tijdens het draaien naar uw eigen opslag (Storage vMotion, vereist vCenter), of
+  verwijdert *Stoppen* hem. Staat de firewall van de NAS aan, sta dan NFS toe voor de host.
 - **Losse bestanden:** *Versies > Bestanden bekijken* opent een van de schijven van de VM alleen-lezen op het tabblad
   *Bestanden* – partities, LVM in de VM, ext2/3/4, XFS, NTFS, FAT en btrfs – om bestanden of hele mappen te downloaden.
   Hij sluit als u klaar bent of na 30 minuten zonder gebruik.

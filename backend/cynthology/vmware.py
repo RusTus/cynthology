@@ -1614,6 +1614,94 @@ def browse_file(ticket: str):
                              media_type="application/zip", headers=files_mod._disposition((label or "files") + ".zip"))
 
 
+# ----- Instant VM Recovery (instant.py) -----
+
+class InstantReq(BaseModel):
+    uuid: str = Field(max_length=100)
+    version: str = Field(max_length=20)
+    name: str = Field(min_length=1, max_length=80)
+    host: str = Field(max_length=80)
+    network: bool = False
+    power_on: bool = True
+
+
+class MoveReq(BaseModel):
+    datastore: str = Field(min_length=1, max_length=200)
+
+
+def _instant_unit(cmd: str, sid: str, params: dict) -> None:
+    from . import instant
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(os.path.join(DIR, f"instant-{sid}.json"), "w") as f:
+        json.dump(params, f)
+    if DEV:
+        return
+    unit = f"{instant.UNIT}-{sid}-{cmd}"
+    run(["systemctl", "reset-failed", unit], check=False)
+    run(["systemd-run", f"--unit={unit}", "--collect", f"--setenv=CYN_STATE={STATE_DIR}", "--working-directory=/opt/cynthology/backend",
+         "/usr/bin/python3", "-m", "cynthology.instant", cmd, sid])
+
+
+@router.get("/instant")
+def instant_list(_=Depends(require_admin)):
+    from . import instant
+    try:
+        with open(instant.LOG, errors="replace") as f:
+            log = f.read()[-20000:]
+    except FileNotFoundError:
+        log = ""
+    return {"sessions": instant.sessions(), "log": log}
+
+
+@router.post("/instant")
+def instant_start(b: InstantReq, _=Depends(require_admin)):
+    from . import instant
+    if not re.fullmatch(r"\d{8}-\d{6}", b.version) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", b.uuid):
+        raise HTTPException(400, "bad backup")
+    if not re.fullmatch(r"host-\d{1,10}|ha-host", b.host):
+        raise HTTPException(400, "choose a host")
+    if safe_name(b.name) != b.name.strip() or not b.name.strip():
+        raise HTTPException(400, "the VM's name can't contain / \\ : * ? \" < > |")
+    if len(instant.sessions()) >= 5:
+        raise HTTPException(409, "five instant recoveries are running - move or stop one first")
+    try:
+        repo = open_repo()
+    except VMError as e:
+        raise _err(e)
+    try:
+        m = repo.manifest(b.uuid, b.version)
+    finally:
+        repo.close()
+    if not m:
+        raise HTTPException(404, "no such backup")
+    params = {**b.model_dump(), "name": b.name.strip(), "vm": m["vm"]}
+    s = instant.new_session(params)
+    params["id"] = s["id"]
+    _instant_unit("start", s["id"], params)
+    return s
+
+
+@router.post("/instant/{sid}/move")
+def instant_move(sid: str, b: MoveReq, _=Depends(require_admin)):
+    from . import instant
+    if not re.fullmatch(r"[0-9a-f]{8}", sid) or re.search(r"[\[\]\x00-\x1f]", b.datastore):
+        raise HTTPException(400, "bad request")
+    s = next((x for x in instant.sessions() if x["id"] == sid), None)
+    if not s or s.get("state") != "running":
+        raise HTTPException(409, "that recovery isn't running")
+    _instant_unit("move", sid, {"target": b.datastore})
+    return {"ok": True}
+
+
+@router.post("/instant/{sid}/stop")
+def instant_stop(sid: str, _=Depends(require_admin)):
+    from . import instant
+    if not re.fullmatch(r"[0-9a-f]{8}", sid) or not any(x["id"] == sid for x in instant.sessions()):
+        raise HTTPException(404, "no such instant recovery")
+    _instant_unit("stop", sid, {})
+    return {"ok": True}
+
+
 @router.post("/forget-connection")
 def forget_connection(_=Depends(require_admin)):
     """Disconnect: the host details go (the backups stay in the shared folder)."""

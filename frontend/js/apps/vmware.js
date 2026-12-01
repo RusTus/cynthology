@@ -69,6 +69,7 @@ async function vmwOverview(p, go) {
       logBox),
     d.share_open_to_users ? h("div", { class: "note warn", style: "margin-top:10px" },
       t("Everyone who may open this shared folder can read the VMs' disks. Choose a shared folder only administrators can open (Settings).")) : null,
+    await vmwInstantCard(() => vmwOverview(p, go)),
     h("h3", { class: "section-title" }, t("Backups")),
     d.backups.length ? h("table", { class: "fs-table" },
       h("tr", {}, ...["VM", "Versions", "Last backup", "Size", ""].map((x) => h("th", { style: x === "" ? "width:220px" : x === "VM" ? "" : "width:150px" }, x ? t(x) : ""))),
@@ -104,6 +105,8 @@ function vmwVersions(b, done, go) {
           h("span", { class: "muted" }, `${fmtBytes(f.size)}${f.kind === "extent" ? " · " + t("disk image") : ""}`)))),
       h("div", { class: "toolbar", style: "margin:0" },
         h("button", { class: "btn", onclick: () => { close(); vmwRestore(b, v, done); } }, t("Restore")),
+        h("button", { class: "btn", title: t("Start the VM straight from this backup in seconds - then move it to a datastore while it runs"),
+          onclick: () => { close(); vmwInstant(b, v, done); } }, t("Instant recovery")),
         [...new Set(v.files.filter((f) => f.kind === "extent").map((f) => f.disk))].map((disk) =>
           h("button", { class: "btn", onclick: async (e) => {
             e.target.disabled = true;
@@ -270,4 +273,67 @@ async function vmwFiles(p, go, part = null, path = "") {
       })),
       r2.total > r2.items.length ? h("p", { class: "muted" }, `${r2.total - r2.items.length} ${t("more not shown - download the folder")}`) : null);
   } catch (e) { list.replaceChildren(h("div", { class: "note warn" }, e.message)); }
+}
+
+// Instant VM Recovery: a VM running straight from a backup (instant.py)
+async function vmwInstant(b, v, done) {
+  let inv;
+  try { inv = await API.get("/api/vmware/inventory"); } catch (e) { return toast(e.message); }
+  const f = { name: `${b.vm}-instant`, host: inv.hosts.find((x) => x.state === "connected")?.id || inv.hosts[0]?.id || "", network: false, power_on: true };
+  const form = h("div", { class: "form" },
+    h("p", { class: "muted", style: "margin:0;font-size:13px" }, `${t("Version")}: ${VMW.ver(v.version)} · ${fmtBytes(v.size)}`),
+    h("p", { style: "margin:0;font-size:13px" }, t("The VM starts straight from the backup in seconds: the NAS shares this version with the host over NFS as a datastore. The backup itself isn't changed. Then move it to one of your datastores while it keeps running, or stop it.")),
+    h("label", {}, t("Name of the VM"), h("input", { value: f.name, translate: "no", oninput: (e) => (f.name = e.target.value) })),
+    h("label", {}, t("Host"), h("select", { onchange: (e) => (f.host = e.target.value) },
+      inv.hosts.map((x) => h("option", { value: x.id, selected: x.id === f.host, translate: "no" }, x.name)))),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.power_on, onchange: (e) => (f.power_on = e.target.checked) }), t("Start it")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (f.network = e.target.checked) }), t("Connect its network (leave off while the original is running)")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("The host mounts the NAS over NFS: if the NAS's firewall is on, allow NFS for that host.")));
+  const close = modal(`${t("Instant recovery")}: ${b.vm}`, form, [["Cancel", null], [t("Start"), async () => {
+    try {
+      await API.post("/api/vmware/instant", { uuid: b.uuid, version: v.version, ...f });
+      toast(t("Instant recovery started")); close(); done();
+    } catch (e) { toast(e.message); }
+  }, "primary"]]);
+}
+
+async function vmwInstantCard(refresh) {
+  let d;
+  try { d = await API.get("/api/vmware/instant"); } catch { return null; }
+  if (!d.sessions.length) return null;
+  const label = { starting: "Starting…", preparing: "Putting it together…", exporting: "Sharing it with the host…", registering: "Registering…",
+    running: "Running from the NAS", moving: "Moving to the datastore…", cleaning: "Cleaning up…", failed: "Failed" };
+  const busy = d.sessions.some((x) => x.state !== "running" && x.state !== "failed");
+  const logBox = h("pre", { class: "mono update-log hidden" }, d.log || "");
+  if (busy) setTimeout(() => document.body.contains(logBox) && refresh(), 4000);
+  return h("div", {},
+    h("h3", { class: "section-title" }, t("Instant recovery")),
+    h("div", { class: "card", style: "display:grid;gap:10px" },
+      d.sessions.map((x) => h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("b", { translate: "no" }, x.name),
+        h("span", { class: `pill ${x.state === "running" ? "ok" : x.state === "failed" ? "err" : "info"}` }, t(label[x.state] || x.state)),
+        h("span", { class: "muted", translate: "no" }, `${x.vm} · ${VMW.ver(x.version)}`),
+        x.error ? h("span", { class: "err", style: "font-size:12px" }, x.error) : null,
+        h("div", { style: "margin-left:auto;display:flex;gap:6px" },
+          x.state === "running" ? h("button", { class: "btn primary", onclick: () => vmwInstantMove(x, refresh) }, t("Move to datastore")) : null,
+          x.state === "running" || x.state === "failed" ? h("button", { class: "btn danger", onclick: async () => {
+            if (!confirm(t("Stop this VM and remove it? Anything it changed while running from the NAS is lost (the backup itself stays as it was)."))) return;
+            await act(() => API.post(`/api/vmware/instant/${x.id}/stop`), "Stopping"); setTimeout(refresh, 1500);
+          } }, t("Stop")) : null))),
+      h("div", {}, h("button", { class: "btn", onclick: () => logBox.classList.toggle("hidden") }, t("Log"))), logBox));
+}
+
+async function vmwInstantMove(x, refresh) {
+  let inv;
+  try { inv = await API.get("/api/vmware/inventory"); } catch (e) { return toast(e.message); }
+  const dss = inv.datastores.filter((d) => d.ok && !d.name.startsWith("cyn-instant-"));
+  let target = dss[0]?.name || "";
+  const close = modal(`${t("Move to datastore")}: ${x.name}`, h("div", { class: "form" },
+    h("p", { style: "margin:0;font-size:13px" }, t("The VM keeps running while its disks move to the datastore (vMotion of its storage - needs vCenter). When it's done, the NAS's temporary datastore is removed.")),
+    h("label", {}, t("Datastore"), h("select", { onchange: (e) => (target = e.target.value) },
+      dss.map((d) => h("option", { value: d.name, translate: "no" }, `${d.name} (${fmtBytes(d.free)} ${t("free")})`))))),
+    [["Cancel", null], [t("Move"), async () => {
+      try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); setTimeout(refresh, 1500); }
+      catch (e) { toast(e.message); }
+    }, "primary"]]);
 }

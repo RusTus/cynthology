@@ -84,6 +84,11 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - **Restore:** *Restore* puts a version back on a datastore as a **new** VM next to the original, with a new identity and
   new network card addresses. Under *Versions* you can also download each file - a disk's `-flat.vmdk` is the raw
   disk image.
+- **Instant recovery:** *Versions > Instant recovery* starts the VM straight from the backup in seconds: the NAS
+  shares that version with the chosen ESXi host over NFS as a temporary datastore (the backup itself isn't changed),
+  and the VM is registered and started there - network disconnected unless you choose otherwise. Then *Move to
+  datastore* moves it to your own storage while it keeps running (vMotion of its storage, needs vCenter), or *Stop*
+  removes it. If the NAS's firewall is on, allow NFS for the host.
 - **Single files:** *Versions > Browse files* opens one of the VM's disks read-only in the *Files* tab - partitions,
   LVM inside the VM, ext2/3/4, XFS, NTFS, FAT and btrfs - to download files or whole folders. It closes when you're done
   or after 30 minutes without use.

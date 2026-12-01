@@ -90,6 +90,12 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
 - **Restauration :** *Restaurer* remet une version sur une banque de données comme **nouvelle** VM à côté de
   l'originale, avec une nouvelle identité et de nouvelles adresses de carte réseau. Sous *Versions*, vous pouvez aussi
   télécharger chaque fichier – le `-flat.vmdk` d'un disque est l'image disque brute.
+- **Restauration instantanée :** *Versions > Restauration instantanée* démarre la VM en quelques secondes directement
+  depuis la sauvegarde : le NAS partage cette version avec l'hôte ESXi choisi en NFS comme banque de données temporaire
+  (la sauvegarde n'est pas modifiée), et la VM y est enregistrée et démarrée – réseau déconnecté sauf si vous choisissez
+  autrement. Ensuite, *Déplacer vers une banque de données* la déplace vers votre propre stockage pendant qu'elle tourne
+  (Storage vMotion, nécessite vCenter), ou *Arrêter* la supprime. Si le pare-feu du NAS est activé, autorisez NFS pour
+  l'hôte.
 - **Fichiers isolés :** *Versions > Parcourir les fichiers* ouvre l'un des disques de la VM en lecture seule dans
   l'onglet *Fichiers* – partitions, LVM dans la VM, ext2/3/4, XFS, NTFS, FAT et btrfs – pour télécharger des fichiers ou
   des dossiers entiers. Il se ferme quand vous avez fini ou après 30 minutes sans utilisation.
