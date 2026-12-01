@@ -119,6 +119,12 @@ Administratoren). In den VMs und auf den Hosts wird nichts installiert.
 - **Noch nicht:** vSAN- und vVols-Datenspeicher.
 - Wählen Sie einen freigegebenen Ordner, den **nur Administratoren öffnen können**: Die Sicherungen enthalten die
   Festplatten der VMs.
+- **Externe Kopie:** *Übersicht > Externe Kopie > Externe Kopie einrichten* legt einen Sicherungsauftrag (Abschnitt 2)
+  an, dessen Quelle der VMware-Sicherungsordner ist: auf ein USB-Laufwerk, ein anderes NAS, einen Backup Vault oder
+  S3-Speicher – mit eigenem Passwort verschlüsselt, und nach der ersten Kopie werden nur neue Teile übertragen. Er kann
+  direkt nach jeder VMware-Sicherung laufen. Geht dieses NAS verloren, richten Sie denselben Auftrag auf dem neuen ein
+  und holen mit *Zurückholen…* die Version einer VM zurück (nur die fehlenden Teile); sie ist dann wie gewohnt in den
+  Sicherungen und bleibt mindestens 14 Tage erhalten.
 
 ## 6. Proxmox Backup Server – für Proxmox-VE-Hosts
 

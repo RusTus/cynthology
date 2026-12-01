@@ -109,6 +109,11 @@ administrators). Nothing is installed in the VMs or on the hosts.
 - A VM's own snapshots are backed up as they are; a restore merges them into one disk, and thin disks come back thin.
 - **Not yet:** vSAN and vVols datastores.
 - Choose a shared folder **only administrators can open**: the backups hold the VMs' disks.
+- **Offsite copy:** *Overview > Offsite copy > Set up an offsite copy* makes a Backup task (section 2) whose source is
+  the VMware backup folder: to a USB drive, another NAS, a Backup Vault or S3 storage - encrypted with its own
+  password, and after the first copy only new pieces are sent. It can run right after each VMware backup. If this NAS
+  is lost, set up the same task on the new one and use *Bring back…* to copy a VM's version back (only the pieces
+  that are missing); it's then in Backups as usual and kept at least 14 days.
 
 ## 6. Proxmox Backup Server - for Proxmox VE hosts
 

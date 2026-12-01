@@ -4,7 +4,7 @@ const DEST_LABEL = { local: "USB drive / local folder", vault: "Another Cyntholo
 
 WM.register("backup", {
   name: "Backup", icon: "💾", color: "#2e9d5b", w: 980, h: 640,
-  open(body, win) {
+  open(body, win, arg) {
     const pane = h("div", { class: "pane" });
     body.append(pane);
     let timer = null;
@@ -33,14 +33,14 @@ WM.register("backup", {
       const sum = s.summary;
       return h("div", { class: "card" },
         h("div", {}, h("b", {}, t.name), " ", h("span", { class: "pill " + pill }, label)),
-        h("div", { class: "muted" }, `${t.sources.join(", ")} → ${DEST_LABEL[t.dest.type]}`),
+        h("div", { class: "muted" }, `${t.sources.map(srcName).join(", ")} → ${DEST_LABEL[t.dest.type]}`),
         h("div", { class: "muted mono" }, destText(t.dest)),
         s.state === "running" && s.progress ? h("div", {}, h("div", { class: "bar" }, h("div", { style: `width:${s.progress.percent}%` })),
           h("div", { class: "muted" }, `${s.progress.percent}% · ${s.progress.files} files · ${fmtBytes(s.progress.bytes)} of ${fmtBytes(s.progress.total_bytes)}`)) : null,
         s.error ? h("div", { class: "err" }, s.error) : null,
         s.note && s.state !== "failed" ? h("div", { class: "muted", style: "font-size:12px" }, "🔒 " + t_(s.note)) : null,
         h("div", { class: "muted" }, `Last run: ${fmtTime(s.finished || s.started)}` + (sum ? ` · ${sum.files_new ?? 0} new, ${sum.files_changed ?? 0} changed, ${fmtBytes(sum.data_added || 0)} added in ${sum.duration}s` : "")),
-        h("div", { class: "muted" }, "Next run: " + (t.next_run ? fmtTime(t.next_run) : "not scheduled")),
+        h("div", { class: "muted" }, "Next run: " + (t.schedule?.after_vmware && t.schedule?.enabled && t.sources.includes("@vmware") ? t_("right after each VMware backup") : t.next_run ? fmtTime(t.next_run) : "not scheduled")),
         s.check ? h("div", { class: "muted" }, `Integrity check: ${s.check.state}` + (s.check.finished ? ` (${fmtTime(s.check.finished)})` : "")) : null,
         h("div", { class: "toolbar", style: "margin:4px 0 0" },
           h("button", { class: "btn primary", disabled: s.state === "running", onclick: async () => { await act(() => API.post(`/api/backup/${t.id}/run`), "Backup started"); list(); } }, "Back up now"),
@@ -69,12 +69,13 @@ WM.register("backup", {
     }
 
     // ---------- create / edit ----------
-    async function editor(t) {
+    async function editor(t, preset) {
       const [shares, usb] = await Promise.all([API.get("/api/shares"), API.get("/api/backup/drives/usb")]);
       const f = t ? JSON.parse(JSON.stringify(t)) : {
         name: "", sources: shares.map((s) => s.name), exclude: [],
         dest: { type: "local", path: "", uuid: "", host: "", port: 22, user: "", endpoint: "", bucket: "", region: "", access_key: "", secret_key: "", url: "" },
         schedule: { enabled: true, time: "02:00", days: [0, 1, 2, 3, 4, 5, 6] }, retention: { daily: 7, weekly: 4, monthly: 12 },
+        ...(preset || {}),
       };
       if (t) f.dest.secret_key = null;
       f.password = t ? null : "";
@@ -125,6 +126,10 @@ WM.register("backup", {
         } }), dn)));
       const genPw = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[b % 57]).join("");
       const pwInput = h("input", { type: "text", value: "", autocomplete: "off", oninput: (e) => (f.password = e.target.value) });
+      const afterBox = h("div");
+      const drawAfter = () => afterBox.replaceChildren(f.sources.includes("@vmware") ? h("label", { class: "check" },
+        h("input", { type: "checkbox", checked: !!f.schedule.after_vmware, onchange: (e) => { f.schedule.after_vmware = e.target.checked; } }),
+        t_("Run right after each VMware backup (instead of at the time below)")) : "");
 
       pane.replaceChildren(h("h2", {}, t ? `Edit ${t.name}` : "Create backup task"),
         h("div", { class: "form", style: "max-width:640px" },
@@ -133,7 +138,11 @@ WM.register("backup", {
             h("div", { style: "display:flex;gap:12px;flex-wrap:wrap;margin-top:4px" }, shares.map((s) => h("label", { class: "check" },
               h("input", { type: "checkbox", checked: f.sources.includes(s.name), onchange: (e) => {
                 f.sources = e.target.checked ? [...f.sources, s.name] : f.sources.filter((x) => x !== s.name);
-              } }), s.name)))),
+              } }), s.name)),
+              h("label", { class: "check", title: t_("The VMware backup folder (VMware Backup > Settings) - an offsite copy of your VM backups") },
+                h("input", { type: "checkbox", checked: f.sources.includes("@vmware"), onchange: (e) => {
+                  f.sources = e.target.checked ? [...f.sources, "@vmware"] : f.sources.filter((x) => x !== "@vmware"); drawAfter();
+                } }), "🖥 " + t_("VMware backups")))),
           h("h3", { class: "pc-group" }, "Destination"), destBox,
           h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: async () => {
             testOut.replaceChildren(h("span", { class: "muted" }, "Testing…"));
@@ -142,6 +151,7 @@ WM.register("backup", {
           } }, "Test connection")), testOut,
           h("h3", { class: "pc-group" }, "Schedule"),
           h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.schedule.enabled, onchange: (e) => (f.schedule.enabled = e.target.checked) }), "Run automatically"),
+          afterBox,
           h("div", { style: "display:flex;gap:12px;align-items:center" }, h("span", { class: "muted" }, "at"),
             h("input", { type: "time", value: f.schedule.time, onchange: (e) => (f.schedule.time = e.target.value) })), dayBoxes,
           h("h3", { class: "pc-group" }, "Versions to keep"),
@@ -162,6 +172,7 @@ WM.register("backup", {
               list();
             } }, t ? "Save" : "Create"))));
       drawDest();
+      drawAfter();
     }
 
     // ---------- restore ----------
@@ -218,8 +229,13 @@ WM.register("backup", {
       if (versions.length) draw();
     }
 
-    list();
+    win.navigate = (a) => { if (a?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); };
+    if (arg?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); else list();
   },
 });
+
+const VMWARE_COPY = { name: "VMware offsite copy", sources: ["@vmware"], retention: { daily: 7, weekly: 4, monthly: 6 },
+  schedule: { enabled: true, after_vmware: true, time: "02:00", days: [0, 1, 2, 3, 4, 5, 6] } };
+function srcName(s) { return s === "@vmware" ? t_("VMware backups") : s; }
 
 function t_(s) { return typeof t === "function" ? t(s) : s; }

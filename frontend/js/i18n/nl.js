@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1980 entries.
+// Generated from the English UI strings (see i18n.js). 2007 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -1979,5 +1979,32 @@ i18nAdd("nl", {
 "starting…": "starten…",
 "working - this step doesn't report how far it is": "bezig – deze stap meldt geen voortgang",
 "Backups wait until the restore is done. The page updates by itself.": "Back-ups wachten tot het herstel klaar is. De pagina werkt zichzelf bij.",
-"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Andere VM's kunnen intussen een back-up krijgen; de VM die hersteld wordt, wordt overgeslagen tot het klaar is. De pagina werkt zichzelf bij."
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Andere VM's kunnen intussen een back-up krijgen; de VM die hersteld wordt, wordt overgeslagen tot het klaar is. De pagina werkt zichzelf bij.",
+"Offsite copy": "Externe kopie",
+"Your VM backups are only on this NAS. If it's lost (fire, theft, ransomware, a failed pool), they're gone with it. Copy them to a USB drive, another NAS or cloud storage - encrypted, and after the first copy only what's new is sent.": "Uw VM-back-ups staan alleen op deze NAS. Gaat die verloren (brand, diefstal, ransomware, een defecte pool), dan zijn ze ook weg. Kopieer ze naar een USB-schijf, een andere NAS of cloudopslag – versleuteld, en na de eerste kopie wordt alleen het nieuwe verzonden.",
+"after each VMware backup": "na elke VMware-back-up",
+"Next run": "Volgende uitvoering",
+"Copy now": "Nu kopiëren",
+"Bring back…": "Terughalen…",
+"Bring back": "Terughalen",
+"back in Backups": "terug in Back-ups",
+"This copy has no versions yet - run it first": "Deze kopie heeft nog geen versies – voer haar eerst uit",
+"Reading the copy…": "Kopie wordt gelezen…",
+"already here": "al hier",
+"Bringing it back": "Wordt teruggehaald",
+"No VM backups in this copy": "Geen VM-back-ups in deze kopie",
+"Bring back from": "Terughalen uit",
+"Copies a VM backup version from the offsite copy back to this NAS - only the pieces it doesn't have. Then it's in Backups, to restore, browse or start with Instant Recovery as usual (kept at least 14 days).": "Kopieert een VM-back-upversie uit de externe kopie terug naar deze NAS – alleen de stukken die ze mist. Daarna staat ze in Back-ups, om te herstellen, te bladeren of te starten met direct herstel zoals altijd (minstens 14 dagen bewaard).",
+"Copy made": "Kopie van",
+"right after each VMware backup": "direct na elke VMware-back-up",
+"Run right after each VMware backup (instead of at the time below)": "Direct na elke VMware-back-up uitvoeren (in plaats van op de tijd hieronder)",
+"The VMware backup folder (VMware Backup > Settings) - an offsite copy of your VM backups": "De map met VMware-back-ups (VMware-back-up > Instellingen) – een externe kopie van uw VM-back-ups",
+"VMware backups": "VMware-back-ups",
+"Copied with warnings": "Gekopieerd met waarschuwingen",
+"Copying…": "Bezig met kopiëren…",
+"Not run yet": "Nog niet uitgevoerd",
+"Add another copy…": "Nog een kopie toevoegen…",
+"Set up an offsite copy…": "Externe kopie instellen…",
+"Copy started": "Kopie gestart",
+"VMware offsite copy": "Externe VMware-kopie"
 });

@@ -90,6 +90,7 @@ async function vmwOverview(p, go) {
       }))] : null,
     await vmwInstantCard(() => vmwOverview(p, go)),
     vmwChecksCard(st, () => vmwOverview(p, go), d.config),
+    await vmwOffsiteCard(() => vmwOverview(p, go)),
     h("h3", { class: "section-title" }, t("Backups")),
     d.backups.length ? h("table", { class: "fs-table" },
       h("tr", {}, ...["VM", "Versions", "Last backup", "Size", ""].map((x) => h("th", { style: x === "" ? "width:220px" : x === "VM" ? "" : "width:150px" }, x ? t(x) : ""))),
@@ -431,6 +432,66 @@ async function vmwInstantMove(x, refresh) {
       try { await API.post(`/api/vmware/instant/${x.id}/move`, { datastore: target }); toast(t("Moving")); close(); refresh(); }
       catch (e) { toast(e.message); }
     }, "primary"]]);
+}
+
+// offsite copies (vmoffsite.py): Backup tasks that copy the VMware folder; bringing a version back from one
+async function vmwOffsiteCard(refresh) {
+  let d;
+  try { d = await API.get("/api/vmware/offsite"); } catch { return null; }
+  const bb = d.bring_back || {};
+  const busy = d.running || bb.state === "running" || d.tasks.some((x) => x.status?.state === "running");
+  if (busy) setTimeout(() => document.body.contains(box) && refresh(), 5000);
+  const pill = { success: "ok", warning: "warn", failed: "err", running: "info" };
+  const box = h("div", {},
+    h("h3", { class: "section-title" }, t("Offsite copy")),
+    h("div", { class: "card", style: "display:grid;gap:10px" },
+      d.tasks.length ? null : h("div", { class: "note warn", style: "margin:0" },
+        t("Your VM backups are only on this NAS. If it's lost (fire, theft, ransomware, a failed pool), they're gone with it. Copy them to a USB drive, another NAS or cloud storage - encrypted, and after the first copy only what's new is sent.")),
+      d.tasks.map((x) => h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("b", { translate: "no" }, x.name),
+        h("span", { class: `pill ${pill[x.status?.state] || ""}`, title: x.status?.error || "" },
+          t({ success: "Copied", warning: "Copied with warnings", failed: "Failed", running: "Copying…" }[x.status?.state] || "Not run yet")),
+        x.status?.state === "running" && x.status.progress ? h("span", { class: "muted" }, `${x.status.progress.percent}%`) : null,
+        h("span", { class: "muted" }, `${t("Last run")}: ${VMW.when(x.status?.finished || x.status?.started)}`),
+        h("span", { class: "muted" }, x.after_vmware && x.enabled ? t("after each VMware backup") : x.next_run ? `${t("Next run")}: ${VMW.when(x.next_run)}` : t("not scheduled")),
+        h("div", { style: "margin-left:auto;display:flex;gap:6px" },
+          h("button", { class: "btn", disabled: x.status?.state === "running", onclick: async () => { await act(() => API.post(`/api/backup/${x.id}/run`), "Copy started"); setTimeout(refresh, 1500); } }, t("Copy now")),
+          h("button", { class: "btn", onclick: () => vmwBringBack(x, refresh) }, t("Bring back…"))))),
+      bb.state ? h("div", { style: "font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("b", {}, t("Bring back") + ":"),
+        h("span", { translate: "no" }, `${bb.vm || ""} ${bb.version ? VMW.ver(bb.version) : ""}`),
+        bb.state === "running" ? [h("span", { class: "pill info" }, t(bb.step || "working")), bb.total ? h("progress", { max: bb.total, value: bb.done || 0, style: "width:160px" }) : null]
+          : bb.state === "ok" ? h("span", { class: "pill ok" }, t("back in Backups"))
+            : h("span", { class: "err" }, bb.error || t("Failed")),
+        h("button", { class: "btn", onclick: async () => { const r = await API.get("/api/vmware/offsite-log"); modal(t("Log"), h("pre", { class: "mono update-log" }, r.log || t("(nothing yet)"))); } }, t("Log"))) : null,
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: d.tasks.length ? "btn" : "btn primary", onclick: () => WM.open("backup", { vmwareCopy: true }) }, t(d.tasks.length ? "Add another copy…" : "Set up an offsite copy…")))));
+  return box;
+}
+
+async function vmwBringBack(x, refresh) {
+  let snaps;
+  try { snaps = (await API.get(`/api/vmware/offsite/${x.id}/snapshots`)).snapshots; } catch (e) { return toast(e.message); }
+  if (!snaps.length) return toast(t("This copy has no versions yet - run it first"));
+  let snap = snaps[0].id;
+  const list = h("div", { style: "display:grid;gap:6px;max-height:320px;overflow:auto" });
+  const load = async () => {
+    list.replaceChildren(h("span", { class: "muted" }, t("Reading the copy…")));
+    let vers;
+    try { vers = (await API.get(`/api/vmware/offsite/${x.id}/versions?snap=${encodeURIComponent(snap)}`)).versions; } catch (e) { return list.replaceChildren(h("span", { class: "err" }, e.message)); }
+    list.replaceChildren(...(vers.length ? vers.map((v) => h("div", { style: "display:flex;gap:8px;align-items:center" },
+      h("b", { translate: "no" }, v.vm), h("span", { class: "muted" }, `${VMW.ver(v.version)} · ${fmtBytes(v.size)}`),
+      v.here ? h("span", { class: "pill ok", style: "margin-left:auto" }, t("already here"))
+        : h("button", { class: "btn primary", style: "margin-left:auto", onclick: async () => {
+          try { await API.post(`/api/vmware/offsite/${x.id}/bring-back`, { snap, uuid: v.uuid, version: v.version }); toast(t("Bringing it back")); close(); setTimeout(refresh, 1500); }
+          catch (e) { toast(e.message); }
+        } }, t("Bring back")))) : [h("span", { class: "muted" }, t("No VM backups in this copy"))]));
+  };
+  const close = modal(`${t("Bring back from")} ${x.name}`, h("div", { class: "form" },
+    h("p", { style: "margin:0;font-size:13px" }, t("Copies a VM backup version from the offsite copy back to this NAS - only the pieces it doesn't have. Then it's in Backups, to restore, browse or start with Instant Recovery as usual (kept at least 14 days).")),
+    h("label", {}, t("Copy made"), h("select", { onchange: (e) => { snap = e.target.value; load(); } },
+      snaps.map((s) => h("option", { value: s.id }, new Date(s.time).toLocaleString())))),
+    list));
+  load();
 }
 
 // a running restore, on its own (so it isn't mixed up with the backup's status)

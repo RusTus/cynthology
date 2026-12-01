@@ -122,6 +122,12 @@ administrateurs). Rien n'est installé dans les VM ni sur les hôtes.
 - **Pas encore :** les banques de données vSAN et vVols.
 - Choisissez un dossier partagé que **seuls les administrateurs peuvent ouvrir** : les sauvegardes contiennent les
   disques des VM.
+- **Copie externe :** *Vue d'ensemble > Copie externe > Configurer une copie externe* crée une tâche de sauvegarde
+  (section 2) dont la source est le dossier des sauvegardes VMware : vers un disque USB, un autre NAS, un Backup Vault ou
+  un stockage S3 – chiffrée avec son propre mot de passe, et après la première copie seuls les nouveaux morceaux sont
+  envoyés. Elle peut se lancer juste après chaque sauvegarde VMware. Si ce NAS est perdu, créez la même tâche sur le
+  nouveau et utilisez *Rapatrier…* pour ramener la version d'une VM (seulement les morceaux manquants) ; elle est ensuite
+  dans Sauvegardes comme d'habitude et gardée au moins 14 jours.
 
 ## 6. Proxmox Backup Server – pour les hôtes Proxmox VE
 

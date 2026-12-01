@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2020 entries.
+// Generated from the English UI strings (see i18n.js). 2047 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2019,5 +2019,32 @@ i18nAdd("es", {
 "starting…": "iniciando…",
 "working - this step doesn't report how far it is": "en curso: este paso no indica su avance",
 "Backups wait until the restore is done. The page updates by itself.": "Las copias esperan a que termine la restauración. La página se actualiza sola.",
-"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Mientras tanto se pueden copiar otras VM; la VM que se está restaurando se omite hasta que termine. La página se actualiza sola."
+"Other VMs can still be backed up meanwhile; the VM being restored is skipped until it's done. The page updates by itself.": "Mientras tanto se pueden copiar otras VM; la VM que se está restaurando se omite hasta que termine. La página se actualiza sola.",
+"Offsite copy": "Copia externa",
+"Your VM backups are only on this NAS. If it's lost (fire, theft, ransomware, a failed pool), they're gone with it. Copy them to a USB drive, another NAS or cloud storage - encrypted, and after the first copy only what's new is sent.": "Sus copias de VM solo están en este NAS. Si se pierde (incendio, robo, ransomware, un pool averiado), se pierden con él. Cópielas a una unidad USB, otro NAS o almacenamiento en la nube: cifradas, y tras la primera copia solo se envía lo nuevo.",
+"after each VMware backup": "tras cada copia de VMware",
+"Next run": "Próxima ejecución",
+"Copy now": "Copiar ahora",
+"Bring back…": "Recuperar…",
+"Bring back": "Recuperar",
+"back in Backups": "de vuelta en Copias",
+"This copy has no versions yet - run it first": "Esta copia aún no tiene versiones: ejecútela primero",
+"Reading the copy…": "Leyendo la copia…",
+"already here": "ya está aquí",
+"Bringing it back": "Recuperando",
+"No VM backups in this copy": "No hay copias de VM en esta copia",
+"Bring back from": "Recuperar de",
+"Copies a VM backup version from the offsite copy back to this NAS - only the pieces it doesn't have. Then it's in Backups, to restore, browse or start with Instant Recovery as usual (kept at least 14 days).": "Copia una versión de copia de VM desde la copia externa a este NAS, solo las piezas que le faltan. Luego está en Copias, para restaurar, explorar o iniciar con la recuperación instantánea como siempre (se guarda al menos 14 días).",
+"Copy made": "Copia del",
+"right after each VMware backup": "justo después de cada copia de VMware",
+"Run right after each VMware backup (instead of at the time below)": "Ejecutar justo después de cada copia de VMware (en lugar de a la hora de abajo)",
+"The VMware backup folder (VMware Backup > Settings) - an offsite copy of your VM backups": "La carpeta de copias de VMware (Copia de VMware > Ajustes): una copia externa de sus copias de VM",
+"VMware backups": "Copias de VMware",
+"Copied with warnings": "Copiado con avisos",
+"Copying…": "Copiando…",
+"Not run yet": "Aún no ejecutado",
+"Add another copy…": "Añadir otra copia…",
+"Set up an offsite copy…": "Configurar una copia externa…",
+"Copy started": "Copia iniciada",
+"VMware offsite copy": "Copia externa de VMware"
 });

@@ -929,11 +929,18 @@ class Backup:
             pinned, _ = in_use()
             for i, (ver, _) in enumerate(vers):
                 if i not in keep:
+                    if time.time() - (vers[i][1].get("brought_back") or 0) < 14 * 86400:
+                        continue                         # (brought back from an offsite copy: kept 14 days, or until deleted)
                     if (uuid, ver) in pinned:
                         self.log(f"{vers[i][1].get('vm', uuid)} {ver}: kept for now - it's being restored or used (removed next time)")
                         continue
                     self.repo.forget(uuid, ver)
-        n, freed = self.repo.gc()
+        from . import vmoffsite
+        with vmoffsite.gc_allowed() as ok:
+            if not ok:
+                self.log("clean-up of unused pieces postponed - an offsite copy is reading the folder (done next time)")
+                return
+            n, freed = self.repo.gc()
         if n:
             self.log(f"clean-up: {n} piece(s) no longer needed, {_fmt(freed)} freed")
 
@@ -1495,6 +1502,12 @@ def due(now: float | None = None) -> str | None:
 
 def after_run(st: dict) -> None:
     from .notify import notify
+    if st.get("state") in ("ok", "partial"):
+        from . import vmoffsite
+        try:
+            vmoffsite.after_backup_job()
+        except Exception as e:  # noqa: BLE001
+            notify("warning", "VMware offsite copy didn't start", str(e)[:300], event="backup")
     if st.get("state") == "failed":
         notify("warning", "VMware backup failed", st.get("error", ""), event="backup")
     elif st.get("state") == "partial":
@@ -1787,6 +1800,71 @@ class Forget(BaseModel):
     version: str = Field(max_length=20)
 
 
+# ----- offsite copies (vmoffsite.py) -----
+
+@router.get("/offsite")
+def offsite(_=Depends(require_admin)):
+    from . import backup, vmoffsite
+    out = []
+    for t in vmoffsite.tasks():
+        pub = backup._public(t)
+        out.append({"id": t["id"], "name": t["name"], "dest": pub["dest"], "status": pub["status"], "next_run": pub["next_run"],
+                    "after_vmware": bool((t.get("schedule") or {}).get("after_vmware")), "enabled": bool((t.get("schedule") or {}).get("enabled"))})
+    return {"tasks": out, "bring_back": read_status().get("offsite"), "running": vmoffsite.running()}
+
+
+def _offsite_err(e: Exception) -> HTTPException:
+    return HTTPException(400, str(getattr(e, "detail", None) or e)[:500])
+
+
+@router.get("/offsite/{tid}/snapshots")
+def offsite_snapshots(tid: str, _=Depends(require_admin)):
+    from . import vmoffsite
+    try:
+        return {"snapshots": vmoffsite.snapshots(tid)}
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        raise _offsite_err(e)
+
+
+@router.get("/offsite/{tid}/versions")
+def offsite_versions(tid: str, snap: str, _=Depends(require_admin)):
+    from . import vmoffsite
+    try:
+        return {"versions": vmoffsite.versions(tid, snap)}
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        raise _offsite_err(e)
+
+
+class BringBack(BaseModel):
+    snap: str = Field(pattern=r"^([0-9a-f]{8,64}|latest)$")
+    uuid: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,100}$")
+    version: str = Field(pattern=r"^\d{8}-\d{6}$")
+
+
+@router.post("/offsite/{tid}/bring-back")
+def offsite_bring_back(tid: str, b: BringBack, _=Depends(require_admin)):
+    from . import vmoffsite
+    if vmoffsite.running():
+        raise HTTPException(409, "a version is already being brought back - wait for it to finish")
+    if not any(t["id"] == tid for t in vmoffsite.tasks()):
+        raise HTTPException(404, "no such offsite copy")
+    try:
+        vmoffsite.start_bring_back(tid, b.snap, b.uuid, b.version)
+    except (RuntimeError, OSError) as e:
+        raise _offsite_err(e)
+    return {"ok": True}
+
+
+@router.get("/offsite-log")
+def offsite_log(_=Depends(require_admin)):
+    from . import vmoffsite
+    try:
+        with open(vmoffsite.LOG, errors="replace") as f:
+            return {"log": f.read()[-20000:]}
+    except FileNotFoundError:
+        return {"log": ""}
+
+
 @router.post("/forget")
 def forget_version(b: Forget, _=Depends(require_admin)):
     if _active(UNIT) or _active(RUNIT):
@@ -1799,7 +1877,9 @@ def forget_version(b: Forget, _=Depends(require_admin)):
         if not repo.manifest(b.uuid, b.version):
             raise HTTPException(404, "no such backup")
         repo.forget(b.uuid, b.version)
-        n, freed = repo.gc()
+        from . import vmoffsite
+        with vmoffsite.gc_allowed() as ok:
+            n, freed = repo.gc() if ok else (0, 0)         # (a copy is reading: the pieces go with the next clean-up)
     finally:
         repo.close()
     return {"ok": True, "freed": freed}

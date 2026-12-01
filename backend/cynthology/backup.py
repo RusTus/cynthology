@@ -8,6 +8,7 @@ Each task backs up a set of shared folders into its own restic repository at a d
 Runs happen in transient systemd units (`python3 -m cynthology.backup run <id>`), so they survive
 web UI restarts; `python3 -m cynthology.backup due` (timer, every 5 min) starts scheduled runs.
 """
+import contextlib
 import datetime
 import fcntl
 import json
@@ -245,11 +246,13 @@ def _err(r: subprocess.CompletedProcess) -> str:
 # ---------- running a backup ----------
 
 def source_paths(t: dict) -> list[str]:
+    """The folders a task backs up: shared folders, and "@vmware" - the VMware backup folder (an offsite copy)."""
+    from . import vmoffsite
     by_name = {s["name"]: s for s in shares_mod.load()}
-    missing = [n for n in t["sources"] if n not in by_name]
+    missing = [n for n in t["sources"] if n not in by_name and n != vmoffsite.SRC]
     if missing:
         raise RuntimeError(f"shared folder(s) no longer exist: {', '.join(missing)}")
-    return [by_name[n]["path"] for n in t["sources"]]
+    return [vmoffsite.folder() if n == vmoffsite.SRC else by_name[n]["path"] for n in t["sources"]]
 
 
 def do_backup(tid: str) -> None:
@@ -261,6 +264,13 @@ def do_backup(tid: str) -> None:
     except BlockingIOError:
         return  # already running
     open(_log_file(tid), "w").close()
+    from . import vmoffsite
+    hold = vmoffsite.copy_hold() if vmoffsite.SRC in t.get("sources", []) else contextlib.nullcontext()
+    with hold:                              # (the VMware clean-up waits while its folder is being copied)
+        _do_backup(t, tid)
+
+
+def _do_backup(t: dict, tid: str) -> None:
     started = time.time()
     write_status(tid, state="running", started=int(started), progress=None, error=None)
     try:
@@ -383,9 +393,14 @@ def start(tid: str, action: str = "run") -> None:
 
 # ---------- schedule ----------
 
+def _after_vmware(t: dict) -> bool:
+    """A copy of the VMware backups that runs right after each VMware backup job (not on the clock)."""
+    return bool((t.get("schedule") or {}).get("after_vmware")) and "@vmware" in t.get("sources", [])
+
+
 def next_run(t: dict, now: datetime.datetime | None = None) -> datetime.datetime | None:
     sch = t.get("schedule") or {}
-    if not sch.get("enabled") or not sch.get("days"):
+    if not sch.get("enabled") or not sch.get("days") or _after_vmware(t):
         return None
     now = now or datetime.datetime.now()
     hh, mm = map(int, sch.get("time", "02:00").split(":"))
@@ -402,7 +417,7 @@ def due(now: datetime.datetime | None = None) -> list[str]:
     out = []
     for t in load_tasks():
         sch = t.get("schedule") or {}
-        if not sch.get("enabled"):
+        if not sch.get("enabled") or _after_vmware(t):               # (started by the VMware backup job instead)
             continue
         hh, mm = map(int, sch.get("time", "02:00").split(":"))
         today = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
@@ -447,9 +462,15 @@ def _validate(body: Task) -> None:
         raise HTTPException(400, "give the task a name")
     if not body.sources:
         raise HTTPException(400, "choose at least one shared folder")
-    names = {s["name"] for s in shares_mod.load()}
+    from . import vmoffsite
+    names = {s["name"] for s in shares_mod.load()} | {vmoffsite.SRC}
     if any(s not in names for s in body.sources):
         raise HTTPException(400, "unknown shared folder")
+    if vmoffsite.SRC in body.sources:
+        try:
+            vmoffsite.folder()
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(400, str(getattr(e, "detail", None) or e))
     d = body.dest
     if d.type == "sftp":
         try:
