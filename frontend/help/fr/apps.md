@@ -128,6 +128,11 @@ les téléphones. Postfix, Dovecot et SOGo de Debian, configurés ici.
   dans les Paramètres (serveur SMTP de votre fournisseur ou un service comme SMTP2GO, Mailgun ou Amazon SES).
 - **Les alias** (p. ex. `info@`) distribuent à une ou plusieurs personnes. Personne ne peut envoyer avec l'adresse
   d'un autre.
+- **Importer du courrier** récupère des boîtes depuis un autre serveur via IMAP (hébergeur, Gmail ou Microsoft 365
+  avec un mot de passe d'application, un Synology avec MailPlus) : tous les dossiers, l'état lu/marqué et les dates.
+  Une nouvelle exécution n'apporte que le nouveau courrier - importez une fois, puis juste avant de changer
+  l'enregistrement MX. L'autre serveur doit avoir un certificat valide ; les mots de passe ne sont gardés que pendant
+  l'import.
 - Les boîtes sont dans `@mail` sur le volume choisi (pas un dossier partagé) ; ses instantanés les incluent.
 - Les comptes de domaine (Active Directory) peuvent utiliser IMAP et les applications ; le webmail est pour l'instant
   réservé aux utilisateurs locaux du NAS.

@@ -2240,5 +2240,21 @@
 "Calendars and contacts": "Calendriers et contacts",
 "Couldn't make the file": "Impossible de créer le fichier",
 "iPhone, iPad and Mac set-up file": "Fichier de configuration iPhone, iPad et Mac",
-"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Ouvrez-le sur l'appareil, puis installez-le dans Réglages > Général > VPN et gestion de l'appareil. Il demande votre mot de passe ; il ne le contient pas."
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Ouvrez-le sur l'appareil, puis installez-le dans Réglages > Général > VPN et gestion de l'appareil. Il demande votre mot de passe ; il ne le contient pas.",
+"Import mail": "Importer du courrier",
+"Turn the Mail Server on first.": "Activez d'abord le serveur de messagerie.",
+"user name there": "nom d'utilisateur là-bas",
+"password there": "mot de passe là-bas",
+"Stopped - start it again to continue where it left off": "Arrêté - relancez-le pour reprendre là où il s'est arrêté",
+"mailbox(es) brought over": "boîte(s) importée(s)",
+"waiting": "en attente",
+"Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.": "Importez des boîtes depuis un autre serveur (votre hébergeur, Gmail, Microsoft 365, un Synology avec MailPlus...) via IMAP : tous les dossiers, l'état lu/marqué et les dates. Une nouvelle exécution n'apporte que le nouveau courrier : importez maintenant, puis juste avant de changer l'enregistrement MX.",
+"Other server (IMAP)": "Autre serveur (IMAP)",
+"Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.": "Gmail et Microsoft 365 : utilisez un mot de passe d'application. L'autre serveur doit avoir un certificat valide.",
+"Mailboxes": "Boîtes aux lettres",
+"Add mailbox": "Ajouter une boîte",
+"Start import": "Lancer l'import",
+"Passwords are only kept while the import runs.": "Les mots de passe ne sont conservés que pendant l'import.",
+"Import started": "Import lancé",
+"Security": "Sécurité"
 }

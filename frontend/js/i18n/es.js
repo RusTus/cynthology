@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2190 entries.
+// Generated from the English UI strings (see i18n.js). 2206 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2189,5 +2189,21 @@ i18nAdd("es", {
 "Calendars and contacts": "Calendarios y contactos",
 "Couldn't make the file": "No se pudo crear el archivo",
 "iPhone, iPad and Mac set-up file": "Archivo de configuración para iPhone, iPad y Mac",
-"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Ábralo en el dispositivo e instálelo en Ajustes > General > VPN y gestión de dispositivos. Pide su contraseña; no la contiene."
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Ábralo en el dispositivo e instálelo en Ajustes > General > VPN y gestión de dispositivos. Pide su contraseña; no la contiene.",
+"Import mail": "Importar correo",
+"Turn the Mail Server on first.": "Active primero el servidor de correo.",
+"user name there": "usuario allí",
+"password there": "contraseña allí",
+"Stopped - start it again to continue where it left off": "Detenido - vuelva a iniciarlo para continuar donde se quedó",
+"mailbox(es) brought over": "buzón(es) importado(s)",
+"waiting": "en espera",
+"Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.": "Traiga buzones desde otro servidor de correo (su proveedor de hosting, Gmail, Microsoft 365, un Synology con MailPlus...) por IMAP: todas las carpetas, estado leído/marcado y fechas. Volver a ejecutarlo solo trae el correo nuevo: importe ahora y otra vez justo antes de cambiar el registro MX.",
+"Other server (IMAP)": "Otro servidor (IMAP)",
+"Security": "Seguridad",
+"Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.": "Gmail y Microsoft 365: use una contraseña de aplicación. El otro servidor necesita un certificado válido.",
+"Mailboxes": "Buzones",
+"Add mailbox": "Añadir buzón",
+"Start import": "Iniciar importación",
+"Passwords are only kept while the import runs.": "Las contraseñas solo se guardan mientras dura la importación.",
+"Import started": "Importación iniciada"
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2160 entries.
+// Generated from the English UI strings (see i18n.js). 2176 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2159,5 +2159,21 @@ i18nAdd("de", {
 "Calendars and contacts": "Kalender und Kontakte",
 "Couldn't make the file": "Die Datei konnte nicht erstellt werden",
 "iPhone, iPad and Mac set-up file": "Einrichtungsdatei für iPhone, iPad und Mac",
-"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Auf dem Gerät öffnen und unter Einstellungen > Allgemein > VPN & Geräteverwaltung installieren. Es fragt nach Ihrem Passwort; es enthält es nicht."
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Auf dem Gerät öffnen und unter Einstellungen > Allgemein > VPN & Geräteverwaltung installieren. Es fragt nach Ihrem Passwort; es enthält es nicht.",
+"Import mail": "Mail importieren",
+"Turn the Mail Server on first.": "Schalten Sie zuerst den Mailserver ein.",
+"user name there": "Benutzername dort",
+"password there": "Passwort dort",
+"Stopped - start it again to continue where it left off": "Angehalten - erneut starten, um dort weiterzumachen",
+"mailbox(es) brought over": "Postfach/Postfächer übernommen",
+"waiting": "wartet",
+"Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.": "Postfächer von einem anderen Mailserver (Ihrem Hoster, Gmail, Microsoft 365, einer Synology mit MailPlus...) per IMAP übernehmen: alle Ordner, Gelesen-/Markiert-Status und Datum. Ein erneuter Lauf holt nur neue Mail - also jetzt einmal importieren und noch einmal kurz vor dem Umstellen des MX-Eintrags.",
+"Other server (IMAP)": "Anderer Server (IMAP)",
+"Security": "Sicherheit",
+"Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.": "Gmail und Microsoft 365: ein App-Passwort verwenden. Der andere Server braucht ein gültiges Zertifikat.",
+"Mailboxes": "Postfächer",
+"Add mailbox": "Postfach hinzufügen",
+"Start import": "Import starten",
+"Passwords are only kept while the import runs.": "Passwörter werden nur während des Imports aufbewahrt.",
+"Import started": "Import gestartet"
 });

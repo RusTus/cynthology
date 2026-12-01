@@ -124,6 +124,10 @@ SOGo von Debian, hier eingerichtet.
   ein (den SMTP-Server Ihres Anbieters oder einen Dienst wie SMTP2GO, Mailgun oder Amazon SES).
 - **Aliasse** (z. B. `info@`) stellen an eine oder mehrere Personen zu. Niemand kann mit der Adresse eines anderen
   senden.
+- **Mail importieren** übernimmt Postfächer per IMAP von einem anderen Server (Hoster, Gmail oder Microsoft 365
+  mit App-Passwort, eine Synology mit MailPlus): alle Ordner, Gelesen-/Markiert-Status und Datum. Ein erneuter Lauf
+  holt nur neue Mail - einmal importieren, dann noch einmal kurz vor dem Umstellen des MX-Eintrags. Der andere Server
+  braucht ein gültiges Zertifikat; Passwörter werden nur während des Imports aufbewahrt.
 - Postfächer liegen in `@mail` auf dem gewählten Volume (kein freigegebener Ordner); seine Snapshots schließen sie ein.
 - Domänenkonten (Active Directory) können IMAP und Mail-Apps nutzen; die Webmail ist vorerst für lokale Benutzer des
   NAS.

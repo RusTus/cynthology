@@ -2240,5 +2240,21 @@
 "Calendars and contacts": "Agenda's en contactpersonen",
 "Couldn't make the file": "Het bestand kon niet worden gemaakt",
 "iPhone, iPad and Mac set-up file": "Instellingsbestand voor iPhone, iPad en Mac",
-"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Open het op het apparaat en installeer het via Instellingen > Algemeen > VPN en apparaatbeheer. Het vraagt om uw wachtwoord; het bevat het niet."
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.": "Open het op het apparaat en installeer het via Instellingen > Algemeen > VPN en apparaatbeheer. Het vraagt om uw wachtwoord; het bevat het niet.",
+"Import mail": "Mail importeren",
+"Turn the Mail Server on first.": "Zet eerst de mailserver aan.",
+"user name there": "gebruikersnaam daar",
+"password there": "wachtwoord daar",
+"Stopped - start it again to continue where it left off": "Gestopt - start opnieuw om verder te gaan waar het was",
+"mailbox(es) brought over": "mailbox(en) overgezet",
+"waiting": "wacht",
+"Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.": "Haal mailboxen over van een andere mailserver (uw hostingprovider, Gmail, Microsoft 365, een Synology met MailPlus...) via IMAP: alle mappen, gelezen/gemarkeerd en datums. Opnieuw uitvoeren haalt alleen nieuwe mail op: importeer nu en nog eens vlak voor het omzetten van het MX-record.",
+"Other server (IMAP)": "Andere server (IMAP)",
+"Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.": "Gmail en Microsoft 365: gebruik een app-wachtwoord. De andere server heeft een geldig certificaat nodig.",
+"Mailboxes": "Mailboxen",
+"Add mailbox": "Mailbox toevoegen",
+"Start import": "Import starten",
+"Passwords are only kept while the import runs.": "Wachtwoorden worden alleen bewaard zolang de import loopt.",
+"Import started": "Import gestart",
+"Security": "Beveiliging"
 }

@@ -8,6 +8,7 @@ WM.register("mail", {
       settings: { label: "Settings", render: (p) => mailSettings(p, () => show("overview")) },
       aliases: { label: "Aliases", render: (p) => mailAliases(p) },
       spam: { label: "Spam & viruses", render: (p) => mailSpam(p) },
+      import: { label: "Import mail", render: (p) => mailImport(p) },
       dns: { label: "DNS records", render: (p) => mailDns(p) },
     }, body);
   },
@@ -173,6 +174,58 @@ async function mailSpam(p) {
       h("div", {}, `${t("Checked")}: ${st.scanned ?? 0} · ${t("Refused")}: ${st.refused ?? 0} · ${t("To Junk")}: ${st.junk ?? 0} · ${t("Greylisted")}: ${st.greylisted ?? 0}`),
       h("div", { class: "muted", style: "font-size:13px" }, `${t("Learned")}: ${st.learned_spam ?? 0} ${t("spam")}, ${st.learned_ham ?? 0} ${t("good mail")}`),
       h("div", { class: "muted", style: "font-size:12px" }, t("The filter starts judging by what it learned after about 200 spam and 200 good messages; until then it uses its built-in rules."))) : null);
+}
+
+async function mailImport(p) {
+  const d = await API.get("/api/mail");
+  if (!d.config.enabled) return p.replaceChildren(h("h2", {}, t("Import mail")), h("div", { class: "muted" }, t("Turn the Mail Server on first.")));
+  const f = { host: "", port: 993, security: "ssl", accounts: [{ login: "", password: "", user: d.mail_users[0] || "" }] };
+  const rows = h("div", { style: "display:grid;gap:8px" });
+  const draw = () => rows.replaceChildren(...f.accounts.map((a, i) => h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+    h("input", { value: a.login, placeholder: t("user name there"), autocomplete: "off", translate: "no", style: "width:220px", oninput: (e) => (a.login = e.target.value.trim()) }),
+    h("input", { type: "password", value: a.password, placeholder: t("password there"), autocomplete: "new-password", style: "width:180px", oninput: (e) => (a.password = e.target.value) }),
+    h("span", { class: "muted" }, "→"),
+    h("select", { onchange: (e) => (a.user = e.target.value) }, d.mail_users.map((u) => h("option", { value: u, selected: u === a.user, translate: "no" }, u))),
+    f.accounts.length > 1 ? h("button", { class: "btn", onclick: () => { f.accounts.splice(i, 1); draw(); } }, "✕") : null)));
+  draw();
+  const stat = h("div");
+  const portIn = h("input", { type: "number", value: 993, style: "width:100px", oninput: (e) => (f.port = +e.target.value) });
+  const showStatus = async () => {
+    let st;
+    try { st = await API.get("/api/mail/import"); } catch { return; }
+    if (!st.state) return stat.replaceChildren();
+    const live = st.running;
+    stat.replaceChildren(h("div", { class: "card", style: "max-width:900px;margin-top:12px;display:grid;gap:8px" },
+      h("div", { style: "display:flex;gap:10px;align-items:center" }, h("b", {}, live ? t("Importing…") : st.state === "stopped" ? t("Stopped - start it again to continue where it left off")
+          : `${(st.accounts || []).filter((a) => a.state === "done").length} / ${(st.accounts || []).length} ${t("mailbox(es) brought over")}`),
+        live ? h("button", { class: "btn", style: "margin-left:auto", onclick: async () => { await act(() => API.post("/api/mail/import/stop"), "Stopped"); showStatus(); } }, t("Stop")) : null),
+      (st.accounts || []).map((a) => h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("span", { class: `pill ${a.state === "done" ? "ok" : a.state === "failed" ? "err" : ""}` }, t(a.state)),
+        h("span", { translate: "no" }, `${a.login} → ${a.user}`),
+        h("span", { class: "muted" }, a.total != null ? `${a.done} / ${a.total}` : `${a.done}`),
+        a.error ? h("span", { class: "muted", style: "color:var(--err,#f87171)" }, a.error) : null)),
+      (st.log || []).length ? h("pre", { class: "mono update-log", style: "max-height:220px" }, st.log.join("\n")) : null));
+    if (live && p.isConnected) setTimeout(showStatus, 3000);
+  };
+  p.replaceChildren(h("h2", {}, t("Import mail")),
+    h("div", { class: "card form", style: "max-width:900px" },
+      h("div", { class: "muted", style: "font-size:13px" }, t("Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.")),
+      h("label", {}, t("Other server (IMAP)"), h("input", { placeholder: "imap.example.com", translate: "no", oninput: (e) => (f.host = e.target.value.trim()) })),
+      h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
+        h("label", {}, t("Port"), portIn),
+        h("label", {}, t("Security"), h("select", { onchange: (e) => { f.security = e.target.value; f.port = portIn.value = e.target.value === "ssl" ? 993 : 143; } },
+          h("option", { value: "ssl" }, "SSL/TLS (993)"), h("option", { value: "starttls" }, "STARTTLS (143)")))),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.")),
+      h("b", {}, t("Mailboxes")), rows,
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: "btn", onclick: () => { f.accounts.push({ login: "", password: "", user: d.mail_users[0] || "" }); draw(); } }, t("Add mailbox")),
+        h("button", { class: "btn primary", onclick: async () => {
+          const r = await act(() => API.post("/api/mail/import", f), "Import started");
+          if (r) showStatus();
+        } }, t("Start import"))),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Passwords are only kept while the import runs."))),
+    stat);
+  showStatus();
 }
 
 async function mailDns(p) {

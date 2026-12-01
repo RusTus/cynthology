@@ -121,6 +121,10 @@ set up here.
 - **Can't send on port 25?** Many home connections block it: set a relay under Settings (your provider's SMTP
   server or a service like SMTP2GO, Mailgun or Amazon SES).
 - **Aliases** (e.g. `info@`) deliver to one or more people. Nobody can send as someone else's address.
+- **Import mail** brings mailboxes over from another server over IMAP (hosting provider, Gmail or Microsoft 365
+  with an app password, a Synology with MailPlus): all folders, read/flagged state and dates. Running it again only
+  brings new mail - import once, then again just before you switch the MX record. The other server needs a valid
+  certificate; passwords are kept only while the import runs.
 - Mailboxes are kept in `@mail` on the chosen volume (not a shared folder); its snapshots include them.
 - Domain accounts (Active Directory) can use IMAP and mail apps; webmail is for local NAS users for now.
 - **Spam & viruses:** Rspamd checks incoming mail. Likely spam goes to the person's *Junk* folder, certain spam is

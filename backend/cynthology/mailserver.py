@@ -1020,3 +1020,53 @@ def me_apple_profile(request: Request, user=Depends(current_user)):
     body = apple_profile(info["user"], info["address"], info["mail_host"], info["web_host"], info["webmail"])
     return Response(body, media_type="application/x-apple-aspen-config",
                     headers={"Content-Disposition": f'attachment; filename="mail-{info["user"]}.mobileconfig"'})
+
+
+# ---------- bringing mailboxes over from another server ----------
+
+class ImportAccount(BaseModel):
+    login: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=1024)
+    user: str
+
+
+class ImportReq(BaseModel):
+    host: str
+    port: int = Field(993, ge=1, le=65535)
+    security: str = Field("ssl", pattern="^(ssl|starttls)$")
+    accounts: list[ImportAccount] = Field(min_length=1, max_length=500)
+
+
+@router.get("/import")
+def import_status(_=Depends(require_admin)):
+    from . import mailimport
+    return mailimport.status()
+
+
+@router.post("/import")
+def import_start(b: ImportReq, _=Depends(require_admin)):
+    from . import mailimport
+    c = config()
+    if not (c["enabled"] and installed()):
+        raise HTTPException(400, "turn the Mail Server on first")
+    host = b.host.strip().lower().rstrip(".")
+    if not DOMAIN_RE.fullmatch(host):
+        raise HTTPException(400, "enter the other server's name, e.g. imap.example.com")
+    if mailimport.running():
+        raise HTTPException(409, "an import is already running")
+    have = set(mail_users(c))
+    for a in b.accounts:
+        if a.user not in have:
+            raise HTTPException(400, f"'{a.user}' doesn't have a mailbox here")
+        if any(ch in a.login + a.password for ch in "\r\n\0"):
+            raise HTTPException(400, "a user name or password has characters that can't be used")
+    mailimport.start({"host": host, "port": b.port, "security": b.security,
+                      "accounts": [a.model_dump() for a in b.accounts]})
+    return {"ok": True}
+
+
+@router.post("/import/stop")
+def import_stop(_=Depends(require_admin)):
+    from . import mailimport
+    mailimport.stop()
+    return {"ok": True}

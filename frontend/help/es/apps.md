@@ -122,6 +122,10 @@ Dovecot y SOGo de Debian, configurados aquí.
 - **¿No puede enviar por el puerto 25?** Muchas conexiones domésticas lo bloquean: configure un relé en Ajustes (el
   servidor SMTP de su proveedor o un servicio como SMTP2GO, Mailgun o Amazon SES).
 - **Los alias** (p. ej. `info@`) entregan a una o más personas. Nadie puede enviar con la dirección de otro.
+- **Importar correo** trae buzones de otro servidor por IMAP (proveedor de hosting, Gmail o Microsoft 365 con una
+  contraseña de aplicación, un Synology con MailPlus): todas las carpetas, estado leído/marcado y fechas. Volver a
+  ejecutarlo solo trae el correo nuevo: importe una vez y otra justo antes de cambiar el registro MX. El otro servidor
+  necesita un certificado válido; las contraseñas solo se guardan mientras dura la importación.
 - Los buzones se guardan en `@mail` en el volumen elegido (no es una carpeta compartida); sus instantáneas los
   incluyen.
 - Las cuentas de dominio (Active Directory) pueden usar IMAP y las aplicaciones; el webmail es por ahora para usuarios

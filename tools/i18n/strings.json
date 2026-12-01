@@ -2240,5 +2240,21 @@
 "Calendars and contacts",
 "Couldn't make the file",
 "iPhone, iPad and Mac set-up file",
-"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it."
+"Open it on the device, then install it in Settings > General > VPN & Device Management. It asks for your password; it doesn't contain it.",
+"Import mail",
+"Turn the Mail Server on first.",
+"user name there",
+"password there",
+"Stopped - start it again to continue where it left off",
+"mailbox(es) brought over",
+"waiting",
+"Bring mailboxes over from another mail server (your hosting provider, Gmail, Microsoft 365, a Synology with MailPlus...) over IMAP: all folders, read and flagged state and dates. Running it again later only brings new mail, so you can import once now and again just before switching the MX record.",
+"Other server (IMAP)",
+"Security",
+"Gmail and Microsoft 365: use an app password. The other server needs a valid certificate.",
+"Mailboxes",
+"Add mailbox",
+"Start import",
+"Passwords are only kept while the import runs.",
+"Import started"
 ]
