@@ -1915,7 +1915,22 @@ def instant_list(_=Depends(require_admin)):
             log = f.read()[-20000:]
     except FileNotFoundError:
         log = ""
-    return {"sessions": instant.sessions(), "log": log}
+    lst = instant.sessions()
+    if any(x.get("boottest") for x in lst):
+        from . import vmverify
+        try:
+            with open(vmverify.LOG, errors="replace") as f:
+                log = (log + "\n" + f.read()[-8000:]).strip()
+        except FileNotFoundError:
+            pass
+        if not DEV and not _active(CUNIT) and not _active(UNIT):      # (after a backup job, the test runs in its unit)
+            # the boot test that started it is gone (stopped, crashed, NAS restarted) - remove its test VM
+            for x in lst:
+                if x.get("boottest") and x.get("state") not in ("cleaning",):
+                    instant._update(x["id"], state="cleaning")
+                    _instant_unit("stop", x["id"], {})
+            lst = instant.sessions()
+    return {"sessions": lst, "log": log}
 
 
 @router.post("/instant")

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 1972 entries.
+// Generated from the English UI strings (see i18n.js). 1976 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -1971,5 +1971,9 @@ i18nAdd("de", {
 "into your Microsoft 365 account? It goes into new folders named \"Restored from NAS <date>\" - nothing is overwritten.": "in Ihr Microsoft 365-Konto wiederherstellen? Es kommt in neue Ordner namens \"Restored from NAS <Datum>\" – nichts wird überschrieben.",
 "Restore started - it can take a while": "Wiederherstellung gestartet – das kann eine Weile dauern",
 "Restore to Microsoft 365": "In Microsoft 365 wiederherstellen",
-"Calendars": "Kalender"
+"Calendars": "Kalender",
+"Boot test - waiting for the guest to start": "Starttest – warte auf den Start des Gastsystems",
+"up to": "bis zu",
+"Boot test - starting": "Starttest – wird gestartet",
+"Stop the boot test and remove its test VM?": "Starttest abbrechen und die Test-VM entfernen?"
 });

@@ -71,7 +71,7 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
     """Start the version with Instant Recovery, wait for the guest, keep a screenshot, remove it again."""
     from . import instant
     name = f"{vm_name}-boottest"[:80]
-    s = instant.new_session({"uuid": uuid, "version": version, "vm": vm_name, "name": name, "host": host})
+    s = instant.new_session({"uuid": uuid, "version": version, "vm": vm_name, "name": name, "host": host, "boottest": True})
     res = {"vm": vm_name, "version": version, "started": int(time.time()), "ok": False, "detail": "", "shot": ""}
     try:
         st = instant.start({"id": s["id"], "uuid": uuid, "version": version, "name": name, "host": host, "network": False, "power_on": True},
@@ -81,6 +81,10 @@ def boot_test(vs, repo, uuid: str, version: str, host: str, vm_name: str, wait: 
             return res
         vm_id = st["vm_id"]
         deadline = time.time() + wait
+        try:
+            instant._update(s["id"], test_until=int(deadline))
+        except Exception:  # noqa: BLE001 - (only shown on the Instant recovery card)
+            pass
         tools = None
         while time.time() < deadline:
             d = vs._props(vs._vm(vm_id), ["guest.toolsRunningStatus", "guest.guestHeartbeatStatus", "runtime.powerState"])

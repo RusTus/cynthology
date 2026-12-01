@@ -313,7 +313,8 @@ def new_session(params: dict) -> dict:
     sid = secrets.token_hex(4)
     lst = sessions()
     s = {"id": sid, "uuid": params["uuid"], "version": params["version"], "vm": params.get("vm", ""), "name": params["name"],
-         "host": params["host"], "state": "starting", "started": int(time.time()), "error": ""}
+         "host": params["host"], "state": "starting", "started": int(time.time()), "error": "",
+         "boottest": bool(params.get("boottest"))}
     lst.append(s)
     _save(lst)
     return s

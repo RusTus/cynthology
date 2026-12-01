@@ -2047,5 +2047,9 @@
 "into your Microsoft 365 account? It goes into new folders named \\\"Restored from NAS <date>\\\" - nothing is overwritten.",
 "Restore started - it can take a while",
 "Restore to Microsoft 365",
-"Calendars"
+"Calendars",
+"Boot test - waiting for the guest to start",
+"up to",
+"Boot test - starting",
+"Stop the boot test and remove its test VM?"
 ]
