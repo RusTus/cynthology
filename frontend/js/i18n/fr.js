@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2733 entries.
+// Generated from the English UI strings (see i18n.js). 2745 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2732,5 +2732,17 @@ i18nAdd("fr", {
 "Test-restore a few files every week and check them": "Restaurer quelques fichiers chaque semaine pour test et les vérifier",
 "A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Une vraie restauration d'environ 20 fichiers au hasard depuis la version la plus récente - téléchargés depuis la destination comme lors d'une vraie restauration -, vérifiés octet par octet puis supprimés. Vous êtes alerté en cas d'échec et obtenez une estimation de la durée d'une restauration complète.",
 "about a minute": "environ une minute",
-"hours": "heures"
+"hours": "heures",
+"Full in about": "Plein dans environ",
+"growing": "croît de",
+"day": "jour",
+"Steady - not filling up": "Stable - ne se remplit pas",
+"Forecast after a week of history": "Prévision après une semaine d'historique",
+"days so far": "jours jusqu'ici",
+"Drive trends": "Tendances des disques",
+"to watch": "à surveiller",
+"nothing worrying": "rien d'inquiétant",
+"Every drive's warning signs (bad sectors, read errors, cable errors, SSD wear) are noted each day. A count that keeps rising says more than one that is merely not zero - you hear about it before the drive gives up.": "Les signes d'alerte de chaque disque (secteurs défectueux, erreurs de lecture, erreurs de câble, usure SSD) sont notés chaque jour. Un compteur qui continue de monter en dit plus qu'un compteur simplement non nul - vous êtes prévenu avant que le disque lâche.",
+"days of history so far": "jours d'historique jusqu'ici",
+"All drives": "Tous les disques"
 });

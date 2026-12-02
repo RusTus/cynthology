@@ -551,3 +551,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .drill-line { font-size: 13px; }
 .drill-det summary { cursor: pointer; list-style: none; }
 .drill-det summary::-webkit-details-marker { display: none; }
+
+/* Storage Manager: forecasts */
+.fc-line { font-size: 13px; }
+.fc-line.warn { color: var(--warn); } .fc-line.bad { color: var(--bad); }
+.fc-card { display: grid; gap: 8px; }
+.fc-drive { border-left: 3px solid var(--warn); padding: 4px 0 4px 10px; display: grid; gap: 4px; }
+.fc-finding { font-size: 13px; }
+.fc-finding.critical b { color: var(--bad); } .fc-finding.warning b { color: var(--warn); }
+.fc-spark { width: 300px; max-width: 70%; height: 42px; }
+.fc-spark polyline { fill: none; stroke: var(--warn); stroke-width: 2; vector-effect: non-scaling-stroke; }

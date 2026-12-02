@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2746 entries.
+// Generated from the English UI strings (see i18n.js). 2758 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2745,5 +2745,17 @@ i18nAdd("de", {
 "Test-restore a few files every week and check them": "Jede Woche einige Dateien testweise wiederherstellen und prüfen",
 "A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Eine echte Wiederherstellung von etwa 20 zufälligen Dateien aus der neuesten Version - vom Ziel geladen wie bei einer echten Wiederherstellung -, Byte für Byte geprüft und danach entfernt. Bei einem Fehler erhalten Sie eine Warnung, außerdem eine Schätzung, wie lange die Wiederherstellung von allem dauern würde.",
 "about a minute": "etwa eine Minute",
-"hours": "Stunden"
+"hours": "Stunden",
+"Full in about": "Voll in etwa",
+"growing": "wächst",
+"day": "Tag",
+"Steady - not filling up": "Stabil - füllt sich nicht",
+"Forecast after a week of history": "Prognose nach einer Woche Verlauf",
+"days so far": "Tage bisher",
+"Drive trends": "Laufwerkstrends",
+"to watch": "im Auge behalten",
+"nothing worrying": "nichts Beunruhigendes",
+"Every drive's warning signs (bad sectors, read errors, cable errors, SSD wear) are noted each day. A count that keeps rising says more than one that is merely not zero - you hear about it before the drive gives up.": "Die Warnzeichen jedes Laufwerks (defekte Sektoren, Lesefehler, Kabelfehler, SSD-Verschleiß) werden täglich notiert. Ein Zähler, der weiter steigt, sagt mehr als einer, der nur nicht null ist - Sie erfahren davon, bevor das Laufwerk aufgibt.",
+"days of history so far": "Tage Verlauf bisher",
+"All drives": "Alle Laufwerke"
 });

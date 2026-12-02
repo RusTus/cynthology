@@ -2843,5 +2843,17 @@
 "Test-restore a few files every week and check them": "Restaurar de prueba algunos archivos cada semana y comprobarlos",
 "A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Una restauración real de unos 20 archivos al azar de la versión más reciente (descargados del destino como en una restauración real), comprobados byte a byte y luego borrados. Recibe un aviso si falla y una estimación de cuánto tardaría restaurarlo todo.",
 "about a minute": "aproximadamente un minuto",
-"hours": "horas"
+"hours": "horas",
+"Full in about": "Lleno en aproximadamente",
+"growing": "crece",
+"day": "día",
+"Steady - not filling up": "Estable: no se llena",
+"Forecast after a week of history": "Previsión tras una semana de historial",
+"days so far": "días hasta ahora",
+"Drive trends": "Tendencias de los discos",
+"to watch": "a vigilar",
+"nothing worrying": "nada preocupante",
+"Every drive's warning signs (bad sectors, read errors, cable errors, SSD wear) are noted each day. A count that keeps rising says more than one that is merely not zero - you hear about it before the drive gives up.": "Las señales de aviso de cada disco (sectores dañados, errores de lectura, errores de cable, desgaste SSD) se anotan cada día. Un contador que sigue subiendo dice más que uno que simplemente no es cero: se entera antes de que el disco falle.",
+"days of history so far": "días de historial hasta ahora",
+"All drives": "Todos los discos"
 }

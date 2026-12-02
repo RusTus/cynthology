@@ -118,8 +118,9 @@ async function otherLook(v, go) {
 }
 
 async function storageOverview(p, go) {
-  const [pools, disks, foreign, other, perms] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks"),
-    API.get("/api/storage/foreign").catch(() => []), API.get("/api/storage/other").catch(() => []), API.get("/api/storage/other-permissions").catch(() => ({}))]);
+  const [pools, disks, foreign, other, perms, fc] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks"),
+    API.get("/api/storage/foreign").catch(() => []), API.get("/api/storage/other").catch(() => []), API.get("/api/storage/other-permissions").catch(() => ({})),
+    API.get("/api/forecast").catch(() => null)]);
   p.append(...foreign.map((f) => foreignCard(f, go)), ...other.map((v) => otherCard(v, go)));
   if (perms.state === "running") {
     p.append(h("div", { class: "note", style: "margin-bottom:14px" }, `${t("Setting this NAS's permissions on the folders taken over")} (${(perms.shares || []).join(", ")}) - ${perms.files || 0} ${t("files so far")}`));
@@ -140,7 +141,52 @@ async function storageOverview(p, go) {
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, fmtBytes(used)), h("div", { class: "muted" }, "used")),
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, String(pools.length)), h("div", { class: "muted" }, "storage pool(s)")),
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, String(disks.filter((d) => !d.system).length)), h("div", { class: "muted" }, "data drive(s)"))) : null,
-    h("div", { class: "cards", style: "margin-top:14px" }, pools.map(poolCard)));
+    h("div", { class: "cards", style: "margin-top:14px" }, pools.map((x) => poolCard(x, fc && fc.volumes.find((v) => v.id === x.id || v.label === x.label)))),
+    fc ? forecastCard(fc, go) : null);
+}
+
+// Forecasts (forecast.py): when each volume fills up, drives whose warning signs are rising.
+function fcWhen(v) {
+  if (!v) return null;
+  if (v.full_at) {
+    const d = new Date(v.full_at * 1000);
+    const when = v.days_left < 60 ? `${Math.round(v.days_left)} ${t("days")}` : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    return h("div", { class: "fc-line " + (v.days_left < 14 ? "bad" : v.days_left < 60 ? "warn" : "") },
+      "📈 ", t("Full in about"), " ", h("b", {}, when), ` · ${t("growing")} ${fmtBytes(v.per_day)}/${t("day")}`);
+  }
+  return h("div", { class: "fc-line muted" }, "📈 ", v.note === "not filling up" ? t("Steady - not filling up") + (v.per_day ? ` (${fmtBytes(Math.max(v.per_day, 0))}/${t("day")})` : "")
+    : `${t("Forecast after a week of history")} (${v.days_of_history} ${t("days so far")})`);
+}
+
+function forecastCard(fc, go) {
+  const flagged = fc.drives.filter((d) => d.findings.length);
+  const days = Math.max(0, ...fc.drives.map((d) => d.days));
+  return h("div", { class: "card fc-card", style: "margin-top:14px" },
+    h("div", { style: "display:flex;align-items:center;gap:8px" }, h("b", {}, t("Drive trends")),
+      h("span", { class: "pill " + (flagged.length ? (flagged.some((d) => d.findings.some((f) => f.level === "critical")) ? "bad" : "warn") : "ok") },
+        flagged.length ? `${flagged.length} ${t("to watch")}` : t("nothing worrying"))),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Every drive's warning signs (bad sectors, read errors, cable errors, SSD wear) are noted each day. A count that keeps rising says more than one that is merely not zero - you hear about it before the drive gives up."),
+      " ", days < 7 ? `(${days} ${t("days of history so far")})` : ""),
+    flagged.length ? h("div", { style: "display:grid;gap:8px" }, flagged.map((d) => h("div", { class: "fc-drive" },
+      h("div", {}, h("b", {}, d.name), h("span", { class: "muted" }, `  ${d.model} · ${d.serial}`)),
+      d.findings.map((f) => h("div", { class: "fc-finding " + f.level }, h("b", {}, f.title[0].toUpperCase() + f.title.slice(1)), " - ", f.detail)),
+      fcSpark(d)))) : null,
+    h("div", {}, h("button", { class: "btn", onclick: () => go("drives") }, t("All drives"))));
+}
+
+function fcSpark(d) {
+  // the counter that triggered, last 90 days, as a small line
+  const key = (d.findings[0] || {}).key;
+  const ser = key === "wear" ? d.series.percentage_used : d.series[key] || [];
+  if (!ser || ser.length < 2) return null;
+  const xs = ser.map((p) => p[0]), ys = ser.map((p) => p[1] ?? 0);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys, 1);
+  const pts = ser.map((p) => `${((p[0] - x0) / Math.max(x1 - x0, 1) * 300).toFixed(1)},${(40 - (p[1] ?? 0) / y1 * 36).toFixed(1)}`).join(" ");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 300 42"); svg.setAttribute("class", "fc-spark");
+  const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  pl.setAttribute("points", pts); svg.append(pl);
+  return h("div", { style: "display:flex;gap:8px;align-items:center" }, svg, h("span", { class: "muted", style: "font-size:11px" }, `${ys[0]} → ${ys[ys.length - 1]}`));
 }
 
 // One storage pool: summary, info, data scrubbing, drives.
@@ -344,7 +390,7 @@ function cacheWizard(x, free, reload) {
     }, "primary"]]);
 }
 
-function poolCard(x) {
+function poolCard(x, fcv) {
   const pct = x.total ? Math.round((x.used / x.total) * 100) : 0;
   const cls = statusClass(x.status);
   return h("div", { class: "card" },
@@ -352,6 +398,7 @@ function poolCard(x) {
     h("div", { class: "muted" }, `${x.mount} · ${RAID_LABEL[x.raid] || x.raid} · ${(x.fs || "btrfs").toUpperCase()}`),
     h("div", { class: "bar" }, h("div", { style: `width:${pct}%` })),
     h("div", { class: "muted" }, `${fmtBytes(x.used)} used of ${fmtBytes(x.total)}`),
+    fcWhen(fcv),
     h("div", { class: "muted" }, `Drives: ${x.disks.join(", ")}`),
     x.spares?.length ? h("div", { class: "muted" }, `Hot spare: ${x.spares.join(", ")}`) : null,
     x.failed?.length ? h("div", { class: "err" }, `Failed: ${x.failed.join(", ")}`) : null);

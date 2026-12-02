@@ -159,7 +159,8 @@ def disks(_=Depends(current_user)):
 def smart(name: str, let_sleep: bool = False, _=Depends(require_admin)):
     """let_sleep: don't wake a drive that has spun down (background checks); returns asleep=True."""
     if DEV:
-        return {"supported": True, "passed": True, "temperature": 34, "power_on_hours": 12034, "reallocated": 0}
+        return {"supported": True, "passed": True, "temperature": 34, "power_on_hours": 12034, "reallocated": 0,
+                "counters": {"reallocated": 0, "pending": 0, "crc_errors": 0}}
     if not re.fullmatch(r"[a-z0-9]+", name):
         raise HTTPException(400, "bad drive name")
     r = subprocess.run(["smartctl", "-j", "-a", *(["-n", "standby"] if let_sleep else []), f"/dev/{name}"],
@@ -189,6 +190,14 @@ def smart(name: str, let_sleep: bool = False, _=Depends(require_admin)):
         "temperature": data.get("temperature", {}).get("current"),
         "power_on_hours": data.get("power_on_time", {}).get("hours"),
         "reallocated": attrs.get(5),
+        # the warning signs whose trend Forecasts follows (forecast.py)
+        "counters": {k: v for k, v in {
+            "reallocated": attrs.get(5), "reported_uncorrect": attrs.get(187), "pending": attrs.get(197),
+            "offline_uncorrectable": attrs.get(198), "crc_errors": attrs.get(199),
+            "media_errors": data.get("nvme_smart_health_information_log", {}).get("media_errors"),
+            "percentage_used": data.get("nvme_smart_health_information_log", {}).get("percentage_used"),
+            "available_spare": data.get("nvme_smart_health_information_log", {}).get("available_spare"),
+        }.items() if isinstance(v, int)},
         "last_test": last,
         "test_running_remaining_pct": running,
     }

@@ -71,6 +71,15 @@ def collect() -> dict[str, dict]:
         if s.get("asleep"):
             ASLEEP.add(d.get("serial") or d["name"])
             continue
+        try:
+            from . import forecast                 # (the daily trend of the warning-sign counters)
+            fdb = forecast.connect()
+            try:
+                forecast.record_drive(fdb, d, s.get("counters") or {})
+            finally:
+                fdb.close()
+        except Exception:  # noqa: BLE001
+            pass
         if s.get("supported") and s.get("passed") is False:
             issues[f"disk-{d.get('serial') or d['name']}-smart"] = {
                 "level": "critical", "title": f"Drive {d['name']} is failing (SMART)",
@@ -95,6 +104,11 @@ def collect() -> dict[str, dict]:
     except Exception:
         pass
     issues.update(system_disk_issues())
+    try:
+        from . import forecast                   # (volumes filling up, drives getting worse)
+        issues.update(forecast.health_issues())
+    except Exception:
+        pass
     try:
         from . import crashcheck                 # (crashes that point at the hardware - usually memory)
         issues.update(crashcheck.issues())

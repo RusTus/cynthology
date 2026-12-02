@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2729 entries.
+// Generated from the English UI strings (see i18n.js). 2741 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2728,5 +2728,17 @@ i18nAdd("nl", {
 "Test-restore a few files every week and check them": "Elke week een paar bestanden testgewijs terugzetten en controleren",
 "A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Een echte terugzetting van zo'n 20 willekeurige bestanden uit de nieuwste versie - van de bestemming gehaald zoals bij een echte terugzetting -, byte voor byte gecontroleerd en daarna verwijderd. U krijgt een melding als het mislukt, en een schatting van hoe lang alles terugzetten zou duren.",
 "about a minute": "ongeveer een minuut",
-"hours": "uur"
+"hours": "uur",
+"Full in about": "Vol over ongeveer",
+"growing": "groeit",
+"day": "dag",
+"Steady - not filling up": "Stabiel - loopt niet vol",
+"Forecast after a week of history": "Voorspelling na een week geschiedenis",
+"days so far": "dagen tot nu toe",
+"Drive trends": "Schijftrends",
+"to watch": "in de gaten houden",
+"nothing worrying": "niets zorgwekkends",
+"Every drive's warning signs (bad sectors, read errors, cable errors, SSD wear) are noted each day. A count that keeps rising says more than one that is merely not zero - you hear about it before the drive gives up.": "De waarschuwingssignalen van elke schijf (slechte sectoren, leesfouten, kabelfouten, SSD-slijtage) worden elke dag genoteerd. Een teller die blijft stijgen zegt meer dan een die alleen niet nul is - u hoort het voordat de schijf het opgeeft.",
+"days of history so far": "dagen geschiedenis tot nu toe",
+"All drives": "Alle schijven"
 });
