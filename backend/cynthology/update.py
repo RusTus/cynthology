@@ -283,7 +283,7 @@ def debian_log(_=Depends(require_admin)):
 # files, another update): it simply tries again the next hour (for up to 6 hours).
 
 AUTO_STATE = os.path.join(STATE_DIR, "auto-update.json")
-BUSY_UNITS = ("cyn-backup-*", "cyn-backup-check-*", "cyn-cloudsync-*", "cyn-antivirus-scan", "cynthology-scrub",
+BUSY_UNITS = ("cyn-backup-*", "cyn-backup-check-*", "cyn-cloudsync-*", "cyn-antivirus-scan", "cyn-space-*", "cynthology-scrub",
               "cyn-job-*", "cynthology-update", "cynthology-rollback", "cynthology-apt-upgrade", "cyn-repl-*")
 
 

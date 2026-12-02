@@ -1,0 +1,113 @@
+import os
+import time
+
+import pytest
+
+os.environ["CYN_DEV"] = "1"
+
+from cynthology import space  # noqa: E402
+
+MB = 1 << 20
+
+
+def put(root, rel, data, mtime=None):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as f:
+        f.write(data)
+    if mtime:
+        os.utime(p, (mtime, mtime))
+    return p
+
+
+def make_tree(root):
+    a = os.urandom(2 * MB)
+    put(root, "Photos/2019/a.jpg", a)
+    put(root, "Backup/old/a copy.jpg", a)                  # a duplicate
+    put(root, "Backup/old/a again.jpg", a)                 # and another
+    b = os.urandom(3 * MB)
+    put(root, "Video/b.mkv", b)
+    put(root, "Video/b-same-size.mkv", b[:-1] + bytes([b[-1] ^ 1]))   # same size, last byte differs
+    put(root, "Docs/small.txt", b"x" * 5000)
+    put(root, "Docs/small2.txt", b"x" * 5000)              # identical but under 1 MiB: ignored
+    os.link(os.path.join(root, "Video/b.mkv"), os.path.join(root, "Video/hardlink.mkv"))
+    put(root, "Docs/ancient.pdf", os.urandom(MB), mtime=time.time() - 6 * 365 * 86400)
+    os.makedirs(os.path.join(root, ".snapshots/x"))
+    put(root, ".snapshots/x/a.jpg", a)                      # snapshots aren't scanned
+    os.symlink("/etc", os.path.join(root, "link"))
+
+
+def test_scan_sizes_kinds_old_and_duplicates(tmp_path):
+    root = str(tmp_path)
+    make_tree(root)
+    r = space.scan_folder(root)
+    assert r["files"] == 8                                  # (the hard link counted once, .snapshots skipped)
+    names = {c["n"] for c in r["tree"]["c"]}
+    assert {"Photos", "Backup", "Video", "Docs"} <= names and ".snapshots" not in names
+    kinds = {k["kind"]: k for k in r["kinds"]}
+    assert kinds["Photos"]["files"] == 3 and kinds["Video"]["files"] == 2
+    assert r["largest"][0]["size"] >= 3 * MB
+    assert [o["path"] for o in r["old"]["largest"]] == ["Docs/ancient.pdf"]
+    d = r["duplicates"]
+    assert d["count"] == 1
+    g = d["groups"][0]
+    assert g["files"][0] == "Photos/2019/a.jpg" and g["copies"] == 3 and g["reclaim"] == 2 * 2 * MB
+
+
+def test_delete_keeps_one_copy(tmp_path, monkeypatch):
+    root = str(tmp_path / "share")
+    os.makedirs(root)
+    make_tree(root)
+    monkeypatch.setattr(space, "DIR", str(tmp_path / "state"))
+    share = {"name": "data", "path": root, "recycle_bin": True}
+    monkeypatch.setattr(space.shares_mod, "load", lambda: [share])
+    from cynthology import files
+    monkeypatch.setattr(files.shares_mod, "load", lambda: [share])
+    res = space.scan_folder(root)
+    space._write(space.result_path("data"), res)
+    g = res["duplicates"]["groups"][0]
+    admin = {"user": "admin", "admin": True}
+    with pytest.raises(Exception):
+        space.delete_copies("data", space.DeleteReq(paths=g["files"]), user=admin)
+    with pytest.raises(Exception):
+        space.delete_copies("data", space.DeleteReq(paths=["Docs/small.txt"]), user=admin)
+    space.delete_copies("data", space.DeleteReq(paths=g["files"][1:]), user=admin)
+    assert os.path.exists(os.path.join(root, "#recycle/Backup/old/a copy.jpg"))
+    assert space.get_result("data")["duplicates"]["count"] == 0
+
+
+BTRFS = os.environ.get("CYN_BTRFS_TEST")
+
+
+@pytest.mark.skipif(not BTRFS, reason="needs a Btrfs folder (CYN_BTRFS_TEST)")
+def test_dedupe_on_btrfs():
+    import shutil
+    import subprocess
+    root = os.path.join(BTRFS, "dedupe-test")
+    shutil.rmtree(root, ignore_errors=True)
+    os.makedirs(root)
+    data = os.urandom(40 * MB)                               # (more than one 16 MiB call)
+    for n in ("one.bin", "two.bin", "three.bin"):
+        put(root, n, data)
+    subprocess.run(["sync"])
+    r = space.scan_folder(root)
+    g = r["duplicates"]["groups"][0]
+    assert g["copies"] == 3 and g["already_shared"] == 0 and g["reclaim"] == 80 * MB
+    out = space.dedupe_group(root, g["files"])
+    assert out["problems"] == [] and out["files"] == 2 and out["freed"] == 80 * MB
+    subprocess.run(["sync"])
+    r = space.scan_folder(root)
+    g = r["duplicates"]["groups"][0]
+    assert g["already_shared"] == 2 and g["reclaim"] == 0
+    # files stay independent: changing one leaves the others alone
+    with open(os.path.join(root, "two.bin"), "r+b") as f:
+        f.write(b"changed")
+    assert open(os.path.join(root, "one.bin"), "rb").read(7) == data[:7]
+    # a copy that differs is refused by the kernel, nothing changes
+    put(root, "four.bin", data[:-1] + b"\0")
+    out = space.dedupe_group(root, ["one.bin", "four.bin"])
+    # (the identical first 32 MiB may be shared; the differing last part is refused, contents untouched)
+    assert out["problems"][0]["problem"] == "the files are no longer identical" and out["freed"] < 40 * MB
+    assert open(os.path.join(root, "four.bin"), "rb").read() == data[:-1] + b"\0"
+    assert open(os.path.join(root, "one.bin"), "rb").read()[7:] == data[7:]
+    shutil.rmtree(root)

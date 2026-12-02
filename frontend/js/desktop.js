@@ -167,7 +167,7 @@ function startDesktop(me) {
   widgets(); setInterval(widgets, 5000);
   usbIndicator(); setInterval(usbIndicator, 5000);
   document.getElementById("usb-btn").onclick = toggle("usb-menu");
-  if (!me.admin) document.querySelectorAll('.launch[data-app="gitserver"], .launch[data-app="m365"], .launch[data-app="vmware"], .launch[data-app="pbs"], .launch[data-app="mail"], .launch[data-app="diskimages"]').forEach((b) => b.remove());
+  if (!me.admin) document.querySelectorAll('.launch[data-app="gitserver"], .launch[data-app="m365"], .launch[data-app="vmware"], .launch[data-app="pbs"], .launch[data-app="mail"], .launch[data-app="diskimages"], .launch[data-app="space"]').forEach((b) => b.remove());
   API.get("/api/mail/me").then((m) => { if (!m.mailbox) document.querySelectorAll('.launch[data-app="mymail"]').forEach((b) => b.remove()); })
     .catch(() => document.querySelectorAll('.launch[data-app="mymail"]').forEach((b) => b.remove()));
   API.get("/api/m365/me").then((m) => { if (!m.linked) document.querySelectorAll('.launch[data-app="m365me"]').forEach((b) => b.remove()); })

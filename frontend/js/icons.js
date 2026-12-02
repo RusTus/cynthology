@@ -30,6 +30,7 @@ const ICONS = {
   assistant: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
   diskimages: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6"/><path d="M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
   snapshots: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v4h4"/><path d="M12 8v4.5l3 1.8"/>',
+  space: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 4v16M12 11h8.5M16.2 11v9"/>',
   monitor: '<path d="M3.5 12.5h3.5l2.5-6 5 12 2.5-6h3.5"/>',
   personal: '<circle cx="12" cy="8.5" r="3.8"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   // Control Panel items
@@ -96,6 +97,7 @@ const ICON_GRADIENTS = {
   snapshots: ["#9aa5ff", "#5b5bd6"],
   diskimages: ["#22d3ee", "#0e7490"],
   assistant: ["#c084fc", "#6d28d9"],
+  space: ["#2dd4bf", "#0f766e"],
   monitor: ["#c58cff", "#7c3aed"],
   personal: ["#94a3b8", "#475569"],
   cp_shares: ["#fbbf24", "#f59e0b"], cp_services: ["#4fa8ff", "#2563eb"], cp_users: ["#2dd4bf", "#0d9488"],
