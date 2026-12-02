@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2661 entries.
+// Generated from the English UI strings (see i18n.js). 2685 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2660,5 +2660,29 @@ i18nAdd("nl", {
 "checked the NAS": "NAS gecontroleerd",
 "looked in": "gekeken in",
 "on this NAS": "op deze NAS",
-"searched your files": "bestanden doorzocht"
+"searched your files": "bestanden doorzocht",
+"Settings History": "Instellingengeschiedenis",
+"Every change to the NAS's settings is noted here: who made it, when, and exactly what changed. Undo puts the settings back as they were before that change - and the undo itself shows up here, so it can be undone too.": "Elke wijziging van de instellingen van de NAS staat hier: wie, wanneer en wat er precies veranderde. Ongedaan maken zet de instellingen terug zoals ze vóór die wijziging waren - en dat ongedaan maken verschijnt zelf ook hier, dus ook dat kan ongedaan worden gemaakt.",
+"Who changed which setting and when - see the change and undo it": "Wie welke instelling wanneer wijzigde - bekijken en ongedaan maken",
+"All settings": "Alle instellingen",
+"No changes match.": "Geen wijzigingen gevonden.",
+"No changes yet. From now on, every settings change is recorded here.": "Nog geen wijzigingen. Vanaf nu wordt elke instellingswijziging hier vastgelegd.",
+"system": "systeem",
+"Changed outside the web interface (command line, an update or a background job).": "Buiten de webinterface gewijzigd (opdrachtregel, een update of een achtergrondtaak).",
+"Changed by": "Gewijzigd door",
+"Setting": "Instelling",
+"Before": "Vóór",
+"After": "Na",
+"new": "nieuw",
+"removed": "verwijderd",
+"Undo only this": "Alleen dit ongedaan maken",
+"(no readable details)": "(geen leesbare details)",
+"Undo this change": "Deze wijziging ongedaan maken",
+"Put these settings back as they were before this change?": "Deze instellingen terugzetten zoals vóór deze wijziging?",
+"Changes made to the same settings since then are undone too.": "Latere wijzigingen van dezelfde instellingen worden ook teruggedraaid.",
+"Later changes replaced:": "Latere wijzigingen vervangen:",
+"Undone": "Ongedaan gemaakt",
+"shared folders are created and removed on disk - change them back in Control Panel > Shared Folder": "gedeelde mappen worden op schijf gemaakt en verwijderd - zet ze terug via Configuratiescherm > Gedeelde map",
+"network changes need the network's own safety check - change them back in Control Panel > Network": "netwerkwijzigingen hebben de eigen veiligheidscontrole van het netwerk nodig - zet ze terug via Configuratiescherm > Netwerk",
+"General settings": "Algemene instellingen"
 });

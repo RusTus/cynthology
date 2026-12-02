@@ -507,3 +507,29 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .asst-empty { margin: auto; text-align: center; display: grid; gap: 6px; justify-items: center; }
 .asst-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: flex-end; }
 .asst-input { flex: 1; resize: none; height: 64px; min-height: 0; font-family: inherit; }
+
+/* Control Panel > Settings History */
+.hist-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.hist-filters { display: flex; gap: 8px; }
+.hist-list { max-width: 900px; }
+.hist-day { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px 2px; }
+.hist-row { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; background: var(--panel); overflow: hidden; }
+.hist-row.open { border-color: color-mix(in srgb, #a855f7 50%, var(--line)); }
+.hist-line { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto 14px 1fr auto 16px; gap: 10px; align-items: center; padding: 9px 12px; cursor: pointer; }
+.hist-line:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.hist-time { white-space: nowrap; min-width: 46px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.hist-dot { width: 10px; height: 10px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 0 3px color-mix(in srgb, #a855f7 22%, transparent); }
+.hist-row.undo .hist-dot { background: #3b82f6; box-shadow: 0 0 0 3px color-mix(in srgb, #3b82f6 22%, transparent); }
+.hist-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-areas .pill { margin-right: 4px; }
+.hist-who { font-size: 13px; }
+.hist-chev { color: var(--muted); transition: transform .15s; }
+.hist-row.open .hist-chev { transform: rotate(90deg); }
+.hist-detail { padding: 4px 14px 14px 76px; display: grid; gap: 10px; }
+.hist-file { display: grid; gap: 6px; }
+.hist-file-head { display: flex; gap: 8px; align-items: center; }
+.hist-diff td { vertical-align: top; word-break: break-word; }
+.hist-diff td.before code { background: color-mix(in srgb, #ef4444 14%, transparent); }
+.hist-diff td.after code { background: color-mix(in srgb, #22c55e 14%, transparent); }
+.hist-diff code { padding: 1px 5px; border-radius: 4px; }
+@media (max-width: 640px) { .hist-detail { padding-left: 14px; } .hist-line { grid-template-columns: auto 10px 1fr 16px; } .hist-who { display: none; } }

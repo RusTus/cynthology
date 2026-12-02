@@ -19,6 +19,7 @@ const CP_SECTIONS = {
   usb: { label: "External Devices", group: "System", icon: "cp_usb", desc: "USB drives", render: (p) => cpUsb(p) },
   indexing: { label: "Indexing Service", group: "System", icon: "search", desc: "Search and Photos indexes: folders, re-index, when they run", render: (p) => cpIndexing(p) },
   tasks: { label: "Task Scheduler", group: "System", icon: "cp_tasks", desc: "Scripts, drive tests and clean-ups on a schedule", render: (p) => cpTasks(p) },
+  history: { label: "Settings History", group: "System", icon: "cp_history", desc: "Who changed which setting and when - see the change and undo it", render: (p) => cpHistory(p) },
   update: { label: "Update & Restore", group: "System", icon: "cp_update", desc: "Cynthology and Debian updates, configuration backup", render: (p) => cpUpdate(p) },
 };
 
@@ -1639,6 +1640,88 @@ async function cpIndexing(p) {
     h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/indexing", w), t("Saved")); reload(); } }, t("Save"))));
 
   p.append(h("h2", {}, t("Indexing Service")), search, photos, win);
+}
+
+async function cpHistory(p) {
+  const f = { area: CP_HISTORY_FILTER.area, user: CP_HISTORY_FILTER.user };
+  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+  const r = await API.get("/api/settings-history" + (q ? "?" + q : ""));
+  const reload = () => { p.replaceChildren(); cpHistory(p); };
+  const users = [...new Set(r.entries.map((e) => e.user))].sort();
+  const pick = (k, opts, label) => h("select", { onchange: (e) => { CP_HISTORY_FILTER[k] = e.target.value; reload(); } },
+    h("option", { value: "" }, label), opts.map((o) => h("option", { value: o, selected: f[k] === o }, t(o))));
+  const head = h("div", { class: "hist-head" },
+    h("div", {}, h("h2", { style: "margin:0" }, t("Settings History")),
+      h("div", { class: "muted", style: "font-size:12px;max-width:620px" },
+        t("Every change to the NAS's settings is noted here: who made it, when, and exactly what changed. Undo puts the settings back as they were before that change - and the undo itself shows up here, so it can be undone too."))),
+    h("div", { class: "hist-filters" }, pick("area", r.areas, t("All settings")), pick("user", f.user && !users.includes(f.user) ? [...users, f.user] : users, t("Everyone"))));
+  const list = h("div", { class: "hist-list" });
+  if (!r.entries.length) list.append(h("div", { class: "card muted", style: "text-align:center;padding:30px" },
+    f.area || f.user ? t("No changes match.") : t("No changes yet. From now on, every settings change is recorded here.")));
+  let lastDay = "";
+  for (const e of r.entries) {
+    const d = new Date(e.time * 1000);
+    const day = d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    if (day !== lastDay) { list.append(h("div", { class: "hist-day" }, day)); lastDay = day; }
+    const detail = h("div", { class: "hist-detail hidden" });
+    const row = h("div", { class: "hist-row" + (e.via === "undo" ? " undo" : "") },
+      h("button", { class: "hist-line", onclick: async () => {
+        const open = detail.classList.toggle("hidden") === false;
+        row.classList.toggle("open", open);
+        if (open && !detail.childElementCount) detail.append(...(await histDetail(e, reload)));
+      } },
+        h("span", { class: "hist-time" }, d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })),
+        h("span", { class: "hist-dot" }),
+        h("span", { class: "hist-what" },
+          h("span", { class: "hist-areas" }, e.areas.map((a) => h("span", { class: "pill" + (e.via === "undo" ? " info" : "") }, t(a)))),
+          e.note ? h("span", { class: "muted" }, " " + e.note) : null),
+        h("span", { class: "hist-who", translate: "no" }, e.user === "system" ? h("i", { class: "muted" }, t("system")) : e.user),
+        h("span", { class: "hist-chev" }, "›")),
+      detail);
+    list.append(row);
+  }
+  p.append(head, list);
+}
+const CP_HISTORY_FILTER = { area: "", user: "" };
+
+async function histDetail(e, reload) {
+  const d = await API.get(`/api/settings-history/${e.id}`);
+  const val = (v) => v === null || v === undefined ? h("span", { class: "muted" }, "—")
+    : typeof v === "boolean" ? h("span", { class: "pill " + (v ? "ok" : "") }, v ? t("on") : t("off"))
+    : h("code", { translate: "no" }, typeof v === "object" ? JSON.stringify(v) : String(v));
+  const out = [];
+  out.push(h("div", { class: "muted", style: "font-size:12px" },
+    e.user === "system" ? t("Changed outside the web interface (command line, an update or a background job).")
+      : h("span", {}, t("Changed by"), " ", h("b", { translate: "no" }, e.user), e.via && e.via !== "undo" ? " · " : "", e.via && e.via !== "undo" ? h("code", {}, e.via) : "")));
+  const undoable = d.changes.filter((c) => !c.no_undo);
+  for (const c of d.changes) {
+    const tbl = h("table", { class: "grid hist-diff" },
+      h("thead", {}, h("tr", {}, h("th", {}, t("Setting")), h("th", {}, t("Before")), h("th", {}, t("After")))),
+      h("tbody", {}, c.rows.map((x) => h("tr", {}, h("td", { translate: "no" }, h("code", {}, x.field)),
+        h("td", { class: "before" }, val(x.before)), h("td", { class: "after" }, val(x.after))))));
+    const tag = c.created ? h("span", { class: "pill ok" }, t("new")) : c.removed ? h("span", { class: "pill bad" }, t("removed")) : null;
+    out.push(h("div", { class: "hist-file" },
+      h("div", { class: "hist-file-head" }, h("b", {}, t(c.area)), " ", tag, h("span", { class: "muted", translate: "no", style: "margin-left:auto;font-size:11px" }, c.file),
+        undoable.length > 1 && !c.no_undo ? h("button", { class: "btn small", onclick: () => histUndo(e, [c.file], c.area, reload) }, t("Undo only this")) : null),
+      c.rows.length ? tbl : h("div", { class: "muted" }, t("(no readable details)")),
+      c.more ? h("div", { class: "muted" }, `+${c.more} ${t("more")}`) : null,
+      c.no_undo ? h("div", { class: "muted", style: "font-size:12px" }, "↩ " + t(c.no_undo)) : null));
+  }
+  if (undoable.length) out.push(h("div", { class: "toolbar", style: "margin:4px 0 0" },
+    h("button", { class: "btn primary", onclick: () => histUndo(e, null, d.areas.join(", "), reload) }, "↶ " + t("Undo this change"))));
+  return out;
+}
+
+async function histUndo(e, files, what, reload) {
+  const when = new Date(e.time * 1000).toLocaleString();
+  if (!confirm(`${t("Put these settings back as they were before this change?")}\n\n${what}\n${when}${e.user !== "system" ? " · " + e.user : ""}\n\n${t("Changes made to the same settings since then are undone too.")}`)) return;
+  try {
+    const r = await API.post(`/api/settings-history/${e.id}/undo`, files ? { files } : {});
+    const lines = [...r.report];
+    if (r.later_changes_overwritten.length) lines.unshift(t("Later changes replaced:") + " " + r.later_changes_overwritten.join(", "));
+    toast(t("Undone") + (lines.length ? " - " + lines.join("; ") : ""));
+  } catch (err) { return toast(t("Error") + ": " + err.message); }
+  reload();
 }
 
 async function cpUpdate(p) {

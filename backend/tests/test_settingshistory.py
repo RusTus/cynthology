@@ -1,0 +1,174 @@
+import json
+import os
+
+os.environ["CYN_DEV"] = "1"
+
+import pytest  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from cynthology import auth, configbackup, settingshistory as sh  # noqa: E402
+
+
+@pytest.fixture
+def st(tmp_path, monkeypatch):
+    d = tmp_path / "state"
+    d.mkdir()
+    h = d / "settings-history"
+    for k, v in {"STATE_DIR": d, "DIR": h, "BLOBS": h / "blobs", "INDEX": h / "index.json", "LOG": h / "log.jsonl"}.items():
+        monkeypatch.setattr(sh, k, str(v))
+    monkeypatch.setattr(configbackup, "_reapply", lambda report: report.append("reapplied"))
+    return d
+
+
+def put(d, rel, obj):
+    p = d / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj))
+
+
+def test_first_scan_is_baseline_then_changes_recorded(st):
+    put(st, "notify.json", [{"name": "mail", "to": "ops@example.org"}])
+    assert sh.record("system", "") is None and sh.entries() == []
+    assert sh.record("admin", "PUT /api/notify") is None             # (nothing changed: no entry)
+    put(st, "notify.json", [{"name": "mail", "to": "alerts@example.org"}])
+    put(st, "ddns.json", [{"host": "nas.example.org"}])
+    e = sh.record("admin", "PUT /api/notify")
+    assert e["user"] == "admin" and {c["file"] for c in e["changes"]} == {"notify.json", "ddns.json"}
+    d = sh.describe(e)
+    rows = {c["area"]: c["rows"] for c in d["changes"]}
+    assert rows["Notifications"] == [{"field": "[mail].to", "before": "ops@example.org", "after": "alerts@example.org"}]
+    assert next(c for c in d["changes"] if c["file"] == "ddns.json")["created"]
+
+
+def test_volatile_files_and_unknown_files_ignored(st):
+    put(st, "backup/tasks.json", [{"name": "nightly"}])
+    put(st, "backup/status.json", {"running": True})
+    put(st, "sessions.json", {"x": 1})
+    assert sh.watched() == ["backup/tasks.json"]
+
+
+def test_secrets_shown_as_dots():
+    rows = sh.diff(b'{"user":"me","password":"old","snmp":{"community":"c1"},"tls":true}',
+                   b'{"user":"me","password":"new","snmp":{"community":"c2"},"tls":false}')
+    assert {r["field"]: (r["before"], r["after"]) for r in rows} == {
+        "password": ("••••••", "••••••"), "snmp.community": ("••••••", "••••••"), "tls": (True, False)}
+    assert sh.diff(b"not json", b"x")[0]["field"] == "(file)"
+
+
+def test_undo_restores_and_is_itself_undoable(st):
+    put(st, "ups.json", {"enabled": False})
+    sh.record("system", "")
+    put(st, "ups.json", {"enabled": True, "mode": "usb"})
+    put(st, "vpn.json", {"enabled": True})                             # (created by this change)
+    e = sh.record("admin", "PUT /api/ups")
+    r = sh.undo(e["id"], "admin")
+    assert json.loads((st / "ups.json").read_text()) == {"enabled": False}
+    assert not (st / "vpn.json").exists()
+    assert "reapplied" in r["report"] and r["later_changes_overwritten"] == []
+    undo_entry = sh.entries()[-1]
+    assert undo_entry["via"] == "undo" and "by admin" in undo_entry["note"]
+    sh.undo(undo_entry["id"], "admin")                                 # undo the undo
+    assert json.loads((st / "ups.json").read_text())["mode"] == "usb"
+
+
+def test_undo_one_file_and_later_change_warning(st):
+    put(st, "ups.json", {"a": 1})
+    put(st, "notify.json", [])
+    sh.record("system", "")
+    put(st, "ups.json", {"a": 2})
+    put(st, "notify.json", [{"name": "x"}])
+    e = sh.record("admin", "")
+    put(st, "ups.json", {"a": 3})
+    sh.record("admin", "")
+    r = sh.undo(e["id"], "admin", files=["ups.json"])
+    assert json.loads((st / "ups.json").read_text()) == {"a": 1}
+    assert json.loads((st / "notify.json").read_text()) == [{"name": "x"}]     # (not chosen: left alone)
+    assert r["later_changes_overwritten"] == ["UPS"]
+
+
+def test_shares_and_network_not_undone_here(st):
+    put(st, "shares.json", [{"name": "a"}])
+    sh.record("system", "")
+    put(st, "shares.json", [])
+    e = sh.record("admin", "")
+    with pytest.raises(Exception) as x:
+        sh.undo(e["id"], "admin")
+    assert "Shared Folder" in str(x.value.detail)
+    assert json.loads((st / "shares.json").read_text()) == []
+
+
+def test_firewall_undo_refused_if_it_would_lock_you_out(st):
+    put(st, "firewall.json", {"enabled": True, "default": "deny", "rules": []})
+    sh.record("system", "")
+    put(st, "firewall.json", {"enabled": False, "rules": []})
+    e = sh.record("admin", "")
+    with pytest.raises(Exception) as x:
+        sh.undo(e["id"], "admin", client_ip="192.0.2.10", port=5001)
+    assert "block you" in str(x.value.detail)
+    assert json.loads((st / "firewall.json").read_text())["enabled"] is False
+
+
+def test_prune_drops_old_entries_and_unused_copies(st, monkeypatch):
+    monkeypatch.setattr(sh, "KEEP_ENTRIES", 3)
+    put(st, "ups.json", {"n": 0})
+    sh.record("system", "")
+    for i in range(1, 7):
+        put(st, "ups.json", {"n": i})
+        sh.record("admin", "")
+    assert len(sh.entries()) == 3
+    assert len(os.listdir(sh.BLOBS)) == 4          # the 3 entries' before/after copies (n=3..6)
+
+
+def test_middleware_records_user_and_api(st):
+    put(st, "ups.json", {"enabled": False})
+    auth.SESSIONS["tok-test"] = {"user": "chris", "exp": 9e12}
+    app = FastAPI()
+    app.include_router(sh.router)
+    app.dependency_overrides[auth.require_admin] = lambda: {"user": "chris", "admin": True}
+
+    @app.put("/api/ups")
+    def change():
+        put(st, "ups.json", {"enabled": True})
+        return {"ok": True}
+
+    @app.middleware("http")
+    async def mw(request: Request, call_next):
+        if not sh.wanted(request.method, request.url.path):
+            return await call_next(request)
+        sh.before_request()
+        try:
+            resp = await call_next(request)
+            sh.after_request(request, resp.status_code)
+            return resp
+        finally:
+            sh.done()
+
+    c = TestClient(app)
+    sh.record("system", "")
+    try:
+        assert c.put("/api/ups", headers={"Authorization": "Bearer tok-test"}).status_code == 200
+    finally:
+        auth.SESSIONS.pop("tok-test", None)
+    lst = c.get("/api/settings-history").json()["entries"]
+    assert lst[0]["user"] == "chris" and lst[0]["via"] == "PUT /api/ups" and lst[0]["areas"] == ["UPS"]
+    assert c.get("/api/settings-history?area=Firewall").json()["entries"] == []
+    d = c.get(f"/api/settings-history/{lst[0]['id']}").json()
+    assert d["changes"][0]["rows"] == [{"field": "enabled", "before": False, "after": True}]
+    assert c.post(f"/api/settings-history/{lst[0]['id']}/undo", json={}).json()["ok"]
+    assert json.loads((st / "ups.json").read_text()) == {"enabled": False}
+    assert not sh.wanted("POST", "/api/files/upload") and not sh.wanted("GET", "/api/ups")
+
+
+def test_settings_json_named_by_page(st):
+    put(st, "settings.json", {"setup_done": True, "tls_profile": "intermediate", "assistant": {"enabled": True}})
+    sh.record("system", "")
+    put(st, "settings.json", {"setup_done": True, "tls_profile": "modern", "assistant": {"enabled": False}})
+    e = sh.record("admin", "")
+    assert sh.change_areas(e["changes"][0]) == ["Assistant", "Security"]
+    assert sh.describe(e)["areas"] == ["Assistant", "Security"]
+
+
+def test_new_file_has_no_empty_value_row():
+    rows = sh.diff(None, b'{"enabled": true}')
+    assert rows == [{"field": "enabled", "before": None, "after": True}]

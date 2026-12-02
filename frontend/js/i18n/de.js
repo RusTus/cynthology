@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2678 entries.
+// Generated from the English UI strings (see i18n.js). 2702 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2677,5 +2677,29 @@ i18nAdd("de", {
 "checked the NAS": "NAS geprüft",
 "looked in": "nachgesehen in",
 "on this NAS": "auf diesem NAS",
-"searched your files": "Dateien durchsucht"
+"searched your files": "Dateien durchsucht",
+"Settings History": "Einstellungsverlauf",
+"Every change to the NAS's settings is noted here: who made it, when, and exactly what changed. Undo puts the settings back as they were before that change - and the undo itself shows up here, so it can be undone too.": "Jede Änderung an den Einstellungen des NAS wird hier festgehalten: wer, wann und was genau geändert wurde. Rückgängig stellt die Einstellungen wie vor dieser Änderung wieder her - und das Rückgängigmachen erscheint selbst hier, kann also ebenfalls rückgängig gemacht werden.",
+"Who changed which setting and when - see the change and undo it": "Wer welche Einstellung wann geändert hat - ansehen und rückgängig machen",
+"All settings": "Alle Einstellungen",
+"No changes match.": "Keine passenden Änderungen.",
+"No changes yet. From now on, every settings change is recorded here.": "Noch keine Änderungen. Ab jetzt wird jede Einstellungsänderung hier festgehalten.",
+"system": "System",
+"Changed outside the web interface (command line, an update or a background job).": "Außerhalb der Weboberfläche geändert (Befehlszeile, ein Update oder ein Hintergrundauftrag).",
+"Changed by": "Geändert von",
+"Setting": "Einstellung",
+"Before": "Vorher",
+"After": "Nachher",
+"new": "neu",
+"removed": "entfernt",
+"Undo only this": "Nur dies rückgängig",
+"(no readable details)": "(keine lesbaren Details)",
+"Undo this change": "Diese Änderung rückgängig machen",
+"Put these settings back as they were before this change?": "Diese Einstellungen wie vor dieser Änderung wiederherstellen?",
+"Changes made to the same settings since then are undone too.": "Seitdem vorgenommene Änderungen an denselben Einstellungen werden ebenfalls zurückgenommen.",
+"Later changes replaced:": "Spätere Änderungen ersetzt:",
+"Undone": "Rückgängig gemacht",
+"shared folders are created and removed on disk - change them back in Control Panel > Shared Folder": "Freigegebene Ordner werden auf dem Datenträger erstellt und entfernt - ändern Sie sie in Systemsteuerung > Freigegebener Ordner zurück",
+"network changes need the network's own safety check - change them back in Control Panel > Network": "Netzwerkänderungen brauchen die Sicherheitsprüfung des Netzwerks - ändern Sie sie in Systemsteuerung > Netzwerk zurück",
+"General settings": "Allgemeine Einstellungen"
 });

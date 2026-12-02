@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2665 entries.
+// Generated from the English UI strings (see i18n.js). 2689 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2664,5 +2664,29 @@ i18nAdd("fr", {
 "checked the NAS": "NAS vérifié",
 "looked in": "regardé dans",
 "on this NAS": "sur ce NAS",
-"searched your files": "fichiers cherchés"
+"searched your files": "fichiers cherchés",
+"Settings History": "Historique des paramètres",
+"Every change to the NAS's settings is noted here: who made it, when, and exactly what changed. Undo puts the settings back as they were before that change - and the undo itself shows up here, so it can be undone too.": "Chaque modification des paramètres du NAS est notée ici : qui l'a faite, quand, et ce qui a changé exactement. Annuler remet les paramètres comme avant cette modification - et l'annulation apparaît elle-même ici, elle peut donc aussi être annulée.",
+"Who changed which setting and when - see the change and undo it": "Qui a changé quel paramètre et quand - voir et annuler",
+"All settings": "Tous les paramètres",
+"No changes match.": "Aucune modification ne correspond.",
+"No changes yet. From now on, every settings change is recorded here.": "Pas encore de modifications. Désormais, chaque changement de paramètre est noté ici.",
+"system": "système",
+"Changed outside the web interface (command line, an update or a background job).": "Modifié hors de l'interface web (ligne de commande, mise à jour ou tâche en arrière-plan).",
+"Changed by": "Modifié par",
+"Setting": "Paramètre",
+"Before": "Avant",
+"After": "Après",
+"new": "nouveau",
+"removed": "supprimé",
+"Undo only this": "Annuler seulement ceci",
+"(no readable details)": "(pas de détails lisibles)",
+"Undo this change": "Annuler cette modification",
+"Put these settings back as they were before this change?": "Remettre ces paramètres comme avant cette modification ?",
+"Changes made to the same settings since then are undone too.": "Les modifications apportées depuis aux mêmes paramètres sont aussi annulées.",
+"Later changes replaced:": "Modifications ultérieures remplacées :",
+"Undone": "Annulé",
+"shared folders are created and removed on disk - change them back in Control Panel > Shared Folder": "les dossiers partagés sont créés et supprimés sur le disque - rétablissez-les dans Panneau de configuration > Dossier partagé",
+"network changes need the network's own safety check - change them back in Control Panel > Network": "les changements réseau ont besoin de la vérification de sécurité du réseau - rétablissez-les dans Panneau de configuration > Réseau",
+"General settings": "Paramètres généraux"
 });
