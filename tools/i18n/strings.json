@@ -2270,5 +2270,6 @@
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.",
 "Install NVIDIA driver",
 "In use now:",
-"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others."
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.",
+"Use public DNS"
 ]

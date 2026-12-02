@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2220 entries.
+// Generated from the English UI strings (see i18n.js). 2221 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2219,5 +2219,6 @@ i18nAdd("es", {
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot está activado: habrá que registrar una vez la clave del controlador (se explica tras la instalación), o desactivar Secure Boot en la BIOS.",
 "Install NVIDIA driver": "Instalar controlador NVIDIA",
 "In use now:": "En uso ahora:",
-"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.": "Con solo direcciones fijas (sin DHCP), se conservan los servidores DNS en uso, a menos que introduzca otros."
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.": "Con solo direcciones fijas (sin DHCP), se conservan los servidores DNS en uso, a menos que introduzca otros - o públicos si no hay ninguno. Un dominio (Active Directory) o un servidor DNS local como Pi-hole necesita aquí su propia dirección.",
+"Use public DNS": "Usar DNS público"
 });

@@ -869,6 +869,7 @@ async function cpNetwork(p) {
   const cfg = JSON.parse(JSON.stringify(data.config));
   const reload = () => { p.replaceChildren(); cpNetwork(p); };
   const box = h("div");
+  let dnsIn;
   const speed = (s) => (s ? (s >= 1000 ? `${s / 1000} Gbps` : `${s} Mbps`) : "");
 
   // switching a port to a fixed address starts from the address it has now (and the current gateway)
@@ -938,10 +939,12 @@ async function cpNetwork(p) {
         draw();
       } }, "+ Add VLAN"),
       h("h3", { class: "pc-group", style: "margin-top:16px" }, "DNS servers"),
-      h("input", { value: cfg.dns.join(", "), placeholder: "empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9", style: "width:100%;max-width:520px",
-        oninput: (e) => (cfg.dns = e.target.value.split(/[ ,]+/).filter(Boolean)) }),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
+        dnsIn = h("input", { value: cfg.dns.join(", "), placeholder: "empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9", style: "flex:1;min-width:240px;max-width:520px",
+          oninput: (e) => (cfg.dns = e.target.value.split(/[ ,]+/).filter(Boolean)) }),
+        h("button", { class: "btn", title: "Cloudflare 1.1.1.1 and Google 8.8.8.8", onclick: () => { cfg.dns = [...data.public_dns]; dnsIn.value = cfg.dns.join(", "); } }, t("Use public DNS"))),
       h("div", { class: "muted", style: "font-size:12px" }, t("In use now:"), " ", h("span", { translate: "no" }, st.dns.join(", ") || "-"),
-        " · ", t("With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.")),
+        " · ", t("With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.")),
       h("div", { class: "toolbar", style: "margin-top:16px" }, h("button", { class: "btn primary", onclick: applyNet }, "Apply"),
         h("button", { class: "btn", onclick: reload }, "Cancel")));
   }

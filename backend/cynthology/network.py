@@ -27,6 +27,7 @@ BACKUP = IFACES + ".cyn-previous"
 RESOLV = os.path.join(ETC, "resolv.conf")
 RESOLV_BACKUP = RESOLV + ".cyn-previous"
 CFG = os.path.join(STATE_DIR, "network.json")
+PUBLIC_DNS = ["1.1.1.1", "8.8.8.8"]          # Cloudflare, Google - only when no other DNS server is known
 ROLLBACK_SECONDS = 180      # (time to accept the browser's certificate warning at a new address)
 SKIP = ("lo", "docker", "veth", "br-", "virbr", "tun", "tap", "wg")
 BOND_MODES = {"balance-alb": "Adaptive Load Balancing (no switch setup needed)",
@@ -285,7 +286,7 @@ def _restart_networking() -> None:
 @router.get("")
 def get_network(_=Depends(current_user)):
     return {"status": status(), "config": current_config(), "nics": physical_nics(), "bond_modes": BOND_MODES,
-            "rollback_seconds": ROLLBACK_SECONDS}
+            "rollback_seconds": ROLLBACK_SECONDS, "public_dns": PUBLIC_DNS}
 
 
 @router.put("")
@@ -312,9 +313,7 @@ def apply(body: NetConfig, user=Depends(require_admin)):
     # no DHCP left and no DNS servers given: keep the ones in use (DHCP's go away with its lease)
     dhcp_left = any(x.ipv4.mode == "dhcp" and getattr(x, "enabled", True) for x in list(body.nics) + list(body.bonds) + list(body.vlans))
     if not body.dns and not dhcp_left:
-        body.dns = [d for d in status()["dns"] if d and not d.startswith("127.")]
-        if not body.dns:
-            raise HTTPException(400, "with only fixed addresses, enter a DNS server (e.g. your router's address, or 1.1.1.1)")
+        body.dns = [d for d in status()["dns"] if d and not d.startswith("127.")] or PUBLIC_DNS   # (none known: public ones)
     write_json(os.path.join(STATE_DIR, "network-pending.json"), {"deadline": time.time() + ROLLBACK_SECONDS, "config": body.model_dump(),
                                                                  "by": user["user"]})
     # 2. write and activate

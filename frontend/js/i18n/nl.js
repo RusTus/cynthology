@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2180 entries.
+// Generated from the English UI strings (see i18n.js). 2181 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2179,5 +2179,6 @@ i18nAdd("nl", {
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot staat aan: de sleutel van het stuurprogramma moet eenmalig worden ingeschreven (uitgelegd na de installatie), of zet Secure Boot uit in het BIOS.",
 "Install NVIDIA driver": "NVIDIA-stuurprogramma installeren",
 "In use now:": "Nu in gebruik:",
-"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.": "Met alleen vaste adressen (geen DHCP) blijven de huidige DNS-servers behouden, tenzij u andere invoert."
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.": "Met alleen vaste adressen (geen DHCP) blijven de huidige DNS-servers behouden, tenzij u andere invoert - of openbare als er geen zijn. Een domein (Active Directory) of een lokale DNS-server zoals Pi-hole heeft hier zijn eigen adres nodig.",
+"Use public DNS": "Openbare DNS gebruiken"
 });

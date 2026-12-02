@@ -7,7 +7,6 @@ import subprocess
 os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
-from fastapi import HTTPException  # noqa: E402
 
 from cynthology import network as net  # noqa: E402
 from cynthology.network import Ipv4, NetConfig, Nic  # noqa: E402
@@ -91,11 +90,15 @@ def test_move_to_fixed_address_keeps_dns_and_records_who(fake_net):
     assert net.current_config()["nics"][1]["ipv4"]["address"] == "10.1.1.250/20"
 
 
-def test_fixed_addresses_and_no_dns_known_is_refused(fake_net, monkeypatch):
+def test_fixed_addresses_and_no_dns_known_uses_public_dns(fake_net, monkeypatch):
     monkeypatch.setattr(net, "status", lambda: {"interfaces": [], "gateway": "", "dns": [], "manager": None, "pending": None})
-    with pytest.raises(HTTPException) as e:
-        net.apply(_static_only(), {"user": "rustus", "admin": True})
-    assert "DNS" in e.value.detail
+    net.apply(_static_only(), {"user": "rustus", "admin": True})
+    assert net.pending()["config"]["dns"] == ["1.1.1.1", "8.8.8.8"]
+
+
+def test_dns_given_is_used_as_is(fake_net):
+    net.apply(_static_only(dns=["10.1.1.53"]), {"user": "rustus", "admin": True})
+    assert net.pending()["config"]["dns"] == ["10.1.1.53"]
 
 
 def test_restore_clears_ports_before_bringing_them_up():
