@@ -129,11 +129,19 @@ class Vlan(BaseModel):
         return f"{self.parent}.{self.id}"
 
 
+class Route(BaseModel):
+    dest: str                     # network, e.g. 10.20.0.0/16
+    gateway: str                  # the router that reaches it
+    dev: str                      # port, bond or VLAN it goes out of
+    enabled: bool = True
+
+
 class NetConfig(BaseModel):
     nics: list[Nic]
     bonds: list[Bond] = []
     vlans: list[Vlan] = []
     dns: list[str] = []           # empty = from DHCP
+    routes: list[Route] = []      # static routes
 
 
 def validate(cfg: NetConfig, nics: list[str]) -> None:
@@ -201,6 +209,32 @@ def validate(cfg: NetConfig, nics: list[str]) -> None:
             ipaddress.ip_address(d)
         except ValueError:
             raise HTTPException(400, f"bad DNS server {d}")
+    ifaces = {n.name: n.ipv4 for n in cfg.nics if n.enabled and n.name not in used} | \
+        {b.name: b.ipv4 for b in cfg.bonds} | {v.name: v.ipv4 for v in cfg.vlans}
+    if len(cfg.routes) > 64:
+        raise HTTPException(400, "at most 64 static routes")
+    seen_routes = set()
+    for r in cfg.routes:
+        try:
+            dest = ipaddress.IPv4Network(r.dest, strict=False)
+        except ValueError:
+            raise HTTPException(400, f"route {r.dest}: the destination must look like 10.20.0.0/16")
+        if dest.prefixlen == 0:
+            raise HTTPException(400, "route 0.0.0.0/0 is the default gateway - set it on the port instead")
+        try:
+            gw = ipaddress.IPv4Address(r.gateway)
+        except ValueError:
+            raise HTTPException(400, f"route {r.dest}: bad gateway {r.gateway!r}")
+        if r.dev not in ifaces:
+            raise HTTPException(400, f"route {r.dest}: {r.dev} is not an enabled port, bond or VLAN")
+        ip = ifaces[r.dev]
+        if ip.mode == "static" and gw not in ipaddress.IPv4Interface(ip.address).network:
+            raise HTTPException(400, f"route {r.dest}: gateway {gw} is not in {r.dev}'s network "
+                                     f"({ipaddress.IPv4Interface(ip.address).network})")
+        if str(dest) in seen_routes:
+            raise HTTPException(400, f"route {dest} is listed twice")
+        seen_routes.add(str(dest))
+        r.dest = str(dest)
     if not cfg.dns and not any(x.ipv4.mode == "dhcp" for x in list(cfg.nics) + list(cfg.bonds) + list(cfg.vlans)):
         raise HTTPException(400, "with only static addresses, enter at least one DNS server")
 
@@ -225,6 +259,10 @@ def render(cfg: NetConfig) -> str:
         if mtu != 1500:
             lines.append(f"    mtu {mtu}")
         lines += [f"    {e}" for e in extra]
+        for r in cfg.routes:          # static routes: added when this interface comes up
+            if r.enabled and r.dev == name:
+                lines += [f"    up ip route replace {r.dest} via {r.gateway} dev {name} || true",
+                          f"    down ip route del {r.dest} via {r.gateway} dev {name} || true"]
         lines.append(f"iface {name} inet6 auto")
         return lines + [""]
 
@@ -256,7 +294,7 @@ def current_config() -> dict:
     """Saved Cynthology config, or one derived from the running system for first use."""
     try:
         with open(CFG) as f:
-            return {"vlans": [], **json.load(f)}
+            return {"vlans": [], "routes": [], **json.load(f)}
     except (OSError, ValueError):
         pass
     text = _read(IFACES)
@@ -330,6 +368,20 @@ def apply(body: NetConfig, user=Depends(require_admin)):
     addresses = [x.ipv4.address.split("/")[0] for x in list(body.nics) + list(body.bonds) + list(body.vlans)
                  if x.ipv4.mode == "static" and getattr(x, "enabled", True)]
     return {"ok": True, "rollback_in": ROLLBACK_SECONDS, "static_addresses": addresses}
+
+
+@router.get("/routes")
+def routing_table(_=Depends(require_admin)):
+    """The kernel's IPv4 routing table (what is in effect now)."""
+    if DEV:
+        return [{"dst": "default", "gateway": "192.168.1.1", "dev": "ens33", "protocol": "dhcp", "metric": 100},
+                {"dst": "192.168.1.0/24", "gateway": "", "dev": "ens33", "protocol": "kernel", "metric": 100}]
+    try:
+        rows = json.loads(run(["ip", "-j", "-4", "route", "show", "table", "main"]).stdout or "[]")
+    except Exception:  # noqa: BLE001
+        rows = []
+    return [{"dst": x.get("dst", ""), "gateway": x.get("gateway", ""), "dev": x.get("dev", ""),
+             "protocol": x.get("protocol", ""), "metric": x.get("metric", 0)} for x in rows]
 
 
 @router.post("/confirm")

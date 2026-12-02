@@ -82,3 +82,23 @@ def test_render_balance_xor():
     out = render(c)
     assert "bond-mode balance-xor" in out and "bond-xmit-hash-policy layer3+4" in out and "lacp" not in out
     validate(c, NICS)
+
+
+def test_static_routes_render_and_validate():
+    from cynthology.network import Route
+    c = cfg(routes=[Route(dest="10.20.5.0/16", gateway="192.168.1.254", dev="ens33"),
+                    Route(dest="172.16.0.0/12", gateway="10.0.0.1", dev="ens34", enabled=False)])
+    validate(c, NICS)
+    assert c.routes[0].dest == "10.20.0.0/16"           # (normalised)
+    t = render(c)
+    assert "    up ip route replace 10.20.0.0/16 via 192.168.1.254 dev ens33 || true" in t
+    assert "    down ip route del 10.20.0.0/16 via 192.168.1.254 dev ens33 || true" in t
+    assert "172.16.0.0/12" not in t                     # (switched off)
+    for routes, msg in [([Route(dest="10.1.0.0/16", gateway="10.9.9.9", dev="ens33")], "not in ens33"),
+                        ([Route(dest="10.1.0.0/16", gateway="192.168.1.9", dev="ens35")], "not an enabled"),
+                        ([Route(dest="0.0.0.0/0", gateway="192.168.1.9", dev="ens33")], "default gateway"),
+                        ([Route(dest="nope", gateway="192.168.1.9", dev="ens33")], "destination"),
+                        ([Route(dest="10.1.0.0/16", gateway="192.168.1.9", dev="ens33")] * 2, "twice")]:
+        with pytest.raises(HTTPException) as e:
+            validate(cfg(routes=routes), NICS)
+        assert msg in e.value.detail

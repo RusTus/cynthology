@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2348 entries.
+// Generated from the English UI strings (see i18n.js). 2378 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2347,5 +2347,35 @@ i18nAdd("de", {
 "Include a special character": "Ein Sonderzeichen enthalten",
 "Must not contain the user name": "Darf den Benutzernamen nicht enthalten",
 "Refuse the most common passwords (123456, password, qwerty…)": "Die häufigsten Passwörter ablehnen (123456, password, qwerty…)",
-"Users must choose a new password after an administrator sets theirs": "Benutzer müssen ein neues Passwort wählen, nachdem ein Administrator ihres gesetzt hat"
+"Users must choose a new password after an administrator sets theirs": "Benutzer müssen ein neues Passwort wählen, nachdem ein Administrator ihres gesetzt hat",
+"+ Bond": "+ Bündelung",
+"A network change is waiting for confirmation.": "Eine Netzwerkänderung wartet auf Bestätigung.",
+"Address / subnet": "Adresse / Subnetz",
+"Apply": "Übernehmen",
+"Bonds combine ports for more speed or a spare cable (the switch may need LACP). VLANs are tagged 802.1Q networks on a port or bond: the switch port must carry them. Applying a change restores the previous settings by itself if this browser can't reach the NAS afterwards.": "Bündelungen kombinieren Ports für mehr Tempo oder ein Ersatzkabel (der Switch braucht evtl. LACP). VLANs sind getaggte 802.1Q-Netze auf einem Port oder einer Bündelung: Der Switch-Port muss sie führen. Erreicht dieser Browser das NAS nach einer Änderung nicht, werden die vorherigen Einstellungen von selbst wiederhergestellt.",
+"Default gateway": "Standardgateway",
+"Enabled": "Aktiviert",
+"Fixed address": "Feste Adresse",
+"For networks behind another router (a second site over VPN, a lab network): traffic for the destination goes to that gateway instead of the default one. The gateway must be in the chosen interface's network.": "Für Netze hinter einem anderen Router (zweiter Standort über VPN, ein Labornetz): Verkehr zum Ziel geht an dieses Gateway statt an das Standardgateway. Das Gateway muss im Netz der gewählten Schnittstelle liegen.",
+"Gateway (router)": "Gateway (Router)",
+"How the NAS shows up on the network: \\\\NAME in Windows, NAME.local on Macs and phones.": "So erscheint das NAS im Netzwerk: \\\\NAME unter Windows, NAME.local auf Macs und Handys.",
+"IP routing table": "IP-Routingtabelle",
+"Mode": "Modus",
+"Network Interface": "Netzwerkschnittstelle",
+"No IPv4 address": "Keine IPv4-Adresse",
+"No static routes - traffic for other networks goes to the default gateway.": "Keine statischen Routen - Verkehr in andere Netze geht ans Standardgateway.",
+"On which port or bond?": "Auf welchem Port oder welcher Bündelung?",
+"Ports to combine (comma-separated, at least two):": "Zu bündelnde Ports (kommagetrennt, mindestens zwei):",
+"Server name": "Servername",
+"Set by the port that has a gateway: Network Interface > Edit.": "Festgelegt durch den Port mit Gateway: Netzwerkschnittstelle > Bearbeiten.",
+"Static Route": "Statische Route",
+"VLAN ID (1-4094)": "VLAN-ID (1-4094)",
+"bond": "Bündelung",
+"empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9": "leer = per DHCP, z. B. 1.1.1.1, 9.9.9.9",
+"Get an address automatically (DHCP)": "Adresse automatisch beziehen (DHCP)",
+"Use a fixed address": "Feste Adresse verwenden",
+"Network destination": "Netzwerkziel",
+"Interface": "Schnittstelle",
+"Destination": "Ziel",
+"Source": "Quelle"
 });

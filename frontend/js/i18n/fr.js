@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2342 entries.
+// Generated from the English UI strings (see i18n.js). 2368 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2341,5 +2341,31 @@ i18nAdd("fr", {
 "Include a special character": "Contenir un caractère spécial",
 "Must not contain the user name": "Ne doit pas contenir le nom d'utilisateur",
 "Refuse the most common passwords (123456, password, qwerty…)": "Refuser les mots de passe les plus courants (123456, password, qwerty…)",
-"Users must choose a new password after an administrator sets theirs": "Les utilisateurs doivent choisir un nouveau mot de passe après qu'un administrateur a défini le leur"
+"Users must choose a new password after an administrator sets theirs": "Les utilisateurs doivent choisir un nouveau mot de passe après qu'un administrateur a défini le leur",
+"+ Bond": "+ Agrégat",
+"A network change is waiting for confirmation.": "Une modification réseau attend une confirmation.",
+"Address / subnet": "Adresse / sous-réseau",
+"Apply": "Appliquer",
+"Bonds combine ports for more speed or a spare cable (the switch may need LACP). VLANs are tagged 802.1Q networks on a port or bond: the switch port must carry them. Applying a change restores the previous settings by itself if this browser can't reach the NAS afterwards.": "Les agrégats combinent des ports pour plus de débit ou un câble de secours (le switch peut nécessiter LACP). Les VLAN sont des réseaux 802.1Q étiquetés sur un port ou un agrégat : le port du switch doit les transporter. Si ce navigateur ne joint plus le NAS après une modification, les réglages précédents sont rétablis d'eux-mêmes.",
+"Default gateway": "Passerelle par défaut",
+"Enabled": "Activé",
+"Fixed address": "Adresse fixe",
+"For networks behind another router (a second site over VPN, a lab network): traffic for the destination goes to that gateway instead of the default one. The gateway must be in the chosen interface's network.": "Pour les réseaux derrière un autre routeur (un second site via VPN, un réseau de test) : le trafic vers la destination passe par cette passerelle au lieu de celle par défaut. La passerelle doit être dans le réseau de l'interface choisie.",
+"Gateway (router)": "Passerelle (routeur)",
+"How the NAS shows up on the network: \\\\NAME in Windows, NAME.local on Macs and phones.": "Le nom du NAS sur le réseau : \\\\NOM sous Windows, NOM.local sur Mac et téléphones.",
+"IP routing table": "Table de routage IP",
+"Network Interface": "Interface réseau",
+"No IPv4 address": "Pas d'adresse IPv4",
+"No static routes - traffic for other networks goes to the default gateway.": "Aucune route statique : le trafic vers d'autres réseaux passe par la passerelle par défaut.",
+"On which port or bond?": "Sur quel port ou agrégat ?",
+"Ports to combine (comma-separated, at least two):": "Ports à combiner (séparés par des virgules, au moins deux) :",
+"Server name": "Nom du serveur",
+"Set by the port that has a gateway: Network Interface > Edit.": "Défini par le port qui a une passerelle : Interface réseau > Modifier.",
+"Static Route": "Route statique",
+"VLAN ID (1-4094)": "ID VLAN (1-4094)",
+"bond": "agrégat",
+"empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9": "vide = par DHCP, p. ex. 1.1.1.1, 9.9.9.9",
+"Get an address automatically (DHCP)": "Obtenir une adresse automatiquement (DHCP)",
+"Use a fixed address": "Utiliser une adresse fixe",
+"Network destination": "Réseau de destination"
 });

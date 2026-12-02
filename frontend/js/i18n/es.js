@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2377 entries.
+// Generated from the English UI strings (see i18n.js). 2408 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2376,5 +2376,36 @@ i18nAdd("es", {
 "Include a special character": "Incluir un carácter especial",
 "Must not contain the user name": "No debe contener el nombre de usuario",
 "Refuse the most common passwords (123456, password, qwerty…)": "Rechazar las contraseñas más comunes (123456, password, qwerty…)",
-"Users must choose a new password after an administrator sets theirs": "Los usuarios deben elegir una contraseña nueva después de que un administrador fije la suya"
+"Users must choose a new password after an administrator sets theirs": "Los usuarios deben elegir una contraseña nueva después de que un administrador fije la suya",
+"+ Bond": "+ Agregado",
+"A network change is waiting for confirmation.": "Un cambio de red espera confirmación.",
+"Address / subnet": "Dirección / subred",
+"Apply": "Aplicar",
+"Bonds combine ports for more speed or a spare cable (the switch may need LACP). VLANs are tagged 802.1Q networks on a port or bond: the switch port must carry them. Applying a change restores the previous settings by itself if this browser can't reach the NAS afterwards.": "Los agregados combinan puertos para más velocidad o un cable de reserva (el switch puede necesitar LACP). Las VLAN son redes 802.1Q etiquetadas en un puerto o agregado: el puerto del switch debe transportarlas. Si este navegador no alcanza el NAS tras un cambio, se restaura la configuración anterior sola.",
+"Default gateway": "Puerta de enlace predeterminada",
+"Enabled": "Activado",
+"Fixed address": "Dirección fija",
+"For networks behind another router (a second site over VPN, a lab network): traffic for the destination goes to that gateway instead of the default one. The gateway must be in the chosen interface's network.": "Para redes detrás de otro router (una segunda sede por VPN, una red de laboratorio): el tráfico hacia el destino va a esa puerta de enlace en lugar de la predeterminada. Debe estar en la red de la interfaz elegida.",
+"Gateway (router)": "Puerta de enlace (router)",
+"How the NAS shows up on the network: \\\\NAME in Windows, NAME.local on Macs and phones.": "Cómo aparece el NAS en la red: \\\\NOMBRE en Windows, NOMBRE.local en Mac y móviles.",
+"IP routing table": "Tabla de enrutamiento IP",
+"Mode": "Modo",
+"Network Interface": "Interfaz de red",
+"No IPv4 address": "Sin dirección IPv4",
+"No static routes - traffic for other networks goes to the default gateway.": "Sin rutas estáticas: el tráfico hacia otras redes va a la puerta de enlace predeterminada.",
+"On which port or bond?": "¿En qué puerto o agregado?",
+"Ports": "Puertos",
+"Ports to combine (comma-separated, at least two):": "Puertos a combinar (separados por comas, al menos dos):",
+"Server name": "Nombre del servidor",
+"Set by the port that has a gateway: Network Interface > Edit.": "Lo fija el puerto con puerta de enlace: Interfaz de red > Editar.",
+"Static Route": "Ruta estática",
+"VLAN ID (1-4094)": "ID de VLAN (1-4094)",
+"bond": "agregado",
+"empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9": "vacío = por DHCP, p. ej. 1.1.1.1, 9.9.9.9",
+"Get an address automatically (DHCP)": "Obtener una dirección automáticamente (DHCP)",
+"Use a fixed address": "Usar una dirección fija",
+"Network destination": "Red de destino",
+"Interface": "Interfaz",
+"Destination": "Destino",
+"Source": "Origen"
 });

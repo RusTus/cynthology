@@ -1045,91 +1045,159 @@ function usbFormat(p, d, done) {
         } }, "Erase and format"))));
 }
 
-async function cpNetwork(p) {
-  const data = await API.get("/api/network");
+async function cpNetwork(p, tab = "general") {
+  const [data, gen] = await Promise.all([API.get("/api/network"), API.get("/api/setup/general").catch(() => ({}))]);
   const st = data.status;
   const cfg = JSON.parse(JSON.stringify(data.config));
-  const reload = () => { p.replaceChildren(); cpNetwork(p); };
-  const box = h("div");
-  let dnsIn;
+  cfg.routes ||= [];
+  let current = tab;
+  const reload = (k) => { p.replaceChildren(); cpNetwork(p, k || current); };
   const speed = (s) => (s ? (s >= 1000 ? `${s / 1000} Gbps` : `${s} Mbps`) : "");
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const box = (...c) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const ro = !!st.manager;
 
   // switching a port to a fixed address starts from the address it has now (and the current gateway)
-  const ipEditor = (ip, label, ifname) => h("div", { class: "form", style: "gap:8px" },
-    h("label", {}, label, h("select", { onchange: (e) => {
+  const ipEditor = (ip, label, ifname, redraw) => h("div", { class: "form", style: "gap:8px" },
+    h("label", {}, t(label), h("select", { onchange: (e) => {
       ip.mode = e.target.value;
       if (ip.mode === "static" && !ip.address) {
         const now = (st.interfaces.find((i) => i.name === ifname)?.ipv4 || [])[0];
         if (now) { ip.address = now; ip.gateway ||= st.gateway || ""; }
       }
-      draw();
+      redraw();
     } },
-      [["dhcp", "Get an address automatically (DHCP)"], ["static", "Use a fixed address"], ["off", "No IPv4 address"]].map(([v, l]) => h("option", { value: v, selected: ip.mode === v }, l)))),
+      [["dhcp", "Get an address automatically (DHCP)"], ["static", "Use a fixed address"], ["off", "No IPv4 address"]].map(([v, l]) => h("option", { value: v, selected: ip.mode === v }, t(l))))),
     ip.mode === "static" ? h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-      h("label", {}, "Address / subnet", h("input", { value: ip.address, placeholder: "192.168.1.50/24", oninput: (e) => (ip.address = e.target.value.trim()) })),
-      h("label", {}, "Gateway (router)", h("input", { value: ip.gateway, placeholder: "192.168.1.1", oninput: (e) => (ip.gateway = e.target.value.trim()) }))) : null);
+      h("label", {}, t("Address / subnet"), h("input", { value: ip.address, placeholder: "192.168.1.50/24", oninput: (e) => (ip.address = e.target.value.trim()) })),
+      h("label", {}, t("Gateway (router)"), h("input", { value: ip.gateway, placeholder: "192.168.1.1", oninput: (e) => (ip.gateway = e.target.value.trim()) }))) : null);
   const mtuSel = (o) => h("label", {}, "MTU", h("select", { onchange: (e) => (o.mtu = +e.target.value) },
     [[1500, "1500 (standard)"], [9000, "9000 (jumbo frames - every device on the path must support it)"]].concat(o.mtu !== 1500 && o.mtu !== 9000 ? [[o.mtu, String(o.mtu)]] : [])
-      .map(([v, l]) => h("option", { value: v, selected: o.mtu === v }, l))));
+      .map(([v, l]) => h("option", { value: v, selected: o.mtu === v }, t(l)))));
 
-  function draw() {
-    const inBond = new Set(cfg.bonds.flatMap((b) => b.members));
-    box.replaceChildren(
-      ...cfg.bonds.map((b, bi) => h("div", { class: "card", style: "margin-bottom:12px" },
-        h("div", {}, h("b", {}, `${b.name} - link aggregation`), " ", h("span", { class: "muted" }, b.members.join(" + ")),
-          h("button", { class: "btn danger", style: "float:right", onclick: () => { cfg.bonds.splice(bi, 1); draw(); } }, "Remove bond")),
-        h("label", {}, "Mode", h("select", { onchange: (e) => (b.mode = e.target.value) },
-          Object.entries(data.bond_modes).map(([v, l]) => h("option", { value: v, selected: b.mode === v }, l)))),
-        ipEditor(b.ipv4, "IPv4", b.name), mtuSel(b))),
-      ...cfg.nics.filter((n) => !inBond.has(n.name)).map((n) => {
-        const live = st.interfaces.find((i) => i.name === n.name) || {};
-        return h("div", { class: "card", style: "margin-bottom:12px" },
-          h("div", {}, h("b", {}, n.name), " ",
-            h("span", { class: "pill " + (live.carrier ? "ok" : "") }, live.carrier ? `connected ${speed(live.speed)}` : "no cable"),
-            h("span", { class: "muted mono", style: "margin-left:8px;font-size:12px" }, live.mac || ""),
-            h("span", { class: "muted", style: "margin-left:8px" }, (live.ipv4 || []).join(", "))),
-          h("label", { class: "check" }, h("input", { type: "checkbox", checked: n.enabled, onchange: (e) => { n.enabled = e.target.checked; draw(); } }), "Enabled"),
-          n.enabled ? [ipEditor(n.ipv4, "IPv4", n.name), mtuSel(n)] : null);
-      }),
-      cfg.nics.length - inBond.size >= 2 ? h("button", { class: "btn", onclick: () => {
-        const free = cfg.nics.filter((n) => !inBond.has(n.name)).map((n) => n.name);
-        const pick = prompt(`Ports to combine (comma-separated, at least two):\n${free.join(", ")}`, free.slice(0, 2).join(", "));
-        if (!pick) return;
-        const members = pick.split(",").map((x) => x.trim()).filter(Boolean);
-        const first = cfg.nics.find((n) => n.name === members[0]);
-        cfg.bonds.push({ name: `bond${cfg.bonds.length}`, mode: "balance-alb", members, mtu: 1500, ipv4: first ? { ...first.ipv4 } : { mode: "dhcp", address: "", gateway: "" } });
-        draw();
-      } }, "+ Create link aggregation (bond)") : null,
-      h("h3", { class: "pc-group", style: "margin-top:16px" }, "VLANs"),
-      h("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
-        "Tagged 802.1Q networks on a port or bond (the switch port must carry these VLANs). The port itself can stay on the untagged network, or be set to “No IPv4 address”."),
-      ...(cfg.vlans || []).map((v, vi) => {
-        const live = st.interfaces.find((i) => i.name === `${v.parent}.${v.id}`) || {};
-        return h("div", { class: "card", style: "margin-bottom:12px" },
-          h("div", {}, h("b", {}, `VLAN ${v.id}`), h("span", { class: "muted" }, ` on ${v.parent}`),
-            live.ipv4?.length ? h("span", { class: "muted", style: "margin-left:8px" }, live.ipv4.join(", ")) : null,
-            h("button", { class: "btn danger", style: "float:right", onclick: () => { cfg.vlans.splice(vi, 1); draw(); } }, "Remove")),
-          ipEditor(v.ipv4, "IPv4", `${v.parent}.${v.id}`), mtuSel(v));
-      }),
-      h("button", { class: "btn", onclick: () => {
-        const parents = [...cfg.nics.filter((n) => n.enabled && !inBond.has(n.name)).map((n) => n.name), ...cfg.bonds.map((b) => b.name)];
-        const id = parseInt(prompt("VLAN ID (1-4094)", "10"), 10);
-        if (!id) return;
-        const parent = parents.length === 1 ? parents[0] : prompt(`On which port or bond?\n${parents.join(", ")}`, parents[0]);
-        if (!parent) return;
-        (cfg.vlans ||= []).push({ parent: parent.trim(), id, mtu: 1500, ipv4: { mode: "dhcp", address: "", gateway: "" } });
-        draw();
-      } }, "+ Add VLAN"),
-      h("h3", { class: "pc-group", style: "margin-top:16px" }, "DNS servers"),
-      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
-        dnsIn = h("input", { value: cfg.dns.join(", "), placeholder: "empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9", style: "flex:1;min-width:240px;max-width:520px",
-          oninput: (e) => (cfg.dns = e.target.value.split(/[ ,]+/).filter(Boolean)) }),
-        h("button", { class: "btn", title: "Cloudflare 1.1.1.1 and Google 8.8.8.8", onclick: () => { cfg.dns = [...data.public_dns]; dnsIn.value = cfg.dns.join(", "); } }, t("Use public DNS"))),
-      h("div", { class: "muted", style: "font-size:12px" }, t("In use now:"), " ", h("span", { translate: "no" }, st.dns.join(", ") || "-"),
-        " · ", t("With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.")),
-      h("div", { class: "toolbar", style: "margin-top:16px" }, h("button", { class: "btn primary", onclick: applyNet }, "Apply"),
-        h("button", { class: "btn", onclick: reload }, "Cancel")));
-  }
+  // every interface as one row: ports (not in a bond), bonds, VLANs
+  const inBond = () => new Set(cfg.bonds.flatMap((b) => b.members));
+  const rows = () => [
+    ...cfg.nics.filter((n) => !inBond().has(n.name)).map((n) => ({ kind: "port", name: n.name, o: n })),
+    ...cfg.bonds.map((b) => ({ kind: "bond", name: b.name, o: b })),
+    ...(cfg.vlans || []).map((v) => ({ kind: "vlan", name: `${v.parent}.${v.id}`, o: v }))];
+  const ifNames = () => rows().filter((r) => r.kind !== "port" || r.o.enabled).map((r) => r.name);
+
+  // edit one interface in a dialog; Save applies the whole configuration (with the automatic rollback)
+  const editDialog = (r) => {
+    const body = h("div", { class: "form" });
+    const o = r.o;
+    const draw = () => body.replaceChildren(
+      r.kind === "bond" ? h("div", { class: "muted" }, t("Ports") + ": " + o.members.join(" + ")) : null,
+      r.kind === "bond" ? h("label", {}, t("Mode"), h("select", { onchange: (e) => (o.mode = e.target.value) },
+        Object.entries(data.bond_modes).map(([v, l]) => h("option", { value: v, selected: o.mode === v }, l)))) : null,
+      r.kind === "port" ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: o.enabled, onchange: (e) => { o.enabled = e.target.checked; draw(); } }), t("Enabled")) : null,
+      r.kind !== "port" || o.enabled ? [ipEditor(o.ipv4, "IPv4", r.name, draw), mtuSel(o)] : null);
+    draw();
+    const close = modal(`${t("Edit")} ${r.name}`, body, [[t("Cancel"), () => { close(); reload("iface"); }], [t("Apply"), () => { close(); applyNet(); }, "primary"]]);
+  };
+
+  const status = (name) => st.interfaces.find((i) => i.name === name) || {};
+  const ifaceTab = () => {
+    let sel = null;
+    const needSel = [];
+    const btn = (label, fn, cls) => { const b = h("button", { class: "btn " + (cls || ""), disabled: true, onclick: () => fn(sel) }, t(label)); needSel.push(b); return b; };
+    const trs = rows().map((r) => {
+      const live = status(r.name), on = r.kind !== "port" || r.o.enabled;
+      const mode = !on ? t("Disabled") : r.o.ipv4.mode === "dhcp" ? "DHCP" : r.o.ipv4.mode === "static" ? t("Fixed address") : t("No IPv4 address");
+      const tr = h("tr", { style: "cursor:pointer", ondblclick: () => !ro && editDialog(r), onclick: () => {
+        sel = r; trs.forEach((x) => x.classList.toggle("on", x === tr));
+        needSel.forEach((b) => (b.disabled = ro || (b.dataset.vb === "1" && r.kind === "port")));
+      } },
+        h("td", {}, h("span", { style: `display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:${live.carrier || (r.kind !== "port" && live.up) ? "var(--ok)" : "var(--muted)"}` }),
+          h("b", { translate: "no" }, r.name), " ", h("span", { class: "muted" }, r.kind === "bond" ? `${t("bond")}: ${r.o.members.join(" + ")}` : r.kind === "vlan" ? `VLAN ${r.o.id}` : "")),
+        h("td", {}, live.carrier || (r.kind !== "port" && live.up) ? h("span", { style: "color:var(--ok)" }, `${t("Connected")} ${speed(live.speed)}`) : h("span", { class: "muted" }, t("Disconnected"))),
+        h("td", {}, mode),
+        h("td", { class: "mono", translate: "no" }, (live.ipv4 || []).join(", ") || "-"),
+        h("td", { class: "mono muted", translate: "no", style: "font-size:12px" }, live.mac || ""));
+      return tr;
+    });
+    const del = btn("Delete", (r) => {
+      if (r.kind === "bond") cfg.bonds = cfg.bonds.filter((b) => b !== r.o);
+      else if (r.kind === "vlan") cfg.vlans = cfg.vlans.filter((v) => v !== r.o);
+      cfg.routes = cfg.routes.filter((x) => x.dev !== r.name);
+      if (confirm(`${t("Remove")} ${r.name}?`)) applyNet(); else reload("iface");
+    }, "danger");
+    del.dataset.vb = "1";
+    const free = cfg.nics.filter((n) => !inBond().has(n.name)).map((n) => n.name);
+    return [
+      h("div", { class: "toolbar" },
+        free.length >= 2 && !ro ? h("button", { class: "btn", onclick: () => {
+          const pick = prompt(`${t("Ports to combine (comma-separated, at least two):")}\n${free.join(", ")}`, free.slice(0, 2).join(", "));
+          if (!pick) return;
+          const members = pick.split(",").map((x) => x.trim()).filter(Boolean);
+          const first = cfg.nics.find((n) => n.name === members[0]);
+          const b = { name: `bond${cfg.bonds.length}`, mode: "balance-alb", members, mtu: 1500, ipv4: first ? { ...first.ipv4 } : { mode: "dhcp", address: "", gateway: "" } };
+          cfg.bonds.push(b); editDialog({ kind: "bond", name: b.name, o: b });
+        } }, t("+ Bond")) : null,
+        !ro ? h("button", { class: "btn", onclick: () => {
+          const parents = [...cfg.nics.filter((n) => n.enabled && !inBond().has(n.name)).map((n) => n.name), ...cfg.bonds.map((b) => b.name)];
+          const id = parseInt(prompt(t("VLAN ID (1-4094)"), "10"), 10);
+          if (!id) return;
+          const parent = parents.length === 1 ? parents[0] : prompt(`${t("On which port or bond?")}\n${parents.join(", ")}`, parents[0]);
+          if (!parent) return;
+          const v = { parent: parent.trim(), id, mtu: 1500, ipv4: { mode: "dhcp", address: "", gateway: "" } };
+          (cfg.vlans ||= []).push(v); editDialog({ kind: "vlan", name: `${v.parent}.${v.id}`, o: v });
+        } }, t("+ VLAN")) : null,
+        btn("Edit", (r) => editDialog(r)), del),
+      h("div", { class: "vmm-table" }, h("table", {}, h("tr", {}, ["Name", "Status", "IPv4", "Address", "MAC"].map((c) => h("th", {}, t(c)))), trs)),
+      note(t("Bonds combine ports for more speed or a spare cable (the switch may need LACP). VLANs are tagged 802.1Q networks on a port or bond: the switch port must carry them. Applying a change restores the previous settings by itself if this browser can't reach the NAS afterwards."))];
+  };
+
+  const routesTab = () => {
+    const tbl = h("table", {});
+    const names = ifNames();
+    const draw = () => tbl.replaceChildren(h("tr", {}, ["On", "Network destination", "Gateway", "Interface", ""].map((c) => h("th", {}, c ? t(c) : ""))),
+      cfg.routes.length ? cfg.routes.map((r, i) => h("tr", {},
+        h("td", {}, h("input", { type: "checkbox", checked: r.enabled !== false, onchange: (e) => (r.enabled = e.target.checked) })),
+        h("td", {}, h("input", { value: r.dest, placeholder: "10.20.0.0/16", style: "width:150px", oninput: (e) => (r.dest = e.target.value.trim()) })),
+        h("td", {}, h("input", { value: r.gateway, placeholder: "192.168.1.254", style: "width:140px", oninput: (e) => (r.gateway = e.target.value.trim()) })),
+        h("td", {}, h("select", { onchange: (e) => (r.dev = e.target.value) }, names.map((n) => h("option", { value: n, selected: r.dev === n }, n)))),
+        h("td", {}, h("button", { class: "btn danger", onclick: () => { cfg.routes.splice(i, 1); draw(); } }, t("Delete")))))
+        : h("tr", {}, h("td", { colspan: 5, class: "muted" }, t("No static routes - traffic for other networks goes to the default gateway."))));
+    draw();
+    return [h("div", { class: "toolbar" },
+        !ro ? h("button", { class: "btn", onclick: () => { cfg.routes.push({ dest: "", gateway: "", dev: names[0], enabled: true }); draw(); } }, t("Create")) : null,
+        h("button", { class: "btn", onclick: async () => {
+          const rt = await API.get("/api/network/routes");
+          modal(t("IP routing table"), h("table", {}, h("tr", {}, ["Destination", "Gateway", "Interface", "Source"].map((c) => h("th", {}, t(c)))),
+            rt.map((x) => h("tr", {}, h("td", { class: "mono" }, x.dst), h("td", { class: "mono" }, x.gateway || "-"), h("td", { class: "mono" }, x.dev), h("td", { class: "muted" }, x.protocol)))));
+        } }, t("IP routing table"))),
+      h("div", { class: "vmm-table" }, tbl),
+      note(t("For networks behind another router (a second site over VPN, a lab network): traffic for the destination goes to that gateway instead of the default one. The gateway must be in the chosen interface's network.")),
+      !ro ? h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: applyNet }, t("Apply")), h("button", { class: "btn", onclick: () => reload("routes") }, t("Cancel"))) : null];
+  };
+
+  const generalTab = () => {
+    let dnsIn;
+    const gwDev = st.interfaces.find((i) => (i.ipv4 || []).some((a) => {
+      try { const [ip, len] = a.split("/"); const n = (x) => x.split(".").reduce((s, o) => s * 256 + +o, 0); const m = 2 ** 32 - 2 ** (32 - len); return (n(ip) & m) === (n(st.gateway) & m); } catch { return false; }
+    }))?.name;
+    const g = { hostname: gen.hostname || "" };
+    return [box(sec("General"),
+        h("label", {}, t("Server name"), h("div", { style: "display:flex;gap:8px" }, h("input", { value: g.hostname, style: "max-width:280px", oninput: (e) => (g.hostname = e.target.value.trim()) }),
+          h("button", { class: "btn", onclick: async () => {
+            const r = await act(() => API.put("/api/setup/general", { hostname: g.hostname, timezone: gen.timezone, ntp: gen.ntp }), t("Saved"));
+            if (r?.restarting) { toast(t("Server name changed - reconnecting…")); await waitForServer(); }
+          } }, t("Save")))),
+        note(t("How the NAS shows up on the network: \\\\NAME in Windows, NAME.local on Macs and phones.")),
+        h("div", {}, h("span", { class: "muted" }, t("Default gateway") + ": "), h("b", { class: "mono" }, st.gateway || "-"), gwDev ? h("span", { class: "muted" }, ` (${gwDev})`) : null,
+          note(t("Set by the port that has a gateway: Network Interface > Edit.")))),
+      box(sec("DNS servers"),
+        h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
+          dnsIn = h("input", { value: cfg.dns.join(", "), disabled: ro, placeholder: t("empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9"), style: "flex:1;min-width:240px;max-width:520px",
+            oninput: (e) => (cfg.dns = e.target.value.split(/[ ,]+/).filter(Boolean)) }),
+          h("button", { class: "btn", disabled: ro, title: "Cloudflare 1.1.1.1 and Google 8.8.8.8", onclick: () => { cfg.dns = [...data.public_dns]; dnsIn.value = cfg.dns.join(", "); } }, t("Use public DNS"))),
+        note(t("In use now:"), " ", h("span", { translate: "no" }, st.dns.join(", ") || "-"),
+          " · ", t("With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.")),
+        !ro ? h("div", {}, h("button", { class: "btn primary", onclick: applyNet }, t("Apply"))) : null)];
+  };
 
   async function applyNet() {
     const statics = [...cfg.nics.filter((n) => n.enabled), ...cfg.bonds, ...(cfg.vlans || [])].filter((x) => x.ipv4.mode === "static").map((x) => x.ipv4.address.split("/")[0]);
@@ -1164,13 +1232,21 @@ async function cpNetwork(p) {
     overlay.remove(); toast("Could not reach the NAS - it will restore the previous settings by itself"); 
   }
 
-  p.append(h("h2", {}, "Network"),
-    st.manager ? h("div", { class: "note warn" }, `Networking on this system is managed by ${st.manager}. Change it with ${st.manager}'s tools; the settings below are read-only.`) : null,
-    st.pending ? h("div", { class: "note warn" }, "A network change is waiting for confirmation. ",
-      h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/network/confirm"), "Confirmed"); reload(); } }, "Keep these settings")) : null,
-    h("div", { class: "muted", style: "margin-bottom:12px" }, `Default gateway ${st.gateway || "-"} · DNS ${st.dns.join(", ") || "-"}`),
-    box);
-  draw();
+
+  const tabs = { general: [t("General"), generalTab], iface: [t("Network Interface"), ifaceTab], routes: [t("Static Route"), routesTab] };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    current = k;
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Network")),
+    ro ? h("div", { class: "note warn" }, `Networking on this system is managed by ${st.manager}. Change it with ${st.manager}'s tools; the settings below are read-only.`) : null,
+    st.pending ? h("div", { class: "note warn" }, t("A network change is waiting for confirmation."), " ",
+      h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/network/confirm"), "Confirmed"); reload(); } }, t("Keep these settings"))) : null,
+    head, body);
+  show(tabs[tab] ? tab : "general");
 }
 
 // Configuration backup / restore (backend configbackup.py)
