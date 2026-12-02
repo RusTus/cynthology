@@ -149,6 +149,7 @@ async function poolDetail(p, id, go) {
   const x = pools.find((q) => q.id === id);
   if (!x) return p.append(h("p", { class: "muted" }, "This storage pool no longer exists."));
   const scrub = await API.get(`/api/storage/pools/${id}/scrub`).catch(() => ({ supported: false }));
+  const parity = await API.get(`/api/storage/pools/${id}/parity`).catch(() => ({ supported: false }));
   // unused space on bigger drives (after replacing drives): offer to put it to work
   const expandBanner = h("div");
   API.get(`/api/storage/pools/${id}/expansion`).then((e) => {
@@ -210,6 +211,18 @@ async function poolDetail(p, id, go) {
         [["off", "Off"], ["monthly", "Every month (recommended)"], ["quarterly", "Every 3 months"]].map(([v, l]) => h("option", { value: v, selected: scrub.schedule === v }, l)))) : null,
       scrub.supported ? row("", h("button", { class: "btn", disabled: scrub.state === "running", onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/scrub`), "Data scrubbing started"); reload(); } }, "Run now")) : null),
     h("div", { class: "muted", style: "font-size:12px" }, "Scrubbing reads all data and repairs silent corruption from the RAID redundancy."),
+    parity.supported ? [
+      h("h3", { class: "section-title" }, "RAID consistency check"),
+      h("table", { class: "kv" }, parity.arrays.map((a) => row(h("span", { translate: "no" }, `${a.md} (${a.level})`),
+        a.action === "check" ? `${t("Checking…")} ${a.progress != null ? Math.round(a.progress * 100) + "%" : ""}`
+          : a.action !== "idle" ? `${t("Busy")}: ${a.action}${a.progress != null ? " " + Math.round(a.progress * 100) + "%" : ""}`
+          : a.mismatch ? h("span", { class: "pill warn" }, `${a.mismatch} ${t("sectors didn't match - run Data scrubbing")}`)
+          : a.last ? `${t("Consistent")} · ${t("last checked")} ${new Date(a.last).toLocaleString()}` : t("Not checked yet")))),
+      h("div", { class: "toolbar", style: "margin:4px 0" },
+        parity.arrays.some((a) => a.action === "check")
+          ? h("button", { class: "btn", onclick: async () => { await act(() => API.del(`/api/storage/pools/${id}/parity`), "Check stopped"); reload(); } }, t("Stop check"))
+          : h("button", { class: "btn", disabled: parity.arrays.some((a) => a.action !== "idle"), onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/parity`), "Check started"); reload(); } }, t("Check now"))),
+      h("div", { class: "muted", style: "font-size:12px" }, "Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.")] : null,
     h("h3", { class: "section-title" }, "Drives"),
     h("table", {},
       h("tr", {}, h("th", {}, "Drive"), h("th", {}, "Model"), h("th", {}, "Size"), h("th", {}, "Role"), h("th", {}, "")),

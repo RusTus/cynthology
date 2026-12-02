@@ -2274,5 +2274,17 @@
 "Use public DNS": "Openbare DNS gebruiken",
 "Test memory": "Geheugen testen",
 "Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.": "Nu herstarten in de geheugentest? De NAS is offline tot u de test beëindigt (Esc op het toetsenbord) - de herstart daarna is een normale.",
-"Not installed on this NAS yet (it comes with the next update on real hardware).": "Nog niet geïnstalleerd op deze NAS (komt met de volgende update op echte hardware)."
+"Not installed on this NAS yet (it comes with the next update on real hardware).": "Nog niet geïnstalleerd op deze NAS (komt met de volgende update op echte hardware).",
+"RAID consistency check": "RAID-consistentiecontrole",
+"Busy": "Bezig",
+"sectors didn't match - run Data scrubbing": "sectoren kwamen niet overeen - voer gegevensopschoning uit",
+"Consistent": "Consistent",
+"last checked": "laatst gecontroleerd",
+"Not checked yet": "Nog niet gecontroleerd",
+"Stop check": "Controle stoppen",
+"Check stopped": "Controle gestopt",
+"Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.": "Leest elke schijf en vergelijkt elk blok met de RAID-pariteit of spiegelkopie - er verandert niets. Debian voert dit ook maandelijks uit. Gegevensopschoning (hierboven) controleert de bestanden zelf.",
+"Memory test": "Geheugentest",
+"Restarting into the memory test": "Herstarten in de geheugentest",
+"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem.": "Willekeurig crashende programma's of een vastlopende NAS wijzen meestal op defect geheugen. De geheugentest (memtest86+) controleert elke byte RAM; hij draait bij de volgende herstart op het scherm dat op de NAS is aangesloten, tot u op Esc drukt. Laat minstens één volledige ronde afmaken: elke fout betekent een geheugenprobleem."
 }

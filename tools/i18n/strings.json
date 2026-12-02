@@ -2274,5 +2274,17 @@
 "Use public DNS",
 "Test memory",
 "Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.",
-"Not installed on this NAS yet (it comes with the next update on real hardware)."
+"Not installed on this NAS yet (it comes with the next update on real hardware).",
+"RAID consistency check",
+"Busy",
+"sectors didn't match - run Data scrubbing",
+"Consistent",
+"last checked",
+"Not checked yet",
+"Stop check",
+"Check stopped",
+"Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.",
+"Memory test",
+"Restarting into the memory test",
+"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem."
 ]

@@ -7,3 +7,9 @@ def test_ssd_cache_chunk_size_fits_dm_cache_limit():
         k = cache_chunk_kib(size)
         assert k & (k - 1) == 0 and size / (k * 1024) <= 900_000
     assert cache_chunk_kib(480_103_981_056) == 1024                 # (the real case: was refused at 64 KiB)
+
+
+def test_raid_check_progress():
+    from cynthology.storage import parse_sync_completed
+    assert parse_sync_completed("1243612 / 2076672") == 1243612 / 2076672
+    assert parse_sync_completed("none") is None and parse_sync_completed("") is None

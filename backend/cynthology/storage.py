@@ -767,6 +767,88 @@ def scrub_due() -> list[int]:
     return started
 
 
+# ---------- RAID consistency (parity) check: md's own "check", which Debian also runs monthly ----------
+
+def _md_sys(md: str) -> str:
+    return f"/sys/block/{os.path.basename(os.path.realpath(md))}/md"
+
+
+def _rd(path: str) -> str:
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return ""
+
+
+def parse_sync_completed(text: str) -> float | None:
+    """'1234 / 5678' -> 0.217 (pure; unit tested)."""
+    m = re.fullmatch(r"(\d+)\s*/\s*(\d+)", text.strip())
+    return int(m.group(1)) / int(m.group(2)) if m and int(m.group(2)) else None
+
+
+def last_parity_checks() -> dict[str, str]:
+    """md device name -> when its last check finished (from the kernel log)."""
+    if DEV:
+        return {}
+    out = subprocess.run(["journalctl", "-k", "--no-pager", "-o", "short-iso", "-g", r"md: md\d+: (data-)?check done"],
+                         capture_output=True, text=True, timeout=30).stdout
+    last = {}
+    for ln in out.splitlines():
+        m = re.search(r"md: (md\d+): (?:data-)?check done", ln)
+        if m:
+            last[m.group(1)] = ln.split(" ", 1)[0]
+    return last
+
+
+def parity_status(pool: dict) -> dict:
+    arrays = []
+    if DEV:
+        return {"supported": True, "arrays": [{"md": "md126", "level": "raid5", "action": "idle", "progress": None,
+                                               "mismatch": 0, "last": "2026-12-06T01:12:40-06:00"}]}
+    last = last_parity_checks()
+    for a in pool.get("arrays", []):
+        sysd = _md_sys(a["md"])
+        level = _rd(f"{sysd}/level")
+        if not level or level in ("raid0", "linear"):
+            continue                                     # (nothing to compare: no redundancy)
+        name = os.path.basename(os.path.dirname(sysd))
+        arrays.append({"md": name, "level": level, "action": _rd(f"{sysd}/sync_action") or "idle",
+                       "progress": parse_sync_completed(_rd(f"{sysd}/sync_completed")),
+                       "mismatch": int(_rd(f"{sysd}/mismatch_cnt") or 0), "last": last.get(name)})
+    return {"supported": bool(arrays), "arrays": arrays}
+
+
+@router.get("/pools/{pool_id}/parity")
+def get_parity(pool_id: int, _=Depends(current_user)):
+    return parity_status(_pool(pool_id))
+
+
+@router.post("/pools/{pool_id}/parity")
+def start_parity(pool_id: int, _=Depends(require_admin)):
+    """Read every stripe and compare it with its parity / mirror copy (nothing is changed)."""
+    st = parity_status(_pool(pool_id))
+    if not st["supported"]:
+        raise HTTPException(400, "this pool has no RAID redundancy to check")
+    busy = [f"{a['md']} ({a['action']})" for a in st["arrays"] if a["action"] != "idle"]
+    if busy:
+        raise HTTPException(409, f"busy: {', '.join(busy)} - try again when it has finished")
+    if not DEV:
+        for a in st["arrays"]:
+            with open(f"/sys/block/{a['md']}/md/sync_action", "w") as f:
+                f.write("check")
+    return {"ok": True}
+
+
+@router.delete("/pools/{pool_id}/parity")
+def stop_parity(pool_id: int, _=Depends(require_admin)):
+    if not DEV:
+        for a in parity_status(_pool(pool_id))["arrays"]:
+            if a["action"] == "check":
+                with open(f"/sys/block/{a['md']}/md/sync_action", "w") as f:
+                    f.write("idle")
+    return {"ok": True}
+
+
 @router.post("/pools/{pool_id}/scrub")
 def scrub(pool_id: int, _=Depends(require_admin)):
     pool = next((p for p in load_pools() if p["id"] == pool_id), None)

@@ -2274,5 +2274,17 @@
 "Use public DNS": "Usar DNS público",
 "Test memory": "Probar la memoria",
 "Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.": "¿Reiniciar ahora en la prueba de memoria? El NAS queda sin conexión hasta que termine la prueba (Esc en su teclado); el reinicio siguiente es normal.",
-"Not installed on this NAS yet (it comes with the next update on real hardware).": "Aún no instalado en este NAS (llega con la próxima actualización en hardware real)."
+"Not installed on this NAS yet (it comes with the next update on real hardware).": "Aún no instalado en este NAS (llega con la próxima actualización en hardware real).",
+"RAID consistency check": "Comprobación de coherencia RAID",
+"Busy": "Ocupado",
+"sectors didn't match - run Data scrubbing": "sectores no coincidían - ejecute la limpieza de datos",
+"Consistent": "Coherente",
+"last checked": "última comprobación",
+"Not checked yet": "Aún no comprobado",
+"Stop check": "Detener comprobación",
+"Check stopped": "Comprobación detenida",
+"Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.": "Lee cada disco y compara cada bloque con su paridad RAID o su copia espejo; no cambia nada. Debian también la ejecuta una vez al mes. La limpieza de datos (arriba) comprueba los propios archivos.",
+"Memory test": "Prueba de memoria",
+"Restarting into the memory test": "Reiniciando en la prueba de memoria",
+"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem.": "Programas que fallan al azar, o el NAS entero congelándose, suelen deberse a memoria defectuosa. La prueba de memoria (memtest86+) comprueba cada byte de RAM; se ejecuta en el próximo reinicio, en la pantalla conectada al NAS, hasta que pulse Esc. Deje que complete al menos una pasada: cualquier error indica un problema de memoria."
 }

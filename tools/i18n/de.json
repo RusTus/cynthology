@@ -2274,5 +2274,17 @@
 "Use public DNS": "Öffentliches DNS verwenden",
 "Test memory": "Speicher testen",
 "Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.": "Jetzt in den Speichertest neu starten? Das NAS ist offline, bis Sie den Test beenden (Esc auf seiner Tastatur) - der Neustart danach ist ein normaler.",
-"Not installed on this NAS yet (it comes with the next update on real hardware).": "Auf diesem NAS noch nicht installiert (kommt mit dem nächsten Update auf echter Hardware)."
+"Not installed on this NAS yet (it comes with the next update on real hardware).": "Auf diesem NAS noch nicht installiert (kommt mit dem nächsten Update auf echter Hardware).",
+"RAID consistency check": "RAID-Konsistenzprüfung",
+"Busy": "Beschäftigt",
+"sectors didn't match - run Data scrubbing": "Sektoren stimmten nicht überein - Datenbereinigung ausführen",
+"Consistent": "Konsistent",
+"last checked": "zuletzt geprüft",
+"Not checked yet": "Noch nicht geprüft",
+"Stop check": "Prüfung anhalten",
+"Check stopped": "Prüfung angehalten",
+"Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.": "Liest jedes Laufwerk und vergleicht jeden Block mit seiner RAID-Parität oder Spiegelkopie - es wird nichts verändert. Debian führt sie auch monatlich aus. Die Datenbereinigung (oben) prüft die Dateien selbst.",
+"Memory test": "Speichertest",
+"Restarting into the memory test": "Neustart in den Speichertest",
+"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem.": "Zufällig abstürzende Programme oder ein einfrierendes NAS deuten meist auf fehlerhaften Speicher hin. Der Speichertest (memtest86+) prüft jedes Byte des RAM; er läuft beim nächsten Neustart auf dem am NAS angeschlossenen Bildschirm, bis Sie Esc drücken. Lassen Sie mindestens einen vollständigen Durchlauf zu: Jeder Fehler bedeutet ein Speicherproblem."
 }
