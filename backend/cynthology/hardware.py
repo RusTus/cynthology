@@ -234,6 +234,104 @@ def video_accel() -> dict:
             "jellyfin_setting": JELLYFIN_SETTING.get(kind or "", "")}
 
 
+def graphics() -> list[dict]:
+    """Every graphics card: [{"slot", "vendor", "name", "driver"}] (driver: the kernel driver in use, or "")."""
+    if DEV:
+        return [{"slot": "0000:00:02.0", "vendor": "intel", "name": "UHD Graphics 770", "driver": "i915"},
+                {"slot": "0000:01:00.0", "vendor": "nvidia", "name": "GeForce RTX 3060", "driver": "nouveau"}]
+    out = []
+    base = "/sys/bus/pci/devices"
+    for slot in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        try:
+            if not open(f"{base}/{slot}/class").read().startswith("0x03"):
+                continue
+            vendor = VENDORS.get(open(f"{base}/{slot}/vendor").read().strip(), "other")
+        except OSError:
+            continue
+        drv = os.path.basename(os.path.realpath(f"{base}/{slot}/driver")) if os.path.exists(f"{base}/{slot}/driver") else ""
+        try:
+            name = subprocess.run(["lspci", "-s", slot, "-mm"], capture_output=True, text=True, timeout=5).stdout.split('"')[5]
+        except (OSError, IndexError, subprocess.SubprocessError):
+            name = vendor
+        out.append({"slot": slot, "vendor": vendor, "name": name, "driver": drv})
+    return out
+
+
+def secure_boot() -> bool:
+    """Secure Boot on? (then a driver built here, like NVIDIA's, only loads once its key is enrolled)"""
+    import glob
+    for f in glob.glob("/sys/firmware/efi/efivars/SecureBoot-*"):
+        try:
+            return open(f, "rb").read()[-1:] == b"\x01"
+        except OSError:
+            pass
+    return False
+
+
+def nvidia_state() -> dict | None:
+    """None without an NVIDIA card; else what's installed for it."""
+    cards = [g for g in graphics() if g["vendor"] == "nvidia"]
+    if not cards:
+        return None
+    return {"cards": [c["name"] for c in cards], "driver": any(c["driver"] == "nvidia" for c in cards),
+            "driver_installed": DEV or os.path.exists("/usr/bin/nvidia-smi"),
+            "toolkit": shutil.which("nvidia-ctk") is not None, "secure_boot": secure_boot(),
+            "installing": _nvidia_job_running()}
+
+
+NVIDIA_JOB = os.path.join(STATE_DIR, "nvidia-job")
+
+
+def _nvidia_job_running() -> str | None:
+    try:
+        jid = open(NVIDIA_JOB).read().strip()
+    except OSError:
+        return None
+    from . import containers as ct
+    try:
+        return jid if (ct.job_state(jid) or {}).get("state") == "running" else None
+    except Exception:
+        return None
+
+
+# NVIDIA's driver from Debian (non-free; built for the kernel by DKMS) + NVIDIA's container toolkit
+# (from NVIDIA's own signed repository: Debian doesn't have it), so apps like Jellyfin and Immich
+# can use the card. A restart finishes it.
+NVIDIA_SCRIPT = r"""set -e
+export DEBIAN_FRONTEND=noninteractive
+echo '==> Driver (Debian non-free: nvidia-driver, built for this kernel)'
+grep -rqs 'non-free' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo 'Debian non-free sources are not enabled'; exit 1; }
+apt-get update -q
+apt-get install -y -q linux-headers-amd64 "linux-headers-$(uname -r)" || apt-get install -y -q linux-headers-amd64
+apt-get install -y -q nvidia-driver firmware-misc-nonfree nvidia-smi
+echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
+install -d -m 755 /usr/share/keyrings
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list   | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit.gpg] https://#'   > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+apt-get update -q
+apt-get install -y -q nvidia-container-toolkit
+nvidia-ctk runtime configure --runtime=docker
+systemctl restart docker || true
+echo '==> Done. Restart the NAS to start using the NVIDIA driver.'
+"""
+
+
+@router.post("/nvidia/install")
+def nvidia_install(_=Depends(require_admin)):
+    st = nvidia_state()
+    if not st:
+        raise HTTPException(400, "no NVIDIA graphics card found")
+    if st["installing"]:
+        raise HTTPException(409, "the NVIDIA driver is already being installed")
+    if DEV:
+        return {"job": None}
+    from . import containers as ct
+    jid = ct.start_job("Install NVIDIA driver", ["bash", "-c", NVIDIA_SCRIPT])
+    with open(NVIDIA_JOB, "w") as f:
+        f.write(jid)
+    return {"job": jid}
+
+
 def gpu_compose(indent: str) -> str:
     """The compose lines that hand the GPU to a container (empty without one)."""
     v = video_accel()
@@ -337,7 +435,7 @@ def get_hw(_=Depends(require_admin)):
             "next_startup": int(nxt_on.timestamp()) if nxt_on else None,
             "alarm_set": wake_alarm() if not DEV else (int(nxt_on.timestamp()) if nxt_on else None),
             "next_shutdown": int(nxt_off.timestamp()) if nxt_off else None,
-            "temps": temps, "fans": fans}
+            "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state()}
 
 
 @router.put("")

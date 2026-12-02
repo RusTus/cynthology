@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2206 entries.
+// Generated from the English UI strings (see i18n.js). 2218 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2205,5 +2205,17 @@ i18nAdd("es", {
 "Add mailbox": "Añadir buzón",
 "Start import": "Iniciar importación",
 "Passwords are only kept while the import runs.": "Las contraseñas solo se guardan mientras dura la importación.",
-"Import started": "Importación iniciada"
+"Import started": "Importación iniciada",
+"Graphics cards": "Tarjetas gráficas",
+"driver": "controlador",
+"no driver": "sin controlador",
+"Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance).": "Los gráficos Intel y AMD funcionan directamente para la transcodificación de vídeo por hardware (Jellyfin, Immich, Surveillance).",
+"NVIDIA driver active": "Controlador NVIDIA activo",
+"apps can't use it yet: install again to add NVIDIA's container toolkit": "las aplicaciones aún no pueden usarlo: instálelo de nuevo para añadir el container toolkit de NVIDIA",
+"The NVIDIA driver is installed. Restart the NAS to start using it.": "El controlador NVIDIA está instalado. Reinicie el NAS para empezar a usarlo.",
+"Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run": "Secure Boot está activado, así que el controlador solo carga cuando su clave está registrada. Lo más sencillo: desactivar Secure Boot en la BIOS. O, en la consola, ejecute",
+"(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.": "(elija una contraseña de un solo uso), reinicie y en la pantalla azul MOK management elija Enroll MOK e introduzca esa contraseña.",
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.": "Las tarjetas NVIDIA necesitan el controlador propio de NVIDIA (compilado para el kernel del sistema) y el container toolkit de NVIDIA para que las aplicaciones las usen. GeForce GTX serie 900 y posteriores, y tarjetas Quadro/RTX recientes. Después hay que reiniciar el NAS.",
+"Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot está activado: habrá que registrar una vez la clave del controlador (se explica tras la instalación), o desactivar Secure Boot en la BIOS.",
+"Install NVIDIA driver": "Instalar controlador NVIDIA"
 });

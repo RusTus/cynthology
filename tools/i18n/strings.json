@@ -2256,5 +2256,17 @@
 "Add mailbox",
 "Start import",
 "Passwords are only kept while the import runs.",
-"Import started"
+"Import started",
+"Graphics cards",
+"driver",
+"no driver",
+"Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance).",
+"NVIDIA driver active",
+"apps can't use it yet: install again to add NVIDIA's container toolkit",
+"The NVIDIA driver is installed. Restart the NAS to start using it.",
+"Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run",
+"(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.",
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.",
+"Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.",
+"Install NVIDIA driver"
 ]

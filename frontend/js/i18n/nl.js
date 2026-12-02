@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2166 entries.
+// Generated from the English UI strings (see i18n.js). 2178 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2165,5 +2165,17 @@ i18nAdd("nl", {
 "Add mailbox": "Mailbox toevoegen",
 "Start import": "Import starten",
 "Passwords are only kept while the import runs.": "Wachtwoorden worden alleen bewaard zolang de import loopt.",
-"Import started": "Import gestart"
+"Import started": "Import gestart",
+"Graphics cards": "Grafische kaarten",
+"driver": "stuurprogramma",
+"no driver": "geen stuurprogramma",
+"Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance).": "Intel- en AMD-graphics werken direct voor hardwarematige videotranscodering (Jellyfin, Immich, Surveillance).",
+"NVIDIA driver active": "NVIDIA-stuurprogramma actief",
+"apps can't use it yet: install again to add NVIDIA's container toolkit": "apps kunnen het nog niet gebruiken: installeer opnieuw om NVIDIA's container toolkit toe te voegen",
+"The NVIDIA driver is installed. Restart the NAS to start using it.": "Het NVIDIA-stuurprogramma is geïnstalleerd. Herstart de NAS om het te gebruiken.",
+"Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run": "Secure Boot staat aan, dus het stuurprogramma laadt pas als de sleutel is ingeschreven. Het eenvoudigst: zet Secure Boot uit in het BIOS. Of voer op de console uit:",
+"(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.": "(kies een eenmalig wachtwoord), herstart, en kies op het blauwe MOK management-scherm Enroll MOK en voer dat wachtwoord in.",
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.": "NVIDIA-kaarten hebben NVIDIA's eigen stuurprogramma nodig (gebouwd voor de kernel van het systeem) en NVIDIA's container toolkit zodat apps ze kunnen gebruiken. GeForce GTX 900-serie en nieuwer, en recente Quadro/RTX-kaarten. De NAS moet daarna herstarten.",
+"Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot staat aan: de sleutel van het stuurprogramma moet eenmalig worden ingeschreven (uitgelegd na de installatie), of zet Secure Boot uit in het BIOS.",
+"Install NVIDIA driver": "NVIDIA-stuurprogramma installeren"
 });

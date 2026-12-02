@@ -33,3 +33,12 @@ def test_magic_packet():
     assert len(p) == 102 and p[:6] == b"\xff" * 6 and p[6:12] == bytes.fromhex("001122334455")
     with pytest.raises(HTTPException):
         hw.magic_packet("nope")
+
+
+def test_graphics_and_nvidia_offer():
+    from cynthology import hardware as hw
+    g = hw.graphics()
+    assert {x["vendor"] for x in g} == {"intel", "nvidia"}
+    st = hw.nvidia_state()
+    assert st["cards"] == ["GeForce RTX 3060"] and st["driver"] is False
+    assert "nvidia-ctk runtime configure --runtime=docker" in hw.NVIDIA_SCRIPT and "signed-by=" in hw.NVIDIA_SCRIPT

@@ -495,7 +495,30 @@ async function cpHardware(p) {
       : h("div", { class: "muted" }, "This machine doesn't report temperatures or fans (common in virtual machines)."),
     h("div", { class: "muted", style: "font-size:12px" }, "Drive temperatures are in Storage Manager → Drives. Fan speeds follow the BIOS settings."));
 
-  p.append(h("h2", {}, "Hardware & Power"), hib, pw, wol, env,
+  const VEND = { intel: "Intel", amd: "AMD", nvidia: "NVIDIA", other: "" };
+  const nv = d.nvidia;
+  const nvOut = h("pre", { class: "mono update-log hidden" });
+  const gfx = (d.graphics || []).length ? card(h("b", {}, "Graphics cards"),
+    h("table", {}, d.graphics.map((g) => h("tr", {},
+      h("td", { translate: "no" }, `${VEND[g.vendor] || ""} ${g.name}`.trim()),
+      h("td", { class: "muted", translate: "no" }, g.driver ? `${t("driver")}: ${g.driver}` : t("no driver"))))),
+    h("div", { class: "muted", style: "font-size:12px" }, "Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance)."),
+    nv ? h("div", { style: "display:grid;gap:8px;margin-top:6px" },
+      nv.driver ? h("div", {}, h("span", { class: "pill ok" }, "NVIDIA driver active"), nv.toolkit ? null : h("span", { class: "muted" }, " - " + t("apps can't use it yet: install again to add NVIDIA's container toolkit")))
+      : nv.driver_installed ? h("div", { class: "note" }, "The NVIDIA driver is installed. Restart the NAS to start using it.",
+          nv.secure_boot ? h("div", { style: "margin-top:4px" }, t("Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run"), " ",
+            h("code", { translate: "no" }, "sudo mokutil --import /var/lib/dkms/mok.pub"), " ", t("(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.")) : null)
+      : h("div", { style: "display:grid;gap:6px" },
+          h("div", { class: "muted", style: "font-size:13px" }, "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards."),
+          nv.secure_boot ? h("div", { class: "note warn" }, "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.") : null,
+          h("div", {}, h("button", { class: "btn primary", disabled: !!nv.installing, onclick: async (e) => {
+            e.target.disabled = true;
+            const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
+            if (r?.job) followJob(r.job, nvOut, () => reload());
+          } }, nv.installing ? t("Installing…") : t("Install NVIDIA driver")))),
+      nvOut) : null) : null;
+
+  p.append(h("h2", {}, "Hardware & Power"), hib, pw, wol, env, gfx,
     h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/hardware", f), "Hardware settings saved"); reload(); } }, "Apply")));
 }
 

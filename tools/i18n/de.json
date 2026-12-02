@@ -2256,5 +2256,17 @@
 "Start import": "Import starten",
 "Passwords are only kept while the import runs.": "Passwörter werden nur während des Imports aufbewahrt.",
 "Import started": "Import gestartet",
-"Security": "Sicherheit"
+"Security": "Sicherheit",
+"Graphics cards": "Grafikkarten",
+"driver": "Treiber",
+"no driver": "kein Treiber",
+"Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance).": "Intel- und AMD-Grafik funktionieren direkt für Hardware-Videotranskodierung (Jellyfin, Immich, Surveillance).",
+"NVIDIA driver active": "NVIDIA-Treiber aktiv",
+"apps can't use it yet: install again to add NVIDIA's container toolkit": "Apps können ihn noch nicht nutzen: erneut installieren, um NVIDIAs Container-Toolkit hinzuzufügen",
+"The NVIDIA driver is installed. Restart the NAS to start using it.": "Der NVIDIA-Treiber ist installiert. Starten Sie das NAS neu, um ihn zu nutzen.",
+"Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run": "Secure Boot ist aktiv, daher lädt der Treiber erst, wenn sein Schlüssel eingetragen ist. Am einfachsten: Secure Boot im BIOS ausschalten. Oder an der Konsole ausführen:",
+"(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.": "(ein Einmal-Passwort wählen), neu starten und im blauen MOK-Management-Bildschirm Enroll MOK wählen und das Passwort eingeben.",
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.": "NVIDIA-Karten brauchen NVIDIAs eigenen Treiber (für den Kernel des Systems gebaut) und NVIDIAs Container-Toolkit, damit Apps sie nutzen können. GeForce GTX 900 und neuer sowie aktuelle Quadro/RTX-Karten. Danach ist ein Neustart nötig.",
+"Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot ist aktiv: Der Schlüssel des Treibers muss einmal eingetragen werden (nach der Installation erklärt), oder Secure Boot im BIOS ausschalten.",
+"Install NVIDIA driver": "NVIDIA-Treiber installieren"
 }

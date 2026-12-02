@@ -64,10 +64,30 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
     case "$(cat "$d/vendor" 2>/dev/null)" in
       0x8086) for p in firmware-intel-graphics firmware-misc-nonfree; do
                 apt-cache show "$p" >/dev/null 2>&1 && { apt-get install -y -q --no-install-recommends "$p" || true; break; }
+              done
+              # video decode/encode: iHD (Broadwell and newer; the non-free one can also encode), i965 (older)
+              for p in intel-media-va-driver-non-free intel-media-va-driver i965-va-driver vainfo; do
+                apt-cache show "$p" >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends "$p" || true
               done ;;
-      0x1002) apt-cache show firmware-amd-graphics >/dev/null 2>&1 && { apt-get install -y -q --no-install-recommends firmware-amd-graphics || true; } ;;
+      0x1002) for p in firmware-amd-graphics mesa-va-drivers vainfo; do
+                apt-cache show "$p" >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends "$p" || true
+              done ;;
+      # 0x10de NVIDIA: its driver is built for each kernel and needs NVIDIA's container toolkit for apps -
+      # offered in Control Panel > Hardware & Power rather than installed unasked
     esac
   done
+  # Any other device that asked for firmware the system doesn't have (unusual network, storage or
+  # graphics cards): Debian's isenkram finds and installs the package that has it
+  if apt-get install -y -q --no-install-recommends isenkram-cli >/dev/null 2>&1; then
+    isenkram-autoinstall-firmware >/dev/null 2>&1 || true
+  fi
+  # Fan speeds and motherboard temperatures: find the board's sensor chip once (safe probes only)
+  # (not from the ISO's installer: it runs on the first update, on the real system)
+  if apt-get install -y -q --no-install-recommends lm-sensors >/dev/null 2>&1 && [ -z "${CYN_CHROOT:-}" ] && [ ! -e /var/lib/cynthology/.sensors-detected ]; then
+    yes "" | sensors-detect --auto >/dev/null 2>&1 || true
+    systemctl restart systemd-modules-load 2>/dev/null || true
+    mkdir -p /var/lib/cynthology && touch /var/lib/cynthology/.sensors-detected
+  fi
   # Intel 10 GbE (X520 etc.): accept SFP+ modules that aren't Intel-branded - otherwise the port stays down
   if [ ! -e /etc/modprobe.d/cynthology-ixgbe.conf ]; then
     echo "options ixgbe allow_unsupported_sfp=1" > /etc/modprobe.d/cynthology-ixgbe.conf
