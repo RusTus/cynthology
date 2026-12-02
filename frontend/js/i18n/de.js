@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2211 entries.
+// Generated from the English UI strings (see i18n.js). 2215 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2210,5 +2210,9 @@ i18nAdd("de", {
 "SMB write speed": "SMB-Schreibgeschwindigkeit",
 "Faster writes for programs that flush to disk all the time (like Synology)": "Schnelleres Schreiben für Programme, die ständig auf die Festplatte schreiben lassen (wie Synology)",
 "Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.": "Manche Programme - robocopy /Z, einige Backup-Tools - verlangen nach jedem kleinen Stück, dass die Daten sicher auf den Laufwerken sind. Normalerweise wartet das NAS jedes Mal darauf; mit dieser Option nicht (Synologys Standard), was diese Programme um ein Vielfaches beschleunigt. Der Preis: Bei einem Stromausfall können die letzten Sekunden an Schreibvorgängen verloren gehen. Am besten mit einer USV.",
-"Creating - copying the image…": "Wird erstellt - Abbild wird kopiert…"
+"Creating - copying the image…": "Wird erstellt - Abbild wird kopiert…",
+"RAID sync speed": "RAID-Synchronisationsgeschwindigkeit",
+"Lower impact on the NAS (recommended)": "Geringere Auswirkung auf das NAS (empfohlen)",
+"As fast as possible": "So schnell wie möglich",
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Für die erste Synchronisation eines neuen Pools und für Prüfungen: Mit voller Geschwindigkeit können sie VMs und Programme ausbremsen, die in kleinen Stücken schreiben. Ein Wiederaufbau nach einem ausgefallenen Laufwerk läuft immer mit voller Geschwindigkeit (der Pool ist bis dahin ungeschützt)."
 });

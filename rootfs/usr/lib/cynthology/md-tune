@@ -6,10 +6,21 @@ md=/sys/block/$1/md
 # A rebuild after a failed drive ("recover") keeps a 50 MB/s minimum even while the NAS is busy: the
 # array is unprotected until it finishes. A first sync, a check or a reshape stay gentle (Linux's
 # default) and give way to people's copies.
-if [ "$(cat "$md/sync_action" 2>/dev/null)" = recover ]; then
+# Other syncs (a new pool's first sync, a check, a reshape) are capped at 50 MB/s unless Storage
+# Manager says "as fast as possible": Linux only steps aside for bulk traffic, so at full speed a
+# sync starves small writes - a VM installing, a program flushing (like DSM's "lower impact").
+act=$(cat "$md/sync_action" 2>/dev/null)
+speed=$(cat /etc/cynthology/raid-sync-speed 2>/dev/null || echo low)
+if [ "$act" = recover ]; then
   echo 50000 > "$md/sync_speed_min" 2>/dev/null || true
+  echo system > "$md/sync_speed_max" 2>/dev/null || true
 else
   echo system > "$md/sync_speed_min" 2>/dev/null || true
+  if [ "$speed" = fast ]; then
+    echo system > "$md/sync_speed_max" 2>/dev/null || true
+  else
+    echo 50000 > "$md/sync_speed_max" 2>/dev/null || true
+  fi
 fi
 f=$md/stripe_cache_size
 [ -w "$f" ] || exit 0

@@ -150,6 +150,7 @@ async function poolDetail(p, id, go) {
   if (!x) return p.append(h("p", { class: "muted" }, "This storage pool no longer exists."));
   const scrub = await API.get(`/api/storage/pools/${id}/scrub`).catch(() => ({ supported: false }));
   const parity = await API.get(`/api/storage/pools/${id}/parity`).catch(() => ({ supported: false }));
+  const raidSpeed = (await API.get("/api/storage/raid-sync-speed").catch(() => ({ speed: "low" }))).speed;
   // unused space on bigger drives (after replacing drives): offer to put it to work
   const expandBanner = h("div");
   API.get(`/api/storage/pools/${id}/expansion`).then((e) => {
@@ -222,7 +223,10 @@ async function poolDetail(p, id, go) {
         parity.arrays.some((a) => a.action === "check")
           ? h("button", { class: "btn", onclick: async () => { await act(() => API.del(`/api/storage/pools/${id}/parity`), "Check stopped"); reload(); } }, t("Stop check"))
           : h("button", { class: "btn", disabled: parity.arrays.some((a) => a.action !== "idle"), onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/parity`), "Check started"); reload(); } }, t("Check now"))),
-      h("div", { class: "muted", style: "font-size:12px" }, "Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.")] : null,
+      h("div", { class: "muted", style: "font-size:12px" }, "Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves."),
+      h("table", { class: "kv", style: "margin-top:8px" }, row(t("RAID sync speed"), h("select", { onchange: (e) => act(() => API.put("/api/storage/raid-sync-speed", { speed: e.target.value }), "Saved") },
+        [["low", t("Lower impact on the NAS (recommended)")], ["fast", t("As fast as possible")]].map(([v, l]) => h("option", { value: v, selected: raidSpeed === v }, l))))),
+      h("div", { class: "muted", style: "font-size:12px" }, t("For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes)."))] : null,
     h("h3", { class: "section-title" }, "Drives"),
     h("table", {},
       h("tr", {}, h("th", {}, "Drive"), h("th", {}, "Model"), h("th", {}, "Size"), h("th", {}, "Role"), h("th", {}, "")),

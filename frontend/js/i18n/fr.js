@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2207 entries.
+// Generated from the English UI strings (see i18n.js). 2211 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2206,5 +2206,9 @@ i18nAdd("fr", {
 "SMB write speed": "Vitesse d'écriture SMB",
 "Faster writes for programs that flush to disk all the time (like Synology)": "Écritures plus rapides pour les programmes qui forcent sans cesse l'écriture sur disque (comme Synology)",
 "Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.": "Certains programmes - robocopy /Z, certains outils de sauvegarde - demandent après chaque petit morceau que les données soient bien sur les disques. Normalement le NAS attend à chaque fois ; avec cette option il n'attend pas (le réglage par défaut de Synology), ce qui rend ces programmes bien plus rapides. Le prix : en cas de coupure de courant, les dernières secondes d'écriture peuvent être perdues. Idéal avec un onduleur.",
-"Creating - copying the image…": "Création - copie de l'image…"
+"Creating - copying the image…": "Création - copie de l'image…",
+"RAID sync speed": "Vitesse de synchronisation RAID",
+"Lower impact on the NAS (recommended)": "Impact réduit sur le NAS (recommandé)",
+"As fast as possible": "Aussi vite que possible",
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Pour la première synchronisation d'un nouveau pool et pour les vérifications : à pleine vitesse, elles peuvent bloquer les VM et les programmes qui écrivent par petits morceaux. Une reconstruction après une panne de disque tourne toujours à pleine vitesse (le pool n'est pas protégé tant qu'elle n'est pas terminée)."
 });

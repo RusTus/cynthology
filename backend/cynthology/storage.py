@@ -495,6 +495,24 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
     return pool
 
 
+def md_tune_soon() -> None:
+    """A rebuild just started (a drive was added): give it its speed now, not at the next health check."""
+    if DEV or not os.path.exists("/usr/lib/cynthology/md-tune"):
+        return
+    subprocess.Popen(["sh", "-c", "sleep 5; for m in /sys/block/md*; do /usr/lib/cynthology/md-tune ${m##*/}; done"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+RAID_SPEED_FILE = "/etc/cynthology/raid-sync-speed"
+
+
+def raid_sync_speed() -> str:
+    try:
+        return open(RAID_SPEED_FILE).read().strip() or "low"
+    except OSError:
+        return "low"
+
+
 def cache_chunk_kib(size: int) -> int:
     """dm-cache allows at most 1,000,000 chunks, and LVM's default chunk (64 KiB) covers only ~60 GB:
     the chunk size (a power of two, from 64 KiB) that keeps a cache of `size` bytes within that, with
@@ -603,6 +621,7 @@ def add_disk(pool_id: int, body: AddDisk, _=Depends(require_admin)):
         part = _part(dev, a["part"])
         detail = read_only(["mdadm", "--detail", a["md"]]) if not DEV else ""
         run(["mdadm", "--add", a["md"], part])
+        md_tune_soon()
         if "degraded" in detail:
             continue  # rebuild starts automatically
         count = len(a["members"]) + 1
@@ -643,6 +662,7 @@ def add_spare(pool_id: int, body: AddDisk, _=Depends(require_admin)):
     dev = _clone_layout(pool, body.disk)
     for a in pool["arrays"]:
         run(["mdadm", "--add", a["md"], _part(dev, a["part"])])
+        md_tune_soon()
     if DEV:
         pool.setdefault("dev_spares", []).append(body.disk)
     _save_mdadm_conf()
@@ -818,6 +838,28 @@ def parity_status(pool: dict) -> dict:
     return {"supported": bool(arrays), "arrays": arrays}
 
 
+class RaidSpeed(BaseModel):
+    speed: str          # low | fast
+
+
+@router.get("/raid-sync-speed")
+def get_raid_speed(_=Depends(current_user)):
+    return {"speed": raid_sync_speed()}
+
+
+@router.put("/raid-sync-speed")
+def put_raid_speed(body: RaidSpeed, _=Depends(require_admin)):
+    if body.speed not in ("low", "fast"):
+        raise HTTPException(400, "speed must be low or fast")
+    if not DEV:
+        os.makedirs(os.path.dirname(RAID_SPEED_FILE), exist_ok=True)
+        write_atomic(RAID_SPEED_FILE, body.speed + "\n")
+        for m in os.listdir("/sys/block"):
+            if m.startswith("md"):
+                subprocess.run(["/usr/lib/cynthology/md-tune", m], capture_output=True)
+    return {"ok": True}
+
+
 @router.get("/pools/{pool_id}/parity")
 def get_parity(pool_id: int, _=Depends(current_user)):
     return parity_status(_pool(pool_id))
@@ -836,6 +878,7 @@ def start_parity(pool_id: int, _=Depends(require_admin)):
         for a in st["arrays"]:
             with open(f"/sys/block/{a['md']}/md/sync_action", "w") as f:
                 f.write("check")
+        md_tune_soon()
     return {"ok": True}
 
 
@@ -1929,6 +1972,7 @@ def _expand_steps(pool: dict, steps: list[dict], by_part: dict) -> None:
     for s in steps:
         if s["do"] == "join":
             run(["mdadm", "--add", by_part[s["part"]]["md"], _mkpart(s["disk"], s["part"], s["start"], s["size"])])
+            md_tune_soon()
             joining[s["part"]] = joining.get(s["part"], 0) + 1
         elif s["do"] == "activate":                       # (already in the array as an idle spare)
             joining[s["part"]] = joining.get(s["part"], 0) + 1
@@ -1998,6 +2042,7 @@ def replace_disk(pool_id: int, body: Replace, _=Depends(require_admin)):
             continue
         newpart = _part(dev, a["part"])
         run(["mdadm", "--add", a["md"], newpart])
+        md_tune_soon()
         run(["mdadm", a["md"], "--replace", f"/dev/{mine[0]}", "--with", newpart])
         old_parts.append((a["md"], f"/dev/{mine[0]}"))
     if not old_parts:
@@ -2045,6 +2090,7 @@ def change_raid(pool_id: int, body: ChangeRaid, _=Depends(require_admin)):
     dev = _clone_layout(pool, body.disk)
     part = _part(dev, a["part"])
     run(["mdadm", "--add", a["md"], part])
+    md_tune_soon()
     count = len(members) + 1
     if body.level == "raid5":
         run(["mdadm", "--grow", a["md"], "--level=5"])

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2241 entries.
+// Generated from the English UI strings (see i18n.js). 2245 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2240,5 +2240,9 @@ i18nAdd("es", {
 "SMB write speed": "Velocidad de escritura SMB",
 "Faster writes for programs that flush to disk all the time (like Synology)": "Escrituras más rápidas para programas que fuerzan constantemente la escritura en disco (como Synology)",
 "Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.": "Algunos programas - robocopy /Z, algunas herramientas de copia de seguridad - piden tras cada pequeño fragmento que los datos estén seguros en los discos. Normalmente el NAS espera cada vez; con esta opción no (el valor por defecto de Synology), lo que hace esos programas mucho más rápidos. El coste: si se va la luz, pueden perderse los últimos segundos de escritura. Mejor con un SAI.",
-"Creating - copying the image…": "Creando - copiando la imagen…"
+"Creating - copying the image…": "Creando - copiando la imagen…",
+"RAID sync speed": "Velocidad de sincronización RAID",
+"Lower impact on the NAS (recommended)": "Menor impacto en el NAS (recomendado)",
+"As fast as possible": "Lo más rápido posible",
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Para la primera sincronización de un pool nuevo y para las comprobaciones: a toda velocidad pueden bloquear VM y programas que escriben en trozos pequeños. Una reconstrucción tras fallar un disco siempre va a toda velocidad (el pool está desprotegido hasta que termina)."
 });

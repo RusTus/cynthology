@@ -2291,5 +2291,9 @@
 "SMB write speed",
 "Faster writes for programs that flush to disk all the time (like Synology)",
 "Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.",
-"Creating - copying the image…"
+"Creating - copying the image…",
+"RAID sync speed",
+"Lower impact on the NAS (recommended)",
+"As fast as possible",
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes)."
 ]

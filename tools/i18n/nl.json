@@ -2291,5 +2291,9 @@
 "SMB write speed": "SMB-schrijfsnelheid",
 "Faster writes for programs that flush to disk all the time (like Synology)": "Sneller schrijven voor programma's die steeds wegschrijven naar schijf afdwingen (zoals Synology)",
 "Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.": "Sommige programma's - robocopy /Z, sommige back-uptools - vragen na elk klein stuk of de gegevens veilig op de schijven staan. Normaal wacht de NAS daar elke keer op; met deze optie niet (de standaard van Synology), wat die programma's vele malen sneller maakt. De prijs: bij een stroomstoring kunnen de laatste seconden aan schrijfacties verloren gaan. Het beste met een UPS.",
-"Creating - copying the image…": "Bezig met maken - image wordt gekopieerd…"
+"Creating - copying the image…": "Bezig met maken - image wordt gekopieerd…",
+"RAID sync speed": "RAID-synchronisatiesnelheid",
+"Lower impact on the NAS (recommended)": "Minder impact op de NAS (aanbevolen)",
+"As fast as possible": "Zo snel mogelijk",
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Voor de eerste synchronisatie van een nieuwe pool en voor controles: op volle snelheid kunnen ze VM's en programma's die in kleine stukjes schrijven laten vastlopen. Een herbouw na een defecte schijf draait altijd op volle snelheid (de pool is onbeschermd tot die klaar is)."
 }
