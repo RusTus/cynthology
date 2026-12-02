@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2728 entries.
+// Generated from the English UI strings (see i18n.js). 2746 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2727,5 +2727,23 @@ i18nAdd("de", {
 "When it sees an attack": "Bei einem Angriff",
 "What the shield has seen": "Was der Schutz bemerkt hat",
 "clean copy": "saubere Kopie",
-"encrypted folders can't be watched yet": "verschlüsselte Ordner können noch nicht überwacht werden"
+"encrypted folders can't be watched yet": "verschlüsselte Ordner können noch nicht überwacht werden",
+"Fire drill": "Notfallübung",
+"passed": "bestanden",
+"passed, with a warning": "bestanden, mit Warnung",
+"FAILED": "FEHLGESCHLAGEN",
+"Fire drill running…": "Notfallübung läuft…",
+"Fire drill: the first test restore runs after the first backup": "Notfallübung: die erste Testwiederherstellung läuft nach der ersten Sicherung",
+"files restored from the version of": "Dateien wiederhergestellt aus der Version vom",
+"and checked": "und geprüft",
+"identical to the originals": "identisch mit den Originalen",
+"edited since (verified against the backup's checksums)": "seitdem bearbeitet (gegen die Prüfsummen der Sicherung geprüft)",
+"Restoring everything": "Alles wiederherzustellen",
+"would take roughly": "würde ungefähr dauern:",
+"Run fire drill now": "Notfallübung jetzt starten",
+"Fire drill started": "Notfallübung gestartet",
+"Test-restore a few files every week and check them": "Jede Woche einige Dateien testweise wiederherstellen und prüfen",
+"A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Eine echte Wiederherstellung von etwa 20 zufälligen Dateien aus der neuesten Version - vom Ziel geladen wie bei einer echten Wiederherstellung -, Byte für Byte geprüft und danach entfernt. Bei einem Fehler erhalten Sie eine Warnung, außerdem eine Schätzung, wie lange die Wiederherstellung von allem dauern würde.",
+"about a minute": "etwa eine Minute",
+"hours": "Stunden"
 });

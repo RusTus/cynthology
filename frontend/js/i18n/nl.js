@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2711 entries.
+// Generated from the English UI strings (see i18n.js). 2729 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2710,5 +2710,23 @@ i18nAdd("nl", {
 "When it sees an attack": "Bij een aanval",
 "What the shield has seen": "Wat het schild heeft gezien",
 "clean copy": "schone kopie",
-"encrypted folders can't be watched yet": "versleutelde mappen kunnen nog niet bewaakt worden"
+"encrypted folders can't be watched yet": "versleutelde mappen kunnen nog niet bewaakt worden",
+"Fire drill": "Brandoefening",
+"passed": "geslaagd",
+"passed, with a warning": "geslaagd, met een waarschuwing",
+"FAILED": "MISLUKT",
+"Fire drill running…": "Brandoefening bezig…",
+"Fire drill: the first test restore runs after the first backup": "Brandoefening: de eerste testterugzetting volgt na de eerste back-up",
+"files restored from the version of": "bestanden teruggezet uit de versie van",
+"and checked": "en gecontroleerd",
+"identical to the originals": "identiek aan de originelen",
+"edited since (verified against the backup's checksums)": "sindsdien bewerkt (gecontroleerd tegen de controlesommen van de back-up)",
+"Restoring everything": "Alles terugzetten",
+"would take roughly": "zou ongeveer duren:",
+"Run fire drill now": "Brandoefening nu uitvoeren",
+"Fire drill started": "Brandoefening gestart",
+"Test-restore a few files every week and check them": "Elke week een paar bestanden testgewijs terugzetten en controleren",
+"A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.": "Een echte terugzetting van zo'n 20 willekeurige bestanden uit de nieuwste versie - van de bestemming gehaald zoals bij een echte terugzetting -, byte voor byte gecontroleerd en daarna verwijderd. U krijgt een melding als het mislukt, en een schatting van hoe lang alles terugzetten zou duren.",
+"about a minute": "ongeveer een minuut",
+"hours": "uur"
 });

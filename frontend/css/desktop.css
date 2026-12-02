@@ -546,3 +546,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .shield-inc-icon { font-size: 20px; }
 .shield-actions { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
 .shield-files { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; max-height: 200px; overflow: auto; }
+
+/* Backup: fire drill result on a task card */
+.drill-line { font-size: 13px; }
+.drill-det summary { cursor: pointer; list-style: none; }
+.drill-det summary::-webkit-details-marker { display: none; }

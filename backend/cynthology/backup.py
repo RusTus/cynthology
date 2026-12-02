@@ -380,9 +380,13 @@ def _alert(t: dict, level: str, title: str, detail: str) -> None:
 def start(tid: str, action: str = "run") -> None:
     """Start a run in its own systemd unit (dev mode: in-process)."""
     if DEV:
-        (do_backup if action == "run" else do_check)(tid)
+        if action == "drill":
+            from . import drill
+            drill.run(tid)
+        else:
+            (do_backup if action == "run" else do_check)(tid)
         return
-    unit = f"cyn-backup-{tid}" if action == "run" else f"cyn-backup-check-{tid}"
+    unit = {"run": f"cyn-backup-{tid}", "check": f"cyn-backup-check-{tid}", "drill": f"cyn-backup-drill-{tid}"}[action]
     r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
     if r.stdout.strip() in ("active", "activating"):
         raise HTTPException(409, "already running")
@@ -453,6 +457,7 @@ class Task(BaseModel):
     schedule: dict = {"enabled": True, "time": "02:00", "days": [0, 1, 2, 3, 4, 5, 6]}
     retention: dict = {"daily": 7, "weekly": 4, "monthly": 12}
     exclude: list[str] = []
+    drill: dict = {"enabled": True, "every_days": 7}   # weekly test restore (drill.py)
     password: str | None = None    # encryption password; required on create
     trust_new: bool = False        # vault: accept a changed certificate
 
@@ -575,6 +580,14 @@ def run_now(tid: str, _=Depends(require_admin)):
 def check(tid: str, _=Depends(require_admin)):
     get_task(tid)
     start(tid, "check")
+    return {"ok": True}
+
+
+@router.post("/{tid}/drill")
+def drill_now(tid: str, _=Depends(require_admin)):
+    """Fire drill: restore a few files from the newest version and check them (drill.py)."""
+    get_task(tid)
+    start(tid, "drill")
     return {"ok": True}
 
 
@@ -822,7 +835,17 @@ if __name__ == "__main__":
         do_backup(sys.argv[2])
     elif action == "check":
         do_check(sys.argv[2])
+    elif action == "drill":
+        from . import drill
+        drill.run(sys.argv[2])
     elif action == "due":
         for tid in due():
             start(tid, "run")
             print("started", tid)
+        from . import drill
+        for tid in drill.due():
+            try:
+                start(tid, "drill")
+                print("fire drill", tid)
+            except Exception as e:  # noqa: BLE001  (e.g. already running)
+                print("fire drill", tid, getattr(e, "detail", e))

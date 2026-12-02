@@ -17,7 +17,7 @@ WM.register("backup", {
     async function list() {
       clearTimeout(timer);
       const tasks = await API.get("/api/backup");
-      const running = tasks.some((t) => t.status.state === "running" || t.status.check?.state === "running");
+      const running = tasks.some((t) => t.status.state === "running" || t.status.check?.state === "running" || t.status.drill?.state === "running");
       pane.replaceChildren(h("h2", {}, "Backup"),
         h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => editor() }, "+ Create backup task")),
         tasks.length ? h("div", { class: "cards", style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr))" }, tasks.map(card))
@@ -42,6 +42,7 @@ WM.register("backup", {
         h("div", { class: "muted" }, `Last run: ${fmtTime(s.finished || s.started)}` + (sum ? ` · ${sum.files_new ?? 0} new, ${sum.files_changed ?? 0} changed, ${fmtBytes(sum.data_added || 0)} added in ${sum.duration}s` : "")),
         h("div", { class: "muted" }, "Next run: " + (t.schedule?.after_vmware && t.schedule?.enabled && t.sources.includes("@vmware") ? t_("right after each VMware backup") : t.next_run ? fmtTime(t.next_run) : "not scheduled")),
         s.check ? h("div", { class: "muted" }, `Integrity check: ${s.check.state}` + (s.check.finished ? ` (${fmtTime(s.check.finished)})` : "")) : null,
+        drillLine(t),
         h("div", { class: "toolbar", style: "margin:4px 0 0" },
           h("button", { class: "btn primary", disabled: s.state === "running", onclick: async () => { await act(() => API.post(`/api/backup/${t.id}/run`), "Backup started"); list(); } }, "Back up now"),
           h("button", { class: "btn", onclick: () => restoreView(t) }, "Restore"),
@@ -49,9 +50,28 @@ WM.register("backup", {
           h("button", { class: "btn", title: "More", onclick: (e) => more(e, t) }, "⋯")));
     }
 
+    function drillLine(t) {
+      const d = t.status.drill;
+      const on = (t.drill?.enabled ?? true);
+      const dur = (sec) => sec < 90 ? t_("about a minute") : sec < 5400 ? `${Math.round(sec / 60)} ${t_("min")}` : sec < 172800 ? `${(sec / 3600).toFixed(1)} ${t_("hours")}` : `${(sec / 86400).toFixed(1)} ${t_("days")}`;
+      if (!d) return on ? h("div", { class: "drill-line muted" }, "🧯 " + t_("Fire drill: the first test restore runs after the first backup")) : null;
+      if (d.state === "running") return h("div", { class: "drill-line" }, h("span", { class: "pill warn" }, "🧯 " + t_("Fire drill running…")));
+      const pill = { ok: "ok", warning: "warn", failed: "bad" }[d.state] || "";
+      const label = { ok: t_("passed"), warning: t_("passed, with a warning"), failed: t_("FAILED") }[d.state] || d.state;
+      const det = h("details", { class: "drill-det" },
+        h("summary", {}, h("span", { class: "pill " + pill }, "🧯 " + t_("Fire drill") + " " + label), " ", h("span", { class: "muted" }, fmtTime(d.finished))),
+        h("div", { class: "muted", style: "font-size:12px;display:grid;gap:2px;margin-top:4px" },
+          d.files && d.version_time ? h("div", {}, `${d.files} ${t_("files restored from the version of")} ${new Date(d.version_time).toLocaleString()} ${t_("and checked")} · ${d.match} ${t_("identical to the originals")}` + (d.changed ? `, ${d.changed} ${t_("edited since (verified against the backup's checksums)")}` : "")) : null,
+          d.full_restore_seconds != null ? h("div", {}, `${t_("Restoring everything")} (${fmtBytes(d.total_bytes)}) ${t_("would take roughly")} ${dur(d.full_restore_seconds)} (${fmtBytes(d.speed)}/s)`) : null,
+          d.warning ? h("div", { style: "color:var(--warn)" }, "⚠ " + d.warning) : null,
+          ...(d.problems || []).map((p) => h("div", { style: "color:var(--bad)" }, "✖ " + (p.path ? p.path + ": " : "") + p.problem))));
+      return h("div", { class: "drill-line" }, det);
+    }
+
     function more(e, t) {
       const menu = h("div", { class: "menu menu-right", style: `top:${e.clientY + 8}px;left:${Math.min(e.clientX, innerWidth - 220)}px;right:auto` },
         h("button", { onclick: async () => { await act(() => API.post(`/api/backup/${t.id}/check`), "Integrity check started"); list(); } }, "Check integrity"),
+        h("button", { onclick: async () => { await act(() => API.post(`/api/backup/${t.id}/drill`), t_("Fire drill started")); list(); } }, t_("Run fire drill now")),
         h("button", { onclick: () => showLog(t) }, "View log"),
         h("button", { onclick: async () => { const r = await API.get(`/api/backup/${t.id}/password`); prompt("Encryption password - keep a copy somewhere safe (not on this NAS):", r.password); } }, "Show encryption password"),
         h("button", { style: "color:var(--bad)", onclick: async () => {
@@ -154,6 +174,10 @@ WM.register("backup", {
           afterBox,
           h("div", { style: "display:flex;gap:12px;align-items:center" }, h("span", { class: "muted" }, "at"),
             h("input", { type: "time", value: f.schedule.time, onchange: (e) => (f.schedule.time = e.target.value) })), dayBoxes,
+          h("h3", { class: "pc-group" }, t_("Fire drill")),
+          h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.drill?.enabled ?? true, onchange: (e) => (f.drill = { ...(f.drill || { every_days: 7 }), enabled: e.target.checked }) }),
+            t_("Test-restore a few files every week and check them")),
+          h("div", { class: "muted", style: "font-size:12px" }, t_("A real restore of about 20 random files from the newest version - downloaded from the destination like a real restore - checked byte for byte, then removed. You get an alert if it fails, and an estimate of how long restoring everything would take.")),
           h("h3", { class: "pc-group" }, "Versions to keep"),
           h("div", { style: "display:flex;gap:12px" }, ["daily", "weekly", "monthly"].map((k) => h("label", {}, `${k[0].toUpperCase() + k.slice(1)}`,
             h("input", { type: "number", min: 0, max: 999, value: f.retention[k] ?? 0, style: "width:90px", oninput: (e) => (f.retention[k] = +e.target.value) })))),
