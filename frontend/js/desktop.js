@@ -110,6 +110,7 @@ async function applyPortal() {
   const card = document.querySelector("#login .login-card");
   if (p.title) card.querySelector(".logo").lastChild.textContent = " " + p.title;
   if (!p.show_host) document.getElementById("login-host").textContent = "";
+  if (p.server_name) document.title = `${p.server_name} - Cynthology`;
   if (p.message) {
     const m = document.createElement("div");
     m.className = "login-msg";
@@ -180,6 +181,7 @@ function openControl(section) {
 
 async function widgets() {
   const [info, stats, pools, health] = await Promise.all([API.get("/api/system/info"), API.get("/api/system/stats"), API.get("/api/storage/pools"), API.get("/api/health")]);
+  if (info.hostname) document.title = `${info.hostname} - Cynthology`;      // (like DSM: the NAS's name in the browser tab)
   const bad = health.status !== "healthy";
   // network rate history for the sparkline
   if (NET_HIST.last) {

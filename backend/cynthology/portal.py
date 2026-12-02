@@ -38,7 +38,10 @@ def get() -> dict:
 def public():
     """What the sign-in page needs (no sign-in: nothing private in here)."""
     p = get()
-    return {k: p[k] for k in ("title", "message", "background", "show_host")} | {"has_background": os.path.exists(BG)}
+    import socket
+    # (the NAS's name for the browser tab - only where the page already shows the host: "show_host")
+    return {k: p[k] for k in ("title", "message", "background", "show_host")} | {"has_background": os.path.exists(BG),
+            "server_name": socket.gethostname().split(".")[0] if p["show_host"] else ""}
 
 
 @router.get("/background")
