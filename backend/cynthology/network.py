@@ -32,7 +32,8 @@ ROLLBACK_SECONDS = 180      # (time to accept the browser's certificate warning 
 SKIP = ("lo", "docker", "veth", "br-", "virbr", "tun", "tap", "wg")
 BOND_MODES = {"balance-alb": "Adaptive Load Balancing (no switch setup needed)",
               "active-backup": "Active-Backup (failover only)",
-              "802.3ad": "IEEE 802.3ad / LACP (needs a managed switch with LACP)"}
+              "802.3ad": "IEEE 802.3ad / LACP (needs a managed switch with LACP)",
+              "balance-xor": "Balance-XOR (static link aggregation: the switch ports set up as a static trunk / LAG, no LACP)"}
 
 
 def _read(path: str) -> str:
@@ -241,6 +242,8 @@ def render(cfg: NetConfig) -> str:
         extra = [f"bond-slaves {' '.join(b.members)}", f"bond-mode {b.mode}", "bond-miimon 100"]
         if b.mode == "802.3ad":
             extra += ["bond-lacp-rate fast", "bond-xmit-hash-policy layer3+4"]
+        if b.mode == "balance-xor":
+            extra.append("bond-xmit-hash-policy layer3+4")     # (spread connections, not just hosts)
         if b.mode == "active-backup":
             extra.append(f"bond-primary {b.members[0]}")
         out += addr_block(b.name, b.ipv4, b.mtu, extra)

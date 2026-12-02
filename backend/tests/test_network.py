@@ -73,3 +73,12 @@ def test_vlans_render_and_validate():
             validate(cfg(vlans=[bad]), NICS)
     with pytest.raises(HTTPException):
         validate(cfg(vlans=[Vlan(parent="ens34", id=7), Vlan(parent="ens34", id=7)]), NICS)
+
+
+def test_render_balance_xor():
+    from cynthology.network import Bond
+    c = cfg(nics=[Nic(name="ens33"), Nic(name="ens34")],
+            bonds=[Bond(name="bond0", mode="balance-xor", members=["ens33", "ens34"], ipv4=Ipv4(mode="dhcp"))])
+    out = render(c)
+    assert "bond-mode balance-xor" in out and "bond-xmit-hash-policy layer3+4" in out and "lacp" not in out
+    validate(c, NICS)

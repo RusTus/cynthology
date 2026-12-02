@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2206 entries.
+// Generated from the English UI strings (see i18n.js). 2207 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2205,5 +2205,6 @@ i18nAdd("de", {
 "Reads every drive and compares each block with its RAID parity or mirror copy - it changes nothing. Debian also runs it once a month. Data scrubbing (above) checks the files themselves.": "Liest jedes Laufwerk und vergleicht jeden Block mit seiner RAID-Parität oder Spiegelkopie - es wird nichts verändert. Debian führt sie auch monatlich aus. Die Datenbereinigung (oben) prüft die Dateien selbst.",
 "Memory test": "Speichertest",
 "Restarting into the memory test": "Neustart in den Speichertest",
-"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem.": "Zufällig abstürzende Programme oder ein einfrierendes NAS deuten meist auf fehlerhaften Speicher hin. Der Speichertest (memtest86+) prüft jedes Byte des RAM; er läuft beim nächsten Neustart auf dem am NAS angeschlossenen Bildschirm, bis Sie Esc drücken. Lassen Sie mindestens einen vollständigen Durchlauf zu: Jeder Fehler bedeutet ein Speicherproblem."
+"Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem.": "Zufällig abstürzende Programme oder ein einfrierendes NAS deuten meist auf fehlerhaften Speicher hin. Der Speichertest (memtest86+) prüft jedes Byte des RAM; er läuft beim nächsten Neustart auf dem am NAS angeschlossenen Bildschirm, bis Sie Esc drücken. Lassen Sie mindestens einen vollständigen Durchlauf zu: Jeder Fehler bedeutet ein Speicherproblem.",
+"SMB Multichannel is on: a Windows 10/11 PC copies over several connections at once when the NAS's network card supports RSS (most 10 GbE cards do) or it has several ports - faster single transfers, nothing to set up. To see it in use, run this in PowerShell on the PC during a copy:": "SMB Multichannel ist aktiv: Ein Windows-10/11-PC kopiert über mehrere Verbindungen gleichzeitig, wenn die Netzwerkkarte des NAS RSS unterstützt (die meisten 10-GbE-Karten) oder es mehrere Ports hat - schnellere Einzelübertragungen, ohne Einrichtung. Um es in Aktion zu sehen, führen Sie während eines Kopiervorgangs in PowerShell auf dem PC aus:"
 });

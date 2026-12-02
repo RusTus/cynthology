@@ -305,7 +305,10 @@ async function cpServices(p) {
       h("td", {}, h("button", { class: "btn", onclick: async () => {
         await act(() => API.post(`/api/services/${s.id}/${s.running ? "disable" : "enable"}`), `${s.label} ${s.running ? "stopped" : "started"}`);
         p.replaceChildren(); cpServices(p);
-      } }, s.running ? "Disable" : "Enable"))))));
+      } }, s.running ? "Disable" : "Enable"))))),
+    h("div", { class: "muted", style: "font-size:12px;margin-top:10px;max-width:720px" },
+      t("SMB Multichannel is on: a Windows 10/11 PC copies over several connections at once when the NAS's network card supports RSS (most 10 GbE cards do) or it has several ports - faster single transfers, nothing to set up. To see it in use, run this in PowerShell on the PC during a copy:"),
+      " ", h("code", { translate: "no" }, "Get-SmbMultichannelConnection")));
 }
 
 // WebDAV, SFTP for users, rsync server (see backend fileservices.py)
