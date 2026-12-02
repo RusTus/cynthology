@@ -1,0 +1,16 @@
+{
+  "id": "openwebui",
+  "name": "Open WebUI + Ollama (AI chat)",
+  "description": "A ChatGPT-style assistant that runs entirely on this NAS - nothing is sent to the cloud. Ask questions, write and summarize, and chat with documents you add to its Knowledge collections. Runs on the processor (a 7-8B model needs about 8 GB of memory and answers a few words per second; an NVIDIA graphics card makes it 5-10 times faster). It has its own user accounts and only knows the documents you give it.",
+  "port": 3000,
+  "fields": [
+    {
+      "key": "model",
+      "label": "First model to download (Ollama name): qwen2.5:7b (good all-rounder, ~5 GB), llama3.1:8b, gemma2:9b, mistral:7b; qwen2.5:14b is smarter but slower (16 GB of memory)",
+      "default": "qwen2.5:7b",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,40})?$"
+    }
+  ],
+  "notes": "Open http://${HOST}:3000 right away and create your account - the first account becomes the administrator; then you can turn off sign-ups (Admin Panel > Settings > General) and add people yourself. The first model (${F:model}) downloads in the background - a few GB, it appears in the model list when done. More models: Admin Panel > Settings > Models. To chat with documents: Workspace > Knowledge > create a collection and add files; in a chat, type # to use it. Everything stays on this NAS.",
+  "compose": "services:\n  ollama:\n    image: ollama/ollama:latest\n    restart: unless-stopped\n    ${GPU}\n    ports:\n      - \"127.0.0.1:11434:11434\"\n    environment:\n      - OLLAMA_KEEP_ALIVE=30m\n    volumes:\n      - ./ollama:/root/.ollama\n  first-model:\n    image: ollama/ollama:latest\n    depends_on: [ollama]\n    restart: \"no\"\n    environment:\n      - OLLAMA_HOST=http://ollama:11434\n    entrypoint: [\"/bin/sh\", \"-c\", \"sleep 8; ollama pull ${F:model}\"]\n  open-webui:\n    image: ghcr.io/open-webui/open-webui:main\n    restart: unless-stopped\n    depends_on: [ollama]\n    ports:\n      - \"3000:8080\"\n    environment:\n      - OLLAMA_BASE_URL=http://ollama:11434\n      - WEBUI_SECRET_KEY=${SECRET}\n      - ENABLE_OPENAI_API=false\n      - ANONYMIZED_TELEMETRY=false\n      - SCARF_NO_ANALYTICS=true\n      - DO_NOT_TRACK=true\n    volumes:\n      - ./open-webui:/app/backend/data\n"
+}
