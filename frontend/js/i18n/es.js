@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2655 entries.
+// Generated from the English UI strings (see i18n.js). 2656 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2654,5 +2654,6 @@ i18nAdd("es", {
 "the service credentials from your Nord account (Manual setup), not your email login": "las credenciales de servicio de su cuenta Nord (Configuración manual), no su inicio de sesión por correo",
 "your PIA user name (p1234567) and password": "su usuario de PIA (p1234567) y contraseña",
 "the service credentials from your Surfshark account (Manual setup)": "las credenciales de servicio de su cuenta Surfshark (Configuración manual)",
-"nothing - free volunteer servers (University of Tsukuba research project)": "nada: servidores voluntarios gratuitos (proyecto de investigación de la Universidad de Tsukuba)"
+"nothing - free volunteer servers (University of Tsukuba research project)": "nada: servidores voluntarios gratuitos (proyecto de investigación de la Universidad de Tsukuba)",
+"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Un certificado de confianza para su nombre DDNS o su propio dominio: navegadores y apps móviles se conectan sin aviso. Gratis, renovado automáticamente cada 2 meses. Su router debe redirigir el puerto 80 a este NAS mientras se emite y renueva."
 });

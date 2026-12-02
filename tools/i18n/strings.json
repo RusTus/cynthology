@@ -2720,5 +2720,6 @@
 "the service credentials from your Nord account (Manual setup), not your email login",
 "your PIA user name (p1234567) and password",
 "the service credentials from your Surfshark account (Manual setup)",
-"nothing - free volunteer servers (University of Tsukuba research project)"
+"nothing - free volunteer servers (University of Tsukuba research project)",
+"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed."
 ]

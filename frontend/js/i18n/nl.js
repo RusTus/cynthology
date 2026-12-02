@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2607 entries.
+// Generated from the English UI strings (see i18n.js). 2608 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2606,5 +2606,6 @@ i18nAdd("nl", {
 "the service credentials from your Nord account (Manual setup), not your email login": "de servicegegevens uit uw Nord-account (Handmatige installatie), niet uw e-mailaanmelding",
 "your PIA user name (p1234567) and password": "uw PIA-gebruikersnaam (p1234567) en wachtwoord",
 "the service credentials from your Surfshark account (Manual setup)": "de servicegegevens uit uw Surfshark-account (Handmatige installatie)",
-"nothing - free volunteer servers (University of Tsukuba research project)": "niets - gratis vrijwilligersservers (onderzoeksproject van de Universiteit van Tsukuba)"
+"nothing - free volunteer servers (University of Tsukuba research project)": "niets - gratis vrijwilligersservers (onderzoeksproject van de Universiteit van Tsukuba)",
+"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Een vertrouwd certificaat voor uw DDNS-naam of eigen domein: browsers en telefoonapps verbinden zonder waarschuwing. Gratis, automatisch elke 2 maanden vernieuwd. Uw router moet poort 80 naar deze NAS doorsturen tijdens uitgifte en vernieuwing."
 });

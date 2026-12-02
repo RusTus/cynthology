@@ -1030,7 +1030,11 @@ async function cpSecurity(p, tab = "general") {
   const certificate = () => {
     const certPem = h("textarea", { placeholder: "-----BEGIN CERTIFICATE-----\n… (certificate, then any intermediate certificates)" });
     const keyPem = h("textarea", { placeholder: "-----BEGIN PRIVATE KEY-----\n…" });
-    return [box(sec("Certificate in use"),
+    const le = box(sec("Free certificate from Let's Encrypt"),
+      note(t("A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.")),
+      leBox(() => reload("cert")));
+    const trusted = c.present && (c.kind === "letsencrypt" || c.kind === "uploaded");
+    return [trusted ? null : le, box(sec("Certificate in use"),
         c.present ? h("table", {},
           row("Type", h("span", { class: "pill " + (c.kind === "uploaded" || c.kind === "letsencrypt" ? "ok" : "") }, c.kind)),
           row("Issued to", c.subject), row("Issued by", c.issuer),
@@ -1042,7 +1046,8 @@ async function cpSecurity(p, tab = "general") {
           await act(() => API.post("/api/security/cert/self-signed"), t("New certificate - reconnecting…"));
           await waitForServer(); reload("cert");
         } }, t("Create new self-signed certificate")))),
-      box(sec("Free certificate from Let's Encrypt"), leBox(() => reload("cert"))),
+
+      trusted ? le : null,
       box(sec("Use your own certificate"),
         note(t("Paste PEM text, e.g. from Let's Encrypt (fullchain.pem + privkey.pem).")),
         h("div", { class: "form" }, h("label", {}, t("Certificate (+ intermediates)"), certPem), h("label", {}, t("Private key"), keyPem)),
