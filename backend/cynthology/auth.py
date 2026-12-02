@@ -253,9 +253,16 @@ def _new_session(user: str, ip: str = "", agent: str = "") -> dict:
         from . import passkeys                    # (a passkey with fingerprint/face/PIN counts too)
         if not passkeys.has(user):
             s["enroll_required"] = True
+    try:
+        from .users import must_change
+        if must_change(user):
+            s["pw_change_required"] = True
+    except Exception:  # noqa: BLE001 - (a sign-in never fails over this check)
+        pass
     SESSIONS[token] = s
     _save_sessions()
-    return {"token": token, "user": user, "admin": s["admin"], "enroll_required": bool(s.get("enroll_required"))}
+    return {"token": token, "user": user, "admin": s["admin"], "enroll_required": bool(s.get("enroll_required")),
+            "pw_change_required": bool(s.get("pw_change_required"))}
 
 
 def enrollment_done(user: str) -> None:
@@ -389,6 +396,10 @@ def current_user(request: Request, authorization: str = Header(default="")) -> d
     if s.get("enroll_required") and not (request.url.path.startswith("/api/auth/") or
                                          request.url.path in ("/api/2fa", "/api/2fa/setup", "/api/2fa/enable")):
         raise HTTPException(403, "Set up 2-step verification first")
+    # a password the administrator reset (or one that is too old): choose a new one before anything else
+    if s.get("pw_change_required") and not (request.url.path.startswith("/api/auth/") or
+                                            request.url.path in ("/api/account/password", "/api/users/policy/mine")):
+        raise HTTPException(403, "Choose a new password first")
     s["seen"] = int(time.time())          # (kept in memory; written with the next save)
     # admin rights are re-checked (at most once a minute) for every request - File Station and the others
     # use the flag too: removing someone from the admin group takes effect without waiting for their
@@ -444,4 +455,5 @@ def logout(authorization: str = Header(default="")):
 
 @router.get("/me")
 def me(user: dict = Depends(current_user)):
-    return {"user": user["user"], "admin": user["admin"], "enroll_required": bool(user.get("enroll_required"))}
+    return {"user": user["user"], "admin": user["admin"], "enroll_required": bool(user.get("enroll_required")),
+            "pw_change_required": bool(user.get("pw_change_required"))}

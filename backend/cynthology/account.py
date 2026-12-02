@@ -29,6 +29,14 @@ def _load() -> dict:
         return {}
 
 
+def _save_all(d: dict) -> None:
+    """(call with _lock held)"""
+    fd = os.open(PROFILES + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(d, f, indent=1)
+    os.replace(PROFILES + ".tmp", PROFILES)
+
+
 def profile(user: str) -> dict:
     return _load().get(user.lower(), {})
 
@@ -130,10 +138,7 @@ def put(body: Profile, user: dict = Depends(current_user)):
                 p["full_name"] = full
             else:
                 run(["usermod", "-c", full, name])
-        fd = os.open(PROFILES + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump(d, f, indent=1)
-        os.replace(PROFILES + ".tmp", PROFILES)
+        _save_all(d)
     return {"ok": True}
 
 
@@ -157,7 +162,9 @@ def change_password(body: NewPassword, request: Request, user: dict = Depends(cu
         raise HTTPException(403, "Your current password isn't right")
     if body.new == body.current:
         raise HTTPException(400, "the new password is the same as the old one")
-    check_password(body.new)
+    check_password(body.new, name)
+    from .users import _set_must_change
+    _set_must_change(name, False)
     if not DEV:
         apply_password(name, body.new)           # (signs this account out everywhere...)
     else:

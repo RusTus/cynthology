@@ -131,6 +131,7 @@ function launcher(id) {
 function startDesktop(me) {
   document.getElementById("login").classList.add("hidden");
   if (me.enroll_required) return requiredTwoFactor(me);
+  if (me.pw_change_required) return requiredPasswordChange(me);
   document.getElementById("desktop").classList.remove("hidden");
   document.getElementById("user-btn").replaceChildren(svgIcon("user", 18), h("span", { class: "user-name" }, me.user));
   document.getElementById("menu-btn").replaceChildren(svgIcon("menu", 18));

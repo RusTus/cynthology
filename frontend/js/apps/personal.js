@@ -387,3 +387,34 @@ function requiredTwoFactor(me) {
       h("button", { class: "btn primary", onclick: () => twoFactorSetup(card, () => location.reload()) }, "Start"),
       h("button", { class: "btn", onclick: async () => { await API.post("/api/auth/logout"); sessionStorage.removeItem("cyn-token"); location.reload(); } }, "Sign out")));
 }
+
+// The administrator reset this password (and the rules ask for a new one), or it has expired:
+// choose a new password before anything else.
+async function requiredPasswordChange(me) {
+  const card = h("div", { class: "wiz-card" });
+  document.body.append(h("div", { class: "wiz" }, card));
+  const pol = await API.get("/api/users/policy/mine").catch(() => ({ min_length: 8 }));
+  const rules = [`${t("At least")} ${pol.min_length || 8} ${t("characters")}`, pol.mixed_case && t("upper and lower case"), pol.digit && t("a number"),
+    pol.special && t("a special character"), pol.exclude_name && t("not your user name")].filter(Boolean).join(", ");
+  const cur = h("input", { type: "password", autocomplete: "current-password" });
+  const nw = h("input", { type: "password", autocomplete: "new-password" });
+  const nw2 = h("input", { type: "password", autocomplete: "new-password" });
+  const err = h("div", { class: "err" });
+  card.append(h("h2", {}, t("Choose a new password")),
+    h("p", {}, `${t("Hi")} ${me.user}. ${t("Your password was reset by an administrator or has expired. Choose a new one to continue.")}`),
+    h("div", { class: "form" }, h("label", {}, t("Current password"), cur),
+      h("label", {}, t("New password"), nw, h("span", { class: "muted", style: "font-size:12px" }, rules)),
+      h("label", {}, t("New password again"), nw2), err),
+    h("div", { class: "toolbar" },
+      h("button", { class: "btn primary", onclick: async () => {
+        err.textContent = "";
+        if (nw.value !== nw2.value) { err.textContent = t("The new passwords don't match."); return; }
+        try {
+          const r = await API.post("/api/account/password", { current: cur.value, new: nw.value });
+          if (r?.token) sessionStorage.setItem("cyn-token", r.token);
+          location.reload();
+        } catch (e) { err.textContent = e.message; }
+      } }, t("Change password")),
+      h("button", { class: "btn", onclick: async () => { await API.post("/api/auth/logout"); sessionStorage.removeItem("cyn-token"); location.reload(); } }, t("Sign out"))));
+  cur.focus();
+}

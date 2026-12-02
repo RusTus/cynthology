@@ -255,30 +255,150 @@ function shareForm(p, pools, done) {
       } }, "Create"))));
 }
 
-async function cpUsers(p) {
-  const [users, tfa] = await Promise.all([API.get("/api/users"), API.get("/api/2fa/users")]);
-  const reload = () => { p.replaceChildren(); cpUsers(p); };
-  const nu = { name: "", full_name: "", password: "", admin: false };
-  p.append(h("h2", {}, "Users & Groups"),
-    h("table", {}, h("tr", {}, h("th", {}, "User"), h("th", {}, "Full name"), h("th", {}, "Groups"), h("th", {}, "2-step"), h("th", {})),
-      users.map((u) => h("tr", {}, h("td", {}, h("b", {}, u.name)), h("td", {}, u.full_name), h("td", {}, u.groups.join(", ")),
-        h("td", {}, tfa[u.name] ? h("span", { class: "pill ok" }, "On") : h("span", { class: "muted" }, "Off")),
-        h("td", {}, tfa[u.name] ? h("button", { class: "btn", title: "For a lost phone: the user signs in with just the password and can set it up again", onclick: async () => {
-          if (!confirm(`Reset 2-step verification for ${u.name}? They can then sign in with only their password.`)) return;
-          await act(() => API.del(`/api/2fa/users/${u.name}`), "2-step verification reset"); reload();
-        } }, "Reset 2-step") : null, " ", h("button", { class: "btn danger", onclick: async () => {
-          if (!confirm(`Delete user ${u.name}?`)) return;
-          await act(() => API.del(`/api/users/${u.name}`), "User deleted"); reload();
-        } }, "Delete"))))),
-    h("h2", { style: "margin-top:24px" }, "User home"),
-    homesBox(reload),
-    h("h2", { style: "margin-top:24px" }, "Add user"),
-    h("div", { class: "form" },
-      h("label", {}, "Username", h("input", { oninput: (e) => (nu.name = e.target.value) })),
-      h("label", {}, "Full name", h("input", { oninput: (e) => (nu.full_name = e.target.value) })),
-      h("label", {}, "Password (8+ characters)", h("input", { type: "password", oninput: (e) => (nu.password = e.target.value) })),
-      h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => (nu.admin = e.target.checked) }), "Administrator"),
-      h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/users", nu), "User created"); reload(); } }, "Create user"))));
+async function cpUsers(p, tab = "user") {
+  const [users, tfa, groups, pol] = await Promise.all([API.get("/api/users"), API.get("/api/2fa/users"), API.get("/api/users/groups"), API.get("/api/users/policy")]);
+  let current = tab;
+  const reload = (k) => { p.replaceChildren(); cpUsers(p, k || current); };
+  const box = (...c) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const groupNames = groups.map((g) => g.name);
+  const rules = () => [pol.min_length > 8 ? `${pol.min_length}+ ${t("characters")}` : t("8+ characters"),
+    pol.mixed_case && t("upper and lower case"), pol.digit && t("a number"), pol.special && t("a special character")].filter(Boolean).join(", ");
+
+  // a dialog for creating or editing a user
+  const userDialog = (u) => {
+    const f = { name: u?.name || "", full_name: u?.full_name || "", email: u?.email || "", password: "", password2: "",
+      admin: !!u?.admin, disabled: !!u?.disabled, groups: new Set(u ? u.groups.filter((g) => groupNames.includes(g)) : ["users"]) };
+    const err = h("div", { class: "err" });
+    const inp = (k, attrs = {}) => h("input", { value: f[k], oninput: (e) => (f[k] = e.target.value), ...attrs });
+    const content = h("div", { class: "form" },
+      u ? h("div", {}, h("b", { translate: "no" }, u.name)) : h("label", {}, t("Name"), inp("name", { autocomplete: "off" })),
+      h("label", {}, t("Description (full name)"), inp("full_name")),
+      h("label", {}, t("Email"), inp("email", { type: "email" }), note(t("For password-change notices and, for administrators, the NAS's alerts."))),
+      h("label", {}, u ? t("New password (leave empty to keep it)") : t("Password"), inp("password", { type: "password", autocomplete: "new-password" }), note(rules())),
+      h("label", {}, t("Password again"), inp("password2", { type: "password", autocomplete: "new-password" })),
+      h("div", {}, h("b", {}, t("Groups")), h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px" },
+        groups.filter((g) => g.name !== "users").map((g) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: g.name === "cynthology-admin" ? f.admin : f.groups.has(g.name),
+          onchange: (e) => { if (g.name === "cynthology-admin") f.admin = e.target.checked; else (e.target.checked ? f.groups.add(g.name) : f.groups.delete(g.name)); } }),
+          h("span", { translate: "no" }, g.name === "cynthology-admin" ? `${g.name} (${t("administrators")})` : g.name))))),
+      u ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.disabled, onchange: (e) => (f.disabled = e.target.checked) }),
+        t("Disable this account (it can't sign in anywhere; files and settings stay)")) : null,
+      err);
+    const close = modal(u ? t("Edit user") : t("Create user"), content, [[t("Cancel")], [u ? t("Save") : t("Create"), async () => {
+      err.textContent = "";
+      if (f.password !== f.password2) return (err.textContent = t("The passwords don't match."));
+      if (!u && !f.password) return (err.textContent = t("Enter a password."));
+      try {
+        if (f.password) {
+          const c = await API.post("/api/users/policy/check", { password: f.password, name: f.name });
+          if (c.problems.length) return (err.textContent = t("The password needs") + " " + c.problems.map((x) => t(x)).join(", "));
+        }
+        const gs = [...f.groups].filter((g) => g !== "cynthology-admin");
+        if (f.admin) gs.push("cynthology-admin");
+        if (!u) {
+          await API.post("/api/users", { name: f.name.trim(), full_name: f.full_name, password: f.password, admin: f.admin });
+          await API.put(`/api/users/${encodeURIComponent(f.name.trim())}`, { email: f.email, groups: gs });
+        } else {
+          await API.put(`/api/users/${encodeURIComponent(u.name)}`, { full_name: f.full_name, email: f.email, groups: gs, disabled: f.disabled });
+          if (f.password) await API.put(`/api/users/${encodeURIComponent(u.name)}/password`, { password: f.password });
+        }
+        toast(u ? t("Saved") : t("User created")); close(); reload("user");
+      } catch (e) { err.textContent = e.message; }
+    }, "primary"]]);
+  };
+
+  const groupDialog = (g) => {
+    const f = { name: g?.name || "", members: new Set(g?.members || []) };
+    const err = h("div", { class: "err" });
+    const content = h("div", { class: "form" },
+      g ? h("div", {}, h("b", { translate: "no" }, g.name)) : h("label", {}, t("Name"), h("input", { oninput: (e) => (f.name = e.target.value.trim()) })),
+      h("div", {}, h("b", {}, t("Members")), h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;max-height:40vh;overflow:auto" },
+        users.map((u) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.members.has(u.name),
+          onchange: (e) => (e.target.checked ? f.members.add(u.name) : f.members.delete(u.name)) }), h("span", { translate: "no" }, u.name))))),
+      note(t("Give a group access to shared folders in Shared Folders > Edit > Permissions, and to apps in Application Privileges.")), err);
+    const close = modal(g ? t("Edit group") : t("Create group"), content, [[t("Cancel")], [g ? t("Save") : t("Create"), async () => {
+      try {
+        if (g) await API.put(`/api/users/groups/${encodeURIComponent(g.name)}`, { members: [...f.members] });
+        else await API.post("/api/users/groups", { name: f.name, members: [...f.members] });
+        toast(t("Saved")); close(); reload("group");
+      } catch (e) { err.textContent = e.message; }
+    }, "primary"]]);
+  };
+
+  // the list with a toolbar that acts on the selected row
+  const listView = (rows, cols, cells, actions) => {
+    let sel = null;
+    const btns = actions.map(([label, fn, needSel, cls]) => {
+      const b = h("button", { class: "btn " + (cls || ""), disabled: needSel, onclick: () => fn(sel) }, label);
+      b.dataset.needSel = needSel ? "1" : ""; return b;
+    });
+    const trs = rows.map((r) => {
+      const tr = h("tr", { style: "cursor:pointer", onclick: () => { sel = r; trs.forEach((x) => x.classList.toggle("on", x === tr)); btns.forEach((b) => { if (b.dataset.needSel) b.disabled = false; }); },
+        ondblclick: () => actions[1]?.[1](r) }, cells(r).map((c) => h("td", {}, c)));
+      return tr;
+    });
+    return [h("div", { class: "toolbar" }, btns),
+      h("div", { class: "vmm-table" }, h("table", {}, h("tr", {}, cols.map((c) => h("th", {}, t(c)))), trs.length ? trs : h("tr", {}, h("td", { colspan: cols.length, class: "muted" }, t("No items")))))];
+  };
+
+  const status = (u) => u.disabled ? h("span", { class: "pill bad" }, t("Disabled"))
+    : u.must_change || (u.pw_expires && u.pw_expires * 1000 < Date.now()) ? h("span", { class: "pill warn" }, t("Must change password"))
+    : h("span", { class: "pill ok" }, t("Normal"));
+
+  const tabs = {
+    user: [t("User"), () => listView(users, ["Name", "Description", "Email", "2-step", "Status"],
+      (u) => [h("b", { translate: "no" }, u.name, u.admin ? h("span", { class: "muted", style: "font-weight:400" }, ` (${t("admin")})`) : null), u.full_name, u.email || h("span", { class: "muted" }, "-"),
+        tfa[u.name] ? h("span", { class: "pill ok" }, t("On")) : h("span", { class: "muted" }, t("Off")), status(u)],
+      [[t("Create"), () => userDialog(null), false, "primary"],
+       [t("Edit"), (u) => userDialog(u), true],
+       [t("Reset 2-step"), async (u) => {
+         if (!tfa[u.name]) return toast(t("2-step verification is off for this user"));
+         if (!confirm(t(`Reset 2-step verification for ${u.name}? They can then sign in with only their password.`))) return;
+         await act(() => API.del(`/api/2fa/users/${u.name}`), t("2-step verification reset")); reload("user");
+       }, true],
+       [t("Delete"), async (u) => {
+         if (!confirm(t(`Delete user ${u.name}?`) + "\n" + t("Their home folder stays on the NAS."))) return;
+         await act(() => API.del(`/api/users/${u.name}`), t("User deleted")); reload("user");
+       }, true, "danger"]])],
+    group: [t("Group"), () => listView(groups, ["Name", "Members"],
+      (g) => [h("b", { translate: "no" }, g.name), h("span", { translate: "no" }, g.members.join(", ") || "-")],
+      [[t("Create"), () => groupDialog(null), false, "primary"],
+       [t("Edit"), (g) => g.name === "users" ? toast(t("Every user is in 'users' - it can't be edited")) : groupDialog(g), true],
+       [t("Delete"), async (g) => {
+         if (g.builtin) return toast(t("Built-in groups can't be deleted"));
+         if (!confirm(t(`Delete group ${g.name}?`))) return;
+         await act(() => API.del(`/api/users/groups/${encodeURIComponent(g.name)}`), t("Group deleted")); reload("group");
+       }, true, "danger"]])],
+    advanced: [t("Advanced"), () => {
+      const f = { ...pol };
+      const chk = (k, label) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: f[k], onchange: (e) => (f[k] = e.target.checked) }), t(label));
+      const num = (k, attrs) => h("input", { type: "number", value: f[k], style: "width:90px", oninput: (e) => (f[k] = +e.target.value), ...attrs });
+      const save = () => h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/users/policy", f), t("Saved")); reload("advanced"); } }, t("Save")));
+      return [box(sec("Password settings"),
+          note(t("Rules for new passwords - set by the user or by an administrator. Existing passwords keep working.")),
+          h("label", {}, t("Minimum length"), num("min_length", { min: 8, max: 64 })),
+          chk("mixed_case", "Include upper and lower case letters"),
+          chk("digit", "Include a number"),
+          chk("special", "Include a special character"),
+          chk("exclude_name", "Must not contain the user name"),
+          chk("exclude_common", "Refuse the most common passwords (123456, password, qwerty…)"),
+          chk("change_after_reset", "Users must choose a new password after an administrator sets theirs"), save()),
+        box(sec("Password expiration"),
+          h("label", {}, t("A password expires after (days, 0 = never)"), num("max_age_days", { min: 0, max: 3650 })),
+          note(t("When it has expired, the next sign-in asks for a new password before anything else. Shared folders (SMB) keep working with the old one until it is changed.")), save()),
+        box(sec("User home"), homesBox(() => reload("advanced")))];
+    }],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    current = k;
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Users & Groups")), head, body);
+  show(tabs[tab] ? tab : "user");
 }
 
 async function cpServices(p, tab = "smb") {
