@@ -42,3 +42,19 @@ def test_graphics_and_nvidia_offer():
     st = hw.nvidia_state()
     assert st["cards"] == ["GeForce RTX 3060"] and st["driver"] is False
     assert "nvidia-ctk runtime configure --runtime=docker" in hw.NVIDIA_SCRIPT and "signed-by=" in hw.NVIDIA_SCRIPT
+
+
+def test_memtest_entry():
+    from cynthology import hardware as hw
+    cfg = """menuentry 'Debian GNU/Linux' --class debian {
+}
+menuentry 'Memory test (memtest86+x64.efi)' --class memtest $menuentry_id_option 'memtest86+-efi' {
+}
+menuentry 'Memory test (memtest86+ia32.efi)' {
+}
+menuentry 'Memory test (memtest86+x64.bin)' {
+}
+"""
+    assert hw.memtest_entry(cfg, efi=True) == "Memory test (memtest86+x64.efi)"
+    assert hw.memtest_entry(cfg, efi=False) == "Memory test (memtest86+x64.bin)"
+    assert hw.memtest_entry("menuentry 'Debian' {\n}\n", efi=True) is None

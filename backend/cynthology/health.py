@@ -91,6 +91,11 @@ def collect() -> dict[str, dict]:
         pass
     issues.update(system_disk_issues())
     try:
+        from . import crashcheck                 # (crashes that point at the hardware - usually memory)
+        issues.update(crashcheck.issues())
+    except Exception:
+        pass
+    try:
         from . import netfallback                # (a swapped network card: on a temporary port)
         issues.update(netfallback.health_issues())
     except Exception:

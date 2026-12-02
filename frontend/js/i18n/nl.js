@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2181 entries.
+// Generated from the English UI strings (see i18n.js). 2184 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2180,5 +2180,8 @@ i18nAdd("nl", {
 "Install NVIDIA driver": "NVIDIA-stuurprogramma installeren",
 "In use now:": "Nu in gebruik:",
 "With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.": "Met alleen vaste adressen (geen DHCP) blijven de huidige DNS-servers behouden, tenzij u andere invoert - of openbare als er geen zijn. Een domein (Active Directory) of een lokale DNS-server zoals Pi-hole heeft hier zijn eigen adres nodig.",
-"Use public DNS": "Openbare DNS gebruiken"
+"Use public DNS": "Openbare DNS gebruiken",
+"Test memory": "Geheugen testen",
+"Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.": "Nu herstarten in de geheugentest? De NAS is offline tot u de test beëindigt (Esc op het toetsenbord) - de herstart daarna is een normale.",
+"Not installed on this NAS yet (it comes with the next update on real hardware).": "Nog niet geïnstalleerd op deze NAS (komt met de volgende update op echte hardware)."
 });

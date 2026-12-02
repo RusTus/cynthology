@@ -332,6 +332,47 @@ def nvidia_install(_=Depends(require_admin)):
     return {"job": jid}
 
 
+# ---------- memory test (memtest86+, started once at the next restart) ----------
+
+GRUB_CFG = "/boot/grub/grub.cfg"
+
+
+def memtest_entry(grub_cfg: str, efi: bool) -> str | None:
+    """The GRUB menu entry that runs memtest86+ on this machine (pure; unit tested)."""
+    titles = re.findall(r"^\s*menuentry\s+'([^']*memtest[^']*)'", grub_cfg, re.M | re.I)
+    want = [t for t in titles if ("efi" in t.lower()) == efi] or titles
+    x64 = [t for t in want if "64" in t]
+    return (x64 or want or [None])[0]
+
+
+def memtest_state() -> dict:
+    if DEV:
+        return {"available": True, "entry": "Memory test (memtest86+x64.efi)"}
+    try:
+        cfg = open(GRUB_CFG).read()
+    except OSError:
+        return {"available": False}
+    entry = memtest_entry(cfg, os.path.isdir("/sys/firmware/efi"))
+    saved = "saved" in subprocess.run(["sh", "-c", ". /etc/default/grub; for f in /etc/default/grub.d/*.cfg; do [ -e \"$f\" ] && . \"$f\"; done; "
+                                       "echo \"$GRUB_DEFAULT\""], capture_output=True, text=True).stdout
+    return {"available": bool(entry) and saved, "entry": entry}
+
+
+@router.post("/memtest")
+def memtest(_=Depends(require_admin)):
+    """Restart into the memory test, once (the restart after it is a normal one)."""
+    st = memtest_state()
+    if not st["available"]:
+        raise HTTPException(400, "the memory test isn't installed on this NAS (update Cynthology, or: sudo apt install memtest86+)")
+    if DEV:
+        return {"ok": True}
+    r = subprocess.run(["grub-reboot", st["entry"]], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise HTTPException(500, "couldn't set the next start-up: " + (r.stderr or r.stdout).strip()[-200:])
+    run(["systemctl", "reboot"])
+    return {"ok": True}
+
+
 def gpu_compose(indent: str) -> str:
     """The compose lines that hand the GPU to a container (empty without one)."""
     v = video_accel()
@@ -435,7 +476,8 @@ def get_hw(_=Depends(require_admin)):
             "next_startup": int(nxt_on.timestamp()) if nxt_on else None,
             "alarm_set": wake_alarm() if not DEV else (int(nxt_on.timestamp()) if nxt_on else None),
             "next_shutdown": int(nxt_off.timestamp()) if nxt_off else None,
-            "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state()}
+            "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state(),
+            "memtest": memtest_state()}
 
 
 @router.put("")

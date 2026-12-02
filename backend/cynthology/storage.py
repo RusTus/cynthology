@@ -495,6 +495,16 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
     return pool
 
 
+def cache_chunk_kib(size: int) -> int:
+    """dm-cache allows at most 1,000,000 chunks, and LVM's default chunk (64 KiB) covers only ~60 GB:
+    the chunk size (a power of two, from 64 KiB) that keeps a cache of `size` bytes within that, with
+    room for the cache's own metadata (pure; unit tested)."""
+    kib = 64
+    while size / (kib * 1024) > 900_000:
+        kib *= 2
+    return kib
+
+
 def _grow_when_reshaped(pool: dict) -> None:
     """md only exposes new capacity after the reshape completes (hours on big drives), so a
     background systemd job waits for it, then grows PV -> LV -> filesystem."""
@@ -504,7 +514,8 @@ def _grow_when_reshaped(pool: dict) -> None:
     vg, c = pool.get("vg"), pool.get("cache")
     # a cached volume is detached from its SSD cache while it grows, then re-attached
     uncache = f"lvconvert -y --splitcache {vg}/data; " if c else ""
-    recache = f"; lvconvert -y --type cache --cachevol {vg}/cache --cachemode {c['mode']} {vg}/data" if c else ""
+    recache = (f"; lvconvert -y --type cache --cachevol {vg}/cache --cachemode {c['mode']} "
+               f"--chunksize {c.get('chunk_kib') or cache_chunk_kib(int(c.get('size') or 0))}k {vg}/data") if c else ""
     script = (f"for md in {mds}; do mdadm --wait $md; done; "
               f"for md in {mds}; do pvresize $md; done; {uncache}"
               f"lvextend -l +100%FREE {pool['lv']} {' '.join(a['md'] for a in pool['arrays'])} || true; {fs_grow}{recache}")
@@ -1598,6 +1609,7 @@ def create_cache(pool_id: int, body: CacheCreate, _=Depends(require_admin)):
     level = "0" if body.mode == "readonly" and len(disks) > 1 and not body.mirror else "1"
     size = sum(d["size"] for d in disks.values()) if level == "0" else min(d["size"] for d in disks.values())
     mode = "writethrough" if body.mode == "readonly" else "writeback"
+    chunk = cache_chunk_kib(size)
     if not DEV:
         parts = []
         for name in body.disks:
@@ -1614,7 +1626,8 @@ def create_cache(pool_id: int, body: CacheCreate, _=Depends(require_admin)):
             run(["pvcreate", "-ff", "-y", md])
             run(["vgextend", vg, md])
             run(["lvcreate", "-y", "-n", "cache", "-l", "100%PVS", vg, md])
-            run(["lvconvert", "-y", "--type", "cache", "--cachevol", f"{vg}/cache", "--cachemode", mode, f"{vg}/data"])
+            run(["lvconvert", "-y", "--type", "cache", "--cachevol", f"{vg}/cache", "--cachemode", mode,
+                 "--chunksize", f"{chunk}k", f"{vg}/data"])
         except HTTPException:   # undo: the pool must never be left half-converted
             run(["lvremove", "-y", f"{vg}/cache"], check=False)
             run(["vgreduce", vg, md], check=False)
@@ -1627,7 +1640,7 @@ def create_cache(pool_id: int, body: CacheCreate, _=Depends(require_admin)):
     pools = load_pools()
     for p in pools:
         if p["id"] == n:
-            p["cache"] = {"md": md, "disks": body.disks, "mode": mode, "level": level, "size": size}
+            p["cache"] = {"md": md, "disks": body.disks, "mode": mode, "level": level, "size": size, "chunk_kib": chunk}
     save_pools(pools)
     return {"ok": True}
 

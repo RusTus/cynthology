@@ -2271,5 +2271,8 @@
 "Install NVIDIA driver",
 "In use now:",
 "With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others - or public ones if there are none. A domain (Active Directory) or a local DNS server like Pi-hole needs its own address here.",
-"Use public DNS"
+"Use public DNS",
+"Test memory",
+"Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one.",
+"Not installed on this NAS yet (it comes with the next update on real hardware)."
 ]

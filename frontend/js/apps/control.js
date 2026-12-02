@@ -518,7 +518,15 @@ async function cpHardware(p) {
           } }, nv.installing ? t("Installing…") : t("Install NVIDIA driver")))),
       nvOut) : null) : null;
 
-  p.append(h("h2", {}, "Hardware & Power"), hib, pw, wol, env, gfx,
+  const mem = d.memtest ? card(h("b", {}, "Memory test"),
+    h("div", { class: "muted", style: "font-size:13px" }, "Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem."),
+    d.memtest.available ? h("div", {}, h("button", { class: "btn", onclick: async () => {
+      if (!confirm(t("Restart now into the memory test? The NAS is offline until you end the test (Esc on its keyboard) - the restart after that is a normal one."))) return;
+      await act(() => API.post("/api/hardware/memtest"), "Restarting into the memory test");
+    } }, t("Test memory")))
+      : h("div", { class: "muted", style: "font-size:12px" }, t("Not installed on this NAS yet (it comes with the next update on real hardware)."))) : null;
+
+  p.append(h("h2", {}, "Hardware & Power"), hib, pw, wol, env, gfx, mem,
     h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/hardware", f), "Hardware settings saved"); reload(); } }, "Apply")));
 }
 

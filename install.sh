@@ -90,6 +90,18 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
       && mv /etc/modules.cyn-tmp /etc/modules
   fi
   rm -f /var/lib/cynthology/.sensors-detected
+  # Memory test (Control Panel > Hardware & Power > Test memory starts it once at the next restart):
+  # GRUB_DEFAULT=saved lets grub-reboot pick it for one start-up; the normal entry stays the default
+  if [ -d /boot/grub ] && command -v update-grub >/dev/null 2>&1; then
+    NEWGRUB=
+    dpkg -s memtest86+ >/dev/null 2>&1 || { apt-get install -y -q --no-install-recommends memtest86+ >/dev/null 2>&1 && NEWGRUB=1; }
+    if [ ! -e /etc/default/grub.d/50-cynthology.cfg ] && grep -qs "^GRUB_DEFAULT=0" /etc/default/grub; then
+      mkdir -p /etc/default/grub.d
+      printf '# Cynthology: lets "Test memory" start memtest86+ once (grub-reboot)\nGRUB_DEFAULT=saved\n' > /etc/default/grub.d/50-cynthology.cfg
+      NEWGRUB=1
+    fi
+    [ -z "$NEWGRUB" ] || update-grub >/dev/null 2>&1 || true
+  fi
   # Intel 10 GbE (X520 etc.): accept SFP+ modules that aren't Intel-branded - otherwise the port stays down
   if [ ! -e /etc/modprobe.d/cynthology-ixgbe.conf ]; then
     echo "options ixgbe allow_unsupported_sfp=1" > /etc/modprobe.d/cynthology-ixgbe.conf
