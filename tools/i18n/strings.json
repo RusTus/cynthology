@@ -2300,5 +2300,6 @@
 "first sync",
 "the NAS may be slower until it finishes",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).",
-"This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop."
+"This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.",
+"empty - no card"
 ]

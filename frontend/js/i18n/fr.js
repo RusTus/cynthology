@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2216 entries.
+// Generated from the English UI strings (see i18n.js). 2217 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2215,5 +2215,6 @@ i18nAdd("fr", {
 "first sync": "première synchronisation",
 "the NAS may be slower until it finishes": "le NAS peut être plus lent jusqu'à la fin",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "Le pool reste utilisable normalement. Les écritures - surtout des VM - sont plus lentes jusqu'à la fin (Gestionnaire de stockage > Vitesse de synchronisation RAID).",
-"This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Cette synchronisation n'a lieu qu'une fois : sur de gros disques, elle prend des heures, souvent un jour ou plus. Jusqu'à la fin, le NAS peut sembler plus lent - surtout les machines virtuelles. La progression et le temps restant s'affichent dans le widget État du système sur le bureau."
+"This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Cette synchronisation n'a lieu qu'une fois : sur de gros disques, elle prend des heures, souvent un jour ou plus. Jusqu'à la fin, le NAS peut sembler plus lent - surtout les machines virtuelles. La progression et le temps restant s'affichent dans le widget État du système sur le bureau.",
+"empty - no card": "vide - pas de carte"
 });

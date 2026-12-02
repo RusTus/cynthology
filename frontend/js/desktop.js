@@ -240,7 +240,7 @@ async function usbIndicator() {
   menu.replaceChildren(h("div", { class: "muted", style: "padding:6px 12px;font-size:12px" }, "External devices"),
     ...disks.map((dk) => h("div", { style: "display:flex;align-items:center;gap:8px;padding:6px 12px" },
       h("div", { style: "flex:1" }, h("div", {}, dk.model || dk.name), h("div", { class: "muted", style: "font-size:12px" },
-        dk.volumes.filter((v) => v.share).map((v) => v.share).join(", ") || "not mounted")),
+        dk.volumes.filter((v) => v.share).map((v) => v.share).join(", ") || (dk.size ? t("not mounted") : t("empty - no card")))),
       dk.volumes.some((v) => v.share) ? h("button", { class: "btn", onclick: async (e) => {
         e.stopPropagation();
         await act(() => API.post(`/api/usb/${dk.name}/eject`), "Ejected - safe to unplug"); usbIndicator();
