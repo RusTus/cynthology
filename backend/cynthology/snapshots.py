@@ -48,7 +48,7 @@ def lock_until(share: dict, name: str) -> int | None:
 
 
 def locked_snaps(share: dict) -> list[str]:
-    return [n for n in list_snaps(share) if lock_until(share, n)] if os.path.isdir(share["path"]) else []
+    return [n for n in list_snaps(share, shield=True) if lock_until(share, n)] if os.path.isdir(share["path"]) else []
 
 
 def _set_lock(share: dict, name: str, days: int) -> None:
@@ -106,9 +106,16 @@ def _snapdir(folder: str, create: bool = False):
         os.close(top)
 
 
-def list_snaps(share: dict) -> list[str]:
+def list_snaps(share: dict, shield: bool = False) -> list[str]:
+    """The folder's snapshots. The ransomware shield's rolling ones are left out unless asked for: they don't
+    count for the folder's own schedule, retention or replication."""
     with _snapdir(share["path"]) as d:
-        return sorted(n for n in os.listdir(d) if NAME_RE.match(n)) if d else []
+        names = sorted(n for n in os.listdir(d) if NAME_RE.match(n)) if d else []
+    if shield or not names:
+        return names
+    from .shield import shield_snaps
+    mine = set(shield_snaps(share["name"])) if share.get("name") else set()
+    return [n for n in names if n not in mine]
 
 
 def snap_time(name: str) -> datetime.datetime:
@@ -119,6 +126,11 @@ def take(share: dict) -> str:
     if not supported(share):
         raise HTTPException(400, "snapshots need a Btrfs volume")
     name = datetime.datetime.now(datetime.timezone.utc).strftime(FMT)
+    for _ in range(3):         # (names are per second: the shield's and the schedule's may meet)
+        if name not in list_snaps(share, shield=True):
+            break
+        time.sleep(1.05)
+        name = datetime.datetime.now(datetime.timezone.utc).strftime(FMT)
     d = os.path.join(share["path"], SNAPDIR)
     if DEV:   # no Btrfs in dev mode: a plain copy stands in for the snapshot
         import shutil

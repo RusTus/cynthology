@@ -1083,6 +1083,7 @@ async function cpSecurity(p, tab = "general") {
     account: [t("Account"), account],
     firewall: [t("Firewall"), () => [fwBox("rules")]],
     protection: [t("Protection"), () => [fwBox("protection")]],
+    shield: [t("Ransomware Shield"), () => { const d = h("div"); cpShield(d); return [d]; }],
     cert: [t("Certificate"), certificate],
     advanced: [t("Advanced"), advanced],
   };
@@ -1095,6 +1096,88 @@ async function cpSecurity(p, tab = "general") {
   head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
   p.append(h("h2", {}, t("Security")), head, body);
   show(tabs[tab] ? tab : "general");
+}
+
+async function cpShield(p) {
+  const r = await API.get("/api/shield");
+  const reload = () => { p.replaceChildren(); cpShield(p); };
+  const box = (...x) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...x);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const ago = (ts) => { if (!ts) return t("not yet"); const m = Math.round((Date.now() / 1000 - ts) / 60); return m < 1 ? t("just now") : m < 60 ? `${m} ${t("min ago")}` : new Date(ts * 1000).toLocaleString(); };
+  const f = { enabled: r.enabled, shares: [...r.shares], sensitivity: r.sensitivity, snap_minutes: r.snap_minutes, keep_hours: r.keep_hours,
+    cut_off: r.cut_off, read_only: r.read_only, trusted: [...r.trusted] };
+  const all = !f.shares.length;
+  const chosen = new Set(all ? r.shares_info.filter((x) => !x.why_not).map((x) => x.name) : f.shares);
+
+  const open = r.incidents.filter((i) => i.status === "open");
+  const incCard = (i) => {
+    const bad = (i.counts.rewritten || 0) + (i.counts.renamed || 0);
+    const when = new Date(i.time * 1000).toLocaleString();
+    const isOpen = i.status === "open";
+    return h("div", { class: "shield-inc" + (isOpen ? " open" : "") },
+      h("div", { class: "shield-inc-head" },
+        h("span", { class: "shield-inc-icon" }, isOpen ? "⛔" : i.status === "false_alarm" ? "✓" : "🛡"),
+        h("div", { style: "flex:1;min-width:0" },
+          h("b", {}, `${t("Possible ransomware on")} `, h("span", { translate: "no" }, i.share)),
+          h("div", { class: "muted", style: "font-size:12px" }, when, " · ",
+            `${bad} ${t("files scrambled")}`, i.counts.note ? ` · ${i.counts.note} ${t("ransom note(s)")}` : "",
+            i.writers.length ? [" · ", t("by"), " ", h("span", { translate: "no" }, i.writers.map((w) => `${w.ip} (${w.user})`).join(", "))] : "")),
+        h("span", { class: "pill " + (isOpen ? "bad" : i.status === "false_alarm" ? "" : "ok") },
+          isOpen ? t("Blocked") : i.status === "false_alarm" ? t("False alarm") : t("Resolved"))),
+      h("ul", { class: "shield-actions" }, i.actions.map((a) => h("li", {}, a)), i.restored_at ? null : null),
+      i.examples.length ? h("details", {}, h("summary", { class: "muted", style: "font-size:12px;cursor:pointer" }, t("Files it noticed")),
+        h("div", { class: "shield-files" }, i.examples.map((x) => h("div", {}, h("span", { class: "pill " + (x.kind === "note" ? "warn" : "bad") },
+          { rewritten: t("scrambled"), renamed: t("renamed"), note: t("ransom note") }[x.kind]), " ", h("code", { translate: "no" }, x.path))))) : null,
+      isOpen ? h("div", { class: "toolbar", style: "margin:0;flex-wrap:wrap" },
+        i.snapshot && !i.restored_at ? h("button", { class: "btn primary", onclick: async () => {
+          if (!confirm(`${t("Put the whole shared folder back as it was at")} ${new Date(i.snapshot.replace(/^@GMT-(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$/, "$1-$2-$3T$4:$5:$6Z")).toLocaleString()}?\n\n${t("Changes made since then are replaced - a snapshot of the folder as it is now is kept first, so nothing is lost.")}`)) return;
+          await act(() => API.post(`/api/shield/incidents/${i.id}/restore`), t("Folder put back")); reload(); } }, "↶ " + t("Put the folder back")) : null,
+        h("button", { class: "btn", onclick: async () => {
+          if (!confirm(t("Lift the block? Do this once the computer is clean (or disconnected).")) ) return;
+          await act(() => API.post(`/api/shield/incidents/${i.id}/release`), t("Block lifted")); reload(); } }, t("Lift the block")),
+        h("button", { class: "btn", onclick: async () => {
+          await act(() => API.post(`/api/shield/incidents/${i.id}/dismiss`), t("Marked as a false alarm")); reload(); } }, t("It was me - false alarm"))) : null);
+  };
+
+  const status = box(
+    h("div", { class: "shield-hero" + (f.enabled ? (open.length ? " alarm" : " on") : "") },
+      h("div", { class: "shield-badge" }, open.length ? "⛔" : "🛡"),
+      h("div", {},
+        h("div", { style: "font-size:17px;font-weight:600" }, !f.enabled ? t("The shield is off") : open.length ? t("The shield stopped an attack") : t("Watching your shared folders")),
+        h("div", { class: "muted", style: "font-size:13px" }, !f.enabled
+          ? t("Switch it on to notice a computer scrambling your files, stop it and get the files back.")
+          : open.length ? t("Look at what happened below, put the folder back, then lift the block once the computer is clean.")
+          : `${r.shares_info.filter((x) => x.watched).length} ${t("folders watched")} · ${t("looks every minute")}`))),
+    note(t("Ransomware on a PC encrypts everything it can reach - including the NAS's shared folders. Every minute the shield looks at the files written since its last look: documents, pictures and archives turning into scrambled data, files renamed to a new extension, ransom notes. New files, backups, videos and VM disks don't set it off. When it sees an attack it locks the last clean snapshot, cuts off the computer that's writing, and alerts you.")));
+
+  const settings = box(sec("Settings"),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), h("b", {}, t("Switch the Ransomware Shield on"))),
+    h("b", {}, t("Shared folders to watch")),
+    h("div", { class: "shield-shares" }, r.shares_info.map((x) => h("label", { class: "check" + (x.why_not ? " muted" : ""), title: x.why_not || "" },
+      h("input", { type: "checkbox", disabled: !!x.why_not, checked: !x.why_not && chosen.has(x.name), onchange: (e) => { e.target.checked ? chosen.add(x.name) : chosen.delete(x.name); } }),
+      h("span", { translate: "no" }, x.name),
+      x.why_not ? h("span", { style: "font-size:11px" }, ` (${t(x.why_not)})`) : x.watched ? h("span", { class: "muted", style: "font-size:11px" }, ` · ${t("clean copy")} ${ago(x.last_snapshot)}`) : null))),
+    h("label", {}, t("Sensitivity"), h("select", { onchange: (e) => (f.sensitivity = e.target.value) },
+      [["high", t("High - acts after 10 scrambled files")], ["normal", t("Normal - after 25 (recommended)")], ["low", t("Low - after 60 (folders where programs rewrite many files)")]]
+        .map(([v, l]) => h("option", { value: v, selected: f.sensitivity === v }, l)))),
+    h("div", { style: "display:flex;gap:12px;flex-wrap:wrap" },
+      h("label", {}, t("Clean copy every (minutes)"), h("input", { type: "number", min: 5, max: 120, value: f.snap_minutes, style: "width:90px", oninput: (e) => (f.snap_minutes = +e.target.value) })),
+      h("label", {}, t("Keep clean copies for (hours)"), h("input", { type: "number", min: 1, max: 48, value: f.keep_hours, style: "width:90px", oninput: (e) => (f.keep_hours = +e.target.value) }))),
+    note(t("Clean copies are Btrfs snapshots: they take no space until files change, and only while the folder is being written to. They don't count against the folder's own snapshot schedule.")),
+    h("b", {}, t("When it sees an attack")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.cut_off, onchange: (e) => (f.cut_off = e.target.checked) }), t("Cut off the computer writing (close its connection, refuse its address and account on every shared folder)")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.read_only, onchange: (e) => (f.read_only = e.target.checked) }), t("If that computer can't be told, make the folder read-only")),
+    h("label", {}, t("Never cut off these addresses (e.g. a backup server), comma-separated"),
+      h("input", { value: f.trusted.join(", "), placeholder: "192.168.1.5", oninput: (e) => (f.trusted = e.target.value.split(/[ ,]+/).filter(Boolean)) })),
+    note(t("Alerts go to everyone set up in Control Panel > Notifications - set up at least one way to reach you.")),
+    h("div", {}, h("button", { class: "btn primary", onclick: async () => {
+      const pick = r.shares_info.filter((x) => !x.why_not).map((x) => x.name);
+      f.shares = pick.every((n) => chosen.has(n)) ? [] : [...chosen];
+      await act(() => API.put("/api/shield", f), t("Saved")); reload(); } }, t("Save"))));
+
+  const hist = r.incidents.length ? box(sec("What the shield has seen"), ...r.incidents.map(incCard)) : null;
+  p.append(status, ...(open.length ? [hist, settings] : [settings, hist]));
 }
 
 async function cpNotify(p) {

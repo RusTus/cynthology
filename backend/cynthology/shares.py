@@ -81,8 +81,16 @@ def smb_block(s: dict) -> str:
     invalid, hosts = smb_invalid_users(), smb_hosts_allow()
     if invalid:
         block.append("   invalid users = " + " ".join(invalid))
-    if hosts:
+    from .shield import smb_lines          # (Ransomware Shield: a computer/account cut off, or the folder frozen)
+    shield_lines, shield_ro, shield_users = smb_lines(s["name"], hosts)
+    if hosts and not shield_lines:
         block.append("   hosts allow = " + " ".join(hosts))
+    block += shield_lines
+    if shield_ro:           # (nobody writes here until an administrator releases it)
+        block = [x if not x.startswith("   write list =") else "   write list =" for x in block]
+    if shield_users:
+        block = [x for x in block if not x.startswith("   invalid users =")]
+        block.append("   invalid users = " + " ".join(sorted(set(invalid) | set(_smb_names(shield_users)))))
     if s.get("hide_unreadable"):
         # people without access don't see the folder in the share list, nor the items inside they can't open
         block += ["   access based share enum = yes", "   hide unreadable = yes"]

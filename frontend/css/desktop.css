@@ -533,3 +533,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .hist-diff td.after code { background: color-mix(in srgb, #22c55e 14%, transparent); }
 .hist-diff code { padding: 1px 5px; border-radius: 4px; }
 @media (max-width: 640px) { .hist-detail { padding-left: 14px; } .hist-line { grid-template-columns: auto 10px 1fr 16px; } .hist-who { display: none; } }
+
+/* Control Panel > Security > Ransomware Shield */
+.shield-hero { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--panel-2); }
+.shield-hero.on { background: color-mix(in srgb, #10b981 14%, var(--panel-2)); }
+.shield-hero.alarm { background: color-mix(in srgb, #ef4444 18%, var(--panel-2)); }
+.shield-badge { font-size: 30px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.shield-shares { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.shield-inc { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.shield-inc.open { border-color: color-mix(in srgb, #ef4444 55%, var(--line)); }
+.shield-inc-head { display: flex; gap: 10px; align-items: center; }
+.shield-inc-icon { font-size: 20px; }
+.shield-actions { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+.shield-files { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; max-height: 200px; overflow: auto; }

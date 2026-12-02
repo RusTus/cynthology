@@ -1,0 +1,10 @@
+[Unit]
+Description=Cynthology Ransomware Shield, every minute (does nothing while the shield is off)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

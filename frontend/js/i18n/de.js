@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2702 entries.
+// Generated from the English UI strings (see i18n.js). 2728 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2701,5 +2701,31 @@ i18nAdd("de", {
 "Undone": "Rückgängig gemacht",
 "shared folders are created and removed on disk - change them back in Control Panel > Shared Folder": "Freigegebene Ordner werden auf dem Datenträger erstellt und entfernt - ändern Sie sie in Systemsteuerung > Freigegebener Ordner zurück",
 "network changes need the network's own safety check - change them back in Control Panel > Network": "Netzwerkänderungen brauchen die Sicherheitsprüfung des Netzwerks - ändern Sie sie in Systemsteuerung > Netzwerk zurück",
-"General settings": "Allgemeine Einstellungen"
+"General settings": "Allgemeine Einstellungen",
+"Ransomware Shield": "Ransomware-Schutz",
+"The shield is off": "Der Schutz ist aus",
+"The shield stopped an attack": "Der Schutz hat einen Angriff gestoppt",
+"Watching your shared folders": "Überwacht Ihre freigegebenen Ordner",
+"Switch it on to notice a computer scrambling your files, stop it and get the files back.": "Einschalten, um einen Computer zu bemerken, der Ihre Dateien verschlüsselt, ihn zu stoppen und die Dateien zurückzuholen.",
+"Look at what happened below, put the folder back, then lift the block once the computer is clean.": "Sehen Sie unten, was passiert ist, setzen Sie den Ordner zurück und heben Sie die Sperre auf, sobald der Computer sauber ist.",
+"folders watched": "Ordner überwacht",
+"looks every minute": "prüft jede Minute",
+"Possible ransomware on": "Mögliche Ransomware auf",
+"files scrambled": "Dateien verschlüsselt",
+"False alarm": "Fehlalarm",
+"Resolved": "Erledigt",
+"Files it noticed": "Bemerkte Dateien",
+"scrambled": "verschlüsselt",
+"renamed": "umbenannt",
+"ransom note": "Erpresserbrief",
+"Put the folder back": "Ordner zurücksetzen",
+"Lift the block": "Sperre aufheben",
+"It was me - false alarm": "Das war ich - Fehlalarm",
+"Shared folders to watch": "Zu überwachende freigegebene Ordner",
+"Switch the Ransomware Shield on": "Ransomware-Schutz einschalten",
+"Sensitivity": "Empfindlichkeit",
+"When it sees an attack": "Bei einem Angriff",
+"What the shield has seen": "Was der Schutz bemerkt hat",
+"clean copy": "saubere Kopie",
+"encrypted folders can't be watched yet": "verschlüsselte Ordner können noch nicht überwacht werden"
 });

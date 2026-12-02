@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2689 entries.
+// Generated from the English UI strings (see i18n.js). 2715 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2688,5 +2688,31 @@ i18nAdd("fr", {
 "Undone": "Annulé",
 "shared folders are created and removed on disk - change them back in Control Panel > Shared Folder": "les dossiers partagés sont créés et supprimés sur le disque - rétablissez-les dans Panneau de configuration > Dossier partagé",
 "network changes need the network's own safety check - change them back in Control Panel > Network": "les changements réseau ont besoin de la vérification de sécurité du réseau - rétablissez-les dans Panneau de configuration > Réseau",
-"General settings": "Paramètres généraux"
+"General settings": "Paramètres généraux",
+"Ransomware Shield": "Bouclier anti-rançongiciel",
+"The shield is off": "Le bouclier est désactivé",
+"The shield stopped an attack": "Le bouclier a arrêté une attaque",
+"Watching your shared folders": "Surveille vos dossiers partagés",
+"Switch it on to notice a computer scrambling your files, stop it and get the files back.": "Activez-le pour repérer un ordinateur qui chiffre vos fichiers, l'arrêter et récupérer les fichiers.",
+"Look at what happened below, put the folder back, then lift the block once the computer is clean.": "Voyez ci-dessous ce qui s'est passé, remettez le dossier en état, puis levez le blocage une fois l'ordinateur nettoyé.",
+"folders watched": "dossiers surveillés",
+"looks every minute": "vérifie chaque minute",
+"Possible ransomware on": "Rançongiciel possible sur",
+"files scrambled": "fichiers chiffrés",
+"False alarm": "Fausse alerte",
+"Resolved": "Résolu",
+"Files it noticed": "Fichiers repérés",
+"scrambled": "chiffré",
+"renamed": "renommé",
+"ransom note": "note de rançon",
+"Put the folder back": "Remettre le dossier",
+"Lift the block": "Lever le blocage",
+"It was me - false alarm": "C'était moi - fausse alerte",
+"Shared folders to watch": "Dossiers partagés à surveiller",
+"Switch the Ransomware Shield on": "Activer le bouclier anti-rançongiciel",
+"Sensitivity": "Sensibilité",
+"When it sees an attack": "En cas d'attaque",
+"What the shield has seen": "Ce que le bouclier a vu",
+"clean copy": "copie saine",
+"encrypted folders can't be watched yet": "les dossiers chiffrés ne peuvent pas encore être surveillés"
 });

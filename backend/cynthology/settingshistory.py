@@ -44,7 +44,7 @@ AREAS = {
     "privileges.json": "Application Privileges", "remote.json": "Remote access", "san.json": "SAN Manager",
     "search.json": "Indexing Service", "photos.json": "Photos", "dav.json": "Calendar & Contacts", "ncsync.json": "Sync",
     "vm-protection.json": "Virtual Machines (protection)", "pkgweb.json": "Package Center", "profiles.json": "Profiles",
-    "mariadb10.json": "MariaDB", "libvirt-guests": "Virtual Machines (settings)",
+    "mariadb10.json": "MariaDB", "libvirt-guests": "Virtual Machines (settings)", "shield.json": "Ransomware Shield",
 }
 DIRS = {"backup": "Backup", "repl": "Replication", "vault": "Backup Vault", "antivirus": "Antivirus", "mail": "Mail Server",
         "surveillance": "Surveillance", "cloudsync": "Cloud Sync", "pcbackup": "Active Backup for PCs", "downloads": "Download Station"}

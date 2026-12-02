@@ -53,7 +53,7 @@ def snapshot_versions(path: str, user: dict = Depends(files.FILES_USER)):
     out, seen = [], set()
     if os.path.islink(os.path.join(root, snapshots.SNAPDIR)):
         return {"versions": [], "note": "This folder has no snapshots (Snapshots app)."}
-    for name in sorted(snapshots.list_snaps(share), reverse=True):        # newest first
+    for name in sorted(snapshots.list_snaps(share, shield=True), reverse=True):        # newest first
         if os.path.islink(os.path.join(root, snapshots.SNAPDIR, name)):
             continue
         p = os.path.join(root, snapshots.SNAPDIR, name, rel)
