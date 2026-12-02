@@ -53,6 +53,21 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
   for p in firmware-realtek firmware-bnx2 firmware-bnx2x; do
     apt-cache show "$p" >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends "$p" || true
   done
+  # CPU microcode (stability and security fixes from Intel / AMD)
+  case "$(grep -m1 vendor_id /proc/cpuinfo 2>/dev/null)" in
+    *GenuineIntel*) apt-get install -y -q --no-install-recommends intel-microcode || true ;;
+    *AuthenticAMD*) apt-get install -y -q --no-install-recommends amd64-microcode || true ;;
+  esac
+  # Graphics firmware for hardware video transcoding (Jellyfin, Immich, Surveillance)
+  for d in /sys/bus/pci/devices/*; do
+    case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+    case "$(cat "$d/vendor" 2>/dev/null)" in
+      0x8086) for p in firmware-intel-graphics firmware-misc-nonfree; do
+                apt-cache show "$p" >/dev/null 2>&1 && { apt-get install -y -q --no-install-recommends "$p" || true; break; }
+              done ;;
+      0x1002) apt-cache show firmware-amd-graphics >/dev/null 2>&1 && { apt-get install -y -q --no-install-recommends firmware-amd-graphics || true; } ;;
+    esac
+  done
   # Intel 10 GbE (X520 etc.): accept SFP+ modules that aren't Intel-branded - otherwise the port stays down
   if [ ! -e /etc/modprobe.d/cynthology-ixgbe.conf ]; then
     echo "options ixgbe allow_unsupported_sfp=1" > /etc/modprobe.d/cynthology-ixgbe.conf
@@ -148,6 +163,8 @@ elif [ "$NOSYSTEMD" != 1 ]; then
   systemctl daemon-reload
   sysctl -q --system >/dev/null 2>&1 || true   # (e.g. no core dumps, /etc/sysctl.d/50-cynthology-nocore.conf)
   systemctl daemon-reexec 2>/dev/null || true    # (systemd picks up /etc/systemd/system.conf.d)
+  systemctl restart systemd-journald 2>/dev/null || true   # (log size limit)
+  for m in /sys/block/md*; do [ -e "$m/md/stripe_cache_size" ] && /usr/lib/cynthology/md-tune "$(basename "$m")"; done
   systemctl enable --now cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-m365.timer cynthology-vmware.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-photos.timer cynthology-autoupdate.timer cynthology-issue cynthology-netfallback cynthology-firewall cynthology-unlock cynthology-power cynthology-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl restart cynthology-ui   # pick up new code when upgrading
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)

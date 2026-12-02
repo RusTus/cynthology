@@ -1,0 +1,8 @@
+#!/bin/sh
+# Cynthology: a bigger RAID 5/6 stripe cache - large writes often get 1.5-2x faster. It costs
+# 4 KB x drives per entry, so it follows the memory there is: 4096 entries from 8 GB, 2048 from 4 GB.
+f=/sys/block/$1/md/stripe_cache_size
+[ -w "$f" ] || exit 0
+mem=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+if [ "$mem" -ge 7500 ]; then want=4096; elif [ "$mem" -ge 3500 ]; then want=2048; else exit 0; fi
+[ "$(cat "$f")" -ge "$want" ] 2>/dev/null || echo "$want" > "$f" 2>/dev/null || true
