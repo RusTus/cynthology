@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2608 entries.
+// Generated from the English UI strings (see i18n.js). 2634 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2607,5 +2607,31 @@ i18nAdd("nl", {
 "your PIA user name (p1234567) and password": "uw PIA-gebruikersnaam (p1234567) en wachtwoord",
 "the service credentials from your Surfshark account (Manual setup)": "de servicegegevens uit uw Surfshark-account (Handmatige installatie)",
 "nothing - free volunteer servers (University of Tsukuba research project)": "niets - gratis vrijwilligersservers (onderzoeksproject van de Universiteit van Tsukuba)",
-"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Een vertrouwd certificaat voor uw DDNS-naam of eigen domein: browsers en telefoonapps verbinden zonder waarschuwing. Gratis, automatisch elke 2 maanden vernieuwd. Uw router moet poort 80 naar deze NAS doorsturen tijdens uitgifte en vernieuwing."
+"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Een vertrouwd certificaat voor uw DDNS-naam of eigen domein: browsers en telefoonapps verbinden zonder waarschuwing. Gratis, automatisch elke 2 maanden vernieuwd. Uw router moet poort 80 naar deze NAS doorsturen tijdens uitgifte en vernieuwing.",
+"A Windows VM gets a SATA disk and an Intel network card - hardware Windows has drivers for - so it starts without extra drivers. Windows may ask to be activated again on the new (virtual) hardware.": "Een Windows-VM krijgt een SATA-schijf en een Intel-netwerkkaart - hardware waar Windows stuurprogramma's voor heeft - en start zonder extra stuurprogramma's. Windows kan vragen om opnieuw te activeren op de nieuwe (virtuele) hardware.",
+"Boots with BIOS (the disk has an MBR partition table).": "Start met BIOS (de schijf heeft een MBR-partitietabel).",
+"Boots with UEFI (the disk has a GPT partition table).": "Start met UEFI (de schijf heeft een GPT-partitietabel).",
+"Clonezilla images": "Clonezilla-images",
+"Clonezilla images found in your shared folders. Open one to take single files out, or turn the whole disk into a virtual machine that boots as the computer did. The image itself is never changed.": "Clonezilla-images in uw gedeelde mappen. Open er een om losse bestanden eruit te halen, of maak van de hele schijf een virtuele machine die start zoals de computer. De image zelf wordt nooit gewijzigd.",
+"Copy the image folder (the one with files like sda1.ntfs-ptcl-img.zst.aa, 'disk' and 'parts' inside) into any shared folder - it is found up to four folders deep.": "Kopieer de imagemap (met bestanden als sda1.ntfs-ptcl-img.zst.aa, 'disk' en 'parts') naar een gedeelde map - hij wordt tot vier mappen diep gevonden.",
+"Creating the virtual machine - this takes a while for a big image": "Virtuele machine maken - dat duurt even bij een grote image",
+"Make a virtual machine": "Virtuele machine maken",
+"No Clonezilla images found": "Geen Clonezilla-images gevonden",
+"No disk is open. In Images, choose Browse files on one of the disks.": "Er is geen schijf geopend. Kies bij Images Bestanden bekijken op een van de schijven.",
+"No network (safest for a first look)": "Geen netwerk (het veiligst voor een eerste blik)",
+"On your network": "In uw netwerk",
+"Prepare to browse": "Voorbereiden om te bekijken",
+"Preparing restores the image once into a file on the same volume (only the used space is taken). After that, browsing opens in seconds.": "Voorbereiden zet de image één keer terug in een bestand op hetzelfde volume (alleen de gebruikte ruimte telt). Daarna opent bekijken in seconden.",
+"Preparing the disk - this takes a while for a big image": "Schijf voorbereiden - dat duurt even bij een grote image",
+"Remove prepared copy": "Voorbereide kopie verwijderen",
+"Remove the prepared copy? It is made again when needed. The Clonezilla image stays as it is.": "Voorbereide kopie verwijderen? Die wordt opnieuw gemaakt als dat nodig is. De Clonezilla-image blijft zoals hij is.",
+"The disk is rebuilt from the image (if not prepared yet) and becomes a new VM in Virtual Machine Manager - it starts as the computer did. The image itself isn't changed.": "De schijf wordt opnieuw opgebouwd uit de image (als die nog niet is voorbereid) en wordt een nieuwe VM in Virtual Machine Manager - die start zoals de computer. De image zelf verandert niet.",
+"This image is encrypted (Clonezilla's ecryptfs option) - not supported yet.": "Deze image is versleuteld (de ecryptfs-optie van Clonezilla) - nog niet ondersteund.",
+"Working": "Bezig",
+"on disk": "op schijf",
+"prepared": "voorbereid",
+"raw copy": "ruwe kopie",
+"Disk Images": "Schijfimages",
+"File system": "Bestandssysteem",
+"Stored": "Opgeslagen"
 });

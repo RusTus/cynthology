@@ -2250,9 +2250,9 @@ class BrowseReq(BaseModel):
 
 
 def _public_browse(st: dict | None) -> dict | None:
-    if not st:
+    if not st or st.get("kind") == "clonezilla":
         return None
-    return {**{k: st[k] for k in ("uuid", "version", "vm", "disk", "opened")},
+    return {**{k: st.get(k) for k in ("uuid", "version", "vm", "disk", "opened")},
             "parts": [{k: p.get(k) for k in ("name", "fs", "label", "size", "error")} | {"open": bool(p.get("mount"))} for p in st.get("parts", [])]}
 
 

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2624 entries.
+// Generated from the English UI strings (see i18n.js). 2650 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2623,5 +2623,31 @@ i18nAdd("de", {
 "your PIA user name (p1234567) and password": "Ihrem PIA-Benutzernamen (p1234567) und Passwort",
 "the service credentials from your Surfshark account (Manual setup)": "den Dienst-Zugangsdaten aus Ihrem Surfshark-Konto (Manuelle Einrichtung)",
 "nothing - free volunteer servers (University of Tsukuba research project)": "nichts - kostenlose Freiwilligen-Server (Forschungsprojekt der Universität Tsukuba)",
-"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Ein vertrauenswürdiges Zertifikat für Ihren DDNS-Namen oder Ihre eigene Domain: Browser und Handy-Apps verbinden sich ohne Warnung. Kostenlos, automatisch alle 2 Monate erneuert. Ihr Router muss Port 80 an dieses NAS weiterleiten, während es ausgestellt und erneuert wird."
+"A trusted certificate for your DDNS name or your own domain: browsers and phone apps connect without a warning. Free, renewed automatically every 2 months. Your router must forward port 80 to this NAS while it is issued and renewed.": "Ein vertrauenswürdiges Zertifikat für Ihren DDNS-Namen oder Ihre eigene Domain: Browser und Handy-Apps verbinden sich ohne Warnung. Kostenlos, automatisch alle 2 Monate erneuert. Ihr Router muss Port 80 an dieses NAS weiterleiten, während es ausgestellt und erneuert wird.",
+"A Windows VM gets a SATA disk and an Intel network card - hardware Windows has drivers for - so it starts without extra drivers. Windows may ask to be activated again on the new (virtual) hardware.": "Eine Windows-VM erhält eine SATA-Festplatte und eine Intel-Netzwerkkarte - Hardware, für die Windows Treiber hat - und startet ohne zusätzliche Treiber. Windows möchte auf der neuen (virtuellen) Hardware eventuell erneut aktiviert werden.",
+"Boots with BIOS (the disk has an MBR partition table).": "Startet mit BIOS (die Festplatte hat eine MBR-Partitionstabelle).",
+"Boots with UEFI (the disk has a GPT partition table).": "Startet mit UEFI (die Festplatte hat eine GPT-Partitionstabelle).",
+"Clonezilla images": "Clonezilla-Abbilder",
+"Clonezilla images found in your shared folders. Open one to take single files out, or turn the whole disk into a virtual machine that boots as the computer did. The image itself is never changed.": "Clonezilla-Abbilder in Ihren freigegebenen Ordnern. Öffnen Sie eines, um einzelne Dateien herauszuholen, oder machen Sie die ganze Festplatte zu einer virtuellen Maschine, die wie der Computer startet. Das Abbild selbst wird nie verändert.",
+"Copy the image folder (the one with files like sda1.ntfs-ptcl-img.zst.aa, 'disk' and 'parts' inside) into any shared folder - it is found up to four folders deep.": "Kopieren Sie den Abbild-Ordner (mit Dateien wie sda1.ntfs-ptcl-img.zst.aa, 'disk' und 'parts' darin) in einen freigegebenen Ordner - er wird bis zu vier Ordnerebenen tief gefunden.",
+"Creating the virtual machine - this takes a while for a big image": "Virtuelle Maschine wird erstellt - bei einem großen Abbild dauert das eine Weile",
+"Make a virtual machine": "Virtuelle Maschine erstellen",
+"No Clonezilla images found": "Keine Clonezilla-Abbilder gefunden",
+"No disk is open. In Images, choose Browse files on one of the disks.": "Keine Festplatte geöffnet. Wählen Sie unter Abbilder bei einer Festplatte Dateien durchsuchen.",
+"No network (safest for a first look)": "Kein Netzwerk (am sichersten für einen ersten Blick)",
+"On your network": "In Ihrem Netzwerk",
+"Prepare to browse": "Zum Durchsuchen vorbereiten",
+"Preparing restores the image once into a file on the same volume (only the used space is taken). After that, browsing opens in seconds.": "Vorbereiten stellt das Abbild einmal in eine Datei auf demselben Volume wieder her (nur der belegte Platz wird verbraucht). Danach öffnet sich das Durchsuchen in Sekunden.",
+"Preparing the disk - this takes a while for a big image": "Festplatte wird vorbereitet - bei einem großen Abbild dauert das eine Weile",
+"Remove prepared copy": "Vorbereitete Kopie entfernen",
+"Remove the prepared copy? It is made again when needed. The Clonezilla image stays as it is.": "Vorbereitete Kopie entfernen? Sie wird bei Bedarf neu erstellt. Das Clonezilla-Abbild bleibt unverändert.",
+"The disk is rebuilt from the image (if not prepared yet) and becomes a new VM in Virtual Machine Manager - it starts as the computer did. The image itself isn't changed.": "Die Festplatte wird aus dem Abbild neu aufgebaut (falls noch nicht vorbereitet) und wird zu einer neuen VM im Virtual Machine Manager - sie startet wie der Computer. Das Abbild selbst bleibt unverändert.",
+"This image is encrypted (Clonezilla's ecryptfs option) - not supported yet.": "Dieses Abbild ist verschlüsselt (Clonezillas ecryptfs-Option) - noch nicht unterstützt.",
+"Working": "In Arbeit",
+"on disk": "auf der Festplatte",
+"prepared": "vorbereitet",
+"raw copy": "Rohkopie",
+"Disk Images": "Datenträgerabbilder",
+"File system": "Dateisystem",
+"Stored": "Gespeichert"
 });

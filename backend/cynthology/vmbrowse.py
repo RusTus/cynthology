@@ -375,6 +375,70 @@ def _host_vgs() -> set[str]:
     return {x.strip() for x in out.split() if x.strip()}
 
 
+def _attach(st: dict) -> None:
+    """Attach st['image'] read-only and mount what's on it (partitions, LVM inside) read-only."""
+    host_vgs = _host_vgs()                     # (before the image is attached: its own groups aren't the NAS's)
+    _udev_rule()
+    st["loop"] = _sh(["losetup", "--find", "--show", "--read-only", "--partscan", st["image"]]).strip()
+    _save(st)
+    _sh(["udevadm", "settle", "-t", "10"], check=False)
+    base = os.path.basename(st["loop"])
+    devs = sorted(f"/dev/{n}" for n in os.listdir("/sys/class/block") if re.fullmatch(rf"{base}p\d+", n)) or [st["loop"]]
+    st["devs"] = devs
+    _save(st)
+    found = []
+    for dev in devs:
+        info = _blkid(dev)
+        if info.get("TYPE") == "LVM2_member":
+            lvs = _sh(["vgs", "--devices", dev, "--noheadings", "-o", "vg_name"], check=False).split()
+            for vg in lvs:
+                if vg in host_vgs:
+                    found.append({"dev": dev, "fs": "lvm", "error": f"its volume group '{vg}' has the name of one on this NAS - can't open it"})
+                    continue
+                _sh(["vgchange", "-ay", "--devices", dev, vg])
+                st["vgs"].append([vg, dev])
+                _save(st)
+                for lv in _sh(["lvs", "--devices", dev, "--noheadings", "-o", "lv_name", vg], check=False).split():
+                    lvdev = f"/dev/{vg}/{lv}"
+                    found.append({"dev": lvdev, "fs": _blkid(lvdev).get("TYPE", ""), "label": f"{vg}/{lv}"})
+        else:
+            found.append({"dev": dev, "fs": info.get("TYPE", ""), "label": info.get("LABEL", "")})
+    for n, p in enumerate(found, 1):
+        part = {"name": str(n), "fs": p["fs"], "label": p.get("label", ""), "dev": p["dev"], "mount": "", "error": p.get("error", "")}
+        try:
+            part["size"] = int(_sh(["blockdev", "--getsize64", p["dev"]], check=False).strip() or 0)
+        except ValueError:
+            part["size"] = 0
+        if not part["error"] and p["fs"] not in ("", "swap", "lvm"):
+            where = os.path.join(MNT, ident, str(n))
+            try:
+                _mount(p["dev"], p["fs"], where)
+                part["mount"] = where
+            except (RuntimeError, subprocess.TimeoutExpired) as e:
+                part["error"] = str(e)
+        elif not part["error"]:
+            part["error"] = "swap" if p["fs"] == "swap" else "no file system found"
+        st["parts"].append(part)
+        _save(st)
+
+
+def open_image(image: str, ident: str, meta: dict) -> dict:
+    """Open a disk image that is kept (e.g. one rebuilt from a Clonezilla image): like open_disk, but closing
+    detaches it without deleting the file."""
+    if DEV:
+        raise HTTPException(400, "not available in development mode")
+    close()
+    st = {"id": ident, "image": image, "keep_image": True, "loop": "", "vgs": [], "parts": [], "opened": int(time.time()),
+          "seen": int(time.time()), **meta}
+    _save(st)
+    try:
+        _attach(st)
+        return st
+    except Exception as e:  # noqa: BLE001
+        close()
+        raise HTTPException(400, f"couldn't open the disk: {getattr(e, 'detail', None) or e}")
+
+
 def open_disk(repo, m: dict, version: str, disk: str, ident: str) -> dict:
     """Attach and mount one disk of a backup. -> the session (see state())."""
     if DEV:
@@ -394,49 +458,7 @@ def open_disk(repo, m: dict, version: str, disk: str, ident: str) -> dict:
         _save(st)
         st["image"] = flatten(repo, m, d, rel) if chained else assemble(repo, ext[0]["chunks"], ext[0]["size"], rel)
         _save(st)
-        host_vgs = _host_vgs()                     # (before the image is attached: its own groups aren't the NAS's)
-        _udev_rule()
-        st["loop"] = _sh(["losetup", "--find", "--show", "--read-only", "--partscan", st["image"]]).strip()
-        _save(st)
-        _sh(["udevadm", "settle", "-t", "10"], check=False)
-        base = os.path.basename(st["loop"])
-        devs = sorted(f"/dev/{n}" for n in os.listdir("/sys/class/block") if re.fullmatch(rf"{base}p\d+", n)) or [st["loop"]]
-        st["devs"] = devs
-        _save(st)
-        found = []
-        for dev in devs:
-            info = _blkid(dev)
-            if info.get("TYPE") == "LVM2_member":
-                lvs = _sh(["vgs", "--devices", dev, "--noheadings", "-o", "vg_name"], check=False).split()
-                for vg in lvs:
-                    if vg in host_vgs:
-                        found.append({"dev": dev, "fs": "lvm", "error": f"its volume group '{vg}' has the name of one on this NAS - can't open it"})
-                        continue
-                    _sh(["vgchange", "-ay", "--devices", dev, vg])
-                    st["vgs"].append([vg, dev])
-                    _save(st)
-                    for lv in _sh(["lvs", "--devices", dev, "--noheadings", "-o", "lv_name", vg], check=False).split():
-                        lvdev = f"/dev/{vg}/{lv}"
-                        found.append({"dev": lvdev, "fs": _blkid(lvdev).get("TYPE", ""), "label": f"{vg}/{lv}"})
-            else:
-                found.append({"dev": dev, "fs": info.get("TYPE", ""), "label": info.get("LABEL", "")})
-        for n, p in enumerate(found, 1):
-            part = {"name": str(n), "fs": p["fs"], "label": p.get("label", ""), "dev": p["dev"], "mount": "", "error": p.get("error", "")}
-            try:
-                part["size"] = int(_sh(["blockdev", "--getsize64", p["dev"]], check=False).strip() or 0)
-            except ValueError:
-                part["size"] = 0
-            if not part["error"] and p["fs"] not in ("", "swap", "lvm"):
-                where = os.path.join(MNT, ident, str(n))
-                try:
-                    _mount(p["dev"], p["fs"], where)
-                    part["mount"] = where
-                except (RuntimeError, subprocess.TimeoutExpired) as e:
-                    part["error"] = str(e)
-            elif not part["error"]:
-                part["error"] = "swap" if p["fs"] == "swap" else "no file system found"
-            st["parts"].append(part)
-            _save(st)
+        _attach(st)
         return st
     except Exception as e:  # noqa: BLE001 - (whatever went wrong - a damaged backup too: nothing stays attached)
         close()
@@ -462,7 +484,7 @@ def close() -> None:
                 subprocess.run(["umount", "-l", where], capture_output=True)
     if st.get("loop"):
         subprocess.run(["losetup", "-d", st["loop"]], capture_output=True)
-    if st.get("image"):
+    if st.get("image") and not st.get("keep_image"):
         try:
             os.remove(st["image"])
         except OSError:

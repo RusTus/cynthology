@@ -672,6 +672,12 @@ class Create(VMSpec):
 
 @router.post("")
 def create(body: Create, user=Depends(require_admin)):
+    return create_vm(body, user)
+
+
+def create_vm(body: Create, user: dict, from_raw: str | None = None) -> dict:
+    """from_raw: (internal) a raw disk image the NAS made itself (e.g. rebuilt from a Clonezilla image) -
+    converted straight into the VM's disk."""
     name = _name(body.name)
     if not installed():
         raise HTTPException(400, "install Virtual Machine Manager first")
@@ -703,7 +709,9 @@ def create(body: Create, user=Depends(require_admin)):
         run(["chattr", "+C", folder], check=False)          # (no copy-on-write for disk images: much faster)
         disk = os.path.join(folder, "disk0.qcow2")
         iso = _iso_for(body.iso, user, folder)
-        if body.import_image:
+        if from_raw:
+            run(["qemu-img", "convert", "-p", "-f", "raw", "-O", "qcow2", from_raw, disk])
+        elif body.import_image:
             _import_image(body.import_image, user, disk)
             if body.disk_gb << 30 > _disk_size(disk):
                 run(["qemu-img", "resize", disk, f"{body.disk_gb}G"])

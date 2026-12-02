@@ -47,6 +47,9 @@ case "$VIRT:$VENDOR" in
   microsoft*|*Microsoft*) apt-get install -y -q hyperv-daemons ;;
 esac
 
+# Disk Images (Clonezilla images: browse / make a VM): partclone and the decompressors Clonezilla uses
+for p in partclone zstd lz4 lzop; do apt-cache show "$p" >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends "$p" || true; done
+
 # Memory compression (Control Panel > Hardware & Power): zram swap, off until switched on there
 apt-cache show systemd-zram-generator >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends systemd-zram-generator || true
 
