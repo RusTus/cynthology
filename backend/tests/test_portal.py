@@ -67,11 +67,29 @@ def test_app_urls_and_alias(monkeypatch):
         {"id": "jellyfin", "name": "Jellyfin", "port": 8096, "path": None, "scheme": None, "running": True, "project": "app-jellyfin"},
         {"id": "vaultwarden", "name": "Vaultwarden", "port": 8222, "path": "/", "scheme": "https", "running": True, "project": "app-vaultwarden"},
         {"id": "noweb", "name": "No web", "port": None, "path": None, "scheme": None, "running": True, "project": "app-noweb"}])
+    monkeypatch.setattr(portal, "installed_packages", lambda: [
+        {"id": "qbittorrent", "name": "qBittorrent", "port": 8095, "path": "/", "scheme": "http", "running": True, "project": None},
+        {"id": "jellyfin", "name": "Jellyfin (package)", "port": 9999, "path": "/", "scheme": "http", "running": True, "project": None}])
     assert portal.app_url({"port": 8096}, "nas.local") == "http://nas.local:8096/"
     assert portal.app_url({"port": 8096}, "fe80::1") == "http://[fe80::1]:8096/"
     c = TestClient(app)
     r = c.get("/go/jellyfin", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "http://testserver:8096/"
     assert c.get("/go/vaultwarden", follow_redirects=False).headers["location"] == "https://testserver:8222/"
+    assert c.get("/go/qbittorrent", follow_redirects=False).headers["location"] == "http://testserver:8095/"
+    assert [a["id"] for a in portal.all_apps()].count("jellyfin") == 1        # (the app wins over a same-named package)
     for bad in ("noweb", "nosuch", "..%2Fetc"):
         assert c.get(f"/go/{bad}", follow_redirects=False).status_code == 404
+
+
+def test_packages_with_web_pages(monkeypatch):
+    from cynthology import portal, spk
+    monkeypatch.setattr(spk, "installed_list", lambda: [
+        {"package": "qbittorrent", "dname": "qBittorrent", "running": True, "standin": False, "url": {"protocol": "http", "port": "8095", "path": "/"}},
+        {"package": "jellyfin", "dname": "Jellyfin", "running": False, "standin": False, "url": {"protocol": "http", "port": 8096, "path": "/web/"}},
+        {"package": "PHP8.3", "dname": "PHP 8.3", "running": True, "standin": True, "url": None},
+        {"package": "cli-only", "dname": "Tool", "running": True, "standin": False, "url": None}])
+    got = {p["id"]: p for p in portal.installed_packages()}
+    assert set(got) == {"qbittorrent", "jellyfin"}
+    assert got["qbittorrent"]["port"] == 8095 and got["jellyfin"]["path"] == "/web/" and not got["jellyfin"]["running"]
+    assert portal.app_url(got["jellyfin"], "fagin") == "http://fagin:8096/web/"

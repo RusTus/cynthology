@@ -158,8 +158,55 @@ def installed_apps() -> list[dict]:
     return out
 
 
+def installed_packages() -> list[dict]:
+    """Packages (.spk, e.g. SynoCommunity's Jellyfin or qBittorrent) that have a web page."""
+    from . import spk
+    out = []
+    try:
+        pkgs = spk.installed_list()
+    except Exception:  # noqa: BLE001
+        return out
+    for p in pkgs:
+        u = p.get("url")
+        if p.get("standin") or not u or not u.get("port"):
+            continue
+        alias = re.sub(r"[^a-z0-9-]+", "-", p["package"].lower()).strip("-")[:40]
+        if not ID_RE.fullmatch(alias):
+            continue
+        out.append({"id": alias, "name": p["dname"], "port": int(u["port"]), "path": u.get("path") or "/",
+                    "scheme": u.get("protocol") or "http", "running": bool(p.get("running")),
+                    "status": "running" if p.get("running") else "stopped", "project": None, "kind": "package"})
+    return out
+
+
+def all_apps() -> list[dict]:
+    """One-click apps first; a package with the same short name doesn't hide the app's address."""
+    apps = installed_apps()
+    seen = {a["id"] for a in apps}
+    return apps + [p for p in installed_packages() if p["id"] not in seen]
+
+
+def _listening_ports(pid: int) -> list[int]:
+    """TCP ports a process tree listens on (containers on the host network publish none to Docker)."""
+    import psutil
+    try:
+        root = psutil.Process(pid)
+        pids = {root.pid} | {c.pid for c in root.children(recursive=True)}
+    except psutil.Error:
+        return []
+    ports = set()
+    try:
+        for c in psutil.net_connections(kind="tcp"):
+            if c.status == "LISTEN" and c.pid in pids and c.laddr and not str(c.laddr.ip).startswith("127."):
+                ports.add(c.laddr.port)
+    except (psutil.Error, OSError):
+        pass
+    return sorted(ports)
+
+
 def other_containers(projects: set[str]) -> list[dict]:
-    """Containers with published ports that aren't one-click apps (Container Manager projects, docker run)."""
+    """Containers with web ports that aren't one-click apps (Container Manager projects, docker run) -
+    published ports, or for host-network containers the ports their processes listen on."""
     from . import containers as ct
     out = []
     try:
@@ -170,8 +217,14 @@ def other_containers(projects: set[str]) -> list[dict]:
         if ct._labels(c.get("Labels", "")).get("com.docker.compose.project") in projects:
             continue
         ports = sorted({p["host"] for p in ct._ports(c.get("Ports", "")) if p["proto"] == "tcp"})
+        if not ports and c.get("Networks") == "host":
+            try:
+                pid = int(ct.docker("inspect", "-f", "{{.State.Pid}}", c.get("ID", ""), timeout=10).strip() or 0)
+            except Exception:  # noqa: BLE001
+                pid = 0
+            ports = _listening_ports(pid) if pid else []
         if ports:
-            out.append({"name": c.get("Names", ""), "image": c.get("Image", ""), "ports": ports, "state": c.get("State", "")})
+            out.append({"name": c.get("Names", ""), "image": c.get("Image", ""), "ports": ports[:8], "state": c.get("State", "")})
     return out
 
 
@@ -179,12 +232,12 @@ def other_containers(projects: set[str]) -> list[dict]:
 def applications(request: Request, _=Depends(require_admin)):
     host = request.url.hostname or "localhost"
     s = settings.get_all()
-    apps = installed_apps()
+    apps = all_apps()
     for a in apps:
         a["url"] = app_url(a, host)
         a["alias"] = f"/go/{a['id']}"
     return {"nas": {"http_port": s["http_port"], "https_port": s["https_port"]},
-            "apps": apps, "containers": other_containers({a["project"] for a in apps})}
+            "apps": apps, "containers": other_containers({a["project"] for a in apps if a.get("project")})}
 
 
 @go.get("/go/{app_id}")
@@ -193,7 +246,7 @@ def go_to(app_id: str, request: Request):
     from fastapi.responses import RedirectResponse
     if not ID_RE.fullmatch(app_id):
         raise HTTPException(404, "no such app")
-    a = next((x for x in installed_apps() if x["id"] == app_id), None)
+    a = next((x for x in all_apps() if x["id"] == app_id), None)
     url = a and app_url(a, request.url.hostname or "localhost")
     if not url:
         raise HTTPException(404, "no such app on this NAS")

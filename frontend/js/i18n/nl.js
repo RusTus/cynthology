@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2425 entries.
+// Generated from the English UI strings (see i18n.js). 2426 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2424,5 +2424,6 @@ i18nAdd("nl", {
 "No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.": "Nog geen apps geïnstalleerd - Pakketcentrum > Apps heeft apps met één klik zoals Jellyfin, Immich en Home Assistant.",
 "Other containers with web ports": "Andere containers met webpoorten",
 "An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.": "De poort van een app hoort bij de installatie: wijzig hem in Container Manager (project van de app, poorten). Apps op het hostnetwerk, zoals Jellyfin, stellen hun poort in hun eigen instellingen in.",
-"Applications": "Toepassingen"
+"Applications": "Toepassingen",
+"package": "pakket"
 });

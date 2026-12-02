@@ -2175,7 +2175,7 @@ async function cpPortal(p, tab = "page") {
       h("tr", {}, h("td", {}, h("b", {}, "Cynthology")),
         h("td", {}, link(`http://${host}:${ap.nas.http_port}/`), h("br"), link(`https://${host}:${ap.nas.https_port}/`)),
         h("td", { class: "muted" }, "-"), h("td", {}, h("span", { class: "pill ok" }, t("Running")))),
-      ap.apps.map((a) => h("tr", {}, h("td", {}, h("b", {}, a.name)),
+      ap.apps.map((a) => h("tr", {}, h("td", {}, h("b", {}, a.name), a.kind === "package" ? h("div", { class: "muted", style: "font-size:12px" }, t("package")) : null),
         h("td", {}, a.url ? link(a.url) : h("span", { class: "muted" }, t("no web page"))),
         h("td", {}, a.url ? link(location.origin + a.alias, `${location.host}${a.alias}`) : "-"),
         h("td", {}, h("span", { class: "pill " + (a.running ? "ok" : "warn") }, a.running ? t("Running") : t(a.status || "Stopped"))))))),

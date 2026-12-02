@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2472 entries.
+// Generated from the English UI strings (see i18n.js). 2473 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2471,5 +2471,6 @@ i18nAdd("es", {
 "No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.": "Aún no hay aplicaciones: Centro de paquetes > Apps tiene apps de un clic como Jellyfin, Immich y Home Assistant.",
 "Other containers with web ports": "Otros contenedores con puertos web",
 "An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.": "El puerto de una app forma parte de su instalación: cámbielo en Container Manager (proyecto de la app, puertos). Las apps en la red del host, como Jellyfin, fijan su puerto en sus propios ajustes.",
-"Applications": "Aplicaciones"
+"Applications": "Aplicaciones",
+"package": "paquete"
 });

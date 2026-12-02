@@ -2535,5 +2535,6 @@
 "No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.",
 "Other containers with web ports",
 "An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.",
-"Applications"
+"Applications",
+"package"
 ]
