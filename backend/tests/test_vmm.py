@@ -89,3 +89,57 @@ def test_image_names():
     assert vmm.IMAGE_RE.fullmatch("debian-13.2.0-amd64-netinst.iso") and vmm.IMAGE_RE.fullmatch("Win11_24H2 (x64).iso")
     for bad in ("../x.iso", "a/b.iso", ".hidden.iso", "x.exe", "x.iso\n"):
         assert not vmm.IMAGE_RE.fullmatch(bad)
+
+
+def test_clone_xml():
+    from cynthology.vmm import clone_xml
+    xml = """<domain type='kvm'>
+  <name>web</name>
+  <uuid>1b4e28ba-2fa1-11d2-883f-0016d3cca427</uuid>
+  <os firmware='efi'><loader/><nvram>/vol1/@vms/web/nvram.fd</nvram></os>
+  <devices>
+    <disk type='file' device='disk'><source file='/vol1/@vms/web/disk0.qcow2'/></disk>
+    <disk type='file' device='disk'><source file='/vol1/@vms/webserver/disk0.qcow2'/></disk>
+    <interface type='direct'><mac address='52:54:00:12:34:56'/><source dev='enp3s0' mode='bridge'/></interface>
+  </devices>
+</domain>"""
+    out = clone_xml(xml, "/vol1/@vms/web", "/vol2/@vms/web-copy", "web-copy")
+    assert "<name>web-copy</name>" in out and "<uuid>" not in out and "mac address" not in out
+    assert "/vol2/@vms/web-copy/disk0.qcow2" in out and "/vol2/@vms/web-copy/nvram.fd" in out
+    assert "/vol1/@vms/webserver/disk0.qcow2" in out          # (another VM's path that merely starts alike stays)
+    assert "<source dev='enp3s0' mode='bridge'/>" in out
+    # exports carry a placeholder instead of the folder
+    assert "/vol1/@vms/new/disk0.qcow2" in clone_xml(xml.replace("/vol1/@vms/web/", "@VMDIR@/"), "@VMDIR@", "/vol1/@vms/new", "new")
+
+
+def test_protection_schedule_and_prune():
+    from cynthology.vmm import plan_due, to_prune
+    now = 1_000_000
+    assert plan_due("hourly", None, now)
+    assert not plan_due("off", None, now)
+    assert plan_due("hourly", now - 3600 + 200, now)          # (timer a little early: still due)
+    assert not plan_due("daily", now - 3600 * 20, now)
+    assert plan_due("weekly", now - 7 * 86400, now)
+    snaps = [{"id": f"s{i}", "time": i, "note": "scheduled"} for i in range(5)] + [{"id": "manual", "time": 0, "note": ""}]
+    assert to_prune(snaps, 3) == ["s1", "s0"]
+    assert to_prune(snaps, 10) == []
+
+
+def test_guests_conf():
+    from cynthology.vmm import guests_conf
+    t = guests_conf("shutdown", 300)
+    assert "ON_BOOT=ignore\n" in t and "ON_SHUTDOWN=shutdown\n" in t and "SHUTDOWN_TIMEOUT=300\n" in t and "PARALLEL_SHUTDOWN=4" in t
+    assert "PARALLEL_SHUTDOWN" not in guests_conf("suspend", 120)
+
+
+def test_vm_log_and_settings(tmp_path, monkeypatch):
+    from cynthology import vmm
+    monkeypatch.setattr(vmm, "LOG_FILE", str(tmp_path / "log.json"))
+    monkeypatch.setattr(vmm, "GUESTS_CONF", str(tmp_path / "guests"))
+    for i in range(vmm.LOG_MAX + 5):
+        vmm.vm_log("web", f"e{i}", {"user": "admin"})
+    log = vmm.get_log(None)
+    assert len(log) == vmm.LOG_MAX and log[0]["event"] == f"e{vmm.LOG_MAX + 4}" and log[0]["user"] == "admin"
+    assert vmm.get_guest_settings() == {"on_shutdown": "shutdown", "timeout": 300, "managed": False}
+    vmm.settings_put(vmm.GuestSettings(on_shutdown="suspend", timeout=120), {"user": "admin"})
+    assert vmm.get_guest_settings() == {"on_shutdown": "suspend", "timeout": 120, "managed": True}

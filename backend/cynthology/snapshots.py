@@ -518,4 +518,9 @@ if __name__ == "__main__":
         taken += san.snap_due()
     except Exception as e:      # LUN snapshots must never stop shared-folder ones
         print("LUN snapshots failed:", e)
+    try:
+        from . import vmm                        # (Virtual Machine Manager > Protection)
+        taken += [f"VM {n}" for n in vmm.protection_due()]
+    except Exception as e:      # VM snapshots must never stop the others either
+        print("VM snapshots failed:", e)
     print("snapshots taken:", ", ".join(taken) or "none")

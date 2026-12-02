@@ -80,6 +80,8 @@ WM.register("vmm", {
       if (vm) menu.append(
         menuItem("Edit", () => editVM(vm, () => vmsView(p))),
         vm.snapshots_supported ? menuItem("Snapshots", () => snapsVM(vm)) : null,
+        menuItem("Clone", () => cloneVM(vm, () => vmsView(p))),
+        menuItem("Export", () => exportVM(vm)),
         vm.running ? menuItem("Restart", () => doAct("reboot", "Restarting")) : null,
         vm.running ? menuItem("Force stop", () => { if (confirm(t("Force stop? This is like pulling the power plug - unsaved work in the VM is lost."))) doAct("stop", "Stopped"); }, "danger") : null,
         h("hr"),
@@ -89,6 +91,7 @@ WM.register("vmm", {
         }, "danger", vm.running));
       const toolbar = h("div", { class: "toolbar", style: "position:relative" },
         h("button", { class: "btn primary", onclick: () => createVM(d, () => vmsView(p)) }, t("Create")),
+        h("button", { class: "btn", onclick: () => importVM(d, () => vmsView(p)) }, t("Import")),
         h("button", { class: "btn", disabled: !vm?.running, onclick: async () => {
           const r = await API.post(`/api/vms/${enc(vm.name)}/console`); window.open(r.url, `vm-${vm.name}`, "width=1100,height=760");
         } }, t("Console")),
@@ -369,6 +372,117 @@ WM.register("vmm", {
       modal(`${t("Snapshots")}: ${vm.name}`, box);
     }
 
+    // ---------- clone / export / import (background jobs) ----------
+    async function followJob(key, label, done) {
+      toast(`${t(label)}…`);
+      for (let i = 0; i < 2400; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const j = (await API.get("/api/vms/jobs").catch(() => ({})))[key];
+        if (!j || j.state === "running") continue;
+        if (j.state === "done") toast(`${t(label)}: ${t("done")}`); else toast(`${t(label)}: ${j.detail || t("failed")}`);
+        return done && done();
+      }
+    }
+
+    function cloneVM(vm, done) {
+      const f = { new_name: `${vm.name}-copy`, location: "" };
+      const content = h("div", { class: "form" },
+        h("p", { class: "muted", style: "font-size:13px" }, vm.running
+          ? t("The VM keeps running: the copy is taken from a snapshot of this moment (like pulling the plug). It gets its own network address (new MAC).")
+          : t("A full copy with its own name and network address (new MAC). On the same Btrfs volume it is instant and takes no extra space until the two differ.")),
+        h("label", {}, t("Name of the copy"), h("input", { value: f.new_name, oninput: (e) => (f.new_name = e.target.value.trim()) })),
+        (lastD.locations || []).length > 1 ? h("label", {}, t("Stored on"), h("select", { onchange: (e) => (f.location = e.target.value) },
+          h("option", { value: "" }, t("Same volume as the original")), lastD.locations.map((l) => h("option", { value: l.mount }, l.label || l.mount)))) : null);
+      const close = modal(`${t("Clone")}: ${vm.name}`, content, [[t("Cancel")], [t("Clone"), async () => {
+        const r = await act(() => API.post(`/api/vms/${enc(vm.name)}/clone`, f));
+        if (r?.job) { close(); followJob(r.job, "Cloning", done); }
+      }, "primary"]]);
+    }
+
+    async function exportVM(vm) {
+      const shares = (await API.get("/api/shares")).filter((s) => !s.usb);
+      const f = { share: shares[0]?.name || "" };
+      const content = h("div", { class: "form" },
+        h("p", { class: "muted", style: "font-size:13px" }, t("A copy of the VM - its disks, UEFI settings and definition - goes into the folder \"VM exports\" of a shared folder. Import it again here or on another Cynthology NAS; the .qcow2 disks also work in Proxmox, virt-manager and others.")),
+        h("label", {}, t("Shared folder"), h("select", { onchange: (e) => (f.share = e.target.value) }, shares.map((s) => h("option", { value: s.name }, s.name)))),
+        vm.running ? h("p", { class: "muted", style: "font-size:12px" }, t("The VM keeps running: the export is taken from a snapshot of this moment.")) : null);
+      const close = modal(`${t("Export")}: ${vm.name}`, content, [[t("Cancel")], [t("Export"), async () => {
+        const r = await act(() => API.post(`/api/vms/${enc(vm.name)}/export`, f));
+        if (r?.job) { close(); followJob(r.job, "Exporting"); }
+      }, "primary"]]);
+    }
+
+    async function importVM(d, done) {
+      const ex = await API.get("/api/vms/exports").catch(() => []);
+      if (!ex.length) return modal(t("Import"), h("p", { class: "muted" }, t("No VM exports found. Export a VM first (Action > Export): it lands in \"VM exports\" in a shared folder, and shows up here. To bring in a disk from VMware, VirtualBox, Hyper-V or Proxmox, use Create > import a disk image.")));
+      const f = { pick: 0, name: ex[0].folder.replace(/-\d{8}-\d{6}$/, ""), location: d.locations?.[0]?.mount || "" };
+      const nameIn = h("input", { value: f.name, oninput: (e) => (f.name = e.target.value.trim()) });
+      const content = h("div", { class: "form" },
+        h("label", {}, t("Export"), h("select", { onchange: (e) => { f.pick = +e.target.value; nameIn.value = f.name = ex[f.pick].folder.replace(/-\d{8}-\d{6}$/, ""); } },
+          ex.map((x, i) => h("option", { value: i }, `${x.share} / ${x.folder}`)))),
+        h("label", {}, t("Name"), nameIn),
+        (d.locations || []).length > 1 ? h("label", {}, t("Stored on"), h("select", { onchange: (e) => (f.location = e.target.value) },
+          d.locations.map((l) => h("option", { value: l.mount }, l.label || l.mount)))) : null);
+      const close = modal(t("Import a VM"), content, [[t("Cancel")], [t("Import"), async () => {
+        const r = await act(() => API.post("/api/vms/import-vm", { share: ex[f.pick].share, folder: ex[f.pick].folder, name: f.name, location: f.location }));
+        if (r?.job) { close(); followJob(r.job, "Importing", done); }
+      }, "primary"]]);
+    }
+
+    // ---------- Protection: scheduled snapshots ----------
+    const SCHED = [["off", "Off"], ["hourly", "Every hour"], ["6h", "Every 6 hours"], ["daily", "Every day"], ["weekly", "Every week"]];
+    async function protectionView(p) {
+      stop();
+      const list = await API.get("/api/vms/protection");
+      const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "-");
+      p.replaceChildren(
+        h("p", { class: "muted", style: "font-size:13px" }, t("Scheduled snapshots of each VM's disks and UEFI settings, kept for as many as you choose. Going back to one (Virtual machines > Action > Snapshots) takes seconds. Snapshots live on the same volume - for a copy elsewhere, use Export or Hyper Backup.")),
+        list.length ? h("div", { class: "vmm-table" }, h("table", { class: "fs-table" },
+          h("tr", {}, ["Name", "Schedule", "Keep", "Snapshots", "Latest", ""].map((x) => h("th", {}, x ? t(x) : ""))),
+          list.map((v) => {
+            const f = { schedule: v.schedule, keep: v.keep };
+            return h("tr", {},
+              h("td", { translate: "no" }, h("b", {}, v.name)),
+              h("td", {}, v.supported ? h("select", { onchange: (e) => (f.schedule = e.target.value) }, SCHED.map(([k, l]) => h("option", { value: k, selected: f.schedule === k }, t(l))))
+                : h("span", { class: "muted", style: "font-size:12px" }, t("needs a Btrfs volume"))),
+              h("td", {}, v.supported ? h("input", { type: "number", min: 1, max: 500, value: f.keep, style: "width:70px", oninput: (e) => (f.keep = +e.target.value) }) : "-"),
+              h("td", {}, `${v.snapshots}`, v.scheduled ? h("span", { class: "muted" }, ` (${v.scheduled} ${t("scheduled")})`) : null),
+              h("td", { class: "muted" }, when(v.last)),
+              h("td", {}, v.supported ? h("button", { class: "btn", onclick: async () => { await act(() => API.put(`/api/vms/${enc(v.name)}/protection`, f), "Saved"); protectionView(p); } }, t("Save")) : null));
+          }))) : h("p", { class: "muted" }, t("No virtual machines yet.")),
+        h("p", { class: "muted", style: "font-size:12px" }, t("Only scheduled snapshots are removed when there are more than the number to keep - the ones you take yourself stay until you delete them.")));
+    }
+
+    // ---------- Log ----------
+    async function logView(p) {
+      stop();
+      const log = await API.get("/api/vms/log");
+      p.replaceChildren(log.length ? h("div", { class: "vmm-table", style: "max-height:70vh" }, h("table", { class: "fs-table" },
+        h("tr", {}, ["Time", "Virtual machine", "Event", "By"].map((x) => h("th", {}, t(x)))),
+        log.map((e) => h("tr", {}, h("td", { class: "muted", style: "white-space:nowrap" }, new Date(e.t * 1000).toLocaleString()),
+          h("td", { translate: "no" }, e.vm === "-" ? h("span", { class: "muted" }, t("all")) : e.vm),
+          h("td", {}, e.level === "error" ? h("span", { class: "err" }, e.event) : e.event),
+          h("td", { class: "muted", translate: "no" }, e.user)))))
+        : h("p", { class: "muted" }, t("Nothing yet: starting, stopping, snapshots, clones and exports are recorded here.")));
+    }
+
+    // ---------- Settings ----------
+    async function settingsView(p) {
+      stop();
+      const s = await API.get("/api/vms/settings");
+      const f = { on_shutdown: s.on_shutdown, timeout: s.timeout };
+      const radio = (v, label, help) => h("div", {}, h("label", { class: "check" }, h("input", { type: "radio", name: "vmshut", checked: f.on_shutdown === v, onchange: () => (f.on_shutdown = v) }), h("b", {}, t(label))),
+        h("div", { class: "muted", style: "font-size:12px;margin-left:26px" }, t(help)));
+      p.replaceChildren(h("div", { class: "card", style: "max-width:720px;display:grid;gap:10px" },
+        h("h3", { class: "pc-group", style: "margin:0" }, t("When the NAS shuts down or restarts")),
+        radio("shutdown", "Shut the VMs down", "Each VM is asked to shut down like pressing its power button, and the NAS waits for it. Recommended."),
+        radio("suspend", "Save their state", "Each VM's memory is written to the system drive and it continues exactly where it was after the restart. Needs free space on the system drive as large as the VMs' memory."),
+        f.on_shutdown === "suspend" || s.system_free != null ? h("div", { class: "muted", style: "font-size:12px" }, `${t("Free on the system drive")}: ${s.system_free != null ? gb(s.system_free) : "?"}`) : null,
+        h("label", {}, t("Wait at most (seconds) before forcing a VM off"), h("input", { type: "number", min: 30, max: 3600, value: f.timeout, style: "width:110px", oninput: (e) => (f.timeout = +e.target.value) })),
+        h("p", { class: "muted", style: "font-size:12px" }, t("VMs set to \"Starts with the NAS\" (Edit > General) start again after a restart. A UPS gives VMs time to shut down cleanly during a power cut.")),
+        h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/vms/settings", f), "Saved"); settingsView(p); } }, t("Save")))));
+    }
+
 
     const show = sectioned({
       overview: { label: t("Overview"), render: overview },
@@ -376,6 +490,9 @@ WM.register("vmm", {
       storage: { label: t("Storage"), render: storageView },
       network: { label: t("Network"), render: networkView },
       images: { label: t("Images"), render: imagesView },
+      protection: { label: t("Protection"), render: protectionView },
+      log: { label: t("Log"), render: logView },
+      settings: { label: t("Settings"), render: settingsView },
     }, body);
   },
 });

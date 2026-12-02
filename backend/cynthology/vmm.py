@@ -720,6 +720,7 @@ def create(body: Create, user=Depends(require_admin)):
             virsh("autostart", name)
         if body.start:
             virsh("start", name)
+        vm_log(name, "created", user)
     except Exception:
         virsh("undefine", name, "--nvram", check=False)
         _remove_folder(folder)
@@ -843,8 +844,12 @@ def _set_meta(name: str, key: str, value: str) -> None:
 
 
 @router.delete("/{name}")
-def delete(name: str, _=Depends(require_admin)):
+def delete(name: str, user=Depends(require_admin)):
     _name(name)
+    vm_log(name, "deleted", user)
+    plans = _prot()
+    if plans.pop(name, None):
+        write_atomic(PROT_FILE, json.dumps(plans))
     if DEV:
         DEV_VMS.pop(name, None)
         return {"ok": True}
@@ -886,7 +891,7 @@ class SnapNote(BaseModel):
 
 
 @router.post("/{name}/snapshots")
-def take_snapshot(name: str, body: SnapNote, _=Depends(require_admin)):
+def take_snapshot(name: str, body: SnapNote, user=Depends(require_admin)):
     _name(name)
     folder = folder_of(name)
     if not folder or not _btrfs(folder):
@@ -912,11 +917,13 @@ def take_snapshot(name: str, body: SnapNote, _=Depends(require_admin)):
             os.remove(os.path.join(folder, ".note"))
         except OSError:
             pass
+    if isinstance(user, dict):
+        vm_log(name, f"snapshot {sid}" + (f" ({body.note})" if body.note else ""), user)
     return {"ok": True, "id": sid}
 
 
 @router.post("/{name}/snapshots/{sid}/revert")
-def revert(name: str, sid: str, _=Depends(require_admin)):
+def revert(name: str, sid: str, user=Depends(require_admin)):
     """Back to a snapshot: the VM must be off; its disks and UEFI settings are replaced by the snapshot's
     (a snapshot of the current state is taken first, so nothing is lost)."""
     _name(name)
@@ -937,6 +944,7 @@ def revert(name: str, sid: str, _=Depends(require_admin)):
         if r.returncode != 0:
             raise HTTPException(500, "restoring failed: " + r.stderr.strip()[-200:])
         os.replace(os.path.join(folder, f + ".restoring"), os.path.join(folder, f))
+    vm_log(name, f"went back to snapshot {sid}", user)
     return {"ok": True}
 
 
@@ -1064,16 +1072,460 @@ def novnc(path: str):
                         media_type="text/javascript" if full.endswith(".js") else None)
 
 
+# ---------- activity log (Virtual Machine Manager > Log) ----------
+
+LOG_FILE = os.path.join(STATE_DIR, "vm-log.json")
+LOG_MAX = 500
+
+
+def vm_log(vm: str, event: str, user: dict | str | None = None, level: str = "info") -> None:
+    who = user.get("user", "") if isinstance(user, dict) else (user or "system")
+    try:
+        with open(LOG_FILE) as f:
+            entries = json.load(f)
+    except (OSError, ValueError):
+        entries = []
+    entries.append({"t": int(time.time()), "vm": vm, "event": event[:300], "user": who, "level": level})
+    try:
+        write_atomic(LOG_FILE, json.dumps(entries[-LOG_MAX:]))
+    except OSError:
+        pass
+
+
+@router.get("/log")
+def get_log(_=Depends(require_admin)):
+    try:
+        with open(LOG_FILE) as f:
+            return list(reversed(json.load(f)))
+    except (OSError, ValueError):
+        return []
+
+
+# ---------- protection: scheduled snapshots with retention ----------
+
+PROT_FILE = os.path.join(STATE_DIR, "vm-protection.json")
+PROT_HOURS = {"hourly": 1, "6h": 6, "daily": 24, "weekly": 168}
+SCHEDULED = "scheduled"
+
+
+def _prot() -> dict:
+    try:
+        with open(PROT_FILE) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+class Protection(BaseModel):
+    schedule: str = "off"              # off | hourly | 6h | daily | weekly
+    keep: int = Field(24, ge=1, le=500)
+
+
+def plan_due(schedule: str, last: int | None, now: float) -> bool:
+    """A scheduled snapshot is due (pure; unit tested). 5 minutes of slack: the hourly timer may run a little early."""
+    hours = PROT_HOURS.get(schedule)
+    if not hours:
+        return False
+    return last is None or now - last >= hours * 3600 - 300
+
+
+def to_prune(snaps: list[dict], keep: int) -> list[str]:
+    """The scheduled snapshots beyond the newest `keep` (manual ones are never removed) (pure; unit tested)."""
+    sched = sorted((s for s in snaps if s.get("note") == SCHEDULED), key=lambda s: s["time"], reverse=True)
+    return [s["id"] for s in sched[keep:]]
+
+
+@router.get("/protection")
+def get_protection(_=Depends(require_admin)):
+    plans = _prot()
+    out = []
+    for n in list_vms():
+        folder = folder_of(n)
+        snaps = snapshots(n, None) if folder else []
+        sched = [x for x in snaps if x.get("note") == SCHEDULED]
+        plan = plans.get(n, {})
+        out.append({"name": n, "supported": DEV or (bool(folder) and _btrfs(folder)), "schedule": plan.get("schedule", "off"),
+                    "keep": plan.get("keep", 24), "snapshots": len(snaps), "scheduled": len(sched),
+                    "last": max((x["time"] for x in snaps), default=None)})
+    return out
+
+
+@router.put("/{name}/protection")
+def set_protection(name: str, body: Protection, user=Depends(require_admin)):
+    _name(name)
+    if body.schedule not in ("off", *PROT_HOURS):
+        raise HTTPException(400, "schedule: off, hourly, 6h, daily or weekly")
+    if name not in list_vms():
+        raise HTTPException(404, "no such VM")
+    folder = folder_of(name)
+    if body.schedule != "off" and not DEV and not (folder and _btrfs(folder)):
+        raise HTTPException(400, "scheduled snapshots need the VM on a Btrfs volume")
+    plans = _prot()
+    if body.schedule == "off":
+        plans.pop(name, None)
+    else:
+        plans[name] = {"schedule": body.schedule, "keep": body.keep}
+    write_atomic(PROT_FILE, json.dumps(plans))
+    vm_log(name, f"protection: {body.schedule}" + (f", keep {body.keep}" if body.schedule != "off" else ""), user)
+    return {"ok": True}
+
+
+def protection_due(now: float | None = None) -> list[str]:
+    """Take due scheduled snapshots and prune old ones (hourly, from cynthology-snapshots.timer)."""
+    now = now or time.time()
+    done = []
+    vms = set(list_vms()) if installed() else set()
+    for name, plan in _prot().items():
+        if name not in vms:
+            continue
+        try:
+            snaps = snapshots(name, None)
+            last = max((x["time"] for x in snaps if x.get("note") == SCHEDULED), default=None)
+            if plan_due(plan.get("schedule", "off"), last, now):
+                take_snapshot(name, SnapNote(note=SCHEDULED), None)
+                done.append(name)
+                snaps = snapshots(name, None)
+            for sid in to_prune(snaps, int(plan.get("keep", 24))):
+                delete_snapshot(name, sid, None)
+        except Exception as e:  # noqa: BLE001 - one VM's problem doesn't stop the others
+            vm_log(name, f"scheduled snapshot failed: {getattr(e, 'detail', e)}", None, "error")
+    for n in done:
+        vm_log(n, "scheduled snapshot taken")
+    return done
+
+
+# ---------- clone, export, import ----------
+
+JOBS: dict[str, dict] = {}
+
+
+def clone_xml(xml: str, old_folder: str, new_folder: str, new_name: str) -> str:
+    """The definition for a copy of a VM: new name, no UUID and MAC addresses (libvirt makes new ones, so the
+    copy can run next to the original), its files in the new folder (pure; unit tested)."""
+    x = re.sub(r"<name>[^<]*</name>", f"<name>{escape(new_name)}</name>", xml, count=1)
+    x = re.sub(r"\s*<uuid>[^<]*</uuid>", "", x, count=1)
+    x = re.sub(r"\s*<mac address=['\"][^'\"]*['\"]\s*/>", "", x)
+    old = old_folder.rstrip("/") + "/"
+    return x.replace(old, new_folder.rstrip("/") + "/")
+
+
+def _copy_folder(src: str, dst: str) -> None:
+    """A VM's files into a new folder: a Btrfs snapshot (instant, shares the blocks) when both are on the same
+    Btrfs volume, otherwise a copy (reflinks where the filesystem can)."""
+    same_fs = os.stat(src).st_dev == os.stat(os.path.dirname(dst)).st_dev
+    if _btrfs(src) and same_fs:
+        run(["btrfs", "subvolume", "snapshot", src, dst])
+        snaps = os.path.join(dst, ".snapshots")
+        if os.path.isdir(snaps):               # (nested snapshots aren't copied: empty folders remain)
+            for s in os.listdir(snaps):
+                try:
+                    os.rmdir(os.path.join(snaps, s))
+                except OSError:
+                    subprocess.run(["btrfs", "subvolume", "delete", os.path.join(snaps, s)], capture_output=True)
+            shutil.rmtree(snaps, ignore_errors=True)
+        return
+    if _btrfs(os.path.dirname(dst)):
+        run(["btrfs", "subvolume", "create", dst])
+    else:
+        os.mkdir(dst, 0o711)
+    run(["chattr", "+C", dst], check=False)
+    for f in os.listdir(src):
+        if f in (".snapshots", ".note"):
+            continue
+        r = subprocess.run(["cp", "-a", "--reflink=auto", os.path.join(src, f), os.path.join(dst, f)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise HTTPException(500, "copying failed: " + r.stderr.strip()[-200:])
+
+
+class _Source:
+    """What to copy a VM from: its folder when it is off; a temporary read-only snapshot while it runs (Btrfs)."""
+    def __init__(self, name: str):
+        self.name, self.folder, self.sid = name, folder_of(name), None
+        if not self.folder:
+            raise HTTPException(404, "the VM's folder wasn't found")
+        if _state(name) == "running":
+            if not _btrfs(self.folder):
+                raise HTTPException(409, "shut the VM down first (copying a running VM needs a Btrfs volume)")
+            self.sid = take_snapshot(name, SnapNote(note="for a copy"), None)["id"]
+
+    @property
+    def path(self) -> str:
+        return os.path.join(self.folder, ".snapshots", self.sid) if self.sid else self.folder
+
+    def done(self) -> None:
+        if self.sid:
+            subprocess.run(["btrfs", "subvolume", "delete", self.path], capture_output=True)
+
+
+def _job(key: str, kind: str, fn) -> None:
+    import threading
+    JOBS[key] = {"kind": kind, "state": "running", "started": int(time.time()), "detail": ""}
+
+    def go():
+        try:
+            JOBS[key]["detail"] = fn() or ""
+            JOBS[key]["state"] = "done"
+        except Exception as e:  # noqa: BLE001
+            JOBS[key].update(state="failed", detail=str(getattr(e, "detail", e))[:300])
+        JOBS[key]["finished"] = int(time.time())
+    threading.Thread(target=go, daemon=True).start()
+
+
+@router.get("/jobs")
+def jobs(_=Depends(require_admin)):
+    return JOBS
+
+
+class CloneBody(BaseModel):
+    new_name: str
+    location: str = ""            # volume mount; "" = the same as the original
+
+
+@router.post("/{name}/clone")
+def clone(name: str, body: CloneBody, user=Depends(require_admin)):
+    _name(name)
+    new = _name(body.new_name)
+    vms = list_vms()
+    if name not in vms:
+        raise HTTPException(404, "no such VM")
+    if new in vms:
+        raise HTTPException(409, "a VM with this name exists")
+    if DEV:
+        DEV_VMS[new] = {**DEV_VMS[name], "state": "shut off", "running": False}
+        vm_log(new, f"cloned from {name}", user)
+        return {"ok": True, "job": f"clone:{new}"}
+    src = _Source(name)
+    pools = _pools()
+    pool = next((p for p in pools if p["mount"] == body.location), None) if body.location else None
+    base = _root_dir(os.path.join(pool["mount"], "@vms")) if pool else os.path.dirname(src.folder)
+    dst = os.path.join(base, new)
+    if os.path.lexists(dst):
+        src.done()
+        raise HTTPException(409, f"{dst} already exists")
+    xml = virsh("dumpxml", "--inactive", name)
+
+    def work():
+        try:
+            _copy_folder(src.path, dst)
+            path = os.path.join(dst, "domain.xml")
+            write_atomic(path, clone_xml(xml, src.folder, dst, new))
+            virsh("define", path)
+        except Exception:
+            virsh("undefine", new, "--nvram", check=False)
+            _remove_folder(dst)
+            vm_log(new, f"cloning {name} failed", user, "error")
+            raise
+        finally:
+            src.done()
+        vm_log(new, f"cloned from {name}", user)
+    _job(f"clone:{new}", "clone", work)
+    return {"ok": True, "job": f"clone:{new}"}
+
+
+class ExportBody(BaseModel):
+    share: str
+
+
+def _share_path(share: str) -> str:
+    from . import shares
+    s = next((x for x in shares.load() if x["name"] == share), None)
+    if not s or s.get("usb"):
+        raise HTTPException(400, "choose a shared folder")
+    if not os.path.isdir(s["path"]):
+        raise HTTPException(400, "that shared folder isn't available (locked or its volume is missing)")
+    return s["path"]
+
+
+@router.post("/{name}/export")
+def export(name: str, body: ExportBody, user=Depends(require_admin)):
+    """A copy of the VM - disks, UEFI settings and definition - in a shared folder, under 'VM exports'.
+    Import it again here or on another Cynthology NAS; the disks are ordinary qcow2 files (Proxmox, virt-manager...)."""
+    _name(name)
+    if name not in list_vms():
+        raise HTTPException(404, "no such VM")
+    root = _share_path(body.share)
+    if DEV:
+        vm_log(name, f"exported to {body.share}", user)
+        return {"ok": True, "job": f"export:{name}"}
+    src = _Source(name)
+    xml = virsh("dumpxml", "--inactive", name)
+    dest = os.path.join(root, "VM exports", f"{name}-{time.strftime('%Y%m%d-%H%M%S')}")
+
+    def work():
+        try:
+            os.makedirs(dest, exist_ok=False)
+            for f in os.listdir(src.path):
+                if f in (".snapshots", ".note", "domain.xml"):
+                    continue
+                r = subprocess.run(["cp", "--reflink=auto", os.path.join(src.path, f), os.path.join(dest, f)], capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise HTTPException(500, "copying failed: " + r.stderr.strip()[-200:])
+            write_atomic(os.path.join(dest, "domain.xml"), xml.replace(src.folder.rstrip("/") + "/", "@VMDIR@/"))
+            write_atomic(os.path.join(dest, "README.txt"),
+                         f"Virtual machine '{name}' exported by Cynthology on {time.strftime('%Y-%m-%d %H:%M')}.\n"
+                         "Import it in Virtual Machine Manager > Virtual machines > Import, or use the .qcow2 disks elsewhere.\n")
+            for f in os.listdir(dest):
+                os.chmod(os.path.join(dest, f), 0o644)
+        except Exception:
+            shutil.rmtree(dest, ignore_errors=True)
+            vm_log(name, f"export to {body.share} failed", user, "error")
+            raise
+        finally:
+            src.done()
+        vm_log(name, f"exported to {body.share}/VM exports/{os.path.basename(dest)}", user)
+        return os.path.basename(dest)
+    _job(f"export:{name}", "export", work)
+    return {"ok": True, "job": f"export:{name}"}
+
+
+@router.get("/exports")
+def list_exports(_=Depends(require_admin)):
+    """VM exports in any shared folder (for Import)."""
+    from . import shares
+    out = []
+    for s in shares.load():
+        d = os.path.join(s["path"], "VM exports")
+        if s.get("usb") or not os.path.isdir(d):
+            continue
+        for e in sorted(os.listdir(d), reverse=True):
+            if os.path.isfile(os.path.join(d, e, "domain.xml")):
+                out.append({"share": s["name"], "folder": e})
+    return out
+
+
+class ImportBody(BaseModel):
+    share: str
+    folder: str
+    name: str
+    location: str = ""
+
+
+@router.post("/import-vm")
+def import_vm(body: ImportBody, user=Depends(require_admin)):
+    name = _name(body.name)
+    if not installed():
+        raise HTTPException(400, "install Virtual Machine Manager first")
+    if name in list_vms():
+        raise HTTPException(409, "a VM with this name exists")
+    if "/" in body.folder or body.folder.startswith(".") or not body.folder:
+        raise HTTPException(400, "bad folder")
+    src = os.path.join(_share_path(body.share), "VM exports", body.folder)
+    if not os.path.isfile(os.path.join(src, "domain.xml")) or os.path.islink(src):
+        raise HTTPException(404, "that isn't a VM export")
+    pools = _pools()
+    pool = next((p for p in pools if p["mount"] == body.location), pools[0] if pools else None)
+    if not pool:
+        raise HTTPException(400, "choose a volume")
+    if DEV:
+        DEV_VMS[name] = {"state": "shut off", "running": False, "cpus": 2, "memory_mb": 2048, "os": "linux", "network": "lan",
+                         "uefi": True, "iso": "", "iso_loaded": False, "autostart": False, "disks": [], "location": pool["mount"]}
+        vm_log(name, f"imported from {body.share}/VM exports/{body.folder}", user)
+        return {"ok": True, "job": f"import:{name}"}
+    xml = open(os.path.join(src, "domain.xml")).read()
+    if "@VMDIR@/" not in xml:
+        raise HTTPException(400, "this export wasn't made by Cynthology")
+    base = _root_dir(os.path.join(pool["mount"], "@vms"))
+    dst = os.path.join(base, name)
+    if os.path.lexists(dst):
+        raise HTTPException(409, f"{dst} already exists")
+
+    def work():
+        try:
+            if _btrfs(base):
+                run(["btrfs", "subvolume", "create", dst])
+            else:
+                os.mkdir(dst, 0o711)
+            run(["chattr", "+C", dst], check=False)
+            for f in os.listdir(src):
+                if f in ("domain.xml", "README.txt") or os.path.islink(os.path.join(src, f)) or not os.path.isfile(os.path.join(src, f)):
+                    continue
+                r = subprocess.run(["cp", "--reflink=auto", os.path.join(src, f), os.path.join(dst, f)], capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise HTTPException(500, "copying failed: " + r.stderr.strip()[-200:])
+                os.chmod(os.path.join(dst, f), 0o600)
+            os.chmod(dst, 0o711)
+            path = os.path.join(dst, "domain.xml")
+            write_atomic(path, clone_xml(xml, "@VMDIR@", dst, name))
+            virsh("define", path)
+        except Exception:
+            virsh("undefine", name, "--nvram", check=False)
+            _remove_folder(dst)
+            vm_log(name, "import failed", user, "error")
+            raise
+        vm_log(name, f"imported from {body.share}/VM exports/{body.folder}", user)
+    _job(f"import:{name}", "import", work)
+    return {"ok": True, "job": f"import:{name}"}
+
+
+# ---------- settings: what VMs do when the NAS shuts down (libvirt-guests) ----------
+
+GUESTS_CONF = os.path.join(STATE_DIR, "libvirt-guests") if DEV else "/etc/default/libvirt-guests"
+
+
+def guests_conf(on_shutdown: str, timeout: int) -> str:
+    """/etc/default/libvirt-guests (pure; unit tested). VMs set to start with the NAS start through libvirt's
+    autostart, so ON_BOOT stays 'ignore' (no double start)."""
+    lines = ["# Managed by Cynthology (Virtual Machine Manager > Settings)", "ON_BOOT=ignore",
+             f"ON_SHUTDOWN={on_shutdown}", f"SHUTDOWN_TIMEOUT={timeout}"]
+    if on_shutdown == "shutdown":
+        lines.append("PARALLEL_SHUTDOWN=4")
+    return "\n".join(lines) + "\n"
+
+
+def get_guest_settings() -> dict:
+    try:
+        text = open(GUESTS_CONF).read()
+    except OSError:
+        text = ""
+    val = lambda k, d: (re.search(rf"^{k}=(\S+)", text, re.M) or [None, d])[1]
+    on = val("ON_SHUTDOWN", "shutdown")
+    try:
+        tmo = int(val("SHUTDOWN_TIMEOUT", "300"))
+    except ValueError:
+        tmo = 300
+    return {"on_shutdown": on if on in ("shutdown", "suspend") else "shutdown", "timeout": tmo,
+            "managed": "Managed by Cynthology" in text}
+
+
+class GuestSettings(BaseModel):
+    on_shutdown: str = "shutdown"       # shutdown | suspend
+    timeout: int = Field(300, ge=30, le=3600)
+
+
+@router.get("/settings")
+def settings_get(_=Depends(require_admin)):
+    out = get_guest_settings()
+    try:
+        import psutil
+        out["system_free"] = psutil.disk_usage("/var/lib/libvirt" if os.path.isdir("/var/lib/libvirt") else "/").free
+    except OSError:
+        out["system_free"] = None
+    return out
+
+
+@router.post("/settings")
+def settings_put(body: GuestSettings, user=Depends(require_admin)):
+    if body.on_shutdown not in ("shutdown", "suspend"):
+        raise HTTPException(400, "on_shutdown: shutdown or suspend")
+    write_atomic(GUESTS_CONF, guests_conf(body.on_shutdown, body.timeout))
+    if not DEV:
+        run(["systemctl", "enable", "--now", "libvirt-guests.service"], check=False)
+    vm_log("-", f"when the NAS shuts down: {body.on_shutdown} the VMs (wait up to {body.timeout} s)", user)
+    return get_guest_settings()
+
+
 # (last: the generic /{name}/{action} must not catch /snapshots or /console)
 ACTIONS = {"start": ["start"], "shutdown": ["shutdown"], "stop": ["destroy"], "reboot": ["reboot"],
            "reset": ["reset"], "suspend": ["suspend"], "resume": ["resume"]}
 
 
 @router.post("/{name}/{action}")
-def action(name: str, action: str, _=Depends(require_admin)):
+def action(name: str, action: str, user=Depends(require_admin)):
     _name(name)
     if action not in ACTIONS:
         raise HTTPException(404, "unknown action")
+    vm_log(name, action, user)
     if DEV:
         DEV_VMS[name]["state"] = "running" if action in ("start", "reboot", "reset", "resume") else "shut off"
         DEV_VMS[name]["running"] = DEV_VMS[name]["state"] == "running"

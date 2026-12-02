@@ -103,6 +103,60 @@ def test_snapshot_and_edit(api):
     assert vm(api)["disks"][0]["size"] == 1 << 30                  # (the disk as it was at the snapshot)
 
 
+def job(api, key: str) -> dict:
+    return wait(lambda: (lambda j: j if j and j["state"] != "running" else None)(api.get("/api/vms/jobs").json().get(key)),
+                timeout=300, step=2, what=key)
+
+
+def test_clone_export_import(api):
+    """Clone (off and while running), export to a shared folder and import it back: each copy is a VM of its
+    own (new UUID and MAC); the temporary snapshot of a running VM doesn't stay behind."""
+    loc = vm(api)["location"]
+    r = api.post(f"/api/vms/{VM}/clone", json={"new_name": f"{VM}-c"})
+    assert r.status_code == 200, r.text
+    assert job(api, r.json()["job"])["state"] == "done"
+    x1, x2 = ssh(f"sudo virsh -c qemu:///system dumpxml {VM}"), ssh(f"sudo virsh -c qemu:///system dumpxml {VM}-c")
+    uuid = lambda x: x.split("<uuid>")[1].split("<")[0]
+    assert uuid(x1) != uuid(x2) and f"{loc}/@vms/{VM}-c/disk0.qcow2" in x2 and f"@vms/{VM}/" not in x2
+    assert api.post(f"/api/vms/{VM}/start").status_code == 200
+    wait(lambda: vm(api)["state"] == "running", timeout=120, step=3, what="VM running")
+    before = len(api.get(f"/api/vms/{VM}/snapshots").json())
+    r = api.post(f"/api/vms/{VM}/clone", json={"new_name": f"{VM}-r"})
+    assert r.status_code == 200, r.text
+    assert job(api, r.json()["job"])["state"] == "done"
+    assert len(api.get(f"/api/vms/{VM}/snapshots").json()) == before         # (the temporary snapshot is gone)
+    r = api.post(f"/api/vms/{VM}/export", json={"share": "e2e"})
+    assert r.status_code == 200, r.text
+    j = job(api, r.json()["job"])
+    assert j["state"] == "done", j
+    ex = [e for e in api.get("/api/vms/exports").json() if e["share"] == "e2e"]
+    assert ex and ex[0]["folder"] == j["detail"]
+    share = ssh("ls -d /volume*/e2e").split()[0]
+    assert "disk0.qcow2" in ssh(f"ls '{share}/VM exports/{j['detail']}'")
+    r = api.post("/api/vms/import-vm", json={"share": "e2e", "folder": j["detail"], "name": f"{VM}-i", "location": loc})
+    assert r.status_code == 200, r.text
+    assert job(api, r.json()["job"])["state"] == "done"
+    assert f"{loc}/@vms/{VM}-i/disk0.qcow2" in ssh(f"sudo virsh -c qemu:///system dumpxml {VM}-i")
+    assert api.post(f"/api/vms/{VM}/stop").status_code == 200
+    wait(lambda: vm(api)["state"] == "shut off", timeout=60, step=2, what="VM off")
+    for n in (f"{VM}-c", f"{VM}-r", f"{VM}-i"):
+        assert api.delete(f"/api/vms/{n}").status_code == 200
+    ssh(f"sudo rm -rf '{share}/VM exports'")
+    events = [e["event"] for e in api.get("/api/vms/log").json()]
+    assert any(e.startswith("cloned from") for e in events) and any(e.startswith("exported to") for e in events)
+
+
+def test_protection_and_settings(api):
+    assert api.put(f"/api/vms/{VM}/protection", json={"schedule": "daily", "keep": 2}).status_code == 200
+    ssh("sudo systemctl start cynthology-snapshots.service", timeout=300)
+    p = next(v for v in api.get("/api/vms/protection").json() if v["name"] == VM)
+    assert p["schedule"] == "daily" and p["scheduled"] == 1, p
+    assert api.put(f"/api/vms/{VM}/protection", json={"schedule": "off"}).status_code == 200
+    r = api.post("/api/vms/settings", json={"on_shutdown": "shutdown", "timeout": 120})
+    assert r.status_code == 200 and r.json()["managed"], r.text
+    assert "ON_SHUTDOWN=shutdown" in ssh("sudo cat /etc/default/libvirt-guests")
+
+
 def test_delete(api):
     loc = vm(api)["location"]
     assert api.delete(f"/api/vms/{VM}").status_code == 200
