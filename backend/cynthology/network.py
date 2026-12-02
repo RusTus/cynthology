@@ -412,7 +412,29 @@ def rollback() -> None:
            f"The new network settings were not confirmed within {ROLLBACK_SECONDS} seconds, so the previous settings were restored.")
 
 
+def reset_to_dhcp() -> NetConfig:
+    """Console recovery (sudo cynthology reset-network): every wired port on DHCP, no bonds, VLANs or static
+    routes - for when a network change left the NAS unreachable. The previous file is kept as interfaces.cyn-previous."""
+    cfg = NetConfig(nics=[Nic(name=n) for n in physical_nics()])
+    if os.path.exists(IFACES):
+        shutil.copy2(IFACES, BACKUP)
+    write_atomic(IFACES + ".tmp", render(cfg))
+    os.replace(IFACES + ".tmp", IFACES)
+    write_json(CFG, cfg.model_dump(), indent=2)
+    for f in (os.path.join(STATE_DIR, "network-pending.json"),):
+        if os.path.exists(f):
+            os.remove(f)
+    if not DEV:
+        run(["systemctl", "stop", "cyn-net-rollback.timer"], check=False)
+        _restart_networking()
+    return cfg
+
+
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] == ["rollback"]:
+    if sys.argv[1:] == ["reset-dhcp"]:
+        c = reset_to_dhcp()
+        print("All network ports now get their address by DHCP:", ", ".join(n.name for n in c.nics))
+        print("Find the NAS at http://<its new address>:5000 - your router's DHCP list or 'cynthology status' shows it.")
+    elif sys.argv[1:] == ["rollback"]:
         rollback()

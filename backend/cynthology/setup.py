@@ -88,3 +88,128 @@ class Finish(BaseModel):
 def finish(body: Finish, _=Depends(require_admin)):
     settings.update(setup_done=True, https_redirect=body.https_redirect)
     return {"ok": True}
+
+
+# ---------- Control Panel > General > Time / Language / NTP service ----------
+TIMESYNCD_CONF = os.path.join(settings.STATE_DIR, "timesyncd.conf") if DEV else "/etc/systemd/timesyncd.conf.d/cynthology.conf"
+CHRONY_SOURCES = os.path.join(settings.STATE_DIR, "chrony.sources") if DEV else "/etc/chrony/sources.d/cynthology.sources"
+CHRONY_SERVE = os.path.join(settings.STATE_DIR, "chrony-serve.conf") if DEV else "/etc/chrony/conf.d/cynthology-serve.conf"
+HOST_RE = re.compile(r"(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?")
+LANGS = ("auto", "en", "de", "fr", "es", "nl")
+PRIVATE_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10")
+
+
+def chrony_installed() -> bool:
+    import shutil
+    return shutil.which("chronyd") is not None or os.path.exists("/usr/sbin/chronyd")
+
+
+def ntp_server() -> str:
+    return settings.get("ntp_server") or ""
+
+
+def time_conf(server: str, chrony: bool) -> str:
+    """Config for the chosen time server (pure; unit tested): chrony's sources file or timesyncd's drop-in."""
+    if chrony:
+        return f"# Managed by Cynthology (Control Panel > General > Time)\nserver {server} iburst\n" if server else ""
+    return f"# Managed by Cynthology (Control Panel > General > Time)\n[Time]\nNTP={server}\n" if server else ""
+
+
+def serve_conf() -> str:
+    return "# Managed by Cynthology (Control Panel > General > NTP service): devices on the local network may ask this NAS the time\n" + \
+        "".join(f"allow {n}\n" for n in PRIVATE_NETS)
+
+
+def _write_or_remove(path: str, text: str) -> None:
+    if text:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        from .util import write_atomic
+        write_atomic(path, text)
+    elif os.path.exists(path):
+        os.remove(path)
+
+
+def _apply_time_server(server: str) -> None:
+    chrony = chrony_installed()
+    _write_or_remove(CHRONY_SOURCES if chrony else TIMESYNCD_CONF, time_conf(server, chrony))
+    if DEV:
+        return
+    if chrony:
+        run(["chronyc", "reload", "sources"], check=False)
+    else:
+        run(["systemctl", "try-restart", "systemd-timesyncd"], check=False)
+
+
+@router.get("/time")
+def get_time(_=Depends(require_admin)):
+    import time as _t
+    synced = read_only(["timedatectl", "show", "-p", "NTPSynchronized", "--value"]).strip() == "yes"
+    return {"now": int(_t.time()), "timezone": current_timezone(), "timezones": timezones(), "ntp": ntp_enabled(),
+            "synced": synced, "server": ntp_server(), "chrony": DEV or chrony_installed(),
+            "serving": os.path.exists(CHRONY_SERVE), "language": settings.get("default_lang") or "auto"}
+
+
+class TimeSettings(BaseModel):
+    timezone: str
+    ntp: bool = True
+    server: str = ""                 # "" = Debian's default servers
+    manual: str = ""                 # "YYYY-MM-DD HH:MM" when ntp is off
+
+
+@router.put("/time")
+def put_time(body: TimeSettings, _=Depends(require_admin)):
+    if body.timezone not in timezones():
+        raise HTTPException(400, "unknown time zone")
+    server = body.server.strip()
+    if server and not HOST_RE.fullmatch(server):
+        raise HTTPException(400, "time server: a host name or address, e.g. time.google.com or 10.1.1.1")
+    if not body.ntp and body.manual and not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?", body.manual):
+        raise HTTPException(400, "date and time look like 2026-12-02 13:17")
+    run(["timedatectl", "set-timezone", body.timezone])
+    settings.update(ntp_server=server)
+    _apply_time_server(server)
+    run(["timedatectl", "set-ntp", "true" if body.ntp else "false"], check=False)
+    if not body.ntp and body.manual and not DEV:
+        run(["timedatectl", "set-time", body.manual if body.manual.count(":") == 2 else body.manual + ":00"])
+    return {"ok": True}
+
+
+@router.post("/time/sync")
+def sync_now(_=Depends(require_admin)):
+    if not DEV:
+        if chrony_installed():
+            run(["chronyc", "makestep"], check=False)
+        else:
+            run(["systemctl", "restart", "systemd-timesyncd"], check=False)
+    return {"ok": True}
+
+
+class NtpService(BaseModel):
+    enabled: bool
+
+
+@router.put("/ntp-service")
+def put_ntp_service(body: NtpService, _=Depends(require_admin)):
+    """Let cameras, switches and PCs on the local network take their time from the NAS (chrony; it replaces
+    systemd-timesyncd, so it is installed the first time this is switched on)."""
+    if body.enabled and not DEV and not chrony_installed():
+        r = run(["apt-get", "install", "-y", "-q", "--no-install-recommends", "chrony"], check=False)
+        if not chrony_installed():
+            raise HTTPException(500, "installing chrony failed: " + str(r)[-300:])
+        _apply_time_server(ntp_server())       # (the chosen server moves to chrony's config)
+    _write_or_remove(CHRONY_SERVE, serve_conf() if body.enabled else "")
+    if not DEV:
+        run(["systemctl", "restart", "chrony"], check=False)
+    return {"ok": True, "serving": body.enabled}
+
+
+class Language(BaseModel):
+    default: str
+
+
+@router.put("/language")
+def put_language(body: Language, _=Depends(require_admin)):
+    if body.default not in LANGS:
+        raise HTTPException(400, "unknown language")
+    settings.update(default_lang=body.default)
+    return {"ok": True}

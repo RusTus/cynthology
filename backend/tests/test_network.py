@@ -102,3 +102,17 @@ def test_static_routes_render_and_validate():
         with pytest.raises(HTTPException) as e:
             validate(cfg(routes=routes), NICS)
         assert msg in e.value.detail
+
+
+def test_reset_to_dhcp(tmp_path, monkeypatch):
+    from cynthology import network
+    monkeypatch.setattr(network, "IFACES", str(tmp_path / "interfaces"))
+    monkeypatch.setattr(network, "BACKUP", str(tmp_path / "interfaces.cyn-previous"))
+    monkeypatch.setattr(network, "CFG", str(tmp_path / "network.json"))
+    monkeypatch.setattr(network, "physical_nics", lambda: ["enp3s0", "enp5s0f0"])
+    (tmp_path / "interfaces").write_text("iface enp3s0 inet static\n    address 10.9.9.9/24\n")
+    c = network.reset_to_dhcp()
+    t = (tmp_path / "interfaces").read_text()
+    assert "iface enp3s0 inet dhcp" in t and "iface enp5s0f0 inet dhcp" in t and "10.9.9.9" not in t
+    assert "10.9.9.9" in (tmp_path / "interfaces.cyn-previous").read_text()
+    assert [n.name for n in c.nics] == ["enp3s0", "enp5s0f0"] and not c.routes

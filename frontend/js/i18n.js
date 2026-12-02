@@ -278,6 +278,8 @@ Object.keys(LANGS).forEach((code, i) => {
 function pickLang() {
   let v = "auto";
   try { v = localStorage.getItem("cyn-lang") || "auto"; } catch {}
+  // (the NAS's default language, Control Panel > General > Language: remembered from the sign-in page)
+  if (v === "auto") try { v = localStorage.getItem("cyn-lang-default") || "auto"; } catch {}
   if (v === "auto") v = (navigator.language || "en").slice(0, 2).toLowerCase();
   return LANGS[v] ? v : "en";
 }

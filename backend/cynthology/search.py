@@ -280,6 +280,8 @@ def put_settings(body: Settings, _=Depends(require_admin)):
 
 @router.post("/reindex")
 def reindex(_=Depends(require_admin)):
+    from . import indexing
+    indexing.request_now()
     if DEV:
         update_index()
         return {"ok": True}
@@ -312,4 +314,8 @@ def forget_share(name: str) -> None:
 if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["index"]:
-        print(update_index())
+        from . import indexing
+        if indexing.may_run():
+            print(update_index())
+        else:
+            print("outside the indexing window (Control Panel > Indexing Service) - skipped")

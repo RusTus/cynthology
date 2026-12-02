@@ -11,12 +11,13 @@ const CP_SECTIONS = {
   vpn: { label: "VPN Server", group: "Connectivity", icon: "cp_vpn", desc: "WireGuard: reach the NAS and your home network from anywhere", render: (p) => cpVpn(p) },
   snmp: { label: "SNMP", group: "Connectivity", icon: "cp_snmp", desc: "Let monitoring tools read the NAS's status", render: (p) => cpSnmp(p) },
   external: { label: "External Access", group: "Connectivity", icon: "cp_external", desc: "DDNS host name for reaching the NAS from the internet", render: (p) => cpExternal(p) },
-  general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone", render: (p) => cpGeneral(p) },
+  general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone, time server, language, NTP service", render: (p) => cpGeneral(p) },
   portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, app addresses and ports, your domain name, HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
   hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures", render: (p) => cpHardware(p) },
   usb: { label: "External Devices", group: "System", icon: "cp_usb", desc: "USB drives", render: (p) => cpUsb(p) },
+  indexing: { label: "Indexing Service", group: "System", icon: "search", desc: "Search and Photos indexes: folders, re-index, when they run", render: (p) => cpIndexing(p) },
   tasks: { label: "Task Scheduler", group: "System", icon: "cp_tasks", desc: "Scripts, drive tests and clean-ups on a schedule", render: (p) => cpTasks(p) },
   update: { label: "Update & Restore", group: "System", icon: "cp_update", desc: "Cynthology and Debian updates, configuration backup", render: (p) => cpUpdate(p) },
 };
@@ -779,21 +780,84 @@ async function cpInfo(p) {
       Object.keys(d.versions).length ? row("Versions", Object.entries(d.versions).map(([k, v]) => `${k} ${v}`).join("  ·  ")) : null));
 }
 
-async function cpGeneral(p) {
-  const g = await API.get("/api/setup/general");
-  const f = { hostname: g.hostname, timezone: g.timezone, ntp: g.ntp };
-  p.append(h("h2", {}, "General"), h("div", { class: "form" },
-    h("label", {}, "Server name", h("input", { value: f.hostname, oninput: (e) => (f.hostname = e.target.value.trim()) })),
-    h("label", {}, "Time zone", h("input", { list: "cp-tz", value: f.timezone, oninput: (e) => (f.timezone = e.target.value.trim()) }),
-      h("datalist", { id: "cp-tz" }, g.timezones.map((z) => h("option", { value: z })))),
-    h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.ntp, onchange: (e) => (f.ntp = e.target.checked) }), "Sync time with internet time servers (NTP)"),
-    h("div", { class: "muted" }, "IP addresses: ", g.ips.filter((i) => i !== "127.0.0.1" && i !== "::1").join(", ")),
-    h("div", { class: "toolbar" },
-      h("button", { class: "btn primary", onclick: async () => {
-        const r = await act(() => API.put("/api/setup/general", f), "Saved");
-        if (r.restarting) { toast("Server name changed - reconnecting…"); await waitForServer(); }
-      } }, "Apply"),
-      h("button", { class: "btn", onclick: runSetupWizard }, "Run setup wizard again"))));
+async function cpGeneral(p, tab = "general") {
+  const [g, tm] = await Promise.all([API.get("/api/setup/general"), API.get("/api/setup/time")]);
+  const reload = (k) => { p.replaceChildren(); cpGeneral(p, k); };
+  const box = (...c) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+
+  const general = () => {
+    const f = { hostname: g.hostname };
+    return [box(sec("Server name"),
+        h("div", { style: "display:flex;gap:8px" }, h("input", { value: f.hostname, style: "max-width:280px", oninput: (e) => (f.hostname = e.target.value.trim()) }),
+          h("button", { class: "btn primary", onclick: async () => {
+            const r = await act(() => API.put("/api/setup/general", { hostname: f.hostname, timezone: g.timezone, ntp: g.ntp }), t("Saved"));
+            if (r?.restarting) { toast(t("Server name changed - reconnecting…")); await waitForServer(); }
+          } }, t("Save"))),
+        note(t("How the NAS shows up on the network: \\\\NAME in Windows, NAME.local on Macs and phones.")),
+        h("div", { class: "muted" }, t("IP addresses") + ": ", h("span", { class: "mono", translate: "no" }, g.ips.filter((i) => i !== "127.0.0.1" && i !== "::1").join(", ")))),
+      box(sec("Setup wizard"), note(t("Go through the first-time setup again: server name, time zone, administrator 2-step verification, HTTPS. Nothing is erased.")),
+        h("div", {}, h("button", { class: "btn", onclick: runSetupWizard }, t("Run setup wizard again"))))];
+  };
+
+  const time = () => {
+    const f = { timezone: tm.timezone, ntp: tm.ntp, server: tm.server, manual: "" };
+    const offset = tm.now * 1000 - Date.now();
+    const clock = h("b", { class: "mono" });
+    const tick = () => { if (!clock.isConnected && clock.dataset.started) return; clock.dataset.started = "1"; clock.textContent = new Date(Date.now() + offset).toLocaleString(); setTimeout(tick, 1000); };
+    tick();
+    const manualBox = h("div");
+    const drawManual = () => manualBox.replaceChildren(f.ntp ? null : h("label", {}, t("Date and time (in the NAS's time zone)"),
+      h("input", { type: "datetime-local", style: "max-width:240px", onchange: (e) => (f.manual = e.target.value.replace("T", " ")) })));
+    drawManual();
+    const radio = (v, label) => h("label", { class: "check" }, h("input", { type: "radio", name: "ntpmode", checked: f.ntp === v, onchange: () => { f.ntp = v; drawManual(); } }), t(label));
+    return [box(sec("Date & time"),
+        h("div", {}, h("span", { class: "muted" }, t("Time on the NAS") + ": "), clock),
+        h("label", {}, t("Time zone"), h("input", { list: "cp-tz", value: f.timezone, style: "max-width:320px", oninput: (e) => (f.timezone = e.target.value.trim()) }),
+          h("datalist", { id: "cp-tz" }, tm.timezones.map((z) => h("option", { value: z })))),
+        note(t("Date and time formats are chosen by each user (Personal settings > Display)."))),
+      box(sec("Time setting"),
+        radio(true, "Synchronize with a time server (NTP)"),
+        h("div", { style: "margin-left:26px;display:grid;gap:6px" },
+          h("label", {}, t("Time server (empty = Debian's servers)"), h("input", { value: f.server, list: "ntp-servers", placeholder: "time.google.com, pool.ntp.org, 10.1.1.1…", style: "max-width:320px",
+            oninput: (e) => (f.server = e.target.value.trim()) }),
+            h("datalist", { id: "ntp-servers" }, ["time.google.com", "time.cloudflare.com", "pool.ntp.org", "time.windows.com", "time.apple.com"].map((x) => h("option", { value: x })))),
+          h("div", {}, h("span", { class: "muted" }, t("Status") + ": "), tm.ntp ? (tm.synced ? h("span", { class: "pill ok" }, t("Synchronized")) : h("span", { class: "pill warn" }, t("Not synchronized yet"))) : h("span", { class: "muted" }, t("off")),
+            " ", h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/setup/time/sync"), t("Synchronizing")); setTimeout(() => reload("time"), 3000); } }, t("Update now")))),
+        radio(false, "Set manually"), manualBox,
+        h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/setup/time", f), t("Saved")); reload("time"); } }, t("Apply"))))];
+  };
+
+  const language = () => {
+    const LN = [["auto", t("Browser language")], ["en", "English"], ["de", "Deutsch"], ["fr", "Français"], ["es", "Español"], ["nl", "Nederlands"]];
+    let v = tm.language;
+    return [box(sec("Display language"),
+      note(t("The language of the sign-in page and for everyone who hasn't chosen their own (Personal settings > Display). \"Browser language\" follows each browser's setting.")),
+      h("select", { style: "max-width:260px", onchange: (e) => (v = e.target.value) }, LN.map(([k, l]) => h("option", { value: k, selected: v === k, translate: k === "auto" ? null : "no" }, l))),
+      h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/setup/language", { default: v }), t("Saved")); reload("language"); } }, t("Save"))),
+      note(t("Notification emails are in English for now.")))];
+  };
+
+  const ntpService = () => [box(sec("NTP service"),
+    note(t("Cameras, switches, PCs and VMs on your network can take their time from the NAS - useful when they can't reach the internet, and so recordings and logs line up. Only devices on local networks are answered (192.168.x.x, 10.x.x.x and the like).")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: tm.serving, onchange: async (e) => {
+      e.target.disabled = true;
+      try { await act(() => API.put("/api/setup/ntp-service", { enabled: e.target.checked }), e.target.checked ? t("NTP service on") : t("NTP service off")); }
+      finally { reload("ntp"); }
+    } }), t("Let devices on the network synchronize their time with this NAS")),
+    tm.serving ? note(t("Point devices at this NAS's address as their NTP server. If the firewall blocks unknown traffic, allow UDP port 123 from your network.")) : null,
+    !tm.chrony ? note(t("The first time it is switched on, the NAS installs chrony (a time server) in place of its simpler time client - it takes a few seconds.")) : null)];
+
+  const tabs = { general: [t("General"), general], time: [t("Time"), time], language: [t("Language"), language], ntp: [t("NTP Service"), ntpService] };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("General")), head, body);
+  show(tabs[tab] ? tab : "general");
 }
 
 async function cpSecurity(p, tab = "general") {
@@ -1397,6 +1461,61 @@ function configBackupCard() {
     out);
 }
 
+// Indexing Service: the Universal Search and Photos indexes in one place, and when they may run
+async function cpIndexing(p) {
+  const [ix, se, ph] = await Promise.all([API.get("/api/indexing"), API.get("/api/search/status"), API.get("/api/photos/status").catch(() => null)]);
+  const reload = () => { p.replaceChildren(); cpIndexing(p); };
+  const box = (...c) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : t("never"));
+  const state = (st) => st.indexing ? h("span", { class: "pill info" }, t("Indexing…")) : h("span", { class: "pill ok" }, t("Up to date"));
+  const folderPicks = (all, chosen, onChange) => h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px" },
+    all.map((n) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: chosen.has(n), onchange: (e) => { e.target.checked ? chosen.add(n) : chosen.delete(n); onChange && onChange(); } }),
+      h("span", { translate: "no" }, n))));
+
+  // Universal Search
+  const sf = { contents: se.config.contents, max_mb: se.config.max_mb };
+  const sChosen = new Set(se.indexed);
+  const search = box(sec("File search (Universal Search)"),
+    h("div", {}, state(se), " ", h("span", { class: "muted" }, `${se.total ?? 0} ${t("files")} · ${t("last updated")} ${when(se.updated)}`)),
+    note(t("File names in the chosen folders - and the text inside documents, if switched on - so Universal Search and File Station find them instantly. Only what each user may open shows up in their results.")),
+    h("b", {}, t("Folders")), folderPicks(se.shares, sChosen),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: sf.contents, onchange: (e) => (sf.contents = e.target.checked) }), t("Also index the text inside documents (PDF, Office, text files)")),
+    h("label", {}, t("Skip documents larger than (MB)"), h("input", { type: "number", min: 1, max: 2000, value: sf.max_mb, style: "width:100px", oninput: (e) => (sf.max_mb = +e.target.value) })),
+    h("div", { class: "toolbar", style: "margin:0" },
+      h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/search/settings", { shares: [...sChosen], ...sf }), t("Saved - re-indexing")); reload(); } }, t("Save")),
+      h("button", { class: "btn", disabled: se.indexing, onclick: async () => { await act(() => API.post("/api/search/reindex"), t("Re-indexing")); reload(); } }, t("Re-index now"))));
+
+  // Photos
+  let photos = null;
+  if (ph) {
+    const pChosen = new Set(ph.config.shares || ph.shares.filter((n) => /^photos?$/i.test(n)));
+    const pf = { personal: ph.config.personal, faces: ph.config.faces };
+    photos = box(sec("Photos"),
+      h("div", {}, state(ph), " ", h("span", { class: "muted" }, `${ph.total ?? 0} ${t("photos and videos")} · ${t("last updated")} ${when(ph.updated)}`)),
+      note(t("Thumbnails, dates, places and - if switched on - faces for the Photos app. Each user's own Photos folder (home) is always included when that option is on.")),
+      h("b", {}, t("Shared folders")), folderPicks(ph.shares, pChosen),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: pf.personal, onchange: (e) => (pf.personal = e.target.checked) }), t("Each user's personal Photos folder (in their home)")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: pf.faces, onchange: (e) => (pf.faces = e.target.checked) }), t("Recognize faces (People) - on this NAS only, nothing leaves it")),
+      h("div", { class: "toolbar", style: "margin:0" },
+        h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/photos/settings", { shares: [...pChosen], ...pf }), t("Saved - re-indexing")); reload(); } }, t("Save")),
+        h("button", { class: "btn", disabled: ph.indexing, onclick: async () => { await act(() => API.post("/api/photos/refresh"), t("Re-indexing")); reload(); } }, t("Re-index now"))));
+  }
+
+  // When
+  const w = { ...ix.window };
+  const win = box(sec("When indexing runs"),
+    note(t("Both indexes look for new and changed files every hour, at low priority (they give way to everything else). To keep the NAS completely quiet during the day, let them run only at night. Re-index now always runs right away.")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: w.enabled, onchange: (e) => (w.enabled = e.target.checked) }), t("Only index between")),
+    h("div", { style: "display:flex;gap:8px;align-items:center" },
+      h("input", { type: "time", value: w.start, onchange: (e) => (w.start = e.target.value) }), t("and"),
+      h("input", { type: "time", value: w.end, onchange: (e) => (w.end = e.target.value) })),
+    h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/indexing", w), t("Saved")); reload(); } }, t("Save"))));
+
+  p.append(h("h2", {}, t("Indexing Service")), search, photos, win);
+}
+
 async function cpUpdate(p) {
   const s = await API.get("/api/update?refresh=1");
   const logBox = h("pre", { class: "mono update-log hidden" });
@@ -1425,8 +1544,7 @@ async function cpUpdate(p) {
   const lat = s.latest;
   const onBranch = s.selected?.channel === "branch";
   const target = onBranch ? `${s.selected.branch} @ ${(lat?.commit || "").slice(0, 7)}` : lat?.version;
-  p.append(h("h2", {}, "Update"),
-    h("div", { class: "card", style: "max-width:720px" },
+  const updCard = h("div", { class: "card", style: "max-width:720px" },
       h("div", { style: "display:flex;align-items:center;gap:14px" }, appTile("cp_update", 44),
         h("div", { style: "flex:1;min-width:0" }, h("div", { style: "font-size:16px;font-weight:600" }, `Cynthology ${s.current}`),
           buildLine(s.installed),
@@ -1468,17 +1586,41 @@ async function cpUpdate(p) {
         } }, s.running ? "Updating…" : onBranch ? t("Install development build") : "Update now") : null,
         h("button", { class: "btn", onclick: reload }, "Check again")),
       logBox,
-      h("div", { class: "muted", style: "font-size:12px" }, "Command line on the NAS: ", h("span", { class: "mono" }, "sudo cynthology update"))),
-    await channelCard(s, reload),
-    await rollbackCard(follow),
-    await autoUpdateCard(),
-    h("h3", { class: "section-title", style: "max-width:720px" }, "Debian system updates"),
-    h("div", { id: "deb-box", class: "muted" }, "Checking Debian packages…"),
-    configBackupCard());
+      h("div", { class: "muted", style: "font-size:12px" }, "Command line on the NAS: ", h("span", { class: "mono" }, "sudo cynthology update")));
+  const [chan, rollback, auto] = [await channelCard(s, reload), await rollbackCard(follow), await autoUpdateCard()];
+  const box = h("div", { class: "muted" }, t("Checking Debian packages…"));
+  const card = (...c) => h("div", { class: "card", style: "max-width:720px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const cmd = (c, what) => h("tr", {}, h("td", { class: "mono", translate: "no", style: "white-space:nowrap;padding-right:14px" }, c), h("td", { class: "muted" }, t(what)));
+  const tabs = {
+    update: [t("Cynthology Update"), () => [updCard, auto, chan]],
+    debian: [t("Debian Updates"), () => [card(sec("Debian system updates"),
+      note(t("Security fixes and updates for the Debian system underneath Cynthology (kernel, Samba, OpenSSL…). With automatic updates switched on (tab Cynthology Update), they install along with Cynthology's.")), box)]],
+    config: [t("Configuration Backup"), () => [configBackupCard()]],
+    reset: [t("System Reset"), () => [
+      card(sec("Locked out?"),
+        note(t("These work on the NAS's own screen and keyboard, or over SSH - when the web interface can't help any more.")),
+        h("table", {}, cmd("sudo cynthology reset-password USER", "a new password for a user, e.g. a forgotten administrator password"),
+          cmd("sudo cynthology reset-2fa USER", "turn off 2-step verification for a user who lost their phone"),
+          cmd("sudo cynthology reset-network", "every network port back to DHCP, after a network change made the NAS unreachable"),
+          cmd("sudo cynthology status", "the addresses the web interface is reachable at"))),
+      card(sec("Setup wizard"), note(t("Go through the first-time setup again: server name, time zone, administrator 2-step verification, HTTPS. Nothing is erased.")),
+        h("div", {}, h("button", { class: "btn", onclick: runSetupWizard }, t("Run setup wizard again")))),
+      card(sec("Start over completely"), note(t("Cynthology has no one-click \"erase everything\": a NAS that wipes all drives from a web page is one stolen password away from losing everything. To start over, reinstall from the Cynthology USB installer, then delete the storage pools you no longer want in Storage Manager - that is where data is erased, one pool at a time, with its name typed to confirm.")))]],
+    recovery: [t("System Recovery"), () => [rollback,
+      card(sec("Restore from a backup"), note(t("Shared folders, apps and settings come back from a backup task (to another NAS, a USB drive or the cloud): open Backup, choose the task and Restore. A configuration backup (tab Configuration Backup) restores the settings alone.")))]],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Update & Restore")), head, body);
+  show("update");
   if (s.running) follow("/api/update/log", () => setTimeout(() => location.reload(), 2500));
   const deb = await API.get("/api/update/debian").catch((e) => ({ error: e.message }));
-  const box = p.querySelector("#deb-box");
-  if (!box) return;
   const debLog = h("pre", { class: "mono update-log hidden" });
   box.replaceChildren(deb.error ? h("div", { class: "err" }, deb.error) : deb.count
       ? h("div", {}, h("div", { style: "color:var(--text)" }, `${deb.count} package update(s) available`,

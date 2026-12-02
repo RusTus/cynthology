@@ -470,3 +470,25 @@ def delete_user(name: str, _=Depends(require_admin)):
         _DEV_USERS[:] = [u for u in _DEV_USERS if u["name"] != name]
     _mail_sync()
     return {"ok": True}
+
+
+if __name__ == "__main__":
+    import getpass
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "reset-password":
+        user = sys.argv[2]
+        valid_name(user, "username")
+        try:
+            pwd.getpwnam(user)
+        except KeyError:
+            sys.exit(f"no such user: {user}")
+        pw = getpass.getpass(f"New password for {user}: ")
+        if pw != getpass.getpass("Again: "):
+            sys.exit("the passwords don't match")
+        try:
+            apply_password(user, pw)
+        except HTTPException as e:
+            sys.exit(e.detail)
+        print(f"Password of {user} changed (they are signed out everywhere).")
+    else:
+        sys.exit("usage: python3 -m cynthology.users reset-password USER")

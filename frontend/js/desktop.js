@@ -107,6 +107,15 @@ function passkeyStep(step2, hosts) {
 async function applyPortal() {
   let p;
   try { p = await (await fetch("/api/portal")).json(); } catch { return; }
+  try {                     // the NAS's default language for people who haven't chosen one: applies from now on
+    const before = localStorage.getItem("cyn-lang-default") || "auto";
+    if (p.lang && p.lang !== before) {
+      localStorage.setItem("cyn-lang-default", p.lang);
+      if ((localStorage.getItem("cyn-lang") || "auto") === "auto" && !sessionStorage.getItem("cyn-lang-reloaded")) {
+        sessionStorage.setItem("cyn-lang-reloaded", "1"); return location.reload();
+      }
+    }
+  } catch { /* (storage blocked) */ }
   const card = document.querySelector("#login .login-card");
   if (p.title) card.querySelector(".logo").lastChild.textContent = " " + p.title;
   if (!p.show_host) document.getElementById("login-host").textContent = "";

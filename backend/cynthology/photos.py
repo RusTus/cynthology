@@ -819,6 +819,8 @@ def refresh(user=Depends(APP_USER)):
 
 
 def _start_index() -> None:
+    from . import indexing
+    indexing.request_now()
     if DEV:
         update_index()
         return
@@ -851,7 +853,11 @@ def forget_share(name: str) -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["index"]:
-        print(update_index())
+        from . import indexing
+        if indexing.may_run():
+            print(update_index())
+        else:
+            print("outside the indexing window (Control Panel > Indexing Service) - skipped")
     elif sys.argv[1:] == ["setup-faces"]:
         faces.setup()
         _start_index()

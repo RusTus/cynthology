@@ -436,7 +436,7 @@ WM.register("vmm", {
       const list = await API.get("/api/vms/protection");
       const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "-");
       p.replaceChildren(
-        h("p", { class: "muted", style: "font-size:13px" }, t("Scheduled snapshots of each VM's disks and UEFI settings, kept for as many as you choose. Going back to one (Virtual machines > Action > Snapshots) takes seconds. Snapshots live on the same volume - for a copy elsewhere, use Export or Hyper Backup.")),
+        h("p", { class: "muted", style: "font-size:13px" }, t("Scheduled snapshots of each VM's disks and UEFI settings, kept for as many as you choose. Going back to one (Virtual machines > Action > Snapshots) takes seconds. Snapshots live on the same volume - for a copy elsewhere, use Export or Backup.")),
         list.length ? h("div", { class: "vmm-table" }, h("table", { class: "fs-table" },
           h("tr", {}, ["Name", "Schedule", "Keep", "Snapshots", "Latest", ""].map((x) => h("th", {}, x ? t(x) : ""))),
           list.map((v) => {
