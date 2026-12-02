@@ -454,3 +454,30 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .help-code { background: var(--panel-2); padding: 10px 12px; border-radius: 8px; overflow: auto; white-space: pre; font-size: 12.5px; }
 .help-quote { border-left: 3px solid var(--accent); margin: 10px 0; padding: 4px 12px; color: var(--muted); }
 .help-table td, .help-table th { white-space: normal; vertical-align: top; }
+
+/* Virtual Machine Manager: overview cards, VM table + details, tabs, action menu */
+.vmm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.vmm-stat { text-align: left; cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--ok, #16a34a); display: grid; gap: 4px; color: var(--text); font: inherit; }
+.vmm-stat.warn { border-top-color: var(--warn, #d97706); }
+.vmm-stat:hover { background: var(--panel-2); }
+.vmm-stat-head { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.vmm-stat-big { font-size: 34px; font-weight: 300; text-align: center; color: var(--ok, #16a34a); }
+.vmm-stat.warn .vmm-stat-big { color: var(--warn, #d97706); }
+.vmm-stat-sub { text-align: center; color: var(--muted); font-size: 13px; }
+.vmm-table { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.vmm-table tr.on td { background: var(--accent-2); }
+.vmm-table tr:hover td { background: var(--panel-2); }
+.vmm-menu { position: absolute; top: 100%; left: 180px; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 4px; display: grid; min-width: 170px; }
+.vmm-menu button { text-align: left; padding: 7px 12px; border: 0; background: none; color: var(--text); border-radius: 5px; font: inherit; cursor: pointer; }
+.vmm-menu button:hover:not(:disabled) { background: var(--panel-2); }
+.vmm-menu button.danger { color: var(--bad, #dc2626); }
+.vmm-menu button:disabled { opacity: .45; cursor: default; }
+.vmm-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.vmm-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; flex-wrap: wrap; }
+.vmm-tabs button { border: 0; background: none; padding: 8px 12px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
+.vmm-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+.vmm-details { margin-top: 12px; }
+.vmm-details-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; }
+.vmm-meters { display: grid; gap: 14px; align-content: start; border-left: 1px solid var(--line); padding-left: 18px; }
+@media (max-width: 760px) { .vmm-details-body { grid-template-columns: 1fr; } .vmm-meters { border-left: 0; padding-left: 0; } .vmm-menu { left: 0; } }

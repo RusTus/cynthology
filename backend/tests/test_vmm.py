@@ -72,3 +72,20 @@ def test_vm_follows_network_port():
     vlan = vmm.retarget(xml.replace("<cyn:port></cyn:port>", "<cyn:port>enp3s0.20</cyn:port>"), "enp3s0.20")
     assert "dev='enp3s0.20'" in vlan
     assert vmm._wanted_port(xml.replace("<cyn:port></cyn:port>", "<cyn:port>bond0</cyn:port>")) == "bond0"
+
+
+def test_boot_order_and_domstats():
+    from cynthology import vmm
+    xml = "<domain>\n  <os firmware='efi'>\n    <type arch='x86_64' machine='q35'>hvm</type>\n    <nvram>/x</nvram>\n    <boot dev='hd'/>\n    <boot dev='cdrom'/>\n    <bootmenu enable='yes'/>\n  </os>\n</domain>"
+    cd = vmm.set_boot_order(xml, "cdrom")
+    assert cd.index("dev='cdrom'") < cd.index("dev='hd'") and cd.count("<boot dev=") == 2 and "<nvram>/x</nvram>" in cd
+    assert vmm.set_boot_order(cd, "disk").index("dev='hd'") < vmm.set_boot_order(cd, "disk").index("dev='cdrom'")
+    st = vmm.parse_domstats("Domain: 'x'\n  cpu.time=73699274000\n  balloon.current=4194304\n  balloon.rss=3145728\n")
+    assert st["cpu_time"] == 73699274000 and st["mem_rss_kb"] == 3145728 and st["mem_unused_kb"] is None
+
+
+def test_image_names():
+    from cynthology import vmm
+    assert vmm.IMAGE_RE.fullmatch("debian-13.2.0-amd64-netinst.iso") and vmm.IMAGE_RE.fullmatch("Win11_24H2 (x64).iso")
+    for bad in ("../x.iso", "a/b.iso", ".hidden.iso", "x.exe", "x.iso\n"):
+        assert not vmm.IMAGE_RE.fullmatch(bad)

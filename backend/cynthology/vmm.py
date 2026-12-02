@@ -29,7 +29,7 @@ import time
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -250,6 +250,13 @@ def _open_share_file(path: str, user: dict, exts: tuple | None = None) -> int:
     return fd
 
 
+def _iso_for(ref: str, user: dict, folder: str) -> str:
+    """What goes in the VM's drive: a library image as it is ('lib:...'), a shared-folder file copied in."""
+    if not ref:
+        return ""
+    return image_path(ref) if ref.startswith("lib:") else _copy_iso(ref, user, folder)
+
+
 def _copy_iso(path: str, user: dict, folder: str) -> str:
     """The installer image is copied into the VM's own folder (instant on Btrfs): libvirt never gets a path
     in a shared folder, where a user could swap the file for a link."""
@@ -360,7 +367,8 @@ def _state(name: str) -> str:
 def _meta(root: ET.Element) -> dict:
     m = root.find(f"metadata/{{{NS}}}vm")
     get = (lambda k: (m.findtext(f"{{{NS}}}{k}") or "") if m is not None else "")
-    return {"os": get("os") or "other", "network": get("network") or "nat", "iso": get("iso"), "port": get("port")}
+    return {"os": get("os") or "other", "network": get("network") or "nat", "iso": get("iso"), "port": get("port"),
+            "desc": get("desc")}
 
 
 def info(name: str) -> dict:
@@ -385,6 +393,9 @@ def info(name: str) -> dict:
         out["ip"] = _ips(name)
     src = root.find("devices/interface[@type='direct']/source")
     out["port_now"] = src.get("dev") if src is not None else None
+    boots = [b.get("dev") for b in root.findall("os/boot")]
+    out["boot_from"] = "cdrom" if boots[:1] == ["cdrom"] else "disk"
+    out["nic_model"] = (root.find("devices/interface/model").get("type") if root.find("devices/interface/model") is not None else None)
     return out
 
 
@@ -431,6 +442,200 @@ def status(_=Depends(require_admin)):
         except Exception as e:                 # (a VM made outside Cynthology must not break the list)
             vms.append({"name": n, "state": _state(n), "error": str(e)[:200]})
     return {**base, "vms": vms}
+
+
+# ---------- image library: installer images kept for VMs (in @vms/@images on a pool) ----------
+# Not a shared folder: nobody can swap a file there for a link, so VMs use these directly (no copy),
+# and the library knows which VMs use which image.
+
+IMAGE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ ()+-]{0,120}\.(iso|img)", re.I)
+
+
+def _image_dir(mount: str) -> str:
+    return _root_dir(os.path.join(_root_dir(os.path.join(mount, "@vms")), "@images"))
+
+
+def _pool_by_mount(mount: str) -> dict:
+    pool = next((p for p in _pools() if p["mount"] == mount), None)
+    if not pool:
+        raise HTTPException(400, "choose a storage pool")
+    return pool
+
+
+def image_path(ref: str) -> str:
+    """'lib:<pool mount>/<name>' -> the file (checked: a library image on one of the pools)."""
+    mount, _, name = ref[4:].rpartition("/")
+    if not IMAGE_RE.fullmatch(name):
+        raise HTTPException(400, "not a library image")
+    path = os.path.join(_image_dir(_pool_by_mount(mount)["mount"]), name)
+    if not os.path.isfile(path) or os.path.islink(path):
+        raise HTTPException(404, f"the image {name} isn't in the library any more")
+    return path
+
+
+def _iso_users() -> dict[str, list[str]]:
+    """image file -> VMs that have it in their drive."""
+    users: dict[str, list[str]] = {}
+    if DEV:
+        return {}
+    for n in list_vms():
+        x = virsh("dumpxml", "--inactive", n, check=False)
+        for m in re.finditer(r"<disk[^>]*device=['\"]cdrom['\"].*?<source file=['\"]([^'\"]+)['\"]", x, re.S):
+            users.setdefault(m.group(1), []).append(n)
+    return users
+
+
+@router.get("/images")
+def images(_=Depends(require_admin)):
+    out = []
+    users = _iso_users()
+    for p in _pools():
+        d = os.path.join(p["mount"], "@vms", "@images")
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            path = os.path.join(d, f)
+            if IMAGE_RE.fullmatch(f) and os.path.isfile(path) and not os.path.islink(path):
+                out.append({"name": f, "ref": f"lib:{p['mount']}/{f}", "pool": p.get("label") or p["mount"], "mount": p["mount"],
+                            "size": os.path.getsize(path), "used_by": users.get(path, [])})
+    if DEV and not out:
+        out = [{"name": "debian-13.2.0-amd64-netinst.iso", "ref": "lib:/volume1/debian-13.2.0-amd64-netinst.iso",
+                "pool": "VOLUME1", "mount": "/volume1", "size": 794820608, "used_by": ["Sentora-Fagin"]}]
+    return {"images": out}
+
+
+@router.post("/images/upload")
+async def upload_image(request: Request, pool: str, name: str, _=Depends(require_admin)):
+    """An image straight from the browser (streamed to the pool, never held in memory)."""
+    if not IMAGE_RE.fullmatch(name):
+        raise HTTPException(400, "the file must be a .iso or .img with a plain name")
+    from starlette.concurrency import run_in_threadpool
+    d = await run_in_threadpool(lambda: _image_dir(_pool_by_mount(pool)["mount"]))
+    dst = os.path.join(d, name)
+    if os.path.lexists(dst):
+        raise HTTPException(409, f"{name} is already in the library")
+    tmp = os.path.join(d, f".upload-{secrets.token_hex(6)}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    try:
+        async for chunk in request.stream():
+            await run_in_threadpool(os.write, fd, chunk)
+        os.close(fd)
+        fd = -1
+        os.rename(tmp, dst)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return {"ok": True, "ref": f"lib:{pool}/{name}"}
+
+
+class ImageImport(BaseModel):
+    path: str                   # File Station path
+    pool: str                   # mount point
+
+
+@router.post("/images/import")
+def import_image_file(body: ImageImport, user=Depends(require_admin)):
+    """Copy an image from a shared folder into the library (instant on Btrfs within one pool)."""
+    name = os.path.basename(body.path)
+    if not IMAGE_RE.fullmatch(name):
+        raise HTTPException(400, "choose a .iso or .img file with a plain name")
+    d = _image_dir(_pool_by_mount(body.pool)["mount"])
+    if os.path.lexists(os.path.join(d, name)):
+        raise HTTPException(409, f"{name} is already in the library")
+    tmpdir = os.path.join(d, f".import-{secrets.token_hex(6)}")
+    os.mkdir(tmpdir, 0o700)
+    try:
+        got = _copy_iso(body.path, user, tmpdir)
+        os.chmod(got, 0o644)
+        os.rename(got, os.path.join(d, name))
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    return {"ok": True, "ref": f"lib:{body.pool}/{name}"}
+
+
+@router.delete("/images")
+def delete_image(ref: str, _=Depends(require_admin)):
+    path = image_path(ref)
+    users = _iso_users().get(path)
+    if users:
+        raise HTTPException(409, f"in the drive of {', '.join(users)} - eject it there first")
+    os.unlink(path)
+    return {"ok": True}
+
+
+# ---------- what the sections show: networks, storage, a VM's live numbers ----------
+
+def _read(path: str) -> str:
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return ""
+
+
+@router.get("/networks")
+def networks(_=Depends(require_admin)):
+    vms = [] if DEV else [info(n) for n in list_vms()]
+    if DEV:
+        vms = [{"name": n, **v} for n, v in DEV_VMS.items()]
+    nas = _nic()
+    out = []
+    for p in ports():
+        base = f"/sys/class/net/{p}"
+        kind = "vlan" if os.path.exists(f"/proc/net/vlan/{p}") or "." in p else "bond" if os.path.isdir(f"{base}/bonding") or p.startswith("bond") else "port"
+        speed = _read(f"{base}/speed")
+        out.append({"name": p, "kind": kind, "nas": p == nas, "up": _read(f"{base}/carrier") == "1" or DEV,
+                    "speed_mbps": int(speed) if speed.lstrip("-").isdigit() and int(speed) > 0 else None,
+                    "rx": int(_read(f"{base}/statistics/rx_bytes") or 0), "tx": int(_read(f"{base}/statistics/tx_bytes") or 0),
+                    "vms": [v["name"] for v in vms if v.get("network") == "lan" and (v.get("port_now") or nas) == p]})
+    out.append({"name": "NAT", "kind": "nat", "nas": False, "up": True, "speed_mbps": None, "rx": 0, "tx": 0,
+                "vms": [v["name"] for v in vms if v.get("network") == "nat"]})
+    return {"networks": out}
+
+
+@router.get("/storage")
+def vm_storage(_=Depends(require_admin)):
+    from .storage import load_pools
+    out = []
+    names = [] if DEV else list_vms()
+    for p in load_pools():
+        if not (DEV or os.path.ismount(p["mount"])):
+            continue
+        st = os.statvfs(p["mount"]) if not DEV else None
+        vms = []
+        for n in names:
+            f = folder_of(n)
+            if f and f.startswith(p["mount"] + "/"):
+                disks = [os.path.join(f, x) for x in os.listdir(f) if x.endswith(".qcow2")]
+                vms.append({"name": n, "allocated": sum(_disk_size(x) for x in disks),
+                            "used": sum(os.stat(x).st_blocks * 512 for x in disks)})
+        out.append({"label": p.get("label") or p["mount"], "mount": p["mount"],
+                    "total": st.f_blocks * st.f_frsize if st else 4 << 40, "free": st.f_bavail * st.f_frsize if st else 3 << 40,
+                    "vms": vms})
+    return {"pools": out}
+
+
+def parse_domstats(text: str) -> dict:
+    """`virsh domstats --cpu-total --balloon` -> numbers (pure; unit tested)."""
+    v = dict(re.findall(r"^\s*([\w.]+)=(\S+)$", text, re.M))
+    num = (lambda k: int(v[k]) if k in v and v[k].isdigit() else None)
+    return {"cpu_time": num("cpu.time"), "mem_rss_kb": num("balloon.rss"), "mem_kb": num("balloon.current"),
+            "mem_unused_kb": num("balloon.unused"), "mem_available_kb": num("balloon.available")}
+
+
+@router.get("/{name}/stats")
+def vm_stats(name: str, _=Depends(require_admin)):
+    _name(name)
+    if DEV:
+        import random
+        return {"t": time.time(), "cpu_time": int(time.time() * 1e8 + random.random() * 1e7), "vcpus": 2,
+                "mem_rss_kb": 3 << 20, "mem_kb": 4 << 20, "mem_unused_kb": 1 << 20, "mem_available_kb": 4 << 20}
+    out = parse_domstats(virsh("domstats", name, "--cpu-total", "--balloon", "--vcpu", check=False))
+    out["t"] = time.time()
+    out["vcpus"] = len(re.findall(r"vcpu\.\d+\.state", virsh("domstats", name, "--vcpu", check=False)))
+    return out
 
 
 @router.post("/install")
@@ -497,7 +702,7 @@ def create(body: Create, user=Depends(require_admin)):
     try:
         run(["chattr", "+C", folder], check=False)          # (no copy-on-write for disk images: much faster)
         disk = os.path.join(folder, "disk0.qcow2")
-        iso = _copy_iso(body.iso, user, folder)
+        iso = _iso_for(body.iso, user, folder)
         if body.import_image:
             _import_image(body.import_image, user, disk)
             if body.disk_gb << 30 > _disk_size(disk):
@@ -540,6 +745,16 @@ class Edit(BaseModel):
     autostart: bool | None = None
     grow_disk_gb: int | None = Field(None, ge=1, le=64 * 1024)
     port: str | None = None           # "" = automatic (the port the NAS uses)
+    description: str | None = Field(None, max_length=500)
+    add_disk_gb: int | None = Field(None, ge=1, le=64 * 1024)
+    boot_from: str | None = None      # disk | cdrom
+
+
+def set_boot_order(xml: str, first: str) -> str:
+    """The <os> boot order: 'cdrom' first (install / rescue) or the disk first (pure; unit tested)."""
+    order = ["cdrom", "hd"] if first == "cdrom" else ["hd", "cdrom"]
+    x = re.sub(r"\s*<boot dev=['\"](?:hd|cdrom)['\"]/>", "", xml)
+    return re.sub(r"(<os[^>]*>.*?</type>)", lambda m: m.group(1) + "".join(f"\n    <boot dev='{d}'/>" for d in order), x, count=1, flags=re.S)
 
 
 @router.put("/{name}")
@@ -570,7 +785,7 @@ def edit(name: str, body: Edit, user=Depends(require_admin)):
         except OSError:
             pass
         if body.iso:
-            path = _copy_iso(body.iso, user, folder)
+            path = _iso_for(body.iso, user, folder)
             virsh("change-media", name, target, path, "--insert", "--force", *flags)
         _set_meta(name, "iso", body.iso)
     if body.autostart is not None:
@@ -580,6 +795,35 @@ def edit(name: str, body: Edit, user=Depends(require_admin)):
             raise HTTPException(400, "no such network port")
         _set_meta(name, "port", body.port)
         follow_port(name)                     # (a running VM moves at its next start)
+    if body.description is not None:
+        _set_meta(name, "desc", body.description.strip())
+    if body.boot_from is not None:
+        if body.boot_from not in ("disk", "cdrom"):
+            raise HTTPException(400, "boot from: disk or cdrom")
+        xml = set_boot_order(virsh("dumpxml", "--inactive", name), body.boot_from)
+        tmp = f"/run/cynthology/vm-{name}.xml"
+        os.makedirs(os.path.dirname(tmp), exist_ok=True)
+        write_atomic(tmp, xml)
+        try:
+            virsh("define", tmp)
+        finally:
+            os.unlink(tmp)
+    if body.add_disk_gb:
+        if running:
+            raise HTTPException(409, "shut the VM down first to add a disk")
+        folder = folder_of(name)
+        if not folder:
+            raise HTTPException(404, "the VM's folder is missing")
+        root = ET.fromstring(virsh("dumpxml", "--inactive", name))
+        targets = [t.get("dev") for t in root.findall("devices/disk/target")]
+        bus = (root.find("devices/disk[@device='disk']/target").get("bus") if root.find("devices/disk[@device='disk']/target") is not None else "virtio")
+        prefix = "vd" if bus == "virtio" else "sd"
+        dev = next(f"{prefix}{c}" for c in "abcdefghijklmnop" if f"{prefix}{c}" not in targets)
+        n = next(i for i in range(1, 64) if not os.path.exists(os.path.join(folder, f"disk{i}.qcow2")))
+        disk = os.path.join(folder, f"disk{n}.qcow2")
+        run(["qemu-img", "create", "-f", "qcow2", disk, f"{body.add_disk_gb}G"])
+        os.chmod(disk, 0o600)
+        virsh("attach-disk", name, disk, dev, "--subdriver", "qcow2", "--targetbus", bus, "--config")
     if body.grow_disk_gb:
         folder = folder_of(name)
         disk = os.path.join(folder, "disk0.qcow2") if folder else ""
