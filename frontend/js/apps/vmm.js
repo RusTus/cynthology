@@ -114,9 +114,16 @@ WM.register("vmm", {
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.uefi, onchange: (e) => (f.uefi = e.target.checked) }), t("UEFI firmware (needed for Windows 11; turn off for old systems that only boot with BIOS)")),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.autostart, onchange: (e) => (f.autostart = e.target.checked) }), t("Start with the NAS")),
         h("p", { class: "muted", style: "font-size:12px" }, t("Windows: the VM gets a TPM 2.0 and devices its installer knows. Linux: fast virtio devices. A VM on your network can't talk to the NAS directly (use NAT for that) - everything else on your network can reach it.")));
-      const close = modal(t("Create a VM"), form, [["Cancel", null], [t("Create"), async () => {
+      let busy = false;
+      const close = modal(t("Create a VM"), form, [["Cancel", null], [t("Create"), async (e) => {
+        if (busy) return;                                     // (one click is enough: creating takes a while)
         if (!f.name) return toast(t("Give the VM a name"));
-        try { await act(() => API.post("/api/vms", f), "VM created"); close(); draw(); } catch { /* (shown) */ }
+        const btn = e.currentTarget, label = btn.textContent;
+        busy = true; btn.disabled = true;
+        btn.textContent = f.iso || f.import_image ? t("Creating - copying the image…") : t("Creating…");
+        try { await act(() => API.post("/api/vms", f), "VM created"); close(); draw(); }
+        catch { /* (shown) */ }
+        finally { busy = false; btn.disabled = false; btn.textContent = label; }
       }, "primary"]]);
     }
 

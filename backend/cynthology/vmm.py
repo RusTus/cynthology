@@ -18,6 +18,7 @@ Console: noVNC in the browser; the VM's screen is passed through the web server 
 WebSocket) - VNC itself only listens on 127.0.0.1.
 """
 import asyncio
+import errno
 import json
 import os
 import re
@@ -196,7 +197,12 @@ def _copy_iso(path: str, user: dict, folder: str) -> str:
         try:
             left = os.fstat(src).st_size
             while left > 0:
-                n = os.copy_file_range(src, out, min(left, 1 << 30))
+                try:     # (instant on Btrfs within one pool; another pool -> a plain copy)
+                    n = os.copy_file_range(src, out, min(left, 1 << 30))
+                except OSError as e:
+                    if e.errno not in (errno.EXDEV, errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP):
+                        raise
+                    n = os.sendfile(out, src, None, min(left, 1 << 30))
                 if n == 0:
                     break
                 left -= n
