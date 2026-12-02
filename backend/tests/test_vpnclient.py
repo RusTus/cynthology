@@ -125,3 +125,29 @@ def test_rules_load_in_nftables():
                  ({"mode": "selected"}, ([107], ["10.1.1.240/32"], [], [])), ({"mode": "selected"}, ([], [], [], []))):
         r = subprocess.run(["nft", "-c", "-f", "-"], input=v.nft_rules(c, "eth0", *a), text=True, capture_output=True)
         assert r.returncode == 0, r.stderr
+
+
+def test_fetch_uses_only_the_standard_library(tmp_path, monkeypatch):
+    """The NAS has no httpx: downloads go through urllib (a 500 on a real NAS once)."""
+    import builtins
+    import io
+    import urllib.request
+    real_import = builtins.__import__
+    monkeypatch.setattr(builtins, "__import__", lambda n, *a, **k: (_ for _ in ()).throw(ImportError(n)) if n == "httpx" else real_import(n, *a, **k))
+    monkeypatch.setattr(v, "CACHE", str(tmp_path))
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    seen = {}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: seen.update(url=req.full_url) or Resp(b"PK-zip-bytes"))
+    path = v.fetch_provider("ipvanish")
+    assert open(path, "rb").read() == b"PK-zip-bytes" and seen["url"].startswith("https://configs.ipvanish.com/")
+    import urllib.error
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: (_ for _ in ()).throw(urllib.error.URLError("offline")))
+    with pytest.raises(HTTPException) as e:
+        v.fetch_provider("pia")
+    assert e.value.status_code == 502 and "offline" in e.value.detail

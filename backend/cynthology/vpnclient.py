@@ -115,23 +115,26 @@ def fetch_provider(pid: str, max_age: int = 7 * 86400) -> str:
     fresh = os.path.exists(path) and time.time() - os.path.getmtime(path) < (3600 if pid == "vpngate" else max_age)
     if fresh:
         return path
-    import httpx
+    import urllib.error
+    import urllib.request
     os.makedirs(CACHE, mode=0o700, exist_ok=True)
-    try:
-        with httpx.stream("GET", PROVIDERS[pid]["url"], timeout=120, follow_redirects=True) as r:
-            r.raise_for_status()
-            with open(path + ".part", "wb") as f:
-                total = 0
-                for chunk in r.iter_bytes():
-                    total += len(chunk)
-                    if total > 200 << 20:
-                        raise HTTPException(502, "the provider's file list is unexpectedly large")
-                    f.write(chunk)
+    try:                                    # (urllib checks the certificate - the provider's real site only)
+        req = urllib.request.Request(PROVIDERS[pid]["url"], headers={"User-Agent": "Cynthology-NAS"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(path + ".part", "wb") as f:
+            total = 0
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 200 << 20:
+                    raise HTTPException(502, "the provider's file list is unexpectedly large")
+                f.write(chunk)
         os.replace(path + ".part", path)
-    except httpx.HTTPError as e:
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
         if os.path.exists(path):
             return path                       # (a week-old list still works)
-        raise HTTPException(502, f"couldn't download {PROVIDERS[pid]['name']}'s server list: {e}")
+        raise HTTPException(502, f"couldn't download {PROVIDERS[pid]['name']}'s server list: {getattr(e, 'reason', e)}")
     return path
 
 
