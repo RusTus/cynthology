@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2208 entries.
+// Generated from the English UI strings (see i18n.js). 2209 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2207,5 +2207,6 @@ i18nAdd("nl", {
 "expanding": "uitbreiding",
 "first sync": "eerste synchronisatie",
 "the NAS may be slower until it finishes": "de NAS kan trager zijn tot dit klaar is",
-"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "De pool is intussen gewoon te gebruiken. Schrijven - vooral door VM's - is trager tot het klaar is (Opslagbeheer > RAID-synchronisatiesnelheid)."
+"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "De pool is intussen gewoon te gebruiken. Schrijven - vooral door VM's - is trager tot het klaar is (Opslagbeheer > RAID-synchronisatiesnelheid).",
+"This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Deze synchronisatie is een eenmalige stap: op grote schijven duurt ze uren, vaak een dag of langer. Tot ze klaar is kan de NAS trager aanvoelen - vooral virtuele machines. De voortgang en de resterende tijd staan in de widget Systeemstatus op het bureaublad."
 });

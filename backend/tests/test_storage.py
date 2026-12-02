@@ -27,3 +27,21 @@ def test_raid_sync_speed_setting(tmp_path, monkeypatch):
         st.put_raid_speed(st.RaidSpeed(speed="ludicrous"), None)
     script = open(os.path.join(os.path.dirname(__file__), "..", "..", "rootfs/usr/lib/cynthology/md-tune")).read()
     assert "sync_speed_max" in script and 'act" = recover' in script
+
+
+def test_sync_time_left():
+    from cynthology.storage import parse_finish
+    mdstat = """md125 : active raid1 sdg1[1] sdf1[0]
+      468718400 blocks super 1.2 [2/2] [UU]
+      [===============>.....]  resync = 77.8% (364667584/468718400) finish=8.7min speed=198257K/sec
+
+md126 : active raid5 sde1[3] sda1[0] sdc1[2] sdb1[1]
+      41016695808 blocks super 1.2 level 5, 512k chunk, algorithm 2 [4/4] [UUUU]
+      [=============>.......]  resync = 69.6% (9524004596/13672231936) finish=373.4min speed=185113K/sec
+      bitmap: 42/102 pages [168KB], 65536KB chunk
+
+md127 : active raid0 nvme1n1p1[2] nvme0n1p1[1] nvme2n1p1[0]
+"""
+    assert parse_finish(mdstat, "md126") == "6 h" and parse_finish(mdstat, "md125") == "9 min"
+    assert parse_finish(mdstat, "md127") == "" and parse_finish(mdstat, "md1") == ""
+    assert parse_finish("md5 : x\n   [=>] resync = 1% finish=4000.0min speed=1K/sec\n", "md5") == "3 days"

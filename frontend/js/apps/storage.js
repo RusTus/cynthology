@@ -548,7 +548,8 @@ async function poolProgress(p, jobId, what) {
       h("span", { class: "dot" }, i < j.step ? "✓" : i === j.step && j.state === "failed" ? "✕" : ""), s,
       i === j.step && j.state === "running" ? h("span", { class: "muted" }, `  ${secs}s`) : null)));
     if (j.state === "done") {
-      note.replaceChildren(h("div", { class: "note" }, "✓ Storage pool created. It now runs a first background sync (“optimizing”) - you can already use it."),
+      note.replaceChildren(h("div", { class: "note" }, "✓ Storage pool created. It now runs a first background sync (“optimizing”) - you can already use it.",
+          h("div", { style: "margin-top:6px" }, t("This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop."))),
         h("div", { class: "toolbar", style: "margin-top:10px" },
           h("button", { class: "btn primary", onclick: () => { p.replaceChildren(); storagePools(p); } }, "Show storage pools"),
           h("button", { class: "btn", onclick: () => { WM.open("control"); } }, "Create a shared folder")));

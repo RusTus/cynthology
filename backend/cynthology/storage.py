@@ -235,7 +235,8 @@ def pools(_=Depends(current_user)):
                 word = "rebuilding" if "recovering" in state else "expanding" if "reshaping" in state else "optimizing"
                 progress = next((ln.split(":", 1)[1].strip() for ln in md.splitlines()
                                  if "Rebuild Status" in ln or "Reshape Status" in ln or "Resync Status" in ln), "")
-                status = f"{word} ({progress.split()[0]})" if progress else word
+                left = sync_time_left(os.path.basename(os.path.realpath(a["md"])))
+                status = (f"{word} ({progress.split()[0]}{', ' + left + ' left' if left else ''})" if progress else word)
                 if word == "rebuilding":
                     break
             elif "degraded" in state or "FAILED" in state or "inactive" in state:
@@ -493,6 +494,27 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
     write_pool_meta(pool)
     job["step"] = len(CREATE_STEPS)
     return pool
+
+
+def parse_finish(mdstat: str, md: str) -> str:
+    """The kernel's estimate for an array's sync from /proc/mdstat ('finish=373.4min') as '6 h' (pure; unit tested)."""
+    block = re.search(rf"^{re.escape(md)} :.*?(?=^\S|\Z)", mdstat, re.M | re.S)
+    m = re.search(r"finish=([\d.]+)min", block.group(0)) if block else None
+    if not m:
+        return ""
+    mins = float(m.group(1))
+    if mins < 60:
+        return f"{max(1, round(mins))} min"
+    if mins < 48 * 60:
+        return f"{round(mins / 60)} h"
+    return f"{round(mins / 1440)} days"
+
+
+def sync_time_left(md: str) -> str:
+    try:
+        return parse_finish(open("/proc/mdstat").read(), md)
+    except OSError:
+        return ""
 
 
 def md_tune_soon() -> None:

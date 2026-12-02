@@ -212,7 +212,7 @@ async function widgets() {
       ...health.issues.slice(0, 3).map((i) => h("div", { class: "w-issue", title: i.detail }, (i.level === "critical" ? "⛔ " : "⚠️ ") + i.title)),
       // a pool still doing its first sync (or growing): not a problem, but the NAS is slower meanwhile
       ...(pools || []).filter((p) => /^(optimizing|expanding)/.test(p.status || "")).map((p) => {
-        const pct = (p.status.match(/\(([\d.]+%)\)/) || [])[1] || "";
+        const pct = (p.status.match(/\(([^)]*)\)/) || [])[1] || "";            // ("69.6%, 6 h left")
         const what = p.status.startsWith("expanding") ? t("expanding") : t("first sync");
         return h("div", { class: "w-issue", style: "color:var(--muted, #9aa4b2)", title: t("The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).") },
           `🔄 ${p.label}: ${what} ${pct} - ${t("the NAS may be slower until it finishes")}`);
