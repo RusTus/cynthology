@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2682 entries.
+// Generated from the English UI strings (see i18n.js). 2710 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2681,5 +2681,33 @@ i18nAdd("es", {
 "raw copy": "copia en bruto",
 "Disk Images": "Imágenes de disco",
 "File system": "Sistema de archivos",
-"Stored": "Almacenado"
+"Stored": "Almacenado",
+"(no answer)": "(sin respuesta)",
+"An administrator can switch it on.": "Un administrador puede activarlo.",
+"Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open, and look at the NAS's state; I can't change or delete anything.": "Las respuestas vienen de un modelo que funciona en este NAS: no se envía nada a Internet. Puedo buscar y leer los archivos que usted puede abrir y ver el estado del NAS; no puedo cambiar ni borrar nada.",
+"Ask about your files or the NAS - e.g. \"Where is my lease?\" or \"Is my storage healthy?\"": "Pregunte sobre sus archivos o el NAS, p. ej. \"¿Dónde está mi contrato de alquiler?\" o \"¿Está bien mi almacenamiento?\"",
+"Ask me about your NAS and your files": "Pregúnteme sobre su NAS y sus archivos",
+"Assistant": "Asistente",
+"Assistant settings": "Ajustes del asistente",
+"Assistant switched on": "Asistente activado",
+"Find my most recent tax documents": "Busca mis documentos fiscales más recientes",
+"For everyone (off: administrators only)": "Para todos (desactivado: solo administradores)",
+"Is my storage healthy?": "¿Está bien mi almacenamiento?",
+"Model": "Modelo",
+"Models that are good at using tools work best: qwen2.5 (7b or 14b) or llama3.1. Bigger models answer better but more slowly.": "Funcionan mejor los modelos buenos usando herramientas: qwen2.5 (7b o 14b) o llama3.1. Los más grandes responden mejor pero más despacio.",
+"New chat": "Nuevo chat",
+"No AI model on this NAS yet": "Aún no hay modelo de IA en este NAS",
+"No models yet - they are downloaded in Open WebUI (Admin Panel > Settings > Models).": "Aún no hay modelos: se descargan en Open WebUI (Admin Panel > Settings > Models).",
+"Open Package Center": "Abrir el Centro de paquetes",
+"Summarize the newest PDF in Documents": "Resume el PDF más reciente de Documents",
+"Switch it on in Settings.": "Actívelo en Ajustes.",
+"The AI engine is running, but no model has been downloaded yet - the first one is still downloading, or add one in Open WebUI (Admin Panel > Settings > Models).": "El motor de IA funciona, pero aún no hay modelo descargado: el primero sigue descargándose, o añada uno en Open WebUI (Admin Panel > Settings > Models).",
+"The assistant is switched off": "El asistente está desactivado",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app. Install it in Package Center > Apps; its first model downloads by itself.": "El asistente usa el motor de IA de la app 'Open WebUI + Ollama'. Instálela en Centro de paquetes > Apps; su primer modelo se descarga solo.",
+"Thinking… (on this NAS's processor this can take a little while)": "Pensando… (en el procesador de este NAS puede tardar un poco)",
+"What's in my Documents folder?": "¿Qué hay en mi carpeta Documents?",
+"checked the NAS": "NAS revisado",
+"looked in": "mirado en",
+"on this NAS": "en este NAS",
+"searched your files": "archivos buscados"
 });

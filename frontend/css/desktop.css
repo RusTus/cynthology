@@ -493,3 +493,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .share-caret { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 6px; }
 .share-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; padding: 2px 12px 12px 56px; font-size: 13px; }
 .share-kv { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding: 3px 0; }
+
+/* Assistant */
+.asst { display: flex; flex-direction: column; height: 100%; }
+.asst-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.asst-log { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.asst-msg { max-width: 85%; padding: 10px 12px; border-radius: 12px; line-height: 1.45; font-size: 14px; }
+.asst-msg.user { align-self: flex-end; background: var(--accent-2); }
+.asst-msg.assistant { align-self: flex-start; background: var(--panel-2); }
+.asst-text div { min-height: 1em; overflow-wrap: anywhere; }
+.asst-used { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.asst-used .pill { font-size: 11px; }
+.asst-empty { margin: auto; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.asst-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: flex-end; }
+.asst-input { flex: 1; resize: none; height: 64px; min-height: 0; font-family: inherit; }

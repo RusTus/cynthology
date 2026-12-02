@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2650 entries.
+// Generated from the English UI strings (see i18n.js). 2678 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2649,5 +2649,33 @@ i18nAdd("de", {
 "raw copy": "Rohkopie",
 "Disk Images": "Datenträgerabbilder",
 "File system": "Dateisystem",
-"Stored": "Gespeichert"
+"Stored": "Gespeichert",
+"(no answer)": "(keine Antwort)",
+"An administrator can switch it on.": "Ein Administrator kann ihn einschalten.",
+"Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open, and look at the NAS's state; I can't change or delete anything.": "Antworten kommen von einem Modell auf diesem NAS - nichts wird ins Internet gesendet. Ich kann die Dateien durchsuchen und lesen, die Sie öffnen dürfen, und den Zustand des NAS ansehen; ändern oder löschen kann ich nichts.",
+"Ask about your files or the NAS - e.g. \"Where is my lease?\" or \"Is my storage healthy?\"": "Fragen Sie zu Ihren Dateien oder zum NAS - z. B. \"Wo ist mein Mietvertrag?\" oder \"Ist mein Speicher in Ordnung?\"",
+"Ask me about your NAS and your files": "Fragen Sie mich zu Ihrem NAS und Ihren Dateien",
+"Assistant": "Assistent",
+"Assistant settings": "Assistent-Einstellungen",
+"Assistant switched on": "Assistent eingeschaltet",
+"Find my most recent tax documents": "Finde meine neuesten Steuerunterlagen",
+"For everyone (off: administrators only)": "Für alle (aus: nur Administratoren)",
+"Is my storage healthy?": "Ist mein Speicher in Ordnung?",
+"Model": "Modell",
+"Models that are good at using tools work best: qwen2.5 (7b or 14b) or llama3.1. Bigger models answer better but more slowly.": "Am besten funktionieren Modelle, die gut mit Werkzeugen umgehen: qwen2.5 (7b oder 14b) oder llama3.1. Größere Modelle antworten besser, aber langsamer.",
+"New chat": "Neuer Chat",
+"No AI model on this NAS yet": "Noch kein KI-Modell auf diesem NAS",
+"No models yet - they are downloaded in Open WebUI (Admin Panel > Settings > Models).": "Noch keine Modelle - sie werden in Open WebUI heruntergeladen (Admin Panel > Settings > Models).",
+"Open Package Center": "Paket-Zentrum öffnen",
+"Summarize the newest PDF in Documents": "Fasse das neueste PDF in Documents zusammen",
+"Switch it on in Settings.": "Schalten Sie ihn in den Einstellungen ein.",
+"The AI engine is running, but no model has been downloaded yet - the first one is still downloading, or add one in Open WebUI (Admin Panel > Settings > Models).": "Die KI-Engine läuft, aber noch kein Modell ist heruntergeladen - das erste lädt noch, oder fügen Sie eines in Open WebUI hinzu (Admin Panel > Settings > Models).",
+"The assistant is switched off": "Der Assistent ist ausgeschaltet",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app. Install it in Package Center > Apps; its first model downloads by itself.": "Der Assistent nutzt die KI-Engine der App 'Open WebUI + Ollama'. Installieren Sie sie im Paket-Zentrum > Apps; ihr erstes Modell lädt von selbst.",
+"Thinking… (on this NAS's processor this can take a little while)": "Denke nach… (auf dem Prozessor dieses NAS kann das etwas dauern)",
+"What's in my Documents folder?": "Was ist in meinem Ordner Documents?",
+"checked the NAS": "NAS geprüft",
+"looked in": "nachgesehen in",
+"on this NAS": "auf diesem NAS",
+"searched your files": "Dateien durchsucht"
 });
