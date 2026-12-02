@@ -2295,5 +2295,9 @@
 "RAID sync speed": "RAID-Synchronisationsgeschwindigkeit",
 "Lower impact on the NAS (recommended)": "Geringere Auswirkung auf das NAS (empfohlen)",
 "As fast as possible": "So schnell wie möglich",
-"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Für die erste Synchronisation eines neuen Pools und für Prüfungen: Mit voller Geschwindigkeit können sie VMs und Programme ausbremsen, die in kleinen Stücken schreiben. Ein Wiederaufbau nach einem ausgefallenen Laufwerk läuft immer mit voller Geschwindigkeit (der Pool ist bis dahin ungeschützt)."
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Für die erste Synchronisation eines neuen Pools und für Prüfungen: Mit voller Geschwindigkeit können sie VMs und Programme ausbremsen, die in kleinen Stücken schreiben. Ein Wiederaufbau nach einem ausgefallenen Laufwerk läuft immer mit voller Geschwindigkeit (der Pool ist bis dahin ungeschützt).",
+"expanding": "Erweiterung",
+"first sync": "erste Synchronisation",
+"the NAS may be slower until it finishes": "das NAS kann bis zum Abschluss langsamer sein",
+"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "Der Pool kann währenddessen normal genutzt werden. Schreibvorgänge - besonders von VMs - sind bis zum Abschluss langsamer (Speicher-Manager > RAID-Synchronisationsgeschwindigkeit)."
 }

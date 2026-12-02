@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2245 entries.
+// Generated from the English UI strings (see i18n.js). 2249 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2244,5 +2244,9 @@ i18nAdd("es", {
 "RAID sync speed": "Velocidad de sincronización RAID",
 "Lower impact on the NAS (recommended)": "Menor impacto en el NAS (recomendado)",
 "As fast as possible": "Lo más rápido posible",
-"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Para la primera sincronización de un pool nuevo y para las comprobaciones: a toda velocidad pueden bloquear VM y programas que escriben en trozos pequeños. Una reconstrucción tras fallar un disco siempre va a toda velocidad (el pool está desprotegido hasta que termina)."
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Para la primera sincronización de un pool nuevo y para las comprobaciones: a toda velocidad pueden bloquear VM y programas que escriben en trozos pequeños. Una reconstrucción tras fallar un disco siempre va a toda velocidad (el pool está desprotegido hasta que termina).",
+"expanding": "ampliación",
+"first sync": "primera sincronización",
+"the NAS may be slower until it finishes": "el NAS puede ir más lento hasta que termine",
+"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "El pool se puede usar con normalidad mientras tanto. Las escrituras - sobre todo de VM - son más lentas hasta que termine (Administrador de almacenamiento > Velocidad de sincronización RAID)."
 });

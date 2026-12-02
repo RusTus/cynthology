@@ -2295,5 +2295,9 @@
 "RAID sync speed",
 "Lower impact on the NAS (recommended)",
 "As fast as possible",
-"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes)."
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).",
+"expanding",
+"first sync",
+"the NAS may be slower until it finishes",
+"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed)."
 ]

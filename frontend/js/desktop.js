@@ -210,6 +210,13 @@ async function widgets() {
         h("div", {}, h("div", { class: "w-health-title" }, bad ? "Attention needed" : "Healthy"),
           h("div", { class: "muted", style: "font-size:12px" }, bad ? `${health.issues.length} issue(s)` : "Your NAS is working well."))),
       ...health.issues.slice(0, 3).map((i) => h("div", { class: "w-issue", title: i.detail }, (i.level === "critical" ? "⛔ " : "⚠️ ") + i.title)),
+      // a pool still doing its first sync (or growing): not a problem, but the NAS is slower meanwhile
+      ...(pools || []).filter((p) => /^(optimizing|expanding)/.test(p.status || "")).map((p) => {
+        const pct = (p.status.match(/\(([\d.]+%)\)/) || [])[1] || "";
+        const what = p.status.startsWith("expanding") ? t("expanding") : t("first sync");
+        return h("div", { class: "w-issue", style: "color:var(--muted, #9aa4b2)", title: t("The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).") },
+          `🔄 ${p.label}: ${what} ${pct} - ${t("the NAS may be slower until it finishes")}`);
+      }),
       kv("Server name", info.hostname), kv("LAN", (info.ips || [])[0] || "-"), kv("Uptime", fmtUptime(info.uptime)),
       UPDATE_INFO.available ? h("a", { href: "#", class: "w-update", onclick: (e) => { e.preventDefault(); openControl("update"); } },
         `⬆ Update ${UPDATE_INFO.version} available`) : null),

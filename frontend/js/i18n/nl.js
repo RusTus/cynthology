@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2204 entries.
+// Generated from the English UI strings (see i18n.js). 2208 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2203,5 +2203,9 @@ i18nAdd("nl", {
 "RAID sync speed": "RAID-synchronisatiesnelheid",
 "Lower impact on the NAS (recommended)": "Minder impact op de NAS (aanbevolen)",
 "As fast as possible": "Zo snel mogelijk",
-"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Voor de eerste synchronisatie van een nieuwe pool en voor controles: op volle snelheid kunnen ze VM's en programma's die in kleine stukjes schrijven laten vastlopen. Een herbouw na een defecte schijf draait altijd op volle snelheid (de pool is onbeschermd tot die klaar is)."
+"For a new pool's first sync and for checks: at full speed they can stall VMs and programs that write in small pieces. A rebuild after a failed drive always runs at full speed (the pool is unprotected until it finishes).": "Voor de eerste synchronisatie van een nieuwe pool en voor controles: op volle snelheid kunnen ze VM's en programma's die in kleine stukjes schrijven laten vastlopen. Een herbouw na een defecte schijf draait altijd op volle snelheid (de pool is onbeschermd tot die klaar is).",
+"expanding": "uitbreiding",
+"first sync": "eerste synchronisatie",
+"the NAS may be slower until it finishes": "de NAS kan trager zijn tot dit klaar is",
+"The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "De pool is intussen gewoon te gebruiken. Schrijven - vooral door VM's - is trager tot het klaar is (Opslagbeheer > RAID-synchronisatiesnelheid)."
 });
