@@ -23,6 +23,7 @@ KERNEL_CRASH = re.compile(r"Oops:|BUG: |Kernel panic|general protection fault, |
 HW_ERROR = re.compile(r"\[Hardware Error\]|Machine check events logged|EDAC .*(UE|CE) ")
 APP_CRASH = re.compile(r"segfault at |traps: .* general protection|traps: .* invalid opcode")
 SUPPRESSED = re.compile(r"show_signal: (\d+) callbacks suppressed")
+SATA_EVENT = re.compile(r"\b(ata\d+)(?:\.\d+)?: exception Emask")
 BURST = 20                                       # program crashes in an hour that point at the hardware
 
 
@@ -49,6 +50,45 @@ def analyse(log: str) -> dict:
         m = SUPPRESSED.search(ln)
         if m:
             out["apps"] += int(m.group(1))
+    return out
+
+
+def sata_events(log: str) -> dict[str, int]:
+    """'ata1' -> how many link errors (pure; unit tested)."""
+    out: dict[str, int] = {}
+    for ln in log.splitlines():
+        m = SATA_EVENT.search(ln)
+        if m:
+            out[m.group(1)] = out.get(m.group(1), 0) + 1
+    return out
+
+
+def ata_disks() -> dict[str, str]:
+    """'ata1' -> 'sda' (from /dev/disk/by-path: ...-ata-1 or ...-ata-1.0)."""
+    out = {}
+    d = "/dev/disk/by-path"
+    for n in (os.listdir(d) if os.path.isdir(d) else []):
+        m = re.search(r"-ata-(\d+)(?:\.\d+)?$", n)
+        if m:
+            out[f"ata{m.group(1)}"] = os.path.basename(os.path.realpath(os.path.join(d, n)))
+    return out
+
+
+def sata_issues(events: dict[str, int] | None = None, disks: dict[str, str] | None = None) -> dict:
+    events = sata_events(_journal("--since", "-24h")) if events is None else events
+    if not events:
+        return {}
+    disks = ata_disks() if disks is None else disks
+    out = {}
+    for port, n in sorted(events.items()):
+        disk = disks.get(port)
+        name = f"Drive {disk}" if disk else f"The drive on SATA port {port[3:]}"
+        out[f"sata-{port}"] = {
+            "level": "warning", "title": f"{name}: connection errors ({n} in the last 24 hours)",
+            "detail": (f"The SATA link to {disk or port} dropped and was reset {n} time(s); the commands in flight were retried. "
+                       "Usually the cable or the power plug (reseat both, or use another cable / port), sometimes the drive: "
+                       "check its SMART values in Storage Manager > Drives (UDMA CRC errors point at the cable, reallocated "
+                       "or pending sectors at the drive).")}
     return out
 
 
@@ -94,6 +134,7 @@ def issues(prev: dict | None = None, now: dict | None = None) -> dict:
     elif prev["kernel"]:
         out["kernel-crash"] = {"level": "warning", "title": "The NAS crashed before its last restart",
                                "detail": f"A kernel error was logged at {prev['kernel']}, before the last restart. " + hint}
+    out.update(sata_issues())
     if now["apps"] >= BURST:
         out["app-crashes"] = {"level": "warning", "title": f"Programs are crashing ({now['apps']} in the last hour)",
                               "detail": "Many programs crashing at random is rarely software - " + hint[0].lower() + hint[1:]}

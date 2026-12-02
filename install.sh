@@ -200,6 +200,7 @@ elif [ "$NOSYSTEMD" != 1 ]; then
   systemctl daemon-reexec 2>/dev/null || true    # (systemd picks up /etc/systemd/system.conf.d)
   systemctl restart systemd-journald 2>/dev/null || true   # (log size limit)
   for m in /sys/block/md*; do [ -e "$m/md/stripe_cache_size" ] && /usr/lib/cynthology/md-tune "$(basename "$m")"; done
+  for h in /sys/class/scsi_host/host*/link_power_management_policy; do [ -w "$h" ] && echo max_performance > "$h" 2>/dev/null; done
   systemctl enable --now cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-m365.timer cynthology-vmware.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-photos.timer cynthology-autoupdate.timer cynthology-issue cynthology-netfallback cynthology-firewall cynthology-unlock cynthology-power cynthology-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl restart cynthology-ui   # pick up new code when upgrading
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)

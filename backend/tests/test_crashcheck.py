@@ -32,3 +32,26 @@ def test_health_messages():
     assert during["kernel-crash"]["level"] == "critical" and "app-crashes" in during
     mce = cc.analyse("2026-12-02T01:00:00 x kernel: mce: [Hardware Error]: Machine check events logged\n")
     assert cc.issues(clean, mce)["hw-error"]["level"] == "critical"
+
+
+SATA = """2026-12-02T07:23:15-06:00 FAGIN kernel: ata1.00: exception Emask 0x0 SAct 0x1f08000 SErr 0x50000 action 0x6 frozen
+2026-12-02T07:23:15-06:00 FAGIN kernel: ata1: SError: { PHYRdyChg CommWake }
+2026-12-02T07:23:15-06:00 FAGIN kernel: ata1.00: failed command: WRITE FPDMA QUEUED
+2026-12-02T07:23:16-06:00 FAGIN kernel: ata1: hard resetting link
+2026-12-02T07:23:16-06:00 FAGIN kernel: ata1: SATA link up 6.0 Gbps (SStatus 133 SControl 300)
+"""
+
+
+def test_sata_link_errors_name_the_drive():
+    ev = cc.sata_events(SATA)
+    assert ev == {"ata1": 1}
+    i = cc.sata_issues(ev, {"ata1": "sda"})["sata-ata1"]
+    assert i["title"] == "Drive sda: connection errors (1 in the last 24 hours)" and "cable" in i["detail"]
+    assert "SATA port 3" in cc.sata_issues({"ata3": 2}, {})["sata-ata3"]["title"]
+    assert cc.sata_issues({}, {}) == {}
+
+
+def test_health_messages_stay_quiet_without_sata_errors(monkeypatch):
+    monkeypatch.setattr(cc, "sata_issues", lambda: {})
+    clean = cc.analyse(CLEAN)
+    assert cc.issues(clean, clean) == {}
