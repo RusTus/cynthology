@@ -2527,5 +2527,13 @@
 "Fan speed": "Velocidad de los ventiladores",
 "Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Los ventiladores siguen la curva de la placa base (BIOS). Los modos silencioso / fresco / máxima velocidad desde aquí están previstos: placas de servidor por IPMI, otras por su controlador de ventiladores; siempre los activa usted, nunca se detectan automáticamente.",
 "Power Schedule": "Programación de energía",
-"Drive Hibernation": "Hibernación de discos"
+"Drive Hibernation": "Hibernación de discos",
+"Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.": "Cada aplicación web de este NAS y dónde encontrarla. La dirección corta funciona desde cualquier navegador que llegue al NAS: redirige al puerto de la aplicación, nada que recordar.",
+"Application": "Aplicación",
+"Short address": "Dirección corta",
+"no web page": "sin página web",
+"No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.": "Aún no hay aplicaciones: Centro de paquetes > Apps tiene apps de un clic como Jellyfin, Immich y Home Assistant.",
+"Other containers with web ports": "Otros contenedores con puertos web",
+"An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.": "El puerto de una app forma parte de su instalación: cámbielo en Container Manager (proyecto de la app, puertos). Las apps en la red del host, como Jellyfin, fijan su puerto en sus propios ajustes.",
+"Applications": "Aplicaciones"
 }

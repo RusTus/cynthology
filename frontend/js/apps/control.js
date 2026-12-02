@@ -12,7 +12,7 @@ const CP_SECTIONS = {
   snmp: { label: "SNMP", group: "Connectivity", icon: "cp_snmp", desc: "Let monitoring tools read the NAS's status", render: (p) => cpSnmp(p) },
   external: { label: "External Access", group: "Connectivity", icon: "cp_external", desc: "DDNS host name for reaching the NAS from the internet", render: (p) => cpExternal(p) },
   general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone", render: (p) => cpGeneral(p) },
-  portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, your domain name, HTTPS and HSTS", render: (p) => cpPortal(p) },
+  portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, app addresses and ports, your domain name, HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
   hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures", render: (p) => cpHardware(p) },
@@ -2137,8 +2137,8 @@ async function cpPrivileges(p) {
 }
 
 // Login Portal: the sign-in page (title, message, background), the NAS's own domain, HTTPS redirect and HSTS.
-async function cpPortal(p) {
-  const s = await API.get("/api/portal/settings");
+async function cpPortal(p, tab = "page") {
+  const [s, ap] = await Promise.all([API.get("/api/portal/settings"), API.get("/api/portal/apps").catch(() => ({ apps: [], containers: [], nas: {} }))]);
   const v = { ...s };
   const title = h("input", { value: s.title, maxlength: 60, placeholder: "Cynthology" });
   const msg = h("textarea", { rows: 3, maxlength: 400, placeholder: t("e.g. Welcome! Sign in with your family account.") }, s.message);
@@ -2166,7 +2166,28 @@ async function cpPortal(p) {
     await act(() => API.put("/api/portal/settings", { title: title.value, message: msg.value, background: v.background, show_host: showHost.checked,
       domain: domain.value.trim(), external_port: +extPort.value || 0, hsts: hsts.checked }), "Saved");
   };
-  p.append(h("h2", {}, "Login Portal"),
+  const host = location.hostname.includes(":") ? `[${location.hostname}]` : location.hostname;
+  const link = (u, label) => h("a", { href: u, target: "_blank", rel: "noopener", class: "mono", translate: "no" }, label || u);
+  const appsTab = () => [
+    h("div", { class: "muted", style: "margin-bottom:10px" }, t("Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.")),
+    h("div", { class: "vmm-table" }, h("table", {},
+      h("tr", {}, ["Application", "Address", "Short address", "Status"].map((c) => h("th", {}, t(c)))),
+      h("tr", {}, h("td", {}, h("b", {}, "Cynthology")),
+        h("td", {}, link(`http://${host}:${ap.nas.http_port}/`), h("br"), link(`https://${host}:${ap.nas.https_port}/`)),
+        h("td", { class: "muted" }, "-"), h("td", {}, h("span", { class: "pill ok" }, t("Running")))),
+      ap.apps.map((a) => h("tr", {}, h("td", {}, h("b", {}, a.name)),
+        h("td", {}, a.url ? link(a.url) : h("span", { class: "muted" }, t("no web page"))),
+        h("td", {}, a.url ? link(location.origin + a.alias, `${location.host}${a.alias}`) : "-"),
+        h("td", {}, h("span", { class: "pill " + (a.running ? "ok" : "warn") }, a.running ? t("Running") : t(a.status || "Stopped"))))))),
+    ap.apps.length ? null : h("p", { class: "muted" }, t("No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.")),
+    ap.containers.length ? h("h3", { class: "pc-group", style: "margin-top:18px" }, t("Other containers with web ports")) : null,
+    ap.containers.length ? h("div", { class: "vmm-table" }, h("table", {},
+      h("tr", {}, ["Container", "Ports", "Status"].map((c) => h("th", {}, t(c)))),
+      ap.containers.map((c) => h("tr", {}, h("td", {}, h("b", { translate: "no" }, c.name), h("div", { class: "muted", style: "font-size:12px" }, c.image)),
+        h("td", {}, ...c.ports.flatMap((pt, i) => (i ? [" · ", link(`http://${host}:${pt}/`, String(pt))] : [link(`http://${host}:${pt}/`, String(pt))]))),
+        h("td", {}, h("span", { class: "pill " + (c.state === "running" ? "ok" : "") }, c.state)))))) : null,
+    h("div", { class: "muted", style: "font-size:12px;margin-top:10px" }, t("An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings."))];
+  const pageTab = () => [
     h("h3", { class: "pc-group" }, "Sign-in page"),
     h("div", { class: "form" },
       h("label", {}, "Title", title),
@@ -2175,8 +2196,9 @@ async function cpPortal(p) {
     h("div", { style: "font-size:13px;color:var(--muted);margin:12px 0 6px" }, t("Background")), walls, fileIn,
     h("div", { class: "toolbar", style: "margin-top:12px" }, h("button", { class: "btn primary", onclick: save }, "Save"),
       h("a", { class: "btn", href: "/", target: "_blank", rel: "noopener", onclick: (e) => { e.preventDefault(); window.open(location.origin + "/?preview-login", "_blank", "noopener"); } }, "Preview"),
-      v.has_background ? h("button", { class: "btn", onclick: async () => { await act(() => API.del("/api/portal/background"), "Picture removed"); p.replaceChildren(); cpPortal(p); } }, "Remove picture") : null),
-    h("h3", { class: "pc-group", style: "margin-top:22px" }, "Your domain"),
+      v.has_background ? h("button", { class: "btn", onclick: async () => { await act(() => API.del("/api/portal/background"), "Picture removed"); p.replaceChildren(); cpPortal(p, "page"); } }, "Remove picture") : null)];
+  const advTab = () => [
+    h("h3", { class: "pc-group" }, "Your domain"),
     h("div", { class: "form" },
       h("label", {}, "Domain name of this NAS", domain,
         h("span", { class: "muted", style: "font-size:12px" }, t("The name you reach the NAS by from the internet (your DDNS name or your own domain). Sharing links use it."))),
@@ -2194,7 +2216,16 @@ async function cpPortal(p) {
           s.https_redirect = redirect.checked;
           if (redirect.checked && location.protocol === "http:") switchToHttps(false);
         }
-      } }, "Save"))));
+      } }, "Save")))];
+  const tabs = { page: [t("Sign-in page"), pageTab], apps: [t("Applications"), appsTab], advanced: [t("Advanced"), advTab] };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Login Portal")), head, body);
+  show(tabs[tab] ? tab : "page");
 }
 
 // SNMP: read-only status for monitoring tools (v2c community and/or v3 user).

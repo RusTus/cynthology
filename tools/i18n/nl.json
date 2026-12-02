@@ -2527,5 +2527,13 @@
 "Fan speed": "Ventilatorsnelheid",
 "Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Ventilatoren volgen de curve van het moederbord (BIOS). Stil/koel/volle snelheid vanaf hier is gepland: serverborden via IPMI, andere via hun ventilatorcontroller - altijd door u ingeschakeld, nooit automatisch gedetecteerd.",
 "Power Schedule": "Energieschema",
-"Drive Hibernation": "Schijfslaapstand"
+"Drive Hibernation": "Schijfslaapstand",
+"Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.": "Elke webapp op deze NAS en waar u hem vindt. Het korte adres werkt vanuit elke browser die de NAS bereikt: het stuurt door naar de poort van de app, niets te onthouden.",
+"Application": "Toepassing",
+"Short address": "Kort adres",
+"no web page": "geen webpagina",
+"No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.": "Nog geen apps geïnstalleerd - Pakketcentrum > Apps heeft apps met één klik zoals Jellyfin, Immich en Home Assistant.",
+"Other containers with web ports": "Andere containers met webpoorten",
+"An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.": "De poort van een app hoort bij de installatie: wijzig hem in Container Manager (project van de app, poorten). Apps op het hostnetwerk, zoals Jellyfin, stellen hun poort in hun eigen instellingen in.",
+"Applications": "Toepassingen"
 }

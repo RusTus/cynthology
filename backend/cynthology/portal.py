@@ -134,3 +134,67 @@ def hsts_header(request: Request) -> str | None:
     if p["hsts"] and p["domain"] and (request.url.hostname or "").lower() == p["domain"]:
         return HSTS_VALUE
     return None
+
+
+# ---------- Applications: where every web app on this NAS is (Login Portal > Applications) ----------
+go = APIRouter(tags=["portal"])
+ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+
+
+def app_url(a: dict, host: str) -> str | None:
+    if not a.get("port"):
+        return None
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"                              # (IPv6 literal)
+    return f"{a.get('scheme') or 'http'}://{host}:{a['port']}{a.get('path') or '/'}"
+
+
+def installed_apps() -> list[dict]:
+    from . import apps
+    out = []
+    for v in apps.list_apps({"admin": True}):
+        if v.get("installed"):
+            out.append({k: v.get(k) for k in ("id", "name", "port", "path", "scheme", "running", "status", "project")})
+    return out
+
+
+def other_containers(projects: set[str]) -> list[dict]:
+    """Containers with published ports that aren't one-click apps (Container Manager projects, docker run)."""
+    from . import containers as ct
+    out = []
+    try:
+        rows = ct.jlines(ct.docker("ps", "--format", "{{json .}}", timeout=15))
+    except Exception:  # noqa: BLE001 - (Docker not installed or not running)
+        return out
+    for c in rows:
+        if ct._labels(c.get("Labels", "")).get("com.docker.compose.project") in projects:
+            continue
+        ports = sorted({p["host"] for p in ct._ports(c.get("Ports", "")) if p["proto"] == "tcp"})
+        if ports:
+            out.append({"name": c.get("Names", ""), "image": c.get("Image", ""), "ports": ports, "state": c.get("State", "")})
+    return out
+
+
+@router.get("/apps")
+def applications(request: Request, _=Depends(require_admin)):
+    host = request.url.hostname or "localhost"
+    s = settings.get_all()
+    apps = installed_apps()
+    for a in apps:
+        a["url"] = app_url(a, host)
+        a["alias"] = f"/go/{a['id']}"
+    return {"nas": {"http_port": s["http_port"], "https_port": s["https_port"]},
+            "apps": apps, "containers": other_containers({a["project"] for a in apps})}
+
+
+@go.get("/go/{app_id}")
+def go_to(app_id: str, request: Request):
+    """Short address for an app: http://nas:5000/go/jellyfin takes you to Jellyfin, wherever its port is."""
+    from fastapi.responses import RedirectResponse
+    if not ID_RE.fullmatch(app_id):
+        raise HTTPException(404, "no such app")
+    a = next((x for x in installed_apps() if x["id"] == app_id), None)
+    url = a and app_url(a, request.url.hostname or "localhost")
+    if not url:
+        raise HTTPException(404, "no such app on this NAS")
+    return RedirectResponse(url, status_code=302)

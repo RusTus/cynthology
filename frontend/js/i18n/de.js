@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2433 entries.
+// Generated from the English UI strings (see i18n.js). 2441 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2432,5 +2432,13 @@ i18nAdd("de", {
 "Fan speed": "Lüftergeschwindigkeit",
 "Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Die Lüfter folgen der Kurve des Mainboards (BIOS). Leise/kühl/volle Drehzahl von hier aus ist geplant: Serverboards über IPMI, andere über ihren Lüftercontroller - immer von Ihnen eingeschaltet, nie automatisch erkannt.",
 "Power Schedule": "Energiezeitplan",
-"Drive Hibernation": "Festplatten-Ruhezustand"
+"Drive Hibernation": "Festplatten-Ruhezustand",
+"Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.": "Jede Web-App auf diesem NAS und wo sie zu finden ist. Die Kurzadresse funktioniert in jedem Browser, der das NAS erreicht: Sie leitet zum Port der App weiter - nichts zu merken.",
+"Application": "Anwendung",
+"Short address": "Kurzadresse",
+"no web page": "keine Webseite",
+"No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.": "Noch keine Apps installiert - im Paket-Zentrum > Apps gibt es Ein-Klick-Apps wie Jellyfin, Immich und Home Assistant.",
+"Other containers with web ports": "Weitere Container mit Webports",
+"An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.": "Der Port einer App gehört zu ihrer Installation: Ändern Sie ihn im Container Manager (Projekt der App, Ports). Apps im Host-Netzwerk wie Jellyfin legen ihren Port in den eigenen Einstellungen fest.",
+"Applications": "Anwendungen"
 });

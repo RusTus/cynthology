@@ -2527,5 +2527,13 @@
 "Fan speed",
 "Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.",
 "Power Schedule",
-"Drive Hibernation"
+"Drive Hibernation",
+"Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.",
+"Application",
+"Short address",
+"no web page",
+"No apps installed yet - Package Center > Apps has one-click apps such as Jellyfin, Immich and Home Assistant.",
+"Other containers with web ports",
+"An app's port is part of how it was installed: change it in Container Manager (the app's project, ports). Apps that use the host network, like Jellyfin, set their port in their own settings.",
+"Applications"
 ]

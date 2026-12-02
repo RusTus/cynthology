@@ -57,3 +57,21 @@ def test_sharelinks_prefer_domain(c):
     assert sharelinks.addresses(None)["preferred"] == "https://nas.example.com"
     c.put("/api/portal/settings", json={"domain": "nas.example.com"})
     assert sharelinks.addresses(None)["preferred"] == "https://nas.example.com:5001"
+
+
+def test_app_urls_and_alias(monkeypatch):
+    from fastapi.testclient import TestClient
+    from cynthology import portal
+    from cynthology.main import app
+    monkeypatch.setattr(portal, "installed_apps", lambda: [
+        {"id": "jellyfin", "name": "Jellyfin", "port": 8096, "path": None, "scheme": None, "running": True, "project": "app-jellyfin"},
+        {"id": "vaultwarden", "name": "Vaultwarden", "port": 8222, "path": "/", "scheme": "https", "running": True, "project": "app-vaultwarden"},
+        {"id": "noweb", "name": "No web", "port": None, "path": None, "scheme": None, "running": True, "project": "app-noweb"}])
+    assert portal.app_url({"port": 8096}, "nas.local") == "http://nas.local:8096/"
+    assert portal.app_url({"port": 8096}, "fe80::1") == "http://[fe80::1]:8096/"
+    c = TestClient(app)
+    r = c.get("/go/jellyfin", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "http://testserver:8096/"
+    assert c.get("/go/vaultwarden", follow_redirects=False).headers["location"] == "https://testserver:8222/"
+    for bad in ("noweb", "nosuch", "..%2Fetc"):
+        assert c.get(f"/go/{bad}", follow_redirects=False).status_code == 404
