@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2270 entries.
+// Generated from the English UI strings (see i18n.js). 2287 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2269,5 +2269,22 @@ i18nAdd("nl", {
 "Stored on": "Opgeslagen op",
 "Network port setting": "Netwerkpoortinstelling",
 "IP address": "IP-adres",
-"Networks": "Netwerken"
+"Networks": "Netwerken",
+"To open the shared folders from a computer on your network:": "Zo opent u de gedeelde mappen vanaf een computer in uw netwerk:",
+"Windows (File Explorer)": "Windows (Verkenner)",
+"Windows, by address": "Windows, via adres",
+"Mac (Finder > Go > Connect to Server)": "Mac (Finder > Ga > Verbind met server)",
+"Workgroup": "Werkgroep",
+"set by Control Panel > Domain/LDAP when the NAS joins a domain": "ingesteld via Configuratiescherm > Domein/LDAP als de NAS lid wordt van een domein",
+"Per shared folder": "Per gedeelde map",
+"Recycle bin, Previous Versions (snapshots), hiding a folder from people who can't open it, and access logging are set for each folder:": "Prullenbak, vorige versies (snapshots), verbergen voor wie de map niet kan openen en toegangslog stelt u per map in:",
+"Shared Folders…": "Gedeelde mappen…",
+"Shared folders as network drives on Windows, Mac and Linux. Switching it off disconnects everyone.": "Gedeelde mappen als netwerkschijven op Windows, Mac en Linux. Uitzetten verbreekt alle verbindingen.",
+"Macs (and Linux) find the NAS by name in Finder's sidebar, and Time Machine finds its backup disk. Keep it on if you have Macs.": "Macs (en Linux) vinden de NAS op naam in de Finder-zijbalk, en Time Machine vindt zijn back-upschijf. Laat het aan als u Macs hebt.",
+"For Linux and Unix machines, VMware ESXi and Proxmox datastores. Off unless you need it.": "Voor Linux- en Unix-machines, VMware ESXi- en Proxmox-datastores. Uit tenzij u het nodig hebt.",
+"Which computers may connect, and with which rights, is set for each folder: Shared Folders > Edit > NFS. NFS trusts the user IDs a client claims, so allow only addresses you trust.": "Welke computers mogen verbinden, en met welke rechten, stelt u per map in: Gedeelde mappen > Bewerken > NFS. NFS vertrouwt de gebruikers-ID's die een client opgeeft, dus sta alleen vertrouwde adressen toe.",
+"Command-line access for administrators (also used for snapshot replication and the Migration Assistant).": "Opdrachtregeltoegang voor beheerders (ook gebruikt voor snapshotreplicatie en de Migratie-assistent).",
+"The NAS appears under Network in Windows File Explorer. Windows 10/11 no longer uses the old NetBIOS browsing, so this is how it shows up there.": "De NAS verschijnt onder Netwerk in de Windows Verkenner. Windows 10/11 gebruikt het oude NetBIOS-browsen niet meer, zo verschijnt hij daar.",
+"Macs, Linux and many apps find the NAS by its name (name.local) and the services it offers.": "Macs, Linux en veel apps vinden de NAS via de naam (naam.local) en de diensten die hij biedt.",
+"on": "aan"
 });

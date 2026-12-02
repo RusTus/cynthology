@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2279 entries.
+// Generated from the English UI strings (see i18n.js). 2296 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2278,5 +2278,22 @@ i18nAdd("fr", {
 "Network port setting": "Réglage du port réseau",
 "Adapter": "Adaptateur",
 "IP address": "Adresse IP",
-"Networks": "Réseaux"
+"Networks": "Réseaux",
+"To open the shared folders from a computer on your network:": "Pour ouvrir les dossiers partagés depuis un ordinateur du réseau :",
+"Windows (File Explorer)": "Windows (Explorateur de fichiers)",
+"Windows, by address": "Windows, par adresse",
+"Mac (Finder > Go > Connect to Server)": "Mac (Finder > Aller > Se connecter au serveur)",
+"Workgroup": "Groupe de travail",
+"set by Control Panel > Domain/LDAP when the NAS joins a domain": "défini par Panneau de configuration > Domaine/LDAP quand le NAS rejoint un domaine",
+"Per shared folder": "Par dossier partagé",
+"Recycle bin, Previous Versions (snapshots), hiding a folder from people who can't open it, and access logging are set for each folder:": "Corbeille, versions précédentes (instantanés), masquage pour ceux qui n'y ont pas accès et journal d'accès se règlent par dossier :",
+"Shared Folders…": "Dossiers partagés…",
+"Shared folders as network drives on Windows, Mac and Linux. Switching it off disconnects everyone.": "Les dossiers partagés comme lecteurs réseau sous Windows, Mac et Linux. Le désactiver déconnecte tout le monde.",
+"Macs (and Linux) find the NAS by name in Finder's sidebar, and Time Machine finds its backup disk. Keep it on if you have Macs.": "Les Mac (et Linux) trouvent le NAS par son nom dans la barre latérale du Finder, et Time Machine trouve son disque de sauvegarde. Laissez-le actif si vous avez des Mac.",
+"For Linux and Unix machines, VMware ESXi and Proxmox datastores. Off unless you need it.": "Pour les machines Linux et Unix, les datastores VMware ESXi et Proxmox. Désactivé sauf besoin.",
+"Which computers may connect, and with which rights, is set for each folder: Shared Folders > Edit > NFS. NFS trusts the user IDs a client claims, so allow only addresses you trust.": "Quels ordinateurs peuvent se connecter, et avec quels droits, se règle par dossier : Dossiers partagés > Modifier > NFS. NFS fait confiance aux identifiants que le client annonce : n'autorisez que des adresses de confiance.",
+"Command-line access for administrators (also used for snapshot replication and the Migration Assistant).": "Accès en ligne de commande pour les administrateurs (sert aussi à la réplication d'instantanés et à l'Assistant de migration).",
+"The NAS appears under Network in Windows File Explorer. Windows 10/11 no longer uses the old NetBIOS browsing, so this is how it shows up there.": "Le NAS apparaît sous Réseau dans l'Explorateur Windows. Windows 10/11 n'utilise plus l'ancienne découverte NetBIOS : c'est ainsi qu'il s'y affiche.",
+"Macs, Linux and many apps find the NAS by its name (name.local) and the services it offers.": "Les Mac, Linux et de nombreuses applications trouvent le NAS par son nom (nom.local) et ses services.",
+"on": "activé"
 });

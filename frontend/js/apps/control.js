@@ -281,11 +281,33 @@ async function cpUsers(p) {
       h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/users", nu), "User created"); reload(); } }, "Create user"))));
 }
 
-async function cpServices(p) {
-  const [svcs, tm, shares] = await Promise.all([API.get("/api/services"), API.get("/api/shares/timemachine/status"), API.get("/api/shares")]);
-  const f = { enabled: tm.enabled, share: tm.share || "TimeMachine", max_gb: tm.max_gb || 0 };
+async function cpServices(p, tab = "smb") {
+  const [svcs, tm, shares, info] = await Promise.all([API.get("/api/services"), API.get("/api/shares/timemachine/status"), API.get("/api/shares"),
+    API.get("/api/system/info").catch(() => ({}))]);
+  const reload = (k) => { p.replaceChildren(); cpServices(p, k || current); };
+  let current = tab;
+  const cards = await fileServicesCards(() => reload());
+  const fs = cards.fs;
+  const svc = Object.fromEntries(svcs.map((s) => [s.id, s]));
+  const box = (...c) => h("div", { class: "card", style: "max-width:720px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  // a service's on/off switch (systemd unit), with what it is for
+  const toggle = (id, label, help) => {
+    const s = svc[id];
+    if (!s) return null;
+    return h("div", { style: "display:grid;gap:4px" },
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.running, onchange: async (e) => {
+        await act(() => API.post(`/api/services/${id}/${e.target.checked ? "enable" : "disable"}`), `${t(s.label)} ${e.target.checked ? t("on") : t("off")}`);
+        reload();
+      } }), h("b", {}, t(label || s.label)), " ", h("span", { class: "pill " + (s.running ? "ok" : "") }, s.running ? t("Running") : t("Stopped"))),
+      help ? note(t(help)) : null);
+  };
+  const host = (info.hostname || location.hostname).toUpperCase(), ip = (info.ips || [])[0];
+  const addr = (k, v) => h("tr", {}, h("td", { class: "muted", style: "padding-right:18px" }, t(k)), h("td", { class: "mono", translate: "no" }, v));
   const names = shares.filter((s) => !s.usb).map((s) => s.name);
-  const tmCard = h("div", { class: "card", style: "max-width:640px;margin-bottom:18px" },
+
+  const f = { enabled: tm.enabled, share: tm.share || "TimeMachine", max_gb: tm.max_gb || 0 };
+  const tmCard = box(
     h("div", {}, h("b", {}, "Time Machine (Mac backups)"), " ", h("span", { class: "pill " + (tm.enabled ? "ok" : "") }, tm.enabled ? `on - ${tm.share}` : "off")),
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }),
       "Let Macs back up to this NAS with Time Machine"),
@@ -293,32 +315,51 @@ async function cpServices(p) {
       h("datalist", { id: "tm-shares" }, names.map((n) => h("option", { value: n })))),
     h("label", {}, "Size limit in GB (0 = no limit; with several Macs the limit is shared)",
       h("input", { type: "number", min: 0, value: f.max_gb, style: "width:140px", oninput: (e) => (f.max_gb = +e.target.value) })),
-    h("div", { class: "muted", style: "font-size:12px" }, "On the Mac: System Settings → General → Time Machine → Add Backup Disk, then pick this NAS. ",
+    note("On the Mac: System Settings → General → Time Machine → Add Backup Disk, then pick this NAS. ",
       "Sign in with your Cynthology user. A new folder name creates that shared folder."),
     h("div", {}, h("button", { class: "btn primary", onclick: async () => {
-      await act(() => API.put("/api/shares/timemachine/config", f), f.enabled ? "Time Machine is on" : "Time Machine is off");
-      p.replaceChildren(); cpServices(p);
+      await act(() => API.put("/api/shares/timemachine/config", f), f.enabled ? "Time Machine is on" : "Time Machine is off"); reload("mac");
     } }, "Apply")));
-  p.append(h("h2", {}, "File Services"), tmCard, await fileServicesCards(() => { p.replaceChildren(); cpServices(p); }), h("table", {},
-    svcs.map((s) => h("tr", {}, h("td", {}, h("b", {}, s.label), h("div", { class: "muted" }, s.unit)),
-      h("td", {}, h("span", { class: "pill " + (s.running ? "ok" : "") }, s.running ? "Running" : "Stopped")),
-      h("td", {}, h("button", { class: "btn", onclick: async () => {
-        await act(() => API.post(`/api/services/${s.id}/${s.running ? "disable" : "enable"}`), `${s.label} ${s.running ? "stopped" : "started"}`);
-        p.replaceChildren(); cpServices(p);
-      } }, s.running ? "Disable" : "Enable"))))),
-    await (async () => {
-      const fsv = await API.get("/api/fileservices").catch(() => null);
-      if (!fsv) return null;
-      return h("div", { class: "card", style: "max-width:720px;margin-top:14px;display:grid;gap:6px" },
-        h("b", {}, t("SMB write speed")),
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!fsv.smb_fast_sync, onchange: async (e) => {
+
+  const tabs = {
+    smb: ["SMB", () => [
+      box(toggle("smb", "SMB / Windows file sharing", "Shared folders as network drives on Windows, Mac and Linux. Switching it off disconnects everyone."),
+        h("div", { class: "note", style: "margin:4px 0 0" },
+          h("div", { style: "margin-bottom:6px" }, t("To open the shared folders from a computer on your network:")),
+          h("table", {}, addr("Windows (File Explorer)", `\\\\${host}`), ip ? addr("Windows, by address", `\\\\${ip}`) : null,
+            addr("Mac (Finder > Go > Connect to Server)", `smb://${host}`), addr("Linux", `smb://${host.toLowerCase()}/`))),
+        h("div", {}, h("span", { class: "muted" }, t("Workgroup")), ": ", h("b", { translate: "no" }, fs.workgroup || "WORKGROUP"),
+          h("span", { class: "muted", style: "font-size:12px" }, " - ", t("set by Control Panel > Domain/LDAP when the NAS joins a domain")))),
+      box(h("b", {}, t("SMB write speed")),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!fs.smb_fast_sync, onchange: async (e) => {
           await act(() => API.put("/api/fileservices/smb-sync", { fast: e.target.checked }), "Saved");
         } }), t("Faster writes for programs that flush to disk all the time (like Synology)")),
-        h("div", { class: "muted", style: "font-size:12px" }, t("Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.")));
-    })(),
-    h("div", { class: "muted", style: "font-size:12px;margin-top:10px;max-width:720px" },
-      t("SMB Multichannel is on: a Windows 10/11 PC copies over several connections at once when the NAS's network card supports RSS (most 10 GbE cards do) or it has several ports - faster single transfers, nothing to set up. To see it in use, run this in PowerShell on the PC during a copy:"),
-      " ", h("code", { translate: "no" }, "Get-SmbMultichannelConnection")));
+        note(t("Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.")),
+        note(t("SMB Multichannel is on: a Windows 10/11 PC copies over several connections at once when the NAS's network card supports RSS (most 10 GbE cards do) or it has several ports - faster single transfers, nothing to set up. To see it in use, run this in PowerShell on the PC during a copy:"), " ", h("code", { translate: "no" }, "Get-SmbMultichannelConnection"))),
+      box(h("b", {}, t("Per shared folder")),
+        note(t("Recycle bin, Previous Versions (snapshots), hiding a folder from people who can't open it, and access logging are set for each folder:")),
+        h("div", {}, h("button", { class: "btn", onclick: () => openControl("shares") }, t("Shared Folders…"))))]],
+    mac: ["Mac", () => [tmCard,
+      box(toggle("avahi", "Bonjour", "Macs (and Linux) find the NAS by name in Finder's sidebar, and Time Machine finds its backup disk. Keep it on if you have Macs."))]],
+    nfs: ["NFS", () => [box(toggle("nfs", "NFS", "For Linux and Unix machines, VMware ESXi and Proxmox datastores. Off unless you need it."),
+      note(t("Which computers may connect, and with which rights, is set for each folder: Shared Folders > Edit > NFS. NFS trusts the user IDs a client claims, so allow only addresses you trust.")),
+      h("div", {}, h("button", { class: "btn", onclick: () => openControl("shares") }, t("Shared Folders…"))))]],
+    webdav: ["WebDAV", () => [cards.dav]],
+    ssh: ["SSH / SFTP", () => [box(toggle("ssh", "SSH terminal", "Command-line access for administrators (also used for snapshot replication and the Migration Assistant).")), cards.sftp]],
+    rsync: ["rsync", () => [cards.rs, cards.vault]],
+    advanced: [t("Advanced"), () => [box(
+      toggle("wsdd", "Windows network discovery (WS-Discovery)", "The NAS appears under Network in Windows File Explorer. Windows 10/11 no longer uses the old NetBIOS browsing, so this is how it shows up there."),
+      toggle("avahi", "Bonjour / mDNS discovery", "Macs, Linux and many apps find the NAS by its name (name.local) and the services it offers."))]],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    current = k;
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, "File Services"), head, body);
+  show(tabs[tab] ? tab : "smb");
 }
 
 // WebDAV, SFTP for users, rsync server (see backend fileservices.py)
@@ -369,7 +410,7 @@ async function fileServicesCards(reload) {
       } }, acc.has(u.name) ? "Change" : "Set password"),
         acc.has(u.name) ? h("button", { class: "btn", onclick: async () => { await act(() => API.put("/api/fileservices/rsync/account", { user: u.name, password: "" }), "rsync access removed"); reload(); } }, "Remove") : null)))) : null,
     fs.rsync.enabled ? h("div", { class: "muted", style: "font-size:12px" }, `Example: rsync -av ./photos/ rsync://USER@${host}/SHARE/photos/`) : null);
-  return h("div", {}, dav, sftp, rs, await vaultCard(reload));
+  return { dav, sftp, rs, vault: await vaultCard(reload), fs };
 }
 
 // Backup Vault: other Cynthology boxes back up here (backend vault.py)

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2284 entries.
+// Generated from the English UI strings (see i18n.js). 2301 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2283,5 +2283,22 @@ i18nAdd("de", {
 "Network port setting": "Netzwerkport-Einstellung",
 "IP address": "IP-Adresse",
 "Networks": "Netzwerke",
-"Image": "Abbild"
+"Image": "Abbild",
+"To open the shared folders from a computer on your network:": "So öffnen Sie die freigegebenen Ordner von einem Computer im Netzwerk:",
+"Windows (File Explorer)": "Windows (Explorer)",
+"Windows, by address": "Windows, per Adresse",
+"Mac (Finder > Go > Connect to Server)": "Mac (Finder > Gehe zu > Mit Server verbinden)",
+"Workgroup": "Arbeitsgruppe",
+"set by Control Panel > Domain/LDAP when the NAS joins a domain": "wird über Systemsteuerung > Domäne/LDAP gesetzt, wenn das NAS einer Domäne beitritt",
+"Per shared folder": "Pro freigegebenem Ordner",
+"Recycle bin, Previous Versions (snapshots), hiding a folder from people who can't open it, and access logging are set for each folder:": "Papierkorb, Vorgängerversionen (Snapshots), Ausblenden für Personen ohne Zugriff und Zugriffsprotokoll werden pro Ordner eingestellt:",
+"Shared Folders…": "Freigegebene Ordner…",
+"Shared folders as network drives on Windows, Mac and Linux. Switching it off disconnects everyone.": "Freigegebene Ordner als Netzlaufwerke unter Windows, Mac und Linux. Ausschalten trennt alle Verbindungen.",
+"Macs (and Linux) find the NAS by name in Finder's sidebar, and Time Machine finds its backup disk. Keep it on if you have Macs.": "Macs (und Linux) finden das NAS per Name in der Finder-Seitenleiste, und Time Machine findet sein Backup-Volume. Lassen Sie es an, wenn Sie Macs haben.",
+"For Linux and Unix machines, VMware ESXi and Proxmox datastores. Off unless you need it.": "Für Linux- und Unix-Rechner, VMware-ESXi- und Proxmox-Datenspeicher. Aus, solange Sie es nicht brauchen.",
+"Which computers may connect, and with which rights, is set for each folder: Shared Folders > Edit > NFS. NFS trusts the user IDs a client claims, so allow only addresses you trust.": "Welche Computer sich mit welchen Rechten verbinden dürfen, wird pro Ordner festgelegt: Freigegebene Ordner > Bearbeiten > NFS. NFS vertraut den Benutzer-IDs, die ein Client angibt - erlauben Sie nur vertrauenswürdige Adressen.",
+"Command-line access for administrators (also used for snapshot replication and the Migration Assistant).": "Kommandozeilenzugang für Administratoren (auch für Snapshot-Replikation und den Migrationsassistenten).",
+"The NAS appears under Network in Windows File Explorer. Windows 10/11 no longer uses the old NetBIOS browsing, so this is how it shows up there.": "Das NAS erscheint unter Netzwerk im Windows-Explorer. Windows 10/11 nutzt das alte NetBIOS-Browsing nicht mehr - so wird es dort angezeigt.",
+"Macs, Linux and many apps find the NAS by its name (name.local) and the services it offers.": "Macs, Linux und viele Apps finden das NAS über seinen Namen (name.local) und seine Dienste.",
+"on": "an"
 });

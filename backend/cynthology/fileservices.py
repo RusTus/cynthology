@@ -192,7 +192,14 @@ class RsyncAccount(BaseModel):
 def get_all(_=Depends(require_admin)):
     cfg = load()
     from . import settings
-    return {**cfg, "smb_fast_sync": bool(settings.get("smb_fast_sync")), "rsync": {**cfg["rsync"], "accounts": sorted(_read_secrets())},
+    wg = "WORKGROUP"
+    if not DEV:
+        try:
+            wg = subprocess.run(["testparm", "-s", "--parameter-name=workgroup"], capture_output=True, text=True,
+                                timeout=10).stdout.strip() or wg
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return {**cfg, "smb_fast_sync": bool(settings.get("smb_fast_sync")), "workgroup": wg, "rsync": {**cfg["rsync"], "accounts": sorted(_read_secrets())},
             "running": {"webdav": _active("cynthology-webdav"), "rsync": _active("rsync"), "ssh": _active("ssh")}}
 
 
