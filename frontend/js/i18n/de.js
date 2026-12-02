@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2221 entries.
+// Generated from the English UI strings (see i18n.js). 2225 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2220,5 +2220,9 @@ i18nAdd("de", {
 "the NAS may be slower until it finishes": "das NAS kann bis zum Abschluss langsamer sein",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "Der Pool kann währenddessen normal genutzt werden. Schreibvorgänge - besonders von VMs - sind bis zum Abschluss langsamer (Speicher-Manager > RAID-Synchronisationsgeschwindigkeit).",
 "This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Diese Synchronisation ist ein einmaliger Schritt: Bei großen Laufwerken dauert sie Stunden, oft einen Tag oder länger. Bis sie fertig ist, kann sich das NAS langsamer anfühlen - besonders virtuelle Maschinen. Fortschritt und Restzeit stehen im Widget Systemzustand auf dem Desktop.",
-"empty - no card": "leer - keine Karte"
+"empty - no card": "leer - keine Karte",
+"Automatic - the port the NAS uses": "Automatisch - der Port des NAS",
+"Network port": "Netzwerkport",
+"A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes.": "Ein Port, Bond oder VLAN aus Systemsteuerung > Netzwerk. Automatisch folgt dem NAS, wenn sich dessen Port ändert.",
+"Takes effect when the VM is next started (Shut down, then Start - a restart from inside the VM isn't enough).": "Wirkt beim nächsten Start der VM (Herunterfahren, dann Starten - ein Neustart innerhalb der VM reicht nicht)."
 });

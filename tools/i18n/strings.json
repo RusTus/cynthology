@@ -2301,5 +2301,9 @@
 "the NAS may be slower until it finishes",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).",
 "This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.",
-"empty - no card"
+"empty - no card",
+"Automatic - the port the NAS uses",
+"Network port",
+"A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes.",
+"Takes effect when the VM is next started (Shut down, then Start - a restart from inside the VM isn't enough)."
 ]

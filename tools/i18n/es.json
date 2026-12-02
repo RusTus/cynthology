@@ -2301,5 +2301,9 @@
 "the NAS may be slower until it finishes": "el NAS puede ir más lento hasta que termine",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "El pool se puede usar con normalidad mientras tanto. Las escrituras - sobre todo de VM - son más lentas hasta que termine (Administrador de almacenamiento > Velocidad de sincronización RAID).",
 "This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Esta sincronización es un paso único: en discos grandes tarda horas, a menudo un día o más. Hasta que termine, el NAS puede ir más lento, sobre todo las máquinas virtuales. El progreso y el tiempo restante aparecen en el widget Estado del sistema del escritorio.",
-"empty - no card": "vacío - sin tarjeta"
+"empty - no card": "vacío - sin tarjeta",
+"Automatic - the port the NAS uses": "Automático - el puerto que usa el NAS",
+"Network port": "Puerto de red",
+"A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes.": "Un puerto, bond o VLAN configurado en Panel de control > Red. Automático sigue al NAS cuando cambia su propio puerto.",
+"Takes effect when the VM is next started (Shut down, then Start - a restart from inside the VM isn't enough).": "Se aplica la próxima vez que se inicie la VM (Apagar y luego Iniciar; reiniciar desde dentro de la VM no basta)."
 }

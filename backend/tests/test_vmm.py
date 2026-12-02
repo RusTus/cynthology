@@ -49,3 +49,26 @@ def test_snapshot_names_never_collide(tmp_path, monkeypatch):
 def test_quotes_in_attributes_are_escaped():
     x = render_xml(VMSpec(name="a"), "/v/@vms/a", ["disk0.qcow2"], iso_path="/v/@vms/a/x' bad='y.iso")
     assert ET.fromstring(x).find("devices/disk[@device='cdrom']/source").get("file") == "/v/@vms/a/x' bad='y.iso"
+
+
+def test_vm_follows_network_port():
+    from cynthology import vmm
+    xml = """<domain type='kvm'>
+  <name>Sentora-Fagin</name>
+  <metadata><cyn:vm xmlns:cyn="https://cynthology/vm"><cyn:os>linux</cyn:os><cyn:network>lan</cyn:network><cyn:port></cyn:port></cyn:vm></metadata>
+  <devices>
+    <interface type='direct'>
+      <mac address='52:54:00:aa:bb:cc'/>
+      <source dev='enp5s0f0' mode='bridge'/>
+      <model type='virtio'/>
+    </interface>
+    <interface type='network'><source network='default'/></interface>
+  </devices>
+</domain>"""
+    new = vmm.retarget(xml, "enp3s0")
+    assert "<source dev='enp3s0' mode='bridge'/>" in new and "<source network='default'/>" in new
+    assert new.replace("enp3s0", "enp5s0f0") == xml                       # (nothing else in the definition changes)
+    assert vmm.retarget(xml, "") == xml
+    vlan = vmm.retarget(xml.replace("<cyn:port></cyn:port>", "<cyn:port>enp3s0.20</cyn:port>"), "enp3s0.20")
+    assert "dev='enp3s0.20'" in vlan
+    assert vmm._wanted_port(xml.replace("<cyn:port></cyn:port>", "<cyn:port>bond0</cyn:port>")) == "bond0"

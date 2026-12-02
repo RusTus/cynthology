@@ -94,7 +94,7 @@ def render_xml(spec: VMSpec, folder: str, disks: list[str], iso_path: str = "", 
     e = (lambda v: escape(str(v), {"'": "&apos;", '"': "&quot;"}))         # (attributes are single-quoted)
     x = [f"<domain type='{'kvm' if kvm_ok else 'qemu'}'>", f"  <name>{e(spec.name)}</name>",
          f"  <metadata><cyn:vm xmlns:cyn='{NS}'><cyn:os>{e(spec.os)}</cyn:os><cyn:network>{e(spec.network)}</cyn:network>"
-         f"<cyn:iso>{e(spec.iso)}</cyn:iso></cyn:vm></metadata>",
+         f"<cyn:iso>{e(spec.iso)}</cyn:iso><cyn:port>{e(getattr(spec, 'port', '') or '')}</cyn:port></cyn:vm></metadata>",
          f"  <memory unit='MiB'>{spec.memory_mb}</memory>", f"  <vcpu>{spec.cpus}</vcpu>",
          f"  <os{' firmware=' + chr(39) + 'efi' + chr(39) if spec.uefi else ''}>",
          "    <type arch='x86_64' machine='q35'>hvm</type>"]
@@ -168,6 +168,72 @@ def _nic() -> str:
         return json.loads(out)[0]["dev"]
     except (ValueError, IndexError, KeyError):
         return ""
+
+
+def ports() -> list[str]:
+    """Where a VM 'on your network' can sit: the NAS's wired ports, bonds and VLANs (e.g. enp3s0, bond0,
+    enp3s0.20 - a VLAN set up in Control Panel > Network, with or without an address for the NAS)."""
+    if DEV:
+        return ["enp3s0", "enp5s0f0", "enp3s0.20"]
+    from .network import SKIP, physical_nics
+    member = lambda n: os.path.exists(f"/sys/class/net/{n}/master")      # (in a bond: use the bond)
+    phys = [n for n in physical_nics() if not os.path.exists(f"/sys/class/net/{n}/wireless") and not member(n)]
+    extra = [n for n in sorted(os.listdir("/sys/class/net"))
+             if os.path.isdir(f"/sys/class/net/{n}") and not n.startswith(SKIP) and not n.startswith(("macvtap", "lo"))
+             and n not in phys and not member(n)
+             and (os.path.isdir(f"/sys/class/net/{n}/bonding") or os.path.exists(f"/proc/net/vlan/{n}"))]
+    return phys + extra
+
+
+DIRECT_IF = re.compile(r"(<interface type=['\"]direct['\"]>.*?<source dev=['\"])([^'\"]*)(['\"])", re.S)
+
+
+def retarget(xml: str, want: str) -> str:
+    """The domain XML with its 'on your network' interface(s) on port `want` - only that attribute changes,
+    nothing else in the definition is rewritten (pure; unit tested)."""
+    return DIRECT_IF.sub(lambda m: m.group(1) + want + m.group(3), xml) if want else xml
+
+
+def _wanted_port(xml: str) -> str:
+    m = re.search(r"<cyn:port>([^<]*)</cyn:port>", xml)
+    return (m.group(1).strip() if m else "") or _nic()
+
+
+def follow_port(name: str) -> bool:
+    """Before a start: a VM on 'Automatic' moves to the port the NAS uses now (a card or cable may have
+    moved since); one set to a port keeps it. Changes the saved definition (applies from this start)."""
+    if DEV:
+        return False
+    xml = virsh("dumpxml", "--inactive", name)
+    new = retarget(xml, _wanted_port(xml))
+    if new == xml:
+        return False
+    path = f"/run/cynthology/vm-{name}.xml"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    write_atomic(path, new)
+    try:
+        virsh("define", path)
+    finally:
+        os.unlink(path)
+    return True
+
+
+def follow_ports_at_boot() -> None:
+    """At start-up, before libvirt (and its auto-starting VMs): the saved definitions follow the port
+    the NAS uses now. libvirt reads /etc/libvirt/qemu/*.xml when it starts."""
+    d = "/etc/libvirt/qemu"
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".xml"):
+            continue
+        path = os.path.join(d, f)
+        try:
+            xml = open(path).read()
+            new = retarget(xml, _wanted_port(xml))
+            if new != xml:
+                write_atomic(path, new)
+                print(f"{f}: network port set to {_wanted_port(xml)}", flush=True)
+        except OSError as e:
+            print(f"{f}: {e}", flush=True)
 
 
 def _open_share_file(path: str, user: dict, exts: tuple | None = None) -> int:
@@ -294,7 +360,7 @@ def _state(name: str) -> str:
 def _meta(root: ET.Element) -> dict:
     m = root.find(f"metadata/{{{NS}}}vm")
     get = (lambda k: (m.findtext(f"{{{NS}}}{k}") or "") if m is not None else "")
-    return {"os": get("os") or "other", "network": get("network") or "nat", "iso": get("iso")}
+    return {"os": get("os") or "other", "network": get("network") or "nat", "iso": get("iso"), "port": get("port")}
 
 
 def info(name: str) -> dict:
@@ -317,6 +383,8 @@ def info(name: str) -> dict:
     out["snapshots_supported"] = bool(folder) and _btrfs(folder)
     if st == "running":
         out["ip"] = _ips(name)
+    src = root.find("devices/interface[@type='direct']/source")
+    out["port_now"] = src.get("dev") if src is not None else None
     return out
 
 
@@ -349,7 +417,7 @@ def status(_=Depends(require_admin)):
     import psutil
     base = {"installed": installed(), "installing": _unit_active(INSTALL_UNIT), "kvm": kvm(),
             "memory_total": psutil.virtual_memory().total, "memory_free": psutil.virtual_memory().available,
-            "cpus": os.cpu_count(), "locations": [{"mount": p["mount"], "label": p.get("label", "")} for p in _pools()]}
+            "cpus": os.cpu_count(), "ports": ports(), "nas_port": _nic(), "locations": [{"mount": p["mount"], "label": p.get("label", "")} for p in _pools()]}
     if not base["installed"] or base["installing"]:
         return {**base, "installed": base["installed"] and not base["installing"], "vms": []}
     try:
@@ -391,6 +459,7 @@ def install_log(_=Depends(require_admin)):
 
 class Create(VMSpec):
     location: str = ""                # a pool's mount point (default: the first)
+    port: str = ""                    # "on your network": a port / bond / VLAN, "" = automatic
     disk_gb: int = Field(32, ge=1, le=64 * 1024)
     import_image: str = ""            # File Station path of a disk image (qcow2, vmdk, vdi, vhd(x), raw) instead of a new disk
     start: bool = True
@@ -409,6 +478,8 @@ def create(body: Create, user=Depends(require_admin)):
     pool = next((p for p in pools if p["mount"] == body.location), pools[0] if pools and not body.location else None)
     if not pool:
         raise HTTPException(400, "choose a volume (create a storage pool first)")
+    if body.port and body.port not in ports():
+        raise HTTPException(400, "no such network port")
     iso = body.iso
     if DEV:
         DEV_VMS[name] = {"state": "shut off", "running": False, "cpus": body.cpus, "memory_mb": body.memory_mb, "os": body.os,
@@ -436,7 +507,7 @@ def create(body: Create, user=Depends(require_admin)):
         os.chmod(folder, 0o711)                             # (the VM process may pass; nobody may look)
         os.chmod(disk, 0o600)
         tpm = body.os == "windows" and shutil.which("swtpm") is not None
-        xml = render_xml(body, folder, ["disk0.qcow2"], iso, _nic(), kvm(), tpm=tpm)
+        xml = render_xml(body, folder, ["disk0.qcow2"], iso, body.port or _nic(), kvm(), tpm=tpm)
         path = os.path.join(folder, "domain.xml")
         write_atomic(path, xml)
         virsh("define", path)
@@ -468,6 +539,7 @@ class Edit(BaseModel):
     iso: str | None = None            # "" ejects
     autostart: bool | None = None
     grow_disk_gb: int | None = Field(None, ge=1, le=64 * 1024)
+    port: str | None = None           # "" = automatic (the port the NAS uses)
 
 
 @router.put("/{name}")
@@ -503,6 +575,11 @@ def edit(name: str, body: Edit, user=Depends(require_admin)):
         _set_meta(name, "iso", body.iso)
     if body.autostart is not None:
         virsh("autostart", name, *([] if body.autostart else ["--disable"]))
+    if body.port is not None:
+        if body.port and body.port not in ports():
+            raise HTTPException(400, "no such network port")
+        _set_meta(name, "port", body.port)
+        follow_port(name)                     # (a running VM moves at its next start)
     if body.grow_disk_gb:
         folder = folder_of(name)
         disk = os.path.join(folder, "disk0.qcow2") if folder else ""
@@ -515,7 +592,9 @@ def edit(name: str, body: Edit, user=Depends(require_admin)):
 def _set_meta(name: str, key: str, value: str) -> None:
     root = ET.fromstring(virsh("dumpxml", "--inactive", name))
     meta = {**_meta(root), key: value}
-    xml = (f"<cyn:vm xmlns:cyn='{NS}'>" + "".join(f"<cyn:{k}>{escape(v)}</cyn:{k}>" for k, v in meta.items()) + "</cyn:vm>")
+    # (plain elements: libvirt puts them in the namespace itself - a prefixed one is refused,
+    #  "failed to create a new XML namespace")
+    xml = "<vm>" + "".join(f"<{k}>{escape(v or '')}</{k}>" for k, v in meta.items()) + "</vm>"
     virsh("metadata", name, NS, "--key", "cyn", "--set", xml, "--config")
 
 
@@ -755,5 +834,13 @@ def action(name: str, action: str, _=Depends(require_admin)):
         DEV_VMS[name]["state"] = "running" if action in ("start", "reboot", "reset", "resume") else "shut off"
         DEV_VMS[name]["running"] = DEV_VMS[name]["state"] == "running"
         return {"ok": True}
+    if action == "start":
+        follow_port(name)                     # (the NAS's port may have changed since the last start)
     virsh(ACTIONS[action][0], name)
     return {"ok": True}
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["follow-ports"]:
+        follow_ports_at_boot()

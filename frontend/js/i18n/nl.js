@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2210 entries.
+// Generated from the English UI strings (see i18n.js). 2214 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2209,5 +2209,9 @@ i18nAdd("nl", {
 "the NAS may be slower until it finishes": "de NAS kan trager zijn tot dit klaar is",
 "The pool can be used normally meanwhile. Writes - VMs especially - are slower until it finishes (Storage Manager > RAID sync speed).": "De pool is intussen gewoon te gebruiken. Schrijven - vooral door VM's - is trager tot het klaar is (Opslagbeheer > RAID-synchronisatiesnelheid).",
 "This sync is a one-time step: on large drives it takes hours, often a day or more. Until it finishes the NAS can feel slower - virtual machines especially. Its progress and the time left show in the System Health widget on the desktop.": "Deze synchronisatie is een eenmalige stap: op grote schijven duurt ze uren, vaak een dag of langer. Tot ze klaar is kan de NAS trager aanvoelen - vooral virtuele machines. De voortgang en de resterende tijd staan in de widget Systeemstatus op het bureaublad.",
-"empty - no card": "leeg - geen kaart"
+"empty - no card": "leeg - geen kaart",
+"Automatic - the port the NAS uses": "Automatisch - de poort die de NAS gebruikt",
+"Network port": "Netwerkpoort",
+"A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes.": "Een poort, bond of VLAN ingesteld in Configuratiescherm > Netwerk. Automatisch volgt de NAS als diens eigen poort verandert.",
+"Takes effect when the VM is next started (Shut down, then Start - a restart from inside the VM isn't enough).": "Wordt actief bij de volgende start van de VM (Afsluiten, dan Starten - een herstart vanuit de VM is niet genoeg)."
 });

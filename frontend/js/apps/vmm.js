@@ -10,9 +10,16 @@ WM.register("vmm", {
     const gb = (b) => `${(b / GB).toFixed(b < 10 * GB ? 1 : 0)} GB`;
     const STATE = { running: ["ok", "Running"], "shut off": ["", "Off"], paused: ["warn", "Paused"], "in shutdown": ["warn", "Shutting down"] };
 
+    let lastD = { ports: [], nas_port: "" };
+    // where a VM "on your network" sits: Automatic (follows the NAS's own port) or a port / bond / VLAN
+    const portSelect = (value, onchange) => h("select", { onchange: (e) => onchange(e.target.value) },
+      h("option", { value: "", selected: !value }, `${t("Automatic - the port the NAS uses")}${lastD.nas_port ? ` (${lastD.nas_port})` : ""}`),
+      (lastD.ports || []).map((p) => h("option", { value: p, selected: value === p, translate: "no" }, p)));
+
     async function draw() {
       clearTimeout(timer);
       const d = await API.get("/api/vms");
+      lastD = d;
       if (!d.installed) return drawInstall(d);
       const act_ = (vm, a, label) => h("button", { class: "btn" + (a === "stop" ? " danger" : ""), onclick: async () => {
         if (a === "stop" && !confirm(t("Force stop? This is like pulling the power plug - unsaved work in the VM is lost."))) return;
@@ -26,7 +33,7 @@ WM.register("vmm", {
             h("div", {}, h("b", { translate: "no" }, vm.name), " ", h("span", { class: "pill " + cls }, t(label))),
             vm.error ? h("div", { class: "err" }, vm.error) : h("div", { class: "muted", style: "font-size:12px" },
               `${vm.cpus} ${t("CPU")} · ${gb(vm.memory_mb * 1024 * 1024)} ${t("memory")} · ${(vm.disks || []).map((x) => gb(x.size)).join(" + ")} ${t("disk")} · `
-              + `${vm.os === "windows" ? "Windows" : vm.os === "linux" ? "Linux" : t("Other")} · ${vm.network === "lan" ? t("on your network") : vm.network === "nat" ? t("behind the NAS (NAT)") : t("no network")}`
+              + `${vm.os === "windows" ? "Windows" : vm.os === "linux" ? "Linux" : t("Other")} · ${vm.network === "lan" ? t("on your network") + (vm.port_now ? ` (${vm.port_now})` : "") : vm.network === "nat" ? t("behind the NAS (NAT)") : t("no network")}`
               + (vm.ip && vm.ip.length ? ` · ${vm.ip.join(", ")}` : "") + (vm.autostart ? ` · ${t("starts with the NAS")}` : ""))),
           h("div", { class: "toolbar", style: "margin:0;flex-wrap:wrap" },
             vm.running ? h("button", { class: "btn primary", onclick: async () => {
@@ -99,6 +106,9 @@ WM.register("vmm", {
       const imgLabel = h("span", { class: "mono", translate: "no" }, t("none"));
       const num = (k, min, max, step = 1) => h("input", { type: "number", min, max, step, value: f[k], oninput: (e) => (f[k] = +e.target.value) });
       const sel = (k, opts) => h("select", { onchange: (e) => (f[k] = e.target.value) }, opts.map(([v, l]) => h("option", { value: v, selected: f[k] === v }, t(l))));
+      f.port = "";
+      const portRow = h("label", {}, t("Network port"), portSelect("", (v) => (f.port = v)),
+        h("div", { class: "muted", style: "font-size:12px" }, t("A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes.")));
       const form = h("div", { class: "form" },
         h("label", {}, t("Name"), h("input", { maxlength: 40, placeholder: "ubuntu-server", oninput: (e) => (f.name = e.target.value.trim()) })),
         h("label", {}, t("Operating system"), h("select", { onchange: (e) => { f.os = e.target.value; if (f.os === "windows") { f.memory_mb = Math.max(f.memory_mb, 4096); f.disk_gb = Math.max(f.disk_gb, 64); } } },
@@ -110,7 +120,9 @@ WM.register("vmm", {
         h("label", {}, t("Volume"), sel("location", d.locations.map((l) => [l.mount, `${l.label || l.mount} (${l.mount})`]))),
         h("div", {}, h("button", { class: "btn", type: "button", onclick: async () => { const p = await pickFile(t("Installer image"), [".iso", ".img"]); if (p) { f.iso = p; isoLabel.textContent = "/" + p; } } }, t("Installer image (.iso)…")), " ", isoLabel),
         h("div", {}, h("button", { class: "btn", type: "button", onclick: async () => { const p = await pickFile(t("Disk image to import"), [".qcow2", ".vmdk", ".vdi", ".vhd", ".vhdx", ".img", ".raw"]); if (p) { f.import_image = p; imgLabel.textContent = "/" + p; } } }, t("Or import a disk image…")), " ", imgLabel),
-        h("label", {}, t("Network"), sel("network", [["lan", "On your network (gets its own address from your router)"], ["nat", "Behind the NAS (NAT)"], ["none", "No network"]])),
+        h("label", {}, t("Network"), h("select", { onchange: (e) => { f.network = e.target.value; portRow.classList.toggle("hidden", f.network !== "lan"); } },
+          [["lan", "On your network (gets its own address from your router)"], ["nat", "Behind the NAS (NAT)"], ["none", "No network"]].map(([v, l]) => h("option", { value: v, selected: f.network === v }, t(l))))),
+        portRow,
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.uefi, onchange: (e) => (f.uefi = e.target.checked) }), t("UEFI firmware (needed for Windows 11; turn off for old systems that only boot with BIOS)")),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.autostart, onchange: (e) => (f.autostart = e.target.checked) }), t("Start with the NAS")),
         h("p", { class: "muted", style: "font-size:12px" }, t("Windows: the VM gets a TPM 2.0 and devices its installer knows. Linux: fast virtio devices. A VM on your network can't talk to the NAS directly (use NAT for that) - everything else on your network can reach it.")));
@@ -128,7 +140,7 @@ WM.register("vmm", {
     }
 
     function editVM(vm) {
-      const f = { cpus: vm.cpus, memory_mb: vm.memory_mb, autostart: vm.autostart };
+      const f = { cpus: vm.cpus, memory_mb: vm.memory_mb, autostart: vm.autostart, port: vm.port || "" };
       let iso = null;
       const isoLabel = h("span", { class: "mono", translate: "no" }, vm.iso_loaded ? (vm.iso ? "/" + vm.iso : t("an image")) : t("none"));
       const form = h("div", { class: "form" },
@@ -140,9 +152,12 @@ WM.register("vmm", {
         h("div", {}, t("Installer image"), ": ", isoLabel, " ",
           h("button", { class: "btn", type: "button", onclick: async () => { const p = await pickFile(t("Installer image"), [".iso", ".img"]); if (p) { iso = p; isoLabel.textContent = "/" + p; } } }, t("Change…")), " ",
           h("button", { class: "btn", type: "button", onclick: () => { iso = ""; isoLabel.textContent = t("none"); } }, t("Eject"))),
+        vm.network === "lan" ? h("label", {}, t("Network port"), portSelect(f.port, (v) => (f.port = v)),
+          h("div", { class: "muted", style: "font-size:12px" }, vm.running ? t("Takes effect when the VM is next started (Shut down, then Start - a restart from inside the VM isn't enough).")
+            : t("A port, bond or VLAN set up in Control Panel > Network. Automatic follows the NAS when its own port changes."))) : null,
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.autostart, onchange: (e) => (f.autostart = e.target.checked) }), t("Start with the NAS")));
       const close = modal(`${t("Edit")} ${vm.name}`, form, [["Cancel", null], ["Save", async () => {
-        const body = { autostart: f.autostart, ...(iso !== null ? { iso } : {}),
+        const body = { autostart: f.autostart, ...(iso !== null ? { iso } : {}), ...(vm.network === "lan" && f.port !== (vm.port || "") ? { port: f.port } : {}),
           ...(vm.running ? {} : { cpus: f.cpus, memory_mb: f.memory_mb, ...(f.grow_disk_gb ? { grow_disk_gb: f.grow_disk_gb } : {}) }) };
         try { await act(() => API.put(`/api/vms/${encodeURIComponent(vm.name)}`, body), "Saved"); close(); draw(); } catch { /* (shown) */ }
       }, "primary"]]);
