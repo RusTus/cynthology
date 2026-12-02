@@ -8,7 +8,7 @@ const CP_SECTIONS = {
   network: { label: "Network", group: "Connectivity", icon: "cp_network", desc: "IP address, DNS, link aggregation", render: (p) => cpNetwork(p) },
   security: { label: "Security", group: "Connectivity", icon: "cp_security", desc: "Firewall, auto-block, certificates, 2-step policy, sign-out timer, TLS", render: (p) => cpSecurity(p) },
   advisor: { label: "Security Advisor", group: "Connectivity", icon: "cp_advisor", desc: "Check your settings and see what to fix", render: (p) => cpAdvisor(p) },
-  vpn: { label: "VPN Server", group: "Connectivity", icon: "cp_vpn", desc: "WireGuard: reach the NAS and your home network from anywhere", render: (p) => cpVpn(p) },
+  vpn: { label: "VPN", group: "Connectivity", icon: "cp_vpn", desc: "VPN Server (reach home from anywhere) and VPN Client (the NAS through IPVanish, NordVPN, PIA, Surfshark…)", render: (p) => cpVpnTabs(p) },
   snmp: { label: "SNMP", group: "Connectivity", icon: "cp_snmp", desc: "Let monitoring tools read the NAS's status", render: (p) => cpSnmp(p) },
   external: { label: "External Access", group: "Connectivity", icon: "cp_external", desc: "DDNS host name for reaching the NAS from the internet", render: (p) => cpExternal(p) },
   general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone, time server, language, NTP service", render: (p) => cpGeneral(p) },
@@ -2289,13 +2289,130 @@ async function cpDomain(p) {
 }
 
 // ---------- VPN Server (WireGuard) ----------
+function cpVpnTabs(p, tab = "server") {
+  const tabs = { server: [t("VPN Server"), (b) => cpVpn(b)], client: [t("VPN Client"), (b) => cpVpnClient(b)] };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(); tabs[k][1](body);
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, "VPN"), head, body);
+  show(tab);
+}
+
+// VPN Client (backend vpnclient.py): the NAS - or only chosen apps - through a VPN provider
+async function cpVpnClient(p) {
+  const d = await API.get("/api/vpnclient");
+  const reload = () => { p.replaceChildren(); cpVpnClient(p); };
+  const box = (...c) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...c);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const f = { enabled: d.enabled, source: d.source, provider: d.provider, server: d.server, country: d.country, username: d.username,
+    password: null, custom: null, mode: d.mode, killswitch: d.killswitch,
+    packages: [...d.apps.packages], containers: [...d.apps.containers], sources: [...d.apps.sources] };
+  const st = d.status;
+  const ago = (ts) => { const s = Math.round(Date.now() / 1000 - ts); return s < 3600 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} ${t("days")}`; };
+
+  const statusBox = box(sec("Status"),
+    h("div", {}, !d.enabled ? h("span", { class: "muted" }, t("Off"))
+      : st.connected ? h("span", { class: "pill ok" }, `${t("Connected")}${st.since ? ` · ${ago(st.since)}` : ""}`)
+      : st.running ? h("span", { class: "pill warn" }, t("Connecting…")) : h("span", { class: "pill bad" }, t("Not connected")),
+      d.enabled && st.connected ? [" ", h("button", { class: "btn", onclick: async (e) => {
+        e.target.disabled = true;
+        try { const r = await API.get("/api/vpnclient/check"); e.target.replaceWith(h("span", {}, `${t("The internet sees")}: `, h("b", { class: "mono" }, r.ip))); }
+        catch (x) { toast(x.message); e.target.disabled = false; }
+      } }, t("Check the address the internet sees"))] : null),
+    d.enabled && !st.connected && st.log.length ? h("details", {}, h("summary", { class: "muted" }, t("Connection log")),
+      h("pre", { class: "mono update-log" }, st.log.join("\n"))) : null);
+
+  // where to connect
+  const serverBox = h("div", { style: "display:grid;gap:8px" });
+  let list = null;
+  const drawServers = async () => {
+    if (f.source !== "provider") return serverBox.replaceChildren();
+    const prov = d.providers.find((x) => x.id === f.provider);
+    serverBox.replaceChildren(h("span", { class: "muted" }, t("Loading the provider's server list…")));
+    try { list = await API.get(`/api/vpnclient/servers/${f.provider}`); }
+    catch (e) { return serverBox.replaceChildren(h("div", { class: "err" }, e.message)); }
+    const byCountry = {};
+    for (const s of list) (byCountry[s.country || s.place] ||= { name: s.country_name, items: [] }).items.push(s);
+    if (!f.country || !byCountry[f.country]) f.country = Object.keys(byCountry).find((k) => /^(US|United States)$/.test(k)) || Object.keys(byCountry)[0];
+    const srvSel = h("select");
+    const drawSrv = () => {
+      const items = byCountry[f.country]?.items || [];
+      if (!f.server.startsWith("auto:") && !items.some((x) => x.id === f.server)) f.server = `auto:${f.country}`;
+      if (f.server.startsWith("auto:")) f.server = `auto:${f.country}`;
+      srvSel.replaceChildren(h("option", { value: `auto:${f.country}`, selected: f.server.startsWith("auto:") }, `${t("Automatic - any server here")} (${items.length})`),
+        ...items.map((x) => h("option", { value: x.id, selected: f.server === x.id, translate: "no" }, `${x.place} - ${x.label}`)));
+      srvSel.onchange = (e) => (f.server = e.target.value);
+    };
+    drawSrv();
+    serverBox.replaceChildren(
+      h("label", {}, t("Country"), h("select", { onchange: (e) => { f.country = e.target.value; drawSrv(); } },
+        Object.entries(byCountry).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, v]) => h("option", { value: k, selected: f.country === k }, `${v.name} (${v.items.length})`)))),
+      h("label", {}, t("Server"), srvSel),
+      prov.free ? h("div", { class: "note warn" }, t("VPN Gate servers are run by volunteers for a university research project: free, but anyone can run one and many keep logs (the list shows how long). Fine for getting around region blocks - not for privacy.")) :
+        [note(`${t("Sign in with")} ${t(prov.login)}.`), h("label", {}, t("User name"), h("input", { value: f.username, autocomplete: "off", oninput: (e) => (f.username = e.target.value) })),
+         h("label", {}, `${t("Password")}${d.has_password ? ` (${t("saved - leave empty to keep it")})` : ""}`, h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (f.password = e.target.value) }))]);
+  };
+  const customBox = h("div", { style: "display:grid;gap:8px" });
+  const drawCustom = () => customBox.replaceChildren(f.source !== "custom" ? null : h("div", { style: "display:grid;gap:8px" },
+    note(t("An OpenVPN file (.ovpn) or a WireGuard file (.conf) from any provider - e.g. Proton VPN, Mullvad or Windscribe, which only hand them out after you sign in to their website. Commands inside a file (up/down scripts, PostUp…) are never run.")),
+    h("input", { type: "file", accept: ".ovpn,.conf,.txt", onchange: async (e) => { const file = e.target.files[0]; if (file) { f.custom = await file.text(); toast(t("File loaded - Save to use it")); } } }),
+    d.has_custom ? note(`${t("A file is saved")} (${d.custom_kind === "wg" ? "WireGuard" : "OpenVPN"}).`) : null,
+    h("label", {}, t("User name (OpenVPN files that ask for one)"), h("input", { value: f.username, autocomplete: "off", oninput: (e) => (f.username = e.target.value) })),
+    h("label", {}, t("Password"), h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (f.password = e.target.value) }))));
+  const where = box(sec("Connect to"),
+    h("label", {}, t("VPN provider"), h("select", { onchange: (e) => {
+      const v = e.target.value; if (v === "custom") f.source = "custom"; else { f.source = "provider"; f.provider = v; f.server = ""; f.country = ""; }
+      drawServers(); drawCustom();
+    } }, d.providers.map((x) => h("option", { value: x.id, selected: f.source === "provider" && f.provider === x.id }, x.name)),
+      h("option", { value: "custom", selected: f.source === "custom" }, t("Another provider - upload its file")))),
+    serverBox, customBox);
+  drawServers(); drawCustom();
+
+  // what goes through it
+  const appsBox = h("div", { style: "display:grid;gap:8px" });
+  const pick = (arr, name, label) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: arr.includes(name),
+    onchange: (e) => { if (e.target.checked) arr.push(name); else arr.splice(arr.indexOf(name), 1); } }), h("span", { translate: "no" }, label));
+  const drawApps = () => appsBox.replaceChildren(f.mode !== "selected" ? note(t("Everything the NAS sends to the internet goes through the VPN: downloads, apps, containers, updates, backups to the cloud. Your home network is reached directly, and connections that come in from the internet - your router's port forwards and DDNS name - keep working: their answers go back the normal way."))
+    : h("div", { style: "display:grid;gap:10px" },
+      note(t("Only what you tick goes through the VPN; everything else - your DDNS name, web pages, remote access, updates - uses your normal internet connection. What goes through the VPN can never leave any other way: if the VPN is down, it has no internet at all.")),
+      h("b", {}, t("Packages")), d.packages.length ? h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px" }, d.packages.map((x) => pick(f.packages, x.name, x.label))) : note(t("No packages installed.")),
+      h("b", {}, t("Docker containers")), d.containers.length ? h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px" },
+        d.containers.map((x) => x.host_network ? h("span", { class: "muted", title: t("Uses the NAS's own network - choose 'everything' or move it to its own network") }, `${x.name} (${t("host network")})`) : pick(f.containers, x.name, x.name))) : note(t("No containers.")),
+      h("label", {}, t("Addresses of this NAS whose traffic goes through the VPN (e.g. an extra IP or a second network port - separated by spaces)"),
+        h("input", { value: f.sources.join(" "), placeholder: "10.1.1.240", oninput: (e) => (f.sources = e.target.value.split(/[\s,]+/).filter(Boolean)) }))));
+  drawApps();
+  const what = box(sec("What goes through the VPN"),
+    h("label", { class: "check" }, h("input", { type: "radio", name: "vpnmode", checked: f.mode === "all", onchange: () => { f.mode = "all"; drawApps(); ks(); } }), h("b", {}, t("Everything the NAS sends to the internet"))),
+    h("label", { class: "check" }, h("input", { type: "radio", name: "vpnmode", checked: f.mode === "selected", onchange: () => { f.mode = "selected"; drawApps(); ks(); } }), h("b", {}, t("Only the apps I choose"))),
+    appsBox);
+  const ksBox = h("div");
+  const ks = () => ksBox.replaceChildren(f.mode !== "all" ? null : h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.killswitch, onchange: (e) => (f.killswitch = e.target.checked) }),
+    t("Kill switch: when the VPN is down, the NAS reaches nothing on the internet (your home network still works)")));
+  ks();
+
+  p.append(statusBox, where, what,
+    box(sec("Turn on"),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), h("b", {}, t("Connect through the VPN"))),
+      ksBox,
+      note(t("DNS look-ups still go to your usual DNS server (your router). Inbound connections are not affected. VPN Server (the other tab) keeps working too.")),
+      h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
+        e.target.disabled = true;
+        try { await act(() => API.put("/api/vpnclient", f), f.enabled ? t("Connecting…") : t("Saved")); setTimeout(reload, f.enabled ? 6000 : 500); }
+        catch { e.target.disabled = false; }
+      } }, t("Save")))));
+}
+
 async function cpVpn(p) {
   const d = await API.get("/api/vpn");
   const reload = () => { p.replaceChildren(); cpVpn(p); };
   const f = { enabled: d.enabled, subnet: d.subnet, port: d.port, endpoint: d.endpoint || d.suggested_endpoint || "", dns: d.dns || "" };
   const ago = (t) => { if (!t) return "never"; const s = Math.round(Date.now() / 1000 - t); return s < 120 ? `${s} s ago` : s < 7200 ? `${Math.round(s / 60)} min ago` : new Date(t * 1000).toLocaleString(); };
   const inp = (label, k, attrs = {}) => h("label", {}, label, h("input", { value: f[k], oninput: (e) => (f[k] = attrs.type === "number" ? +e.target.value : e.target.value.trim()), ...attrs }));
-  p.append(h("h2", {}, "VPN Server"),
+  p.append(
     !d.available ? h("div", { class: "note warn" }, "WireGuard isn't installed yet - update Cynthology (Control Panel → Update).") : null,
     h("div", { class: "note" }, "WireGuard lets your phone and laptop reach this NAS and your home network from anywhere, encrypted - ",
       "safer than opening ports for each service. On your router, forward ", h("b", {}, `UDP port ${d.port}`), " to this NAS; that is the only port needed."),

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Called by OpenVPN (route-up / route-pre-down) for Cynthology's VPN client: the chosen apps' route.
+cd /opt/cynthology/backend && CYN_STATE=/var/lib/cynthology exec /usr/bin/python3 -m cynthology.vpnclient tun-up
