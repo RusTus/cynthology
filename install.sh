@@ -99,9 +99,10 @@ fi
 
 # A NAS must be reachable: if Debian set up no network port (the installer's choice had no cable, or
 # DHCP didn't answer during the install), let every wired port ask DHCP whenever it has a cable.
-IFC=/etc/network/interfaces
-if [ -f "$IFC" ] && ! cat "$IFC" /etc/network/interfaces.d/* 2>/dev/null | grep -E '^\s*iface\s' | grep -Evq '^\s*iface\s+lo\s'; then
-  for d in /sys/class/net/*; do
+IFC=${CYN_TEST_IFC:-/etc/network/interfaces}
+SYSNET=${CYN_TEST_SYSNET:-/sys/class/net}
+if [ -f "$IFC" ] && ! cat "$IFC" "$(dirname "$IFC")"/interfaces.d/* 2>/dev/null | grep -E '^\s*iface\s' | grep -Evq '^\s*iface\s+lo\s'; then
+  for d in "$SYSNET"/*; do
     n=$(basename "$d")
     [ -e "$d/device" ] && [ ! -e "$d/wireless" ] || continue
     case "$n" in lo|docker*|veth*|br-*|virbr*|tun*|tap*|wg*|bond*) continue ;; esac
