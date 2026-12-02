@@ -99,11 +99,11 @@ def network() -> list[dict]:
     out.append(_c("firewall", "Network", "Firewall is on", "ok" if fw.get("enabled") else "warning",
                   "Only the services you allow can be reached." if fw.get("enabled") else
                   "Every service on the NAS can be reached by anything that can reach the NAS. Allow what you use "
-                  "(and your home network) and block the rest.", {"cp": "firewall"}))
+                  "(and your home network) and block the rest.", {"cp": "security"}))
     ab = fw.get("autoblock", {}).get("enabled")
     out.append(_c("autoblock", "Network", "Auto-block stops password guessing", "ok" if ab else "warning",
                   "Addresses that keep failing to sign in are blocked." if ab else
-                  "Turn on auto-block: an address with repeated failed sign-ins is shut out for a while.", {"cp": "firewall"}))
+                  "Turn on auto-block: an address with repeated failed sign-ins is shut out for a while.", {"cp": "security"}))
     s = settings.get_all()
     out.append(_c("https-redirect", "Network", "The web interface always uses HTTPS",
                   "ok" if s.get("https_redirect") else "warning",

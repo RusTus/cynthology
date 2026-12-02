@@ -99,6 +99,10 @@ def enabled(user: str) -> bool:
 
 
 def enforced_for(user: dict) -> bool:
+    """Security > Account: 2-step verification required for administrators, or for everyone
+    (local accounts and domain accounts alike)."""
+    if settings.get("enforce_2fa_all"):
+        return True
     return bool(settings.get("enforce_2fa_admins")) and user["admin"]
 
 
@@ -226,19 +230,22 @@ def reset(name: str, _=Depends(_admin())):
 
 class Policy(BaseModel):
     enforce_admins: bool
+    enforce_all: bool = False
 
 
 @router.get("/policy")
 def get_policy(_=Depends(_admin())):
-    return {"enforce_admins": bool(settings.get("enforce_2fa_admins"))}
+    return {"enforce_admins": bool(settings.get("enforce_2fa_admins")), "enforce_all": bool(settings.get("enforce_2fa_all"))}
 
 
 @router.put("/policy")
 def put_policy(body: Policy, admin=Depends(_admin())):
-    if body.enforce_admins and not enabled(admin["user"]):
-        raise HTTPException(400, "turn on 2-step verification for your own account first (Personal settings), "
-                                 "so you don't lock yourself out")
-    settings.update(enforce_2fa_admins=body.enforce_admins)
+    if (body.enforce_admins or body.enforce_all) and not enabled(admin["user"]):
+        from . import passkeys
+        if not passkeys.has(admin["user"]):
+            raise HTTPException(400, "turn on 2-step verification for your own account first (Personal settings), "
+                                     "so you don't lock yourself out")
+    settings.update(enforce_2fa_admins=body.enforce_admins or body.enforce_all, enforce_2fa_all=body.enforce_all)
     return {"ok": True}
 
 

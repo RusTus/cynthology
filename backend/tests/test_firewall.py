@@ -51,3 +51,20 @@ def test_validation():
                 dict(rules=[fw.Rule(services=["telnet"])]), dict(default="maybe")]:
         with pytest.raises(HTTPException):
             fw.validate(fw.Config(**bad))
+
+
+def test_block_list():
+    from cynthology.firewall import Config, _allowed, needed, render, validate
+    cfg = Config(autoblock={"enabled": False, "denied": ["203.0.113.7", "198.51.100.0/24", "2001:db8::/32"]})
+    validate(cfg)
+    d = cfg.model_dump()
+    assert needed(d)
+    t = render(d)
+    assert 'ip saddr { 203.0.113.7/32, 198.51.100.0/24 } drop comment "block list"' in t
+    assert 'ip6 saddr { 2001:db8::/32 } drop' in t
+    assert t.index("block list") < t.index("established")            # (cuts off open connections too)
+    assert not _allowed(d, "198.51.100.20", 5001) and _allowed(d, "192.0.2.1", 5001)
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        validate(Config(autoblock={"denied": ["not-an-ip"]}))

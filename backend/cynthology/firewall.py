@@ -92,6 +92,7 @@ class Autoblock(BaseModel):
     within_minutes: int = 5        # ... within this time ...
     block_minutes: int = 1440      # ... block the address for this long (0 = forever, until removed)
     trusted: list[str] = []        # never block these addresses / subnets
+    denied: list[str] = []         # always block these (the block list)
 
 
 class Config(BaseModel):
@@ -142,8 +143,10 @@ def validate(cfg: Config) -> None:
         _ports(r.ports)
         if r.source:
             _net(r.source)
-    for t in cfg.autoblock.trusted:
+    for t in cfg.autoblock.trusted + cfg.autoblock.denied:
         _net(t)
+    if len(cfg.autoblock.denied) > 1000:
+        raise HTTPException(400, "the block list holds up to 1000 addresses or subnets")
     a = cfg.autoblock
     if not (2 <= a.attempts <= 100 and 1 <= a.within_minutes <= 1440 and 0 <= a.block_minutes <= 525600):
         raise HTTPException(400, "auto-block: attempts 2-100, within 1-1440 minutes, block 0-525600 minutes")
@@ -165,8 +168,13 @@ def render(cfg: dict) -> str:
              "  set autoblock6 { type ipv6_addr; flags interval, timeout; }",     # (IPv6: whole /64s - one host has billions)
              "  chain input {", "    type filter hook input priority filter; policy accept;",
              '    iif "lo" accept',
-             "    ip saddr @autoblock4 drop", "    ip6 saddr @autoblock6 drop",     # before "established": cuts off open connections too
-             "    ct state established,related accept"]
+             "    ip saddr @autoblock4 drop", "    ip6 saddr @autoblock6 drop"]     # before "established": cuts off open connections too
+    denied = [ipaddress.ip_network(d, strict=False) for d in (cfg.get("autoblock") or {}).get("denied", [])]
+    for fam, ver in (("ip", 4), ("ip6", 6)):
+        nets = [str(n) for n in denied if n.version == ver]
+        if nets:
+            lines.append(f"    {fam} saddr {{ {', '.join(nets)} }} drop comment \"block list\"")
+    lines.append("    ct state established,related accept")
     if cfg.get("enabled"):
         lines += ["    ct state invalid drop",
                   "    meta l4proto { icmp, ipv6-icmp } accept",          # ping, IPv6 neighbour discovery
@@ -215,7 +223,8 @@ def render(cfg: dict) -> str:
 
 
 def needed(cfg: dict) -> bool:
-    return bool(cfg.get("enabled") or cfg.get("autoblock", {}).get("enabled"))
+    a = cfg.get("autoblock", {})
+    return bool(cfg.get("enabled") or a.get("enabled") or a.get("denied"))
 
 
 def _load_rules(text: str | None) -> None:
@@ -231,13 +240,15 @@ def _load_rules(text: str | None) -> None:
 
 def _allowed(cfg: dict, ip: str, port: int) -> bool:
     """Would a TCP connection from ip to port be accepted? (for the don't-lock-yourself-out check)"""
-    if not cfg.get("enabled"):
-        return True
     try:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return True
     if addr.is_loopback:
+        return True
+    if any(addr in ipaddress.ip_network(d, strict=False) for d in (cfg.get("autoblock") or {}).get("denied", [])):
+        return False
+    if not cfg.get("enabled"):
         return True
     for r in cfg["rules"]:
         if not r.get("enabled", True):

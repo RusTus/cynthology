@@ -152,6 +152,7 @@ function startDesktop(me) {
     else if (a && confirm(`Really ${a === "reboot" ? "restart" : "shut down"} the server?`)) act(() => API.post(`/api/system/power/${a}`), "Command sent");
   };
 
+  if (me.idle_logout_minutes > 0) idleLogout(me.idle_logout_minutes);
   const clock = () => (document.getElementById("clock").textContent = new Date().toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }));
   clock(); setInterval(clock, 15000);
   widgets(); setInterval(widgets, 5000);
@@ -246,4 +247,24 @@ async function usbIndicator() {
         e.stopPropagation();
         await act(() => API.post(`/api/usb/${dk.name}/eject`), "Ejected - safe to unplug"); usbIndicator();
       } }, "Eject") : null)));
+}
+
+// Control Panel > Security > sign-out timer: no mouse or keyboard activity for this long signs the page out
+// (across tabs of this browser: activity in one counts for all)
+function idleLogout(minutes) {
+  const key = "cyn-last-activity";
+  const touch = () => { try { localStorage.setItem(key, String(Date.now())); } catch {} };
+  let last = Date.now();
+  const mark = () => { if (Date.now() - last > 5000) { last = Date.now(); touch(); } };
+  for (const ev of ["mousemove", "mousedown", "keydown", "wheel", "touchstart"]) document.addEventListener(ev, mark, { passive: true });
+  touch();
+  setInterval(async () => {
+    let seen = last;
+    try { seen = Math.max(seen, +localStorage.getItem(key) || 0); } catch {}
+    if (Date.now() - seen > minutes * 60000) {
+      try { await API.post("/api/auth/logout"); } catch {}
+      sessionStorage.removeItem("cyn-token");
+      location.reload();
+    }
+  }, 30000);
 }

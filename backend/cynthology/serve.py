@@ -42,13 +42,21 @@ class _RedactAccess(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(_RedactAccess())
 
 
+class _TlsConfig(uvicorn.Config):
+    """uvicorn's HTTPS config with the TLS profile (Security > Advanced) applied to its context."""
+    def load(self):
+        super().load()
+        if self.ssl:
+            tls.apply_profile(self.ssl, settings.get("tls_profile") or "intermediate")
+
+
 def configs() -> list[uvicorn.Config]:
     s = settings.get_all()
     host = os.environ.get("CYN_BIND", "0.0.0.0")
     out = [uvicorn.Config(app, host=host, port=int(os.environ.get("CYN_HTTP_PORT", s["http_port"])),
                           proxy_headers=False, log_level="info")]
     if tls.ensure_cert():
-        out.append(uvicorn.Config(app, host=host, port=int(os.environ.get("CYN_HTTPS_PORT", s["https_port"])),
+        out.append(_TlsConfig(app, host=host, port=int(os.environ.get("CYN_HTTPS_PORT", s["https_port"])),
                                   ssl_certfile=tls.CERT, ssl_keyfile=tls.KEY, proxy_headers=False,
                                   log_level="info"))
     return out

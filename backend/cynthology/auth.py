@@ -455,5 +455,7 @@ def logout(authorization: str = Header(default="")):
 
 @router.get("/me")
 def me(user: dict = Depends(current_user)):
+    from . import settings
     return {"user": user["user"], "admin": user["admin"], "enroll_required": bool(user.get("enroll_required")),
-            "pw_change_required": bool(user.get("pw_change_required"))}
+            "pw_change_required": bool(user.get("pw_change_required")),
+            "idle_logout_minutes": int(settings.get("idle_logout_minutes") or 0)}

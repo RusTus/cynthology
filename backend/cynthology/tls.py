@@ -108,21 +108,76 @@ def restart_soon() -> None:
          "systemctl", "restart", "cynthology-ui"], check=False)
 
 
+TLS_PROFILES = ("modern", "intermediate", "old")
+
+
+def apply_profile(ctx: ssl.SSLContext, profile: str) -> None:
+    """Security > Advanced > TLS profile, on the HTTPS server's context.
+    modern: TLS 1.3 only. intermediate (default): TLS 1.2 and 1.3, forward-secret AEAD ciphers only.
+    old: TLS 1.2 and 1.3 with every cipher OpenSSL still allows (older devices; TLS 1.0/1.1 stay off -
+    they are broken and today's OpenSSL refuses them anyway)."""
+    if profile == "modern":
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    elif profile == "old":
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.set_ciphers("DEFAULT")
+    else:
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.set_ciphers("ECDHE+AESGCM:ECDHE+CHACHA20:DHE+AESGCM:DHE+CHACHA20")
+
+
+def cpu_vulnerabilities() -> list[dict]:
+    """The kernel's view of CPU flaws (Spectre, Meltdown, ...) and whether it mitigates them."""
+    d = "/sys/devices/system/cpu/vulnerabilities"
+    out = []
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return out
+    for n in names:
+        try:
+            state = open(os.path.join(d, n)).read().strip()
+        except OSError:
+            continue
+        low = state.lower()
+        out.append({"name": n.replace("_", " "), "state": state,
+                    "level": "ok" if low.startswith(("not affected", "mitigation")) else "bad" if low.startswith("vulnerable") else "info"})
+    return out
+
+
 @router.get("")
 def security(_=Depends(require_admin)):
     s = settings.get_all()
     return {"cert": cert_info(), "https_redirect": s["https_redirect"],
-            "http_port": s["http_port"], "https_port": s["https_port"]}
+            "http_port": s["http_port"], "https_port": s["https_port"],
+            "tls_profile": s.get("tls_profile") or "intermediate",
+            "idle_logout_minutes": int(s.get("idle_logout_minutes") or 0),
+            "cpu": cpu_vulnerabilities()}
 
 
 class SecuritySettings(BaseModel):
-    https_redirect: bool
+    https_redirect: bool | None = None
+    tls_profile: str | None = None
+    idle_logout_minutes: int | None = None
 
 
 @router.put("")
 def put_security(body: SecuritySettings, _=Depends(require_admin)):
-    settings.update(https_redirect=body.https_redirect)
-    return {"ok": True}
+    out = {"ok": True}
+    if body.https_redirect is not None:
+        settings.update(https_redirect=body.https_redirect)
+    if body.idle_logout_minutes is not None:
+        if not 0 <= body.idle_logout_minutes <= 1440:
+            raise HTTPException(400, "sign-out timer: 0 (off) to 1440 minutes")
+        settings.update(idle_logout_minutes=body.idle_logout_minutes)
+    if body.tls_profile is not None:
+        if body.tls_profile not in TLS_PROFILES:
+            raise HTTPException(400, "unknown TLS profile")
+        if body.tls_profile != (settings.get("tls_profile") or "intermediate"):
+            settings.update(tls_profile=body.tls_profile)
+            restart_soon()
+            out["restarting"] = True
+    return out
 
 
 @router.post("/cert/self-signed")

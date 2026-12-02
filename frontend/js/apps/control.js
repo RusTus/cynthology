@@ -6,9 +6,8 @@ const CP_SECTIONS = {
   privileges: { label: "Application Privileges", group: "File Sharing", icon: "cp_privileges", desc: "Who may use File Station, SMB, WebDAV, SFTP and sharing links - and from where", render: (p) => cpPrivileges(p) },
   domain: { label: "Domain/LDAP", group: "File Sharing", icon: "cp_domain", desc: "Join an Active Directory domain", render: (p) => cpDomain(p) },
   network: { label: "Network", group: "Connectivity", icon: "cp_network", desc: "IP address, DNS, link aggregation", render: (p) => cpNetwork(p) },
-  security: { label: "Security", group: "Connectivity", icon: "cp_security", desc: "HTTPS certificate, Let's Encrypt, 2-step policy", render: (p) => cpSecurity(p) },
+  security: { label: "Security", group: "Connectivity", icon: "cp_security", desc: "Firewall, auto-block, certificates, 2-step policy, sign-out timer, TLS", render: (p) => cpSecurity(p) },
   advisor: { label: "Security Advisor", group: "Connectivity", icon: "cp_advisor", desc: "Check your settings and see what to fix", render: (p) => cpAdvisor(p) },
-  firewall: { label: "Firewall", group: "Connectivity", icon: "cp_firewall", desc: "Allow or block services and addresses, auto-block", render: (p) => cpFirewall(p) },
   vpn: { label: "VPN Server", group: "Connectivity", icon: "cp_vpn", desc: "WireGuard: reach the NAS and your home network from anywhere", render: (p) => cpVpn(p) },
   snmp: { label: "SNMP", group: "Connectivity", icon: "cp_snmp", desc: "Let monitoring tools read the NAS's status", render: (p) => cpSnmp(p) },
   external: { label: "External Access", group: "Connectivity", icon: "cp_external", desc: "DDNS host name for reaching the NAS from the internet", render: (p) => cpExternal(p) },
@@ -770,51 +769,115 @@ async function cpGeneral(p) {
       h("button", { class: "btn", onclick: runSetupWizard }, "Run setup wizard again"))));
 }
 
-async function cpSecurity(p) {
+async function cpSecurity(p, tab = "general") {
   const [s, tfa] = await Promise.all([API.get("/api/security"), API.get("/api/2fa/policy")]);
   const c = s.cert;
-  const reload = () => { p.replaceChildren(); cpSecurity(p); };
-  const row = (k, v) => h("tr", {}, h("th", {}, k), h("td", {}, v));
-  const certPem = h("textarea", { placeholder: "-----BEGIN CERTIFICATE-----\n… (certificate, then any intermediate certificates)" });
-  const keyPem = h("textarea", { placeholder: "-----BEGIN PRIVATE KEY-----\n…" });
-  p.append(h("h2", {}, "Security"),
-    h("h3", { class: "pc-group" }, "HTTPS"),
-    h("div", { class: "form" },
-      h("div", {}, `HTTP on port ${s.http_port}, HTTPS on port ${s.https_port}.`),
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.https_redirect, onchange: async (e) => {
-        await act(() => API.put("/api/security", { https_redirect: e.target.checked }), e.target.checked ? "HTTP now redirects to HTTPS" : "Redirect off");
-        if (e.target.checked && location.protocol === "http:") switchToHttps(false);
-      } }), "Redirect HTTP connections to HTTPS")),
-    h("h3", { class: "pc-group", style: "margin-top:20px" }, "2-step verification"),
-    h("label", { class: "check" }, h("input", { type: "checkbox", checked: tfa.enforce_admins, onchange: async (e) => {
-      try { await act(() => API.put("/api/2fa/policy", { enforce_admins: e.target.checked }), e.target.checked ? "Administrators now need 2-step verification" : "Policy off"); }
-      catch { e.target.checked = !e.target.checked; }
-    } }), "Require 2-step verification for all administrators"),
-    h("div", { class: "muted" }, "Each user turns it on under their name (top right) → Personal settings. ",
-      "Failed sign-ins are limited: 5 wrong attempts in 15 minutes block that user and address for 15 minutes."),
-    h("h3", { class: "pc-group", style: "margin-top:20px" }, "Certificate"),
-    c.present ? h("table", {},
-      row("Type", h("span", { class: "pill " + (c.kind === "uploaded" ? "ok" : "") }, c.kind)),
-      row("Issued to", c.subject), row("Issued by", c.issuer),
-      row("Expires", h("span", { class: c.days_left < 30 ? "err" : "" }, `${c.expires} (${c.days_left} days)`)),
-      row("Valid for", h("span", { class: "mono" }, c.san.join(", "))))
-      : h("p", { class: "muted" }, "No certificate yet."),
-    h("div", { class: "toolbar", style: "margin-top:10px" },
-      h("button", { class: "btn", onclick: async () => {
-        if (!confirm("Create a new self-signed certificate? The web server restarts and browsers will warn once more.")) return;
-        await act(() => API.post("/api/security/cert/self-signed"), "New certificate - reconnecting…");
-        await waitForServer(); reload();
-      } }, "Create new self-signed certificate")),
-    h("h3", { class: "pc-group", style: "margin-top:20px" }, "Free certificate from Let's Encrypt"),
-    leBox(reload),
-    h("h3", { class: "pc-group", style: "margin-top:20px" }, "Use your own certificate"),
-    h("div", { class: "form", style: "max-width:720px" },
-      h("div", { class: "muted" }, "Paste PEM text, e.g. from Let's Encrypt (fullchain.pem + privkey.pem)."),
-      h("label", {}, "Certificate (+ intermediates)", certPem), h("label", {}, "Private key", keyPem),
-      h("div", {}, h("button", { class: "btn primary", onclick: async () => {
-        await act(() => API.post("/api/security/cert/upload", { cert: certPem.value, key: keyPem.value }), "Certificate installed - reconnecting…");
-        await waitForServer(); reload();
-      } }, "Install certificate"))));
+  let current = tab;
+  const reload = (k) => { p.replaceChildren(); cpSecurity(p, k || current); };
+  const box = (...x) => h("div", { class: "card", style: "max-width:760px;margin-bottom:14px;display:grid;gap:8px" }, ...x);
+  const note = (...x) => h("div", { class: "muted", style: "font-size:12px" }, ...x);
+  const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
+  const row = (k, v) => h("tr", {}, h("th", {}, t(k)), h("td", {}, v));
+  const radio = (name, value, cur, label, help, on) => h("div", {},
+    h("label", { class: "check" }, h("input", { type: "radio", name, checked: cur === value, onchange: () => on(value) }), h("b", {}, t(label))),
+    help ? h("div", { class: "muted", style: "font-size:12px;margin-left:26px" }, t(help)) : null);
+
+  const general = () => {
+    const f = { idle: s.idle_logout_minutes };
+    return [box(sec("HTTPS"),
+        h("div", {}, `${t("Web interface")}: HTTP ${t("port")} ${s.http_port}, HTTPS ${t("port")} ${s.https_port}.`),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.https_redirect, onchange: async (e) => {
+          await act(() => API.put("/api/security", { https_redirect: e.target.checked }), e.target.checked ? t("HTTP now redirects to HTTPS") : t("Redirect off"));
+          if (e.target.checked && location.protocol === "http:") switchToHttps(false);
+        } }), t("Redirect HTTP connections to HTTPS")),
+        note(t("HTTP Strict Transport Security, the port numbers and a custom domain are in Login Portal."))),
+      box(sec("Login settings"),
+        h("label", {}, t("Sign out after this many minutes without using the page (0 = never)"),
+          h("div", { style: "display:flex;gap:8px" }, h("input", { type: "number", min: 0, max: 1440, value: f.idle, style: "width:100px", oninput: (e) => (f.idle = +e.target.value || 0) }),
+            h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/security", { idle_logout_minutes: f.idle }), t("Saved")); reload("general"); } }, t("Save")))),
+        note(t("Counts mouse and keyboard activity in the browser; a page left open on a shared computer signs itself out. Sign-ins otherwise last 8 hours."))),
+      box(sec("Security Advisor"), note(t("Checks your settings (passwords, 2-step, firewall, updates, open ports…) and tells you what to fix.")),
+        h("div", {}, h("button", { class: "btn", onclick: () => openControl("advisor") }, t("Open Security Advisor"))))];
+  };
+
+  const account = () => {
+    const mode = tfa.enforce_all ? "all" : tfa.enforce_admins ? "admins" : "off";
+    const set = async (v) => {
+      try { await act(() => API.put("/api/2fa/policy", { enforce_admins: v !== "off", enforce_all: v === "all" }), t("Saved")); }
+      finally { reload("account"); }
+    };
+    return [box(sec("2-step verification"),
+        radio("tfa", "off", mode, "Optional", "Each user decides (Personal settings > Security).", set),
+        radio("tfa", "admins", mode, "Required for administrators", "Administrators set it up at their next sign-in before they can do anything else.", set),
+        radio("tfa", "all", mode, "Required for everyone", "Every user sets it up at their next sign-in. File sharing (SMB) and app passwords are not affected.", set),
+        note(t("A code from an authenticator app or a passkey (Face ID, Windows Hello, a security key) both count. A user who lost their phone: Users & Groups > Reset 2-step."))),
+      box(sec("Account protection"),
+        note(t("5 wrong passwords in 15 minutes lock that account and address for 15 minutes - always on. Blocking whole addresses after repeated failures is in Protection.")),
+        h("div", {}, h("button", { class: "btn", onclick: () => openControl("users") }, t("Password rules: Users & Groups > Advanced"))))];
+  };
+
+  const certificate = () => {
+    const certPem = h("textarea", { placeholder: "-----BEGIN CERTIFICATE-----\n… (certificate, then any intermediate certificates)" });
+    const keyPem = h("textarea", { placeholder: "-----BEGIN PRIVATE KEY-----\n…" });
+    return [box(sec("Certificate in use"),
+        c.present ? h("table", {},
+          row("Type", h("span", { class: "pill " + (c.kind === "uploaded" || c.kind === "letsencrypt" ? "ok" : "") }, c.kind)),
+          row("Issued to", c.subject), row("Issued by", c.issuer),
+          row("Expires", h("span", { class: c.days_left < 30 ? "err" : "" }, `${c.expires} (${c.days_left} ${t("days")})`)),
+          row("Valid for", h("span", { class: "mono" }, c.san.join(", "))))
+          : h("p", { class: "muted" }, t("No certificate yet.")),
+        h("div", {}, h("button", { class: "btn", onclick: async () => {
+          if (!confirm(t("Create a new self-signed certificate? The web server restarts and browsers will warn once more."))) return;
+          await act(() => API.post("/api/security/cert/self-signed"), t("New certificate - reconnecting…"));
+          await waitForServer(); reload("cert");
+        } }, t("Create new self-signed certificate")))),
+      box(sec("Free certificate from Let's Encrypt"), leBox(() => reload("cert"))),
+      box(sec("Use your own certificate"),
+        note(t("Paste PEM text, e.g. from Let's Encrypt (fullchain.pem + privkey.pem).")),
+        h("div", { class: "form" }, h("label", {}, t("Certificate (+ intermediates)"), certPem), h("label", {}, t("Private key"), keyPem)),
+        h("div", {}, h("button", { class: "btn primary", onclick: async () => {
+          await act(() => API.post("/api/security/cert/upload", { cert: certPem.value, key: keyPem.value }), t("Certificate installed - reconnecting…"));
+          await waitForServer(); reload("cert");
+        } }, t("Install certificate"))))];
+  };
+
+  const advanced = () => {
+    const setTls = async (v) => {
+      const r = await act(() => API.put("/api/security", { tls_profile: v }), t("Saved"));
+      if (r?.restarting) { toast(t("The web server restarts - reconnecting…")); await waitForServer(); }
+      reload("advanced");
+    };
+    const bad = s.cpu.filter((x) => x.level === "bad");
+    return [box(sec("TLS / SSL profile"), note(t("Which encryption the web interface accepts over HTTPS.")),
+        radio("tls", "modern", s.tls_profile, "Modern", "TLS 1.3 only. The most secure; browsers from 2018 and later.", setTls),
+        radio("tls", "intermediate", s.tls_profile, "Intermediate (recommended)", "TLS 1.2 and 1.3 with forward-secret ciphers. Works with every current browser and app.", setTls),
+        radio("tls", "old", s.tls_profile, "Wide compatibility", "TLS 1.2 and 1.3 with every cipher OpenSSL still allows, for older devices. TLS 1.0/1.1 stay off: they are broken.", setTls)),
+      box(sec("Spectre, Meltdown and other CPU flaws"),
+        note(t("The Linux kernel protects against these by default (Synology makes it an option). What it reports for this processor:")),
+        bad.length ? h("div", { class: "note warn" }, t("Some flaws are not mitigated - a BIOS/firmware update for the mainboard often adds the missing CPU microcode.")) : null,
+        h("div", { class: "vmm-table" }, h("table", {}, [...s.cpu].sort((a, b) => /^not affected/i.test(a.state) - /^not affected/i.test(b.state)).map((x) => h("tr", {}, h("td", { style: "white-space:nowrap" }, x.name),
+          h("td", {}, h("span", { class: "pill " + (x.level === "ok" ? "ok" : x.level === "bad" ? "bad" : "") }, x.level === "ok" ? (/^not affected/i.test(x.state) ? t("Not affected") : t("Protected")) : x.level === "bad" ? t("Vulnerable") : t("Info"))),
+          h("td", { class: "muted", style: "font-size:12px" }, x.state))))))];
+  };
+
+  const fwBox = (part) => { const d = h("div"); cpFirewall(d, part); return d; };
+  const tabs = {
+    general: [t("Security"), general],
+    account: [t("Account"), account],
+    firewall: [t("Firewall"), () => [fwBox("rules")]],
+    protection: [t("Protection"), () => [fwBox("protection")]],
+    cert: [t("Certificate"), certificate],
+    advanced: [t("Advanced"), advanced],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    current = k;
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Security")), head, body);
+  show(tabs[tab] ? tab : "general");
 }
 
 async function cpNotify(p) {
@@ -1528,10 +1591,12 @@ function leBox(reload) {
 }
 
 // ---------- Firewall ----------
-async function cpFirewall(p) {
+async function cpFirewall(p, part = "all") {
   const d = await API.get("/api/firewall");
-  const cfg = { enabled: d.enabled, default: d.default, rules: d.rules.map((r) => ({ ...r })), autoblock: { ...d.autoblock, trusted: [...d.autoblock.trusted] } };
-  const reload = () => { p.replaceChildren(); cpFirewall(p); };
+  const cfg = { enabled: d.enabled, default: d.default, rules: d.rules.map((r) => ({ ...r })),
+    autoblock: { ...d.autoblock, trusted: [...d.autoblock.trusted], denied: [...(d.autoblock.denied || [])] } };
+  const reload = () => { p.replaceChildren(); cpFirewall(p, part); };
+  const rulesPart = part !== "protection", protPart = part !== "rules";
   const box = h("div");
   const myNet = /^\d+\.\d+\.\d+\.\d+$/.test(d.your_ip) ? d.your_ip.split(".").slice(0, 3).join(".") + ".0/24" : d.your_ip;
   const svcPick = (r) => h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 12px" },
@@ -1539,8 +1604,8 @@ async function cpFirewall(p) {
       h("input", { type: "checkbox", checked: r.services.includes(k), onchange: (e) => { r.services = e.target.checked ? [...r.services, k] : r.services.filter((x) => x !== k); } }), label)));
   function draw() {
     box.replaceChildren(
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: cfg.enabled, onchange: (e) => { cfg.enabled = e.target.checked; draw(); } }), h("b", {}, "Turn on the firewall")),
-      cfg.enabled ? h("div", { class: "form", style: "margin-top:10px" },
+      rulesPart ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: cfg.enabled, onchange: (e) => { cfg.enabled = e.target.checked; draw(); } }), h("b", {}, t("Turn on the firewall"))) : null,
+      rulesPart && cfg.enabled ? h("div", { class: "form", style: "margin-top:10px" },
         h("label", {}, "Traffic that no rule matches", h("select", { onchange: (e) => { cfg.default = e.target.value; draw(); } },
           h("option", { value: "allow", selected: cfg.default === "allow" }, "Allow (only the deny rules block anything)"),
           h("option", { value: "deny", selected: cfg.default === "deny" }, "Deny (only what the rules allow gets through - most secure)"))),
@@ -1561,8 +1626,8 @@ async function cpFirewall(p) {
         h("div", { class: "toolbar" },
           h("button", { class: "btn", onclick: () => { cfg.rules.push({ enabled: true, action: "allow", services: [], ports: "", protocol: "tcp", source: "", note: "" }); draw(); } }, "+ Add rule"),
           h("button", { class: "btn", onclick: () => { cfg.rules.unshift({ enabled: true, action: "allow", services: [], ports: "", protocol: "tcp", source: myNet, note: "my local network" }); draw(); } }, `+ Allow everything from my network (${myNet})`))) : null,
-      h("h3", { class: "pc-group", style: "margin-top:18px" }, "Auto-block"),
-      h("div", { class: "form" },
+      protPart ? h("h3", { class: "pc-group", style: "margin-top:18px" }, t("Auto-block")) : null,
+      protPart ? h("div", { class: "form" },
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: cfg.autoblock.enabled, onchange: (e) => (cfg.autoblock.enabled = e.target.checked) }),
           "Block an address completely after repeated failed sign-ins (works even with the firewall off)"),
         h("div", { class: "toolbar", style: "margin:0" },
@@ -1573,7 +1638,12 @@ async function cpFirewall(p) {
           oninput: (e) => (cfg.autoblock.trusted = e.target.value.split(/[\s,]+/).filter(Boolean)) })),
         d.blocked.length ? h("div", {}, h("div", { class: "muted" }, "Blocked now:"),
           h("table", {}, d.blocked.map((b) => h("tr", {}, h("td", { class: "mono" }, b.ip), h("td", { class: "muted" }, b.expires_in ? `${Math.round(b.expires_in / 60)} min left` : "until removed"),
-            h("td", {}, h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/firewall/unblock", { ip: b.ip }), "Unblocked"); reload(); } }, "Unblock")))))) : null),
+            h("td", {}, h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/firewall/unblock", { ip: b.ip }), "Unblocked"); reload(); } }, "Unblock")))))) : null) : null,
+      protPart ? h("h3", { class: "pc-group", style: "margin-top:18px" }, t("Allow and block lists")) : null,
+      protPart ? h("div", { class: "form" },
+        h("label", {}, t("Block list: never let these in (addresses or subnets, separated by spaces)"), h("textarea", { rows: 3, placeholder: "203.0.113.7 198.51.100.0/24",
+          oninput: (e) => (cfg.autoblock.denied = e.target.value.split(/[\s,]+/).filter(Boolean)) }, cfg.autoblock.denied.join(" "))),
+        h("div", { class: "muted", style: "font-size:12px" }, t("Blocked completely - every service, even with the firewall off. The allow list is \"Never block\" above: it only exempts addresses from auto-block."))) : null,
       h("div", { class: "toolbar", style: "margin-top:16px" }, h("button", { class: "btn primary", onclick: applyFw }, "Apply"), h("button", { class: "btn", onclick: reload }, "Cancel")));
   }
   async function applyFw() {
@@ -1589,7 +1659,7 @@ async function cpFirewall(p) {
     }
     overlay.remove(); toast("Could not reach the NAS - it will restore the previous rules by itself");
   }
-  p.append(h("h2", {}, "Firewall"),
+  p.append(part === "all" ? h("h2", {}, "Firewall") : null,
     !d.available ? h("div", { class: "note warn" }, "nftables isn't installed yet - update Cynthology (Control Panel → Update).") : null,
     d.pending ? h("div", { class: "note warn" }, "A firewall change is waiting for confirmation. ",
       h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/firewall/confirm"), "Confirmed"); reload(); } }, "Keep these rules")) : null,

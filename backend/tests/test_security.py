@@ -34,3 +34,22 @@ def test_webstation_folder_rejects(folder):
 
 def test_webstation_folder_ok():
     assert webstation.site_root({"folder": "My Site/blog"}, "/volume1/web") == "/volume1/web/My Site/blog"
+
+
+def test_tls_profiles():
+    import ssl
+    from cynthology.tls import apply_profile
+    for p, v in (("modern", ssl.TLSVersion.TLSv1_3), ("intermediate", ssl.TLSVersion.TLSv1_2), ("old", ssl.TLSVersion.TLSv1_2)):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        apply_profile(ctx, p)
+        assert ctx.minimum_version == v
+        if p == "intermediate":
+            names = [c["name"] for c in ctx.get_ciphers() if c["protocol"] == "TLSv1.2"]
+            assert names and all("GCM" in n or "CHACHA" in n for n in names)
+            assert all("ECDHE" in n or "DHE" in n for n in names)
+
+
+def test_cpu_vulnerabilities_shape():
+    from cynthology.tls import cpu_vulnerabilities
+    for x in cpu_vulnerabilities():
+        assert x["level"] in ("ok", "bad", "info") and x["name"] and x["state"]
