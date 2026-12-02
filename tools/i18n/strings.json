@@ -2514,5 +2514,18 @@
 "Certificate in use",
 "Account protection",
 "2-step verification",
-"Use your own certificate"
+"Use your own certificate",
+"A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).",
+"Memory compression",
+"When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.",
+"Memory compression on",
+"Memory compression off",
+"Enable memory compression",
+"Arrives with the next Cynthology update.",
+"Power recovery",
+"Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \\\"Restore on AC power loss\\\" (or \\\"AC back\\\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.",
+"Fan speed",
+"Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.",
+"Power Schedule",
+"Drive Hibernation"
 ]

@@ -2514,5 +2514,18 @@
 "Certificate in use": "Verwendetes Zertifikat",
 "Account protection": "Kontoschutz",
 "2-step verification": "2-Schritt-Verifizierung",
-"Use your own certificate": "Eigenes Zertifikat verwenden"
+"Use your own certificate": "Eigenes Zertifikat verwenden",
+"A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).": "Eine USV hält das NAS bei kurzen Stromausfällen am Laufen und fährt es sauber herunter, bevor der Akku leer ist - keine beschädigten Volumes. Per USB anschließen oder ein anderes NAS bzw. einen Server mit USV nutzen (Netzwerk-USV).",
+"Memory compression": "Speicherkomprimierung",
+"When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.": "Wird der Speicher knapp, komprimiert das NAS, was es sonst auf die Festplatte auslagern würde (zram). Virtuelle Maschinen, Container und die Weboberfläche bleiben reaktionsschnell. Nutzt höchstens ein Viertel des RAM.",
+"Memory compression on": "Speicherkomprimierung an",
+"Memory compression off": "Speicherkomprimierung aus",
+"Enable memory compression": "Speicherkomprimierung aktivieren",
+"Arrives with the next Cynthology update.": "Kommt mit dem nächsten Cynthology-Update.",
+"Power recovery": "Stromwiederherstellung",
+"Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \\\"Restore on AC power loss\\\" (or \\\"AC back\\\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.": "Ob sich das NAS nach einem Stromausfall wieder einschaltet, ist auf einem PC eine BIOS-Einstellung: Suchen Sie \\\"Restore on AC power loss\\\" (oder \\\"AC back\\\") und stellen Sie Power On ein. Eine USV (Reiter UPS) fährt das NAS sauber herunter, bevor der Akku leer ist.",
+"Fan speed": "Lüftergeschwindigkeit",
+"Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Die Lüfter folgen der Kurve des Mainboards (BIOS). Leise/kühl/volle Drehzahl von hier aus ist geplant: Serverboards über IPMI, andere über ihren Lüftercontroller - immer von Ihnen eingeschaltet, nie automatisch erkannt.",
+"Power Schedule": "Energiezeitplan",
+"Drive Hibernation": "Festplatten-Ruhezustand"
 }

@@ -58,3 +58,20 @@ menuentry 'Memory test (memtest86+x64.bin)' {
     assert hw.memtest_entry(cfg, efi=True) == "Memory test (memtest86+x64.efi)"
     assert hw.memtest_entry(cfg, efi=False) == "Memory test (memtest86+x64.bin)"
     assert hw.memtest_entry("menuentry 'Debian' {\n}\n", efi=True) is None
+
+
+def test_memory_compression_toggle(tmp_path, monkeypatch):
+    from cynthology import hardware
+    conf = tmp_path / "zram-generator.conf"
+    monkeypatch.setattr(hardware, "ZRAM_CONF", str(conf))
+    assert not hardware.zram_state()["on"]
+    hardware.set_zram(hardware.Zram(on=True), None)
+    assert hardware.zram_state()["on"] and "zstd" in conf.read_text()
+    hardware.set_zram(hardware.Zram(on=False), None)
+    assert not conf.exists()
+    conf.write_text("[zram0]\nzram-size = ram\n")            # (set up by hand: left alone)
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        hardware.set_zram(hardware.Zram(on=True), None)
+    assert conf.read_text() == "[zram0]\nzram-size = ram\n"

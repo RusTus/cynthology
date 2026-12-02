@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2404 entries.
+// Generated from the English UI strings (see i18n.js). 2417 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2403,5 +2403,18 @@ i18nAdd("nl", {
 "Certificate in use": "Gebruikt certificaat",
 "Account protection": "Accountbescherming",
 "2-step verification": "Verificatie in 2 stappen",
-"Use your own certificate": "Uw eigen certificaat gebruiken"
+"Use your own certificate": "Uw eigen certificaat gebruiken",
+"A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).": "Een UPS houdt de NAS draaiend bij korte stroomstoringen en sluit hem netjes af voordat de accu leeg is - geen beschadigde volumes. Sluit hem aan via USB, of gebruik een andere NAS of server die er een heeft (netwerk-UPS).",
+"Memory compression": "Geheugencompressie",
+"When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.": "Als het geheugen krap wordt, comprimeert de NAS wat hij anders naar schijf zou verplaatsen (zram). Virtuele machines, containers en het webinterface blijven vlot. Gebruikt hooguit een kwart van het RAM.",
+"Memory compression on": "Geheugencompressie aan",
+"Memory compression off": "Geheugencompressie uit",
+"Enable memory compression": "Geheugencompressie inschakelen",
+"Arrives with the next Cynthology update.": "Komt met de volgende Cynthology-update.",
+"Power recovery": "Herstel na stroomuitval",
+"Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \"Restore on AC power loss\" (or \"AC back\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.": "Of de NAS na een stroomstoring weer aangaat, is op een pc een BIOS-instelling: zoek \"Restore on AC power loss\" (of \"AC back\") en zet die op Power On. Een UPS (tabblad UPS) sluit de NAS netjes af voordat de accu leeg is.",
+"Fan speed": "Ventilatorsnelheid",
+"Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Ventilatoren volgen de curve van het moederbord (BIOS). Stil/koel/volle snelheid vanaf hier is gepland: serverborden via IPMI, andere via hun ventilatorcontroller - altijd door u ingeschakeld, nooit automatisch gedetecteerd.",
+"Power Schedule": "Energieschema",
+"Drive Hibernation": "Schijfslaapstand"
 });

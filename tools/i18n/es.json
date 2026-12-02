@@ -2514,5 +2514,18 @@
 "Certificate in use": "Certificado en uso",
 "Account protection": "Protección de cuentas",
 "2-step verification": "Verificación en 2 pasos",
-"Use your own certificate": "Usar su propio certificado"
+"Use your own certificate": "Usar su propio certificado",
+"A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).": "Un SAI mantiene el NAS en marcha durante cortes breves y lo apaga limpiamente antes de que se agote la batería: sin volúmenes dañados. Conéctelo por USB o use otro NAS o servidor que tenga uno (SAI de red).",
+"Memory compression": "Compresión de memoria",
+"When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.": "Cuando falta memoria, el NAS comprime lo que de otro modo movería al disco (zram). Las máquinas virtuales, contenedores y la interfaz web siguen respondiendo. Usa como máximo una cuarta parte de la RAM.",
+"Memory compression on": "Compresión de memoria activada",
+"Memory compression off": "Compresión de memoria desactivada",
+"Enable memory compression": "Activar la compresión de memoria",
+"Arrives with the next Cynthology update.": "Llega con la próxima actualización de Cynthology.",
+"Power recovery": "Recuperación de energía",
+"Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \\\"Restore on AC power loss\\\" (or \\\"AC back\\\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.": "Que el NAS se encienda solo tras un corte es un ajuste de la BIOS en un PC: busque \\\"Restore on AC power loss\\\" (o \\\"AC back\\\") y póngalo en Power On. Un SAI (pestaña UPS) apaga el NAS limpiamente antes de que se agote la batería.",
+"Fan speed": "Velocidad de los ventiladores",
+"Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Los ventiladores siguen la curva de la placa base (BIOS). Los modos silencioso / fresco / máxima velocidad desde aquí están previstos: placas de servidor por IPMI, otras por su controlador de ventiladores; siempre los activa usted, nunca se detectan automáticamente.",
+"Power Schedule": "Programación de energía",
+"Drive Hibernation": "Hibernación de discos"
 }

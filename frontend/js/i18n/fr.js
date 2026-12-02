@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2410 entries.
+// Generated from the English UI strings (see i18n.js). 2423 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2409,5 +2409,18 @@ i18nAdd("fr", {
 "Certificate in use": "Certificat utilisé",
 "Account protection": "Protection des comptes",
 "2-step verification": "Validation en 2 étapes",
-"Use your own certificate": "Utiliser votre propre certificat"
+"Use your own certificate": "Utiliser votre propre certificat",
+"A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).": "Un onduleur maintient le NAS pendant les coupures courtes et l'arrête proprement avant que la batterie soit vide - aucun volume endommagé. Branchez-le en USB, ou utilisez un autre NAS ou serveur qui en a un (onduleur réseau).",
+"Memory compression": "Compression de la mémoire",
+"When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.": "Quand la mémoire manque, le NAS compresse ce qu'il déplacerait sinon sur disque (zram). Machines virtuelles, conteneurs et interface web restent réactifs. Utilise au plus un quart de la RAM.",
+"Memory compression on": "Compression de la mémoire activée",
+"Memory compression off": "Compression de la mémoire désactivée",
+"Enable memory compression": "Activer la compression de la mémoire",
+"Arrives with the next Cynthology update.": "Arrive avec la prochaine mise à jour de Cynthology.",
+"Power recovery": "Reprise après coupure",
+"Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \"Restore on AC power loss\" (or \"AC back\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.": "Le redémarrage du NAS après une coupure est un réglage du BIOS sur un PC : cherchez \"Restore on AC power loss\" (ou \"AC back\") et choisissez Power On. Un onduleur (onglet UPS) arrête le NAS proprement avant que la batterie soit vide.",
+"Fan speed": "Vitesse des ventilateurs",
+"Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.": "Les ventilateurs suivent la courbe de la carte mère (BIOS). Les modes silencieux / frais / pleine vitesse depuis ici sont prévus : cartes serveur via IPMI, les autres via leur contrôleur de ventilateurs - toujours activés par vous, jamais détectés automatiquement.",
+"Power Schedule": "Planification de l'alimentation",
+"Drive Hibernation": "Hibernation des disques"
 });

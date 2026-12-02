@@ -345,6 +345,53 @@ def memtest_entry(grub_cfg: str, efi: bool) -> str | None:
     return (x64 or want or [None])[0]
 
 
+# ---------- memory compression (zram) ----------
+ZRAM_CONF = os.path.join(STATE_DIR, "zram-generator.conf") if DEV else "/etc/systemd/zram-generator.conf"
+ZRAM_GENERATOR = "/usr/lib/systemd/system-generators/zram-generator"
+ZRAM_TEXT = ("# Managed by Cynthology (Control Panel > Hardware & Power > Memory compression)\n"
+             "[zram0]\nzram-size = min(ram / 4, 8192)\ncompression-algorithm = zstd\nswap-priority = 100\n")
+
+
+def zram_state() -> dict:
+    on = os.path.exists(ZRAM_CONF) and "Managed by Cynthology" in open(ZRAM_CONF).read()
+    active, size = False, 0
+    try:
+        for line in open("/proc/swaps").read().splitlines()[1:]:
+            f = line.split()
+            if f[0].startswith("/dev/zram"):
+                active, size = True, int(f[2]) // 1024
+    except OSError:
+        pass
+    return {"available": DEV or os.path.exists(ZRAM_GENERATOR), "on": on, "active": active, "size_mb": size}
+
+
+class Zram(BaseModel):
+    on: bool
+
+
+@router.put("/memory-compression")
+def set_zram(body: Zram, _=Depends(require_admin)):
+    """Compressed swap in RAM: under memory pressure, pages are compressed instead of written to disk -
+    VMs and containers keep running smoothly. Uses up to a quarter of RAM (8 GB at most)."""
+    st = zram_state()
+    if not st["available"]:
+        raise HTTPException(400, "memory compression isn't installed yet - update Cynthology first")
+    if os.path.exists(ZRAM_CONF) and not st["on"]:
+        raise HTTPException(409, f"{ZRAM_CONF} was set up by hand - edit it there")
+    if body.on:
+        with open(ZRAM_CONF, "w") as f:
+            f.write(ZRAM_TEXT)
+    elif os.path.exists(ZRAM_CONF):
+        os.remove(ZRAM_CONF)
+    if not DEV:
+        run(["systemctl", "daemon-reload"], check=False)
+        if body.on:
+            run(["systemctl", "restart", "systemd-zram-setup@zram0.service"], check=False)
+        else:
+            run(["systemctl", "stop", "systemd-zram-setup@zram0.service"], check=False)
+    return zram_state()
+
+
 def memtest_state() -> dict:
     if DEV:
         return {"available": True, "entry": "Memory test (memtest86+x64.efi)"}
@@ -477,7 +524,7 @@ def get_hw(_=Depends(require_admin)):
             "alarm_set": wake_alarm() if not DEV else (int(nxt_on.timestamp()) if nxt_on else None),
             "next_shutdown": int(nxt_off.timestamp()) if nxt_off else None,
             "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state(),
-            "memtest": memtest_state()}
+            "memtest": memtest_state(), "zram": zram_state(), "ram_mb": psutil.virtual_memory().total // 2**20}
 
 
 @router.put("")

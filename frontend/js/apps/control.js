@@ -15,8 +15,7 @@ const CP_SECTIONS = {
   portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, your domain name, HTTPS and HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
-  hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Drive hibernation, power schedule, Wake-on-LAN, temperatures", render: (p) => cpHardware(p) },
-  ups: { label: "UPS", group: "System", icon: "cp_ups", desc: "Power failure protection", render: (p) => cpUps(p) },
+  hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures", render: (p) => cpHardware(p) },
   usb: { label: "External Devices", group: "System", icon: "cp_usb", desc: "USB drives", render: (p) => cpUsb(p) },
   tasks: { label: "Task Scheduler", group: "System", icon: "cp_tasks", desc: "Scripts, drive tests and clean-ups on a schedule", render: (p) => cpTasks(p) },
   update: { label: "Update & Restore", group: "System", icon: "cp_update", desc: "Cynthology and Debian updates, configuration backup", render: (p) => cpUpdate(p) },
@@ -606,10 +605,11 @@ async function cpAdvisor(p, fresh = false) {
 }
 
 // Hardware & Power (backend hardware.py)
-async function cpHardware(p) {
+async function cpHardware(p, tab = "general") {
   const d = await API.get("/api/hardware");
   const f = { hibernate_minutes: d.hibernate_minutes, schedule: d.schedule.map((e) => ({ ...e })), wol: [...d.wol] };
-  const reload = () => { p.replaceChildren(); cpHardware(p); };
+  let current = tab;
+  const reload = (k) => { p.replaceChildren(); cpHardware(p, k || current); };
   const card = (...c) => h("div", { class: "card", style: "max-width:720px;margin-bottom:16px" }, ...c);
   const DAYN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : t("not scheduled"));
@@ -699,8 +699,35 @@ async function cpHardware(p) {
     } }, t("Test memory")))
       : h("div", { class: "muted", style: "font-size:12px" }, t("Not installed on this NAS yet (it comes with the next update on real hardware)."))) : null;
 
-  p.append(h("h2", {}, "Hardware & Power"), hib, pw, wol, env, gfx, mem,
-    h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/hardware", f), "Hardware settings saved"); reload(); } }, "Apply")));
+  const z = d.zram || {};
+  const zram = card(h("b", {}, t("Memory compression")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("When memory runs short, the NAS compresses what it would otherwise move to disk (zram). Virtual machines, containers and the web interface stay responsive. Uses at most a quarter of the RAM.")),
+    z.available ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: z.on, onchange: async (e) => {
+      try { await act(() => API.put("/api/hardware/memory-compression", { on: e.target.checked }), e.target.checked ? t("Memory compression on") : t("Memory compression off")); }
+      finally { reload("general"); }
+    } }), t("Enable memory compression"), z.active ? h("span", { class: "muted" }, ` (${t("active")}, ${z.size_mb} MB)`) : null)
+      : h("div", { class: "muted", style: "font-size:12px" }, t("Arrives with the next Cynthology update.")));
+  const recovery = card(h("b", {}, t("Power recovery")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \"Restore on AC power loss\" (or \"AC back\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.")));
+  const fanCtl = card(h("b", {}, t("Fan speed")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.")));
+  const apply = (k) => h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/hardware", f), t("Hardware settings saved")); reload(k); } }, t("Apply")));
+  const upsBox = () => { const x = h("div"); cpUps(x); return x; };
+  const tabs = {
+    general: [t("General"), () => [zram, wol, apply("general"), recovery, env, fanCtl, gfx, mem]],
+    power: [t("Power Schedule"), () => [pw, apply("power")]],
+    hibernation: [t("Drive Hibernation"), () => [hib, apply("hibernation")]],
+    ups: ["UPS", () => [upsBox()]],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div");
+  const show = (k) => {
+    current = k;
+    head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    body.replaceChildren(...tabs[k][1]().filter(Boolean));
+  };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  p.append(h("h2", {}, t("Hardware & Power")), head, body);
+  show(tabs[tab] ? tab : "general");
 }
 
 async function cpInfo(p) {
@@ -1066,7 +1093,7 @@ async function cpUps(p) {
       st.enabled ? h("button", { class: "btn", onclick: reload }, "Refresh status") : null));
     box.replaceChildren(...parts);
   }
-  p.append(h("h2", {}, "UPS"), statusCard, box);
+  p.append(h("div", { class: "muted", style: "margin-bottom:10px" }, t("A UPS keeps the NAS running through short power cuts and shuts it down cleanly before the battery runs out - no damaged volumes. Connect it by USB, or use another NAS or server that has one (network UPS).")), statusCard, box);
   draw();
 }
 

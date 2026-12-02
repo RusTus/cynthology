@@ -47,6 +47,9 @@ case "$VIRT:$VENDOR" in
   microsoft*|*Microsoft*) apt-get install -y -q hyperv-daemons ;;
 esac
 
+# Memory compression (Control Panel > Hardware & Power): zram swap, off until switched on there
+apt-cache show systemd-zram-generator >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends systemd-zram-generator || true
+
 # Network card firmware (a card added later must work without a network to fetch it): Realtek,
 # Broadcom/QLogic. From Debian's non-free-firmware section, when it is enabled (the installer does).
 if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
