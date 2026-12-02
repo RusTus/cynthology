@@ -306,6 +306,16 @@ async function cpServices(p) {
         await act(() => API.post(`/api/services/${s.id}/${s.running ? "disable" : "enable"}`), `${s.label} ${s.running ? "stopped" : "started"}`);
         p.replaceChildren(); cpServices(p);
       } }, s.running ? "Disable" : "Enable"))))),
+    await (async () => {
+      const fsv = await API.get("/api/fileservices").catch(() => null);
+      if (!fsv) return null;
+      return h("div", { class: "card", style: "max-width:720px;margin-top:14px;display:grid;gap:6px" },
+        h("b", {}, t("SMB write speed")),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!fsv.smb_fast_sync, onchange: async (e) => {
+          await act(() => API.put("/api/fileservices/smb-sync", { fast: e.target.checked }), "Saved");
+        } }), t("Faster writes for programs that flush to disk all the time (like Synology)")),
+        h("div", { class: "muted", style: "font-size:12px" }, t("Some programs - robocopy /Z, some backup tools - ask after every small piece for the data to be safely on the drives. Normally the NAS waits for that each time; with this on it doesn't (Synology's default), which makes those programs many times faster. The cost: if the power fails, the last few seconds of writes can be lost. Best with a UPS.")));
+    })(),
     h("div", { class: "muted", style: "font-size:12px;margin-top:10px;max-width:720px" },
       t("SMB Multichannel is on: a Windows 10/11 PC copies over several connections at once when the NAS's network card supports RSS (most 10 GbE cards do) or it has several ports - faster single transfers, nothing to set up. To see it in use, run this in PowerShell on the PC during a copy:"),
       " ", h("code", { translate: "no" }, "Get-SmbMultichannelConnection")));

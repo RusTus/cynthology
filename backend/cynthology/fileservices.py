@@ -191,8 +191,22 @@ class RsyncAccount(BaseModel):
 @router.get("")
 def get_all(_=Depends(require_admin)):
     cfg = load()
-    return {**cfg, "rsync": {**cfg["rsync"], "accounts": sorted(_read_secrets())},
+    from . import settings
+    return {**cfg, "smb_fast_sync": bool(settings.get("smb_fast_sync")), "rsync": {**cfg["rsync"], "accounts": sorted(_read_secrets())},
             "running": {"webdav": _active("cynthology-webdav"), "rsync": _active("rsync"), "ssh": _active("ssh")}}
+
+
+class SmbSync(BaseModel):
+    fast: bool
+
+
+@router.put("/smb-sync")
+def put_smb_sync(body: SmbSync, _=Depends(require_admin)):
+    """SMB: wait for the drives when a program asks to flush (safe) - or not, like Synology (fast)."""
+    from . import settings, shares
+    settings.update(smb_fast_sync=body.fast)
+    shares.write_configs(shares.load())
+    return {"ok": True}
 
 
 @router.put("/webdav")

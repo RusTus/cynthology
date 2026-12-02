@@ -95,6 +95,10 @@ def smb_block(s: dict) -> str:
     if s.get("audit"):      # Log Center > File access (syslog identifier smbd_audit)
         block += ["   full_audit:prefix = %u|%I|%S", "   full_audit:success = openat renameat unlinkat mkdirat",
                   "   full_audit:failure = none", "   full_audit:facility = LOCAL5", "   full_audit:priority = NOTICE"]
+    if s.get("_fast_sync"):
+        # (like DSM: a program's "flush to disk" doesn't wait for the drives - much faster for programs
+        # that flush all the time, e.g. robocopy /Z; the last seconds of writes are at risk in a power cut)
+        block.append("   strict sync = no")
     if s.get("time_machine"):
         block += ["   fruit:time machine = yes", "   durable handles = yes", "   kernel oplocks = no",
                   "   kernel share modes = no", "   posix locking = no"]
@@ -112,8 +116,11 @@ def _local_subnets() -> list[str]:
 
 
 def write_configs(shares: list[dict]) -> None:
+    from . import settings
+    fast = bool(settings.get("smb_fast_sync"))
     smb, nfs = [], []
     for s in shares:
+        s = {**s, "_fast_sync": fast}
         if (s.get("encrypted") and not unlocked(s)) or s.get("converting"):
             continue                      # locked, or being encrypted/decrypted: nothing to share meanwhile
         if s.get("homes"):

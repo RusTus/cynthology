@@ -6,6 +6,7 @@ current problems, compares them with the previous run and emails only what chang
 """
 import json
 import os
+import subprocess
 import smtplib
 import socket
 import ssl
@@ -35,6 +36,10 @@ def collect() -> dict[str, dict]:
     """key -> {level: 'critical'|'warning', title, detail}. Keys are stable so changes can be detected."""
     issues = {}
     ASLEEP.clear()
+    if not DEV and os.path.exists("/usr/lib/cynthology/md-tune"):   # (a rebuild that just started gets its minimum speed)
+        for md in os.listdir("/sys/block"):
+            if md.startswith("md"):
+                subprocess.run(["/usr/lib/cynthology/md-tune", md], capture_output=True)
     for p in storage.pools():
         if p["status"] == "degraded":
             issues[f"pool-{p['id']}-degraded"] = {

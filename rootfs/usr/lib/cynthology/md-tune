@@ -1,7 +1,17 @@
 #!/bin/sh
 # Cynthology: a bigger RAID 5/6 stripe cache - large writes often get 1.5-2x faster. It costs
 # 4 KB x drives per entry, so it follows the memory there is: 4096 entries from 8 GB, 2048 from 4 GB.
-f=/sys/block/$1/md/stripe_cache_size
+md=/sys/block/$1/md
+[ -d "$md" ] || exit 0
+# A rebuild after a failed drive ("recover") keeps a 50 MB/s minimum even while the NAS is busy: the
+# array is unprotected until it finishes. A first sync, a check or a reshape stay gentle (Linux's
+# default) and give way to people's copies.
+if [ "$(cat "$md/sync_action" 2>/dev/null)" = recover ]; then
+  echo 50000 > "$md/sync_speed_min" 2>/dev/null || true
+else
+  echo system > "$md/sync_speed_min" 2>/dev/null || true
+fi
+f=$md/stripe_cache_size
 [ -w "$f" ] || exit 0
 mem=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
 if [ "$mem" -ge 7500 ]; then want=4096; elif [ "$mem" -ge 3500 ]; then want=2048; else exit 0; fi
