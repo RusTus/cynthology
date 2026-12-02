@@ -5,7 +5,7 @@
 - The address is shown on the NAS's console (screen) after it starts, and in your router's list of devices.
 - Windows: `\\<name>` needs network discovery on; use the IP address (`\\192.168.1.20`) instead.
 - After changing network settings and losing the connection: the NAS goes back to the previous settings by itself
-  if your browser can't reach it again within 90 seconds.
+  if your browser can't reach it again within 180 seconds.
 
 ## The browser warns about the certificate
 

@@ -5,7 +5,7 @@
 - Die Adresse wird nach dem Start auf der Konsole des NAS (Bildschirm) angezeigt und in der Geräteliste Ihres Routers.
 - Windows: `\\<name>` braucht eingeschaltete Netzwerkerkennung; verwenden Sie stattdessen die IP-Adresse (`\\192.168.1.20`).
 - Wenn Sie nach dem Ändern der Netzwerkeinstellungen die Verbindung verlieren: Das NAS kehrt von selbst zu den vorherigen Einstellungen zurück,
-  wenn Ihr Browser es nicht innerhalb von 90 Sekunden wieder erreicht.
+  wenn Ihr Browser es nicht innerhalb von 180 Sekunden wieder erreicht.
 
 ## Der Browser warnt vor dem Zertifikat
 

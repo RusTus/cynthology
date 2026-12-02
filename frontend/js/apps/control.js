@@ -871,8 +871,16 @@ async function cpNetwork(p) {
   const box = h("div");
   const speed = (s) => (s ? (s >= 1000 ? `${s / 1000} Gbps` : `${s} Mbps`) : "");
 
-  const ipEditor = (ip, label) => h("div", { class: "form", style: "gap:8px" },
-    h("label", {}, label, h("select", { onchange: (e) => { ip.mode = e.target.value; draw(); } },
+  // switching a port to a fixed address starts from the address it has now (and the current gateway)
+  const ipEditor = (ip, label, ifname) => h("div", { class: "form", style: "gap:8px" },
+    h("label", {}, label, h("select", { onchange: (e) => {
+      ip.mode = e.target.value;
+      if (ip.mode === "static" && !ip.address) {
+        const now = (st.interfaces.find((i) => i.name === ifname)?.ipv4 || [])[0];
+        if (now) { ip.address = now; ip.gateway ||= st.gateway || ""; }
+      }
+      draw();
+    } },
       [["dhcp", "Get an address automatically (DHCP)"], ["static", "Use a fixed address"], ["off", "No IPv4 address"]].map(([v, l]) => h("option", { value: v, selected: ip.mode === v }, l)))),
     ip.mode === "static" ? h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
       h("label", {}, "Address / subnet", h("input", { value: ip.address, placeholder: "192.168.1.50/24", oninput: (e) => (ip.address = e.target.value.trim()) })),
@@ -889,7 +897,7 @@ async function cpNetwork(p) {
           h("button", { class: "btn danger", style: "float:right", onclick: () => { cfg.bonds.splice(bi, 1); draw(); } }, "Remove bond")),
         h("label", {}, "Mode", h("select", { onchange: (e) => (b.mode = e.target.value) },
           Object.entries(data.bond_modes).map(([v, l]) => h("option", { value: v, selected: b.mode === v }, l)))),
-        ipEditor(b.ipv4, "IPv4"), mtuSel(b))),
+        ipEditor(b.ipv4, "IPv4", b.name), mtuSel(b))),
       ...cfg.nics.filter((n) => !inBond.has(n.name)).map((n) => {
         const live = st.interfaces.find((i) => i.name === n.name) || {};
         return h("div", { class: "card", style: "margin-bottom:12px" },
@@ -898,7 +906,7 @@ async function cpNetwork(p) {
             h("span", { class: "muted mono", style: "margin-left:8px;font-size:12px" }, live.mac || ""),
             h("span", { class: "muted", style: "margin-left:8px" }, (live.ipv4 || []).join(", "))),
           h("label", { class: "check" }, h("input", { type: "checkbox", checked: n.enabled, onchange: (e) => { n.enabled = e.target.checked; draw(); } }), "Enabled"),
-          n.enabled ? [ipEditor(n.ipv4, "IPv4"), mtuSel(n)] : null);
+          n.enabled ? [ipEditor(n.ipv4, "IPv4", n.name), mtuSel(n)] : null);
       }),
       cfg.nics.length - inBond.size >= 2 ? h("button", { class: "btn", onclick: () => {
         const free = cfg.nics.filter((n) => !inBond.has(n.name)).map((n) => n.name);
@@ -918,7 +926,7 @@ async function cpNetwork(p) {
           h("div", {}, h("b", {}, `VLAN ${v.id}`), h("span", { class: "muted" }, ` on ${v.parent}`),
             live.ipv4?.length ? h("span", { class: "muted", style: "margin-left:8px" }, live.ipv4.join(", ")) : null,
             h("button", { class: "btn danger", style: "float:right", onclick: () => { cfg.vlans.splice(vi, 1); draw(); } }, "Remove")),
-          ipEditor(v.ipv4, "IPv4"), mtuSel(v));
+          ipEditor(v.ipv4, "IPv4", `${v.parent}.${v.id}`), mtuSel(v));
       }),
       h("button", { class: "btn", onclick: () => {
         const parents = [...cfg.nics.filter((n) => n.enabled && !inBond.has(n.name)).map((n) => n.name), ...cfg.bonds.map((b) => b.name)];
@@ -932,6 +940,8 @@ async function cpNetwork(p) {
       h("h3", { class: "pc-group", style: "margin-top:16px" }, "DNS servers"),
       h("input", { value: cfg.dns.join(", "), placeholder: "empty = from DHCP, e.g. 1.1.1.1, 9.9.9.9", style: "width:100%;max-width:520px",
         oninput: (e) => (cfg.dns = e.target.value.split(/[ ,]+/).filter(Boolean)) }),
+      h("div", { class: "muted", style: "font-size:12px" }, t("In use now:"), " ", h("span", { translate: "no" }, st.dns.join(", ") || "-"),
+        " · ", t("With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.")),
       h("div", { class: "toolbar", style: "margin-top:16px" }, h("button", { class: "btn primary", onclick: applyNet }, "Apply"),
         h("button", { class: "btn", onclick: reload }, "Cancel")));
   }
@@ -948,7 +958,8 @@ async function cpNetwork(p) {
       if (!stays) target = statics[0] || host;
     }
     const msg = target !== host
-      ? `The NAS will move to ${target}. Your browser follows automatically.`
+      ? `The NAS will move to ${target}. Your browser follows automatically.` +
+        (location.protocol === "https:" ? `\n\nYour browser may warn about the certificate at the new address: accept it (Advanced > continue) to finish - that confirms the change.` : "")
       : "The network restarts briefly.";
     if (!confirm(`${msg}\n\nIf the NAS can't be reached from this browser within ${data.rollback_seconds} seconds, the previous settings are restored automatically.\n\nApply?`)) return;
     try { await API.put("/api/network", cfg); } catch (e) { return toast("Error: " + e.message); }

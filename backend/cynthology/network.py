@@ -1,7 +1,7 @@
 """Network settings (ifupdown, Debian's default): DHCP/static IPv4, MTU, DNS, link aggregation, VLANs.
 
 Safe apply: the previous /etc/network/interfaces is kept, and a rollback is scheduled
-(systemd timer, 90 s) BEFORE the new configuration is activated. The browser confirms from the
+(systemd timer, 180 s) BEFORE the new configuration is activated. The browser confirms from the
 new address; if nobody confirms in time, the NAS restores the old settings by itself.
 """
 import ipaddress
@@ -27,7 +27,7 @@ BACKUP = IFACES + ".cyn-previous"
 RESOLV = os.path.join(ETC, "resolv.conf")
 RESOLV_BACKUP = RESOLV + ".cyn-previous"
 CFG = os.path.join(STATE_DIR, "network.json")
-ROLLBACK_SECONDS = 90
+ROLLBACK_SECONDS = 180      # (time to accept the browser's certificate warning at a new address)
 SKIP = ("lo", "docker", "veth", "br-", "virbr", "tun", "tap", "wg")
 BOND_MODES = {"balance-alb": "Adaptive Load Balancing (no switch setup needed)",
               "active-backup": "Active-Backup (failover only)",
@@ -289,7 +289,7 @@ def get_network(_=Depends(current_user)):
 
 
 @router.put("")
-def apply(body: NetConfig, _=Depends(require_admin)):
+def apply(body: NetConfig, user=Depends(require_admin)):
     m = manager()
     if m and not DEV:
         raise HTTPException(409, f"networking on this system is managed by {m}; Cynthology's network settings work with "
@@ -309,7 +309,14 @@ def apply(body: NetConfig, _=Depends(require_admin)):
     if not DEV:
         run(["systemd-run", f"--on-active={ROLLBACK_SECONDS}", "--timer-property=AccuracySec=1s", "--unit=cyn-net-rollback", "--collect",
              "/usr/lib/cynthology/net-rollback"])
-    write_json(os.path.join(STATE_DIR, "network-pending.json"), {"deadline": time.time() + ROLLBACK_SECONDS, "config": body.model_dump()})
+    # no DHCP left and no DNS servers given: keep the ones in use (DHCP's go away with its lease)
+    dhcp_left = any(x.ipv4.mode == "dhcp" and getattr(x, "enabled", True) for x in list(body.nics) + list(body.bonds) + list(body.vlans))
+    if not body.dns and not dhcp_left:
+        body.dns = [d for d in status()["dns"] if d and not d.startswith("127.")]
+        if not body.dns:
+            raise HTTPException(400, "with only fixed addresses, enter a DNS server (e.g. your router's address, or 1.1.1.1)")
+    write_json(os.path.join(STATE_DIR, "network-pending.json"), {"deadline": time.time() + ROLLBACK_SECONDS, "config": body.model_dump(),
+                                                                 "by": user["user"]})
     # 2. write and activate
     write_atomic(IFACES + ".tmp", render(body))
     os.replace(IFACES + ".tmp", IFACES)
@@ -348,7 +355,7 @@ def rollback() -> None:
     _restart_networking()
     from .backup import _alert   # logs + emails
     _alert({"name": "network"}, "warning", "Network change rolled back",
-           "The new network settings were not confirmed within 90 seconds, so the previous settings were restored.")
+           f"The new network settings were not confirmed within {ROLLBACK_SECONDS} seconds, so the previous settings were restored.")
 
 
 if __name__ == "__main__":

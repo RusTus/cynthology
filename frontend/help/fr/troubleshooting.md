@@ -5,7 +5,7 @@
 - L'adresse s'affiche sur la console (l'écran) du NAS après son démarrage, et dans la liste des appareils de votre routeur.
 - Windows : `\\<name>` nécessite que la découverte du réseau soit activée ; utilisez plutôt l'adresse IP (`\\192.168.1.20`).
 - Après une modification des réglages réseau qui a coupé la connexion : le NAS revient de lui-même aux réglages précédents
-  si votre navigateur ne parvient pas à le joindre de nouveau dans les 90 secondes.
+  si votre navigateur ne parvient pas à le joindre de nouveau dans les 180 secondes.
 
 ## Le navigateur affiche un avertissement sur le certificat
 

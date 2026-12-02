@@ -5,7 +5,7 @@
 - La dirección aparece en la consola (pantalla) del NAS después de arrancar, y en la lista de dispositivos de su router.
 - Windows: `\\<name>` necesita tener activada la detección de redes; use en su lugar la dirección IP (`\\192.168.1.20`).
 - Si cambia los ajustes de red y pierde la conexión: el NAS vuelve por sí solo a los ajustes anteriores
-  si su navegador no puede volver a acceder a él en 90 segundos.
+  si su navegador no puede volver a acceder a él en 180 segundos.
 
 ## El navegador avisa del certificado
 

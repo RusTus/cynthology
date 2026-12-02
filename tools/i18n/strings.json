@@ -2268,5 +2268,7 @@
 "(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.",
 "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.",
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.",
-"Install NVIDIA driver"
+"Install NVIDIA driver",
+"In use now:",
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others."
 ]

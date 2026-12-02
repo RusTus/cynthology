@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2178 entries.
+// Generated from the English UI strings (see i18n.js). 2180 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2177,5 +2177,7 @@ i18nAdd("nl", {
 "(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.": "(kies een eenmalig wachtwoord), herstart, en kies op het blauwe MOK management-scherm Enroll MOK en voer dat wachtwoord in.",
 "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.": "NVIDIA-kaarten hebben NVIDIA's eigen stuurprogramma nodig (gebouwd voor de kernel van het systeem) en NVIDIA's container toolkit zodat apps ze kunnen gebruiken. GeForce GTX 900-serie en nieuwer, en recente Quadro/RTX-kaarten. De NAS moet daarna herstarten.",
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot staat aan: de sleutel van het stuurprogramma moet eenmalig worden ingeschreven (uitgelegd na de installatie), of zet Secure Boot uit in het BIOS.",
-"Install NVIDIA driver": "NVIDIA-stuurprogramma installeren"
+"Install NVIDIA driver": "NVIDIA-stuurprogramma installeren",
+"In use now:": "Nu in gebruik:",
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.": "Met alleen vaste adressen (geen DHCP) blijven de huidige DNS-servers behouden, tenzij u andere invoert."
 });

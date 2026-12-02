@@ -12,10 +12,12 @@ async function boot() {
     try { ok = !!document.referrer && new URL(document.referrer).hostname === location.hostname; } catch { }
     if (!ok) {
       const prev = API.token; API.token = frag.get("token");
-      let who = null;
+      let who = null, movedBy = null;
       try { who = (await API.get("/api/auth/me")).user; } catch { }
+      // a network change moving the NAS to a new address: the same person's own session, coming to confirm it
+      if (who && frag.get("net-confirm")) { try { movedBy = (await API.get("/api/network")).status.pending?.by; } catch { } }
       API.token = prev;
-      ok = !!who && confirm(t("A link wants to sign you in as") + ` "${who}". ` + t("Continue only if you opened this link yourself from your NAS."));
+      ok = !!who && (movedBy === who || confirm(t("A link wants to sign you in as") + ` "${who}". ` + t("Continue only if you opened this link yourself from your NAS.")));
     }
     if (!ok) { frag.delete("open"); frag.delete("net-confirm"); }
     else { API.token = frag.get("token"); sessionStorage.setItem("cyn-token", API.token); }

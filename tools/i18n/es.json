@@ -2268,5 +2268,7 @@
 "(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.": "(elija una contraseña de un solo uso), reinicie y en la pantalla azul MOK management elija Enroll MOK e introduzca esa contraseña.",
 "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards.": "Las tarjetas NVIDIA necesitan el controlador propio de NVIDIA (compilado para el kernel del sistema) y el container toolkit de NVIDIA para que las aplicaciones las usen. GeForce GTX serie 900 y posteriores, y tarjetas Quadro/RTX recientes. Después hay que reiniciar el NAS.",
 "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.": "Secure Boot está activado: habrá que registrar una vez la clave del controlador (se explica tras la instalación), o desactivar Secure Boot en la BIOS.",
-"Install NVIDIA driver": "Instalar controlador NVIDIA"
+"Install NVIDIA driver": "Instalar controlador NVIDIA",
+"In use now:": "En uso ahora:",
+"With only fixed addresses (no DHCP), the DNS servers in use now are kept unless you enter others.": "Con solo direcciones fijas (sin DHCP), se conservan los servidores DNS en uso, a menos que introduzca otros."
 }

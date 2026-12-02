@@ -5,7 +5,7 @@
 - Het adres verschijnt na het opstarten op de console (het scherm) van de NAS, en in de apparatenlijst van uw router.
 - Windows: `\\<name>` werkt alleen als netwerkdetectie aan staat; gebruik in plaats daarvan het IP-adres (`\\192.168.1.20`).
 - Na het wijzigen van netwerkinstellingen de verbinding kwijt: de NAS gaat uit zichzelf terug naar de vorige instellingen
-  als uw browser hem niet binnen 90 seconden weer kan bereiken.
+  als uw browser hem niet binnen 180 seconden weer kan bereiken.
 
 ## De browser waarschuwt voor het certificaat
 
