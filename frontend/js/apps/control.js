@@ -56,59 +56,179 @@ WM.register("control", {
   },
 });
 
+// A folder icon; encrypted folders carry a lock (closed = locked, open = unlocked and in use).
+function folderIcon(s) {
+  const span = document.createElement("span");
+  span.className = "share-ico";
+  const lock = !s.encrypted ? "" : s.locked
+    ? '<g transform="translate(19 17)"><rect x="0" y="5" width="11" height="8" rx="1.5" fill="#64748b"/><path d="M2.5 5V3.5a3 3 0 0 1 6 0V5" stroke="#64748b" stroke-width="1.8" fill="none"/></g>'
+    : '<g transform="translate(19 17)"><rect x="0" y="5" width="11" height="8" rx="1.5" fill="#22a06b"/><path d="M2.5 5V3.5a3 3 0 0 1 5.6-1.4" stroke="#22a06b" stroke-width="1.8" fill="none"/></g>';
+  span.innerHTML = `<svg width="32" height="30" viewBox="0 0 32 30"><path d="M2 6a2 2 0 0 1 2-2h7l3 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="${s.usb ? "#94a3b8" : "#f6c344"}"/><path d="M2 10h26v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="${s.usb ? "#cbd5e1" : "#fcd768"}"/>${lock}</svg>`;
+  return span;
+}
+
+let SHARES_SEL = null, SHARES_OPEN = new Set(), SHARES_FILTER = "";
 async function cpShares(p) {
   const [shares, pools, usage, conv] = await Promise.all([API.get("/api/shares"), API.get("/api/storage/pools"), API.get("/api/shares/usage/all").catch(() => ({})),
     API.get("/api/sharecrypt").catch(() => ({}))]);
   const reload = () => { if (p.isConnected) cpShares(p); };     // (swaps the content when the new one is ready: no flicker)
-  // (a folder being encrypted/decrypted: progress refreshes by itself)
   if (Object.values(conv).some((c) => !["done", "failed"].includes(c.phase)))
-    setTimeout(() => { if (p.querySelector(".cp-shares")) reload(); }, 2500);      // (not while a form is open there)
-  const sizeCell = (s) => {
-    const u = usage[s.name];
-    if (!u && !s.quota_gb) return h("span", { class: "muted" }, "-");
-    const used = u ? fmtBytes(u.used) : "?";
-    const lim = s.quota_gb ? `${s.quota_gb} GB` : "no limit";
-    const pct = u && s.quota_gb ? Math.min(100, Math.round(u.used / (s.quota_gb * 1e9) * 100)) : null;
-    return h("div", {}, h("div", { style: "font-size:13px" }, `${used} / ${lim}`),
-      pct != null ? h("div", { class: "bar", style: "margin-top:4px;width:120px" }, h("div", { style: `width:${pct}%;${pct > 90 ? "background:var(--bad)" : ""}` })) : null);
+    setTimeout(() => { if (p.querySelector(".share-list") && !document.querySelector(".wiz")) reload(); }, 2500);
+  const volOf = (s) => { const pl = pools.find((x) => s.path?.startsWith(x.mount + "/")); return pl ? `${pl.label || pl.mount}` : (s.usb ? t("USB drive") : "-"); };
+  const sel = shares.find((x) => x.name === SHARES_SEL) || null;
+  const yes = (b) => (b ? h("span", { style: "color:var(--ok)" }, t("On")) : h("span", { class: "muted" }, t("Off")));
+  const used = (s) => { const u = usage[s.name]; return u ? fmtBytes(u.used) : "-"; };
+
+  // toolbar with menus for the selected folder
+  const menuBtn = (label, items) => {
+    const m = h("div", { class: "vmm-menu hidden", style: "left:0" });
+    m.append(...items.filter(Boolean).map(([l, fn, cls, dis]) => h("button", { class: cls || "", disabled: !!dis, onclick: () => { m.classList.add("hidden"); fn(); } }, t(l))));
+    return h("span", { style: "position:relative" }, h("button", { class: "btn", disabled: !sel || !items.some(Boolean), onclick: (e) => {
+      e.stopPropagation(); document.querySelectorAll(".share-tools .vmm-menu").forEach((x) => x !== m && x.classList.add("hidden")); m.classList.toggle("hidden");
+    } }, t(label), " ▾"), m);
   };
-  p.replaceChildren(h("h2", {}, "Shared Folders"),
-    h("div", { class: "toolbar" }, h("button", { class: "btn primary", disabled: !pools.length, onclick: () => shareForm(p, pools, reload) }, "+ Create")),
-    !pools.length ? h("div", { class: "note warn" }, "Create a storage pool in Storage Manager first.") : null,
-    h("table", { class: "cp-shares" }, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Location"), h("th", {}, "Used / limit"), h("th", {}, "Access"), h("th", {})),
-      shares.map((s) => {
-        const locked = s.encrypted && s.locked;
-        const c = conv[s.name];
-        return h("tr", {},
-          h("td", {}, h("b", { translate: "no" }, s.name), s.encrypted ? h("span", { class: "pill " + (locked ? "warn" : "ok"), style: "margin-left:6px" }, locked ? "🔒 locked" : "🔓 encrypted") : null,
-            s.homes ? h("span", { class: "pill info", style: "margin-left:6px" }, "user homes") : null,
-            h("div", { class: "muted" }, s.description),
+  const locked = sel?.encrypted && sel?.locked;
+  const busy = sel && conv[sel.name] && !["done", "failed"].includes(conv[sel.name].phase);
+  const toolbar = h("div", { class: "toolbar share-tools", style: "position:relative" },
+    h("button", { class: "btn primary", disabled: !pools.length, onclick: () => shareForm(p, pools, reload) }, t("Create")),
+    h("button", { class: "btn", disabled: !sel || sel.usb || busy, onclick: () => shareEdit(sel, pools, usage[sel.name], reload) }, t("Edit")),
+    h("button", { class: "btn danger", disabled: !sel || sel.homes || busy, onclick: async () => {
+      if (!confirm(`${t("Remove the shared folder")} ${sel.name}? ${t("Its files stay on the volume; the folder is just no longer shared.")}`)) return;
+      await act(() => API.del(`/api/shares/${sel.name}`), "Share removed"); SHARES_SEL = null; reload();
+    } }, t("Remove")),
+    menuBtn("Encryption", sel && !sel.usb && !sel.homes && !busy ? [
+      !sel.encrypted ? ["Encrypt…", () => encryptDialog(sel, reload)] : null,
+      sel.encrypted && locked ? ["Unlock", () => unlockDialog(sel, reload)] : null,
+      sel.encrypted && !locked ? ["Lock", async () => {
+        if (!confirm(`Lock ${sel.name}? It disappears from the network until it is unlocked again.` + (sel.auto_unlock ? "\n\nThe key stored on the NAS is removed too (no automatic unlock at boot)." : ""))) return;
+        await act(() => API.post(`/api/shares/${sel.name}/lock`), "Locked"); reload();
+      }] : null,
+      sel.encrypted ? ["Change password…", () => folderPasswordDialog(sel)] : null,
+      sel.encrypted && !locked ? ["Decrypt…", () => decryptDialog(sel, reload)] : null] : []),
+    menuBtn("Action", sel ? [
+      !sel.usb && !sel.encrypted ? ["Take a snapshot now", () => act(() => API.post(`/api/snapshots/${sel.name}`), "Snapshot taken")] : null,
+      ["Open in File Station", () => WM.open("files")],
+      !sel.usb && !sel.homes ? ["Snapshots and schedule…", () => WM.open("snapshots")] : null] : []),
+    h("input", { placeholder: t("Filter"), value: SHARES_FILTER, style: "margin-left:auto;max-width:200px", oninput: (e) => { SHARES_FILTER = e.target.value; draw(); } }));
+  p.onclick = () => p.querySelectorAll(".share-tools .vmm-menu").forEach((x) => x.classList.add("hidden"));
+
+  const list = h("div", { class: "share-list" });
+  const draw = () => {
+    const q = SHARES_FILTER.toLowerCase();
+    list.replaceChildren(...shares.filter((s) => !q || s.name.toLowerCase().includes(q) || (s.description || "").toLowerCase().includes(q)).map((s) => {
+      const open = SHARES_OPEN.has(s.name), c = conv[s.name];
+      const kv = (k, v) => h("div", { class: "share-kv" }, h("span", { class: "muted" }, t(k)), h("span", {}, v));
+      return h("div", { class: "share-row" + (s.name === SHARES_SEL ? " on" : ""), onclick: () => { SHARES_SEL = s.name; reload(); },
+          ondblclick: () => !s.usb && shareEdit(s, pools, usage[s.name], reload) },
+        h("div", { class: "share-head" }, folderIcon(s),
+          h("div", { style: "flex:1;min-width:0" },
+            h("div", {}, h("b", { translate: "no" }, s.name), s.homes ? h("span", { class: "pill info", style: "margin-left:6px" }, t("user homes")) : null,
+              s.encrypted ? h("span", { class: "pill " + (s.locked ? "warn" : "ok"), style: "margin-left:6px" }, s.locked ? t("locked") : t("encrypted")) : null),
+            h("div", { class: "muted", style: "font-size:12px" }, volOf(s), s.description ? ` · ${s.description}` : ""),
             c ? convProgress(s, c, reload) : null),
-          h("td", { class: "mono", style: "font-size:12px" }, s.path),
-          h("td", {}, sizeCell(s)),
-          h("td", {}, s.homes ? h("span", { class: "pill" }, "SMB: home") : s.smb ? h("span", { class: "pill" }, "SMB") : null, " ", s.nfs ? h("span", { class: "pill" }, "NFS") : null,
-            s.recycle_bin ? h("span", { class: "pill" }, "Recycle bin") : null),
-          c && !["done", "failed"].includes(c.phase) ? h("td", {}) : h("td", { style: "display:flex;flex-wrap:wrap;gap:4px;min-width:220px" },
-            !s.encrypted && !s.usb && !s.homes ? h("button", { class: "btn", onclick: () => encryptDialog(s, reload) }, "Encrypt…") : null,
-            s.encrypted ? h("button", { class: "btn", onclick: () => folderPasswordDialog(s) }, "Change password…") : null,
-            s.encrypted && !locked ? h("button", { class: "btn", onclick: () => decryptDialog(s, reload) }, "Decrypt…") : null, " ",
-            s.encrypted ? (locked
-              ? h("button", { class: "btn primary", onclick: () => unlockDialog(s, reload) }, "Unlock")
-              : h("button", { class: "btn", onclick: async () => {
-                  if (!confirm(`Lock ${s.name}? It disappears from the network until it is unlocked again.` + (s.auto_unlock ? "\n\nThe key stored on the NAS is removed too (no automatic unlock at boot)." : ""))) return;
-                  await act(() => API.post(`/api/shares/${s.name}/lock`), "Locked"); reload();
-                } }, "Lock")) : null, " ",
-            s.homes || s.usb ? null : h("button", { class: "btn", onclick: () => permsDialog(s, reload) }, "Permissions"), " ",
-            s.usb ? h("span", { class: "pill" }, "USB") : h("button", { class: "btn", onclick: async () => {
-              const v = prompt(`Size limit for ${s.name} in GB (0 = no limit):`, String(s.quota_gb || 0)); if (v === null) return;
-              await act(() => API.put(`/api/shares/${s.name}/quota`, { quota_gb: +v || 0 }), "Size limit saved"); reload();
-            } }, "Limit"), " ",
-            !s.usb && !s.encrypted ? h("button", { class: "btn", onclick: () => act(() => API.post(`/api/snapshots/${s.name}`), "Snapshot taken") }, "Snapshot") : null, " ",
-            s.homes ? null : h("button", { class: "btn danger", onclick: async () => {
-              if (!confirm(`Remove share ${s.name}? (data is kept)`)) return;
-              await act(() => API.del(`/api/shares/${s.name}`), "Share removed"); reload();
-            } }, "Remove")));
-      })));
+          h("span", { class: "muted", style: "font-size:12px;margin-right:12px" }, used(s)),
+          h("button", { class: "share-caret", title: open ? t("Less") : t("More"), onclick: (e) => { e.stopPropagation(); open ? SHARES_OPEN.delete(s.name) : SHARES_OPEN.add(s.name); draw(); } }, open ? "▴" : "▾")),
+        open ? h("div", { class: "share-details" },
+          kv("Location", h("span", { class: "mono", translate: "no" }, s.path)),
+          kv("Size used", used(s)), kv("Size limit", s.quota_gb ? `${s.quota_gb} GB` : t("none")),
+          kv("Recycle bin", yes(s.recycle_bin)), kv("Windows / Mac (SMB)", yes(s.homes || s.smb)), kv("NFS", yes(s.nfs)),
+          kv("Encryption", s.encrypted ? (s.locked ? t("encrypted, locked") : t("encrypted, unlocked")) : t("Off")),
+          kv("Compression", yes(s.compress)), kv("Access logging", yes(s.audit)),
+          kv("Hidden from network browsing", yes(s.hidden))) : null);
+    }));
+    if (!list.children.length) list.append(h("p", { class: "muted" }, t("No shared folders match.")));
+  };
+  draw();
+  p.replaceChildren(h("h2", {}, t("Shared Folders")), toolbar,
+    !pools.length ? h("div", { class: "note warn" }, t("Create a storage pool in Storage Manager first.")) : null,
+    list, h("div", { class: "muted", style: "font-size:12px;margin-top:8px" }, `${shares.length} ${t("shared folders")}`));
+}
+
+// Edit a shared folder: General, Permissions, Advanced, NFS, Encryption (like DSM's dialog, our own way)
+async function shareEdit(s, pools, usage, done) {
+  const [users, groups] = await Promise.all([API.get("/api/users").catch(() => []), API.get("/api/users/groups").catch(() => [])]);
+  const enc = encodeURIComponent(s.name);
+  const f = { description: s.description || "", recycle_bin: !!s.recycle_bin, smb: s.smb !== false, nfs: !!s.nfs, nfs_clients: s.nfs_clients || "",
+    compress: !!s.compress, hidden: !!s.hidden, hide_unreadable: !!s.hide_unreadable, quota_gb: s.quota_gb || 0, audit: !!s.audit };
+  // permissions: every user and group gets a row; entries we don't know (domain accounts) keep theirs
+  const perm = {};
+  for (const e of s.write_users || []) perm[e] = "rw";
+  for (const e of s.read_users || []) perm[e] ||= "ro";
+  const principals = [...groups.filter((g) => ["users", "cynthology-admin"].includes(g.name) || g.members.length).map((g) => ({ id: "@" + g.name, label: g.name, group: true })),
+    ...users.map((u) => ({ id: u.name, label: u.name, group: false }))];
+  for (const id of Object.keys(perm)) if (!principals.some((x) => x.id === id)) principals.push({ id, label: id.replace(/^@/, ""), group: id.startsWith("@"), other: true });
+  const permsBefore = JSON.stringify(perm);
+  const note = (...c) => h("div", { class: "muted", style: "font-size:12px" }, ...c);
+  const chk = (k, label, extra = {}) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: f[k], onchange: (e) => (f[k] = e.target.checked), ...extra }), t(label));
+  const locked = s.encrypted && s.locked;
+
+  const tabs = {
+    general: [t("General"), () => [
+      h("label", {}, t("Name"), h("input", { value: s.name, disabled: true })),
+      h("label", {}, t("Description"), h("input", { value: f.description, maxlength: 200, oninput: (e) => (f.description = e.target.value) })),
+      h("div", { class: "muted", style: "font-size:12px" }, `${t("Location")}: `, h("span", { class: "mono", translate: "no" }, s.path)),
+      s.homes ? null : chk("smb", "Share over the network (SMB: Windows, Mac, Linux)"),
+      chk("hidden", "Hide this shared folder in “My Network Places” (it still opens at \\\\NAS\\name for those allowed)"),
+      chk("hide_unreadable", "Hide sub-folders and files from users without permissions"),
+      chk("recycle_bin", "Recycle bin: deleted files go to #recycle first"),
+      note(t("To empty recycle bins on a schedule (e.g. files older than 30 days), add an \"Empty recycle bins\" task in Task Scheduler."))]],
+    perms: [t("Permissions"), () => {
+      if (s.homes) return [note(t("Every user has their own home folder - nobody else can open it. Nothing to set here."))];
+      const filt = { q: "" };
+      const tbl = h("table", { class: "fs-table" });
+      const drawPerm = () => tbl.replaceChildren(h("tr", {}, h("th", {}, t("Name")), h("th", {}, t("No access")), h("th", {}, t("Read/write")), h("th", {}, t("Read only"))),
+        principals.filter((x) => !filt.q || x.label.toLowerCase().includes(filt.q)).map((x) => h("tr", {},
+          h("td", { translate: "no" }, x.group ? h("b", {}, x.label) : x.label, x.group ? h("span", { class: "muted" }, ` (${t("group")})`) : null),
+          ...[undefined, "rw", "ro"].map((v) => h("td", {}, h("input", { type: "radio", name: "perm-" + x.id, checked: perm[x.id] === v,
+            onchange: () => { if (v) perm[x.id] = v; else delete perm[x.id]; } }))))));
+      drawPerm();
+      return [note(t("A user gets the most a group or their own entry gives them. @users is every local user. Who may use which app is set in Application Privileges.")),
+        h("input", { placeholder: t("Search"), style: "max-width:220px", oninput: (e) => { filt.q = e.target.value.toLowerCase(); drawPerm(); } }),
+        h("div", { class: "vmm-table", style: "max-height:42vh" }, tbl),
+        domainSearch((n) => { if (!principals.some((x) => x.id === n)) principals.push({ id: n, label: n, group: n.startsWith("@"), other: true }); perm[n] = "rw"; drawPerm(); })];
+    }],
+    advanced: [t("Advanced"), () => [
+      h("label", {}, `${t("Size limit in GB (0 = none)")} · ${t("used")}: ${usage ? fmtBytes(usage.used) : "-"}`,
+        h("input", { type: "number", min: 0, value: f.quota_gb, style: "width:140px", oninput: (e) => (f.quota_gb = +e.target.value || 0) })),
+      s.encrypted ? note(t("Compression is off for encrypted folders: encrypted data doesn't compress.")) : chk("compress", "Compress new files (Btrfs, zstd) - saves space for documents; photos and videos are already compressed"),
+      chk("audit", "Log file access over SMB (who opened, changed, renamed and deleted what) - shown in Log Center"),
+      note(t("Btrfs checks every block it reads against its checksum, so silent corruption is noticed and reported instead of passed on - always on, nothing to switch. A data scrub (Storage Manager) checks everything. Virtual machine disks are stored without copy-on-write, so they stay fast."))]],
+    nfs: [t("NFS"), () => s.encrypted || s.homes ? [note(s.encrypted ? t("Encrypted folders can't be shared over NFS.") : t("User homes aren't shared over NFS."))] : [
+      chk("nfs", "Share over NFS (Linux, VMware ESXi, Proxmox)"),
+      h("label", {}, t("Which computers may connect (addresses or networks, separated by spaces; empty = this NAS's own networks)"),
+        h("input", { value: f.nfs_clients, placeholder: "192.168.1.0/24 10.1.1.50", oninput: (e) => (f.nfs_clients = e.target.value) })),
+      note(t("They get read/write access with the user IDs they claim; root is mapped to an unprivileged user. Allow only computers you trust. NFS must be on in File Services > NFS.")),
+      h("div", { class: "muted", style: "font-size:12px" }, `${t("Mount path")}: `, h("span", { class: "mono", translate: "no" }, s.path))]],
+    encryption: [t("Encryption"), () => [
+      note(s.encrypted ? (locked ? t("This folder is encrypted and locked: unlock it to use it.") : t("This folder is encrypted and unlocked.")) : t("This folder is not encrypted. Encrypting keeps its files unreadable without the password - also on a stolen drive.")),
+      h("div", { class: "toolbar", style: "margin:0" },
+        !s.encrypted && !s.usb && !s.homes ? h("button", { class: "btn", onclick: () => { close(); encryptDialog(s, done); } }, t("Encrypt…")) : null,
+        s.encrypted && locked ? h("button", { class: "btn primary", onclick: () => { close(); unlockDialog(s, done); } }, t("Unlock")) : null,
+        s.encrypted ? h("button", { class: "btn", onclick: () => folderPasswordDialog(s) }, t("Change password…")) : null,
+        s.encrypted && !locked ? h("button", { class: "btn", onclick: () => { close(); decryptDialog(s, done); } }, t("Decrypt…")) : null),
+      note(t("Encrypted folders are a little slower, and file names can be at most about 140 characters long."))]],
+  };
+  const head = h("div", { class: "vmm-tabs" }), body = h("div", { class: "form", style: "min-height:300px;gap:10px" });
+  const show = (k) => { head.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k)); body.replaceChildren(...tabs[k][1]().filter(Boolean)); };
+  head.append(...Object.entries(tabs).map(([k, [l]]) => h("button", { "data-k": k, onclick: () => show(k) }, l)));
+  const err = h("div", { class: "err" });
+  const close = modal(`${t("Edit shared folder")} ${s.name}`, h("div", {}, head, body, err), [[t("Cancel")], [t("Save"), async (e) => {
+    err.textContent = ""; e.target.disabled = true;
+    try {
+      await API.put(`/api/shares/${enc}/settings`, { description: f.description, recycle_bin: f.recycle_bin, smb: f.smb, nfs: f.nfs, nfs_clients: f.nfs_clients, compress: f.compress });
+      if (!s.homes) await API.put(`/api/shares/${enc}/visibility`, { hidden: f.hidden, hide_unreadable: f.hide_unreadable });
+      if (!s.homes && JSON.stringify(perm) !== permsBefore) {
+        const write = Object.keys(perm).filter((k) => perm[k] === "rw"), read = Object.keys(perm).filter((k) => perm[k] === "ro");
+        await API.put(`/api/shares/${enc}/permissions`, { write_users: write, read_users: read });
+      }
+      if (f.quota_gb !== (s.quota_gb || 0)) await API.put(`/api/shares/${enc}/quota`, { quota_gb: f.quota_gb });
+      if (f.audit !== !!s.audit) await API.put(`/api/shares/${enc}/audit`, { enabled: f.audit });
+      close(); toast(t("Saved")); done();
+    } catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
+  }, "primary"]]);
+  const card = [...document.querySelectorAll(".wiz-card")].pop();
+  if (card) { card.style.maxWidth = "none"; card.style.width = "min(760px, 94vw)"; }
+  show("general");
 }
 
 // Encrypting/decrypting an existing folder (backend sharecrypt.py): progress under the folder's name.

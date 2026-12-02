@@ -178,7 +178,7 @@ def _save_volume_copies(shares: list[dict]) -> None:
 
 
 META_FIELDS = {"name", "description", "smb", "nfs", "nfs_clients", "recycle_bin", "read_users", "write_users", "quota_gb",
-               "encrypted", "auto_unlock", "hidden", "hide_unreadable", "cipher", "tm_max_gb", "time_machine", "audit"}
+               "encrypted", "auto_unlock", "hidden", "hide_unreadable", "cipher", "tm_max_gb", "time_machine", "audit", "compress"}
 
 
 def _read_meta(path: str):
@@ -976,5 +976,50 @@ def put_audit(name: str, body: Audit, _=Depends(require_admin)):
     if not share:
         raise HTTPException(404, "no such shared folder")
     share["audit"] = body.enabled
+    write_configs(shares)
+    return {"ok": True}
+
+
+class ShareSettings(BaseModel):
+    description: str | None = None
+    recycle_bin: bool | None = None
+    smb: bool | None = None
+    nfs: bool | None = None
+    nfs_clients: str | None = None
+    compress: bool | None = None          # Btrfs: compress new files (zstd)
+
+
+def _btrfs_path(path: str) -> bool:
+    return not DEV and subprocess.run(["stat", "-f", "-c", "%T", path], capture_output=True, text=True).stdout.strip() == "btrfs"
+
+
+@router.put("/{name}/settings")
+def put_settings(name: str, body: ShareSettings, _=Depends(require_admin)):
+    """Control Panel > Shared Folders > Edit: General and Advanced settings in one go."""
+    shares = load()
+    share = next((s for s in shares if s["name"] == name), None)
+    if not share or share.get("usb"):
+        raise HTTPException(404, "no such shared folder")
+    if body.description is not None:
+        share["description"] = one_line(body.description)[:200]
+    if body.recycle_bin is not None:
+        share["recycle_bin"] = body.recycle_bin
+    if body.smb is not None and not share.get("homes"):
+        share["smb"] = body.smb
+    if body.nfs is not None and not share.get("homes"):
+        if body.nfs and share.get("encrypted"):
+            raise HTTPException(400, "encrypted folders can't be shared over NFS")
+        share["nfs"] = body.nfs
+    if body.nfs_clients is not None:
+        share["nfs_clients"] = valid_nfs_clients(body.nfs_clients)
+    if body.compress is not None and body.compress != bool(share.get("compress")):
+        target = share.get("cipher") if share.get("encrypted") else share["path"]
+        if body.compress and share.get("encrypted"):
+            raise HTTPException(400, "encrypted files don't compress - compression is off for encrypted folders")
+        if not DEV:
+            if not _btrfs_path(target):
+                raise HTTPException(400, "compression needs a Btrfs volume")
+            run(["btrfs", "property", "set", target, "compression", "zstd" if body.compress else "none"])
+        share["compress"] = body.compress
     write_configs(shares)
     return {"ok": True}

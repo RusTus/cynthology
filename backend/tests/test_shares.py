@@ -5,3 +5,29 @@ def test_smb_fast_sync_switch():
     s = {"name": "BACKUPS", "path": "/volume1/BACKUPS", "read_users": ["rustus"], "write_users": ["rustus"], "smb": True}
     assert "strict sync" not in smb_block(s)                          # (default: flushes wait for the drives)
     assert "   strict sync = no" in smb_block({**s, "_fast_sync": True})
+
+
+def test_share_settings_edit(monkeypatch):
+    from cynthology import shares as sh
+    data = [{"name": "media", "path": "/v/media", "smb": True, "nfs": False, "recycle_bin": True, "description": ""},
+            {"name": "vault", "path": "/v/vault", "encrypted": True, "cipher": "/v/@enc/vault", "smb": True}]
+    monkeypatch.setattr(sh, "load", lambda: data)
+    written = []
+    monkeypatch.setattr(sh, "write_configs", lambda s: written.append(True))
+    ran = []
+    monkeypatch.setattr(sh, "DEV", False)
+    monkeypatch.setattr(sh, "_btrfs_path", lambda p: True)
+    monkeypatch.setattr(sh, "run", lambda cmd, **kw: ran.append(cmd) or "")
+    sh.put_settings("media", sh.ShareSettings(description="Films\nand TV", recycle_bin=False, nfs=True, nfs_clients="192.168.1.0/24", compress=True), None)
+    m = data[0]
+    assert m["description"] == "Films and TV" and not m["recycle_bin"] and m["nfs"] and m["nfs_clients"] == "192.168.1.0/24" and m["compress"]
+    assert ran == [["btrfs", "property", "set", "/v/media", "compression", "zstd"]]
+    import pytest
+    from fastapi import HTTPException
+    for body in (sh.ShareSettings(nfs=True), sh.ShareSettings(compress=True)):
+        with pytest.raises(HTTPException):
+            sh.put_settings("vault", body, None)
+    with pytest.raises(HTTPException):
+        sh.put_settings("media", sh.ShareSettings(nfs_clients="* (rw,no_root_squash)"), None)
+    with pytest.raises(HTTPException):
+        sh.put_settings("nope", sh.ShareSettings(), None)

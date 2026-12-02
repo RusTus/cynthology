@@ -481,3 +481,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .vmm-details-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; }
 .vmm-meters { display: grid; gap: 14px; align-content: start; border-left: 1px solid var(--line); padding-left: 18px; }
 @media (max-width: 760px) { .vmm-details-body { grid-template-columns: 1fr; } .vmm-meters { border-left: 0; padding-left: 0; } .vmm-menu { left: 0; } }
+
+/* Shared Folders list */
+.share-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.share-row { border-bottom: 1px solid var(--line); cursor: pointer; }
+.share-row:last-child { border-bottom: 0; }
+.share-row:hover { background: var(--panel-2); }
+.share-row.on { background: var(--accent-2); }
+.share-head { display: flex; align-items: center; gap: 12px; padding: 9px 12px; }
+.share-ico { display: inline-flex; flex: none; }
+.share-caret { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+.share-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; padding: 2px 12px 12px 56px; font-size: 13px; }
+.share-kv { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding: 3px 0; }
