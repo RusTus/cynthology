@@ -162,3 +162,36 @@ def test_one_folder_failing_doesnt_stop_the_rest(env, tmp_path, monkeypatch):
     assert shield.check(now=1_800_000_000) == []
     st = json.load(open(shield.STATE))
     assert st["snaps"]["docs"] and "seen" in st["shares"]["docs"]
+
+
+def test_slow_attack_adds_up(env):
+    """6 files a minute never reaches the per-minute threshold (25), but it adds up: caught in the 5th minute.
+    And no new "clean" snapshot is taken while it goes on (it would hold scrambled files)."""
+    docs, share, alerts = env
+    cfg = json.load(open(shield.CFG))
+    cfg["snap_minutes"] = 0                          # (would take a new baseline every look if allowed)
+    json.dump(cfg, open(shield.CFG, "w"))
+    t0 = 1_800_000_000
+    for p in docs.iterdir():
+        _touch(p, t0 - 100)
+    assert shield.check(now=t0) == []
+    base = shield.shield_snaps("docs")
+    out = []
+    for m in range(1, 6):
+        for i in range((m - 1) * 6, m * 6):
+            (docs / f"report{i}.pdf").write_bytes(os.urandom(9000))
+            _touch(docs / f"report{i}.pdf", t0 + m * 60 - 5)
+        out = shield.check(now=t0 + m * 60)
+        if out:
+            break
+        assert shield.shield_snaps("docs") == base, f"new baseline taken in minute {m}"
+    assert out and m == 5 and out[0]["counts"]["rewritten"] >= 25 and out[0]["snapshot"] == base[-1]
+
+
+def test_open_incidents_never_trimmed(env):
+    many = [{"id": str(i), "status": "resolved", "share": "docs"} for i in range(300)]
+    many.insert(5, {"id": "open1", "status": "open", "share": "docs", "blocked_ips": ["10.0.0.9"]})
+    shield._save_incidents(many)
+    kept = shield.incidents()
+    assert any(i["id"] == "open1" for i in kept) and len(kept) == 201
+    assert shield.blocked()["ips"] == ["10.0.0.9"]

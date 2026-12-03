@@ -3040,5 +3040,9 @@
 "Space for": "Espace pour",
 "Space you promise them (GB)": "Espace promis (Go)",
 "A buddy who goes 25 % over it is paused until you give them more space and resume them.": "Un partenaire qui le dépasse de 25 % est mis en pause jusqu'à ce que vous lui donniez plus d'espace et le repreniez.",
-"skipped - the backup drive wasn't connected": "ignoré - le disque de sauvegarde n'était pas branché"
+"skipped - the backup drive wasn't connected": "ignoré - le disque de sauvegarde n'était pas branché",
+"released - the space comes back once the older snapshots of this folder are gone": "libéré - l'espace revient une fois les anciens instantanés de ce dossier supprimés",
+"This shared folder has": "Ce dossier partagé a",
+"snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "instantané(s). Ils contiennent encore les copies d'origine : dédupliquer ou supprimer des copies ne rend l'espace qu'une fois expirés ou supprimés les instantanés pris avant.",
+"could be freed (after the snapshots expire)": "pourraient être libérés (après expiration des instantanés)"
 }

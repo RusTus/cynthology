@@ -24,8 +24,10 @@ import json
 import os
 import stat
 import struct
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -45,6 +47,8 @@ EDGE = 64 * 1024               # quick check: the first and last 64 KB
 TREE_DEPTH = 8                 # the folder tree keeps this many levels
 TREE_KIDS = 40                 # ... and the biggest this-many entries of each folder (the rest summed up)
 TOP = 100                      # largest files / oldest big files kept
+TREE_NODES = 5000              # the folder tree keeps at most this many entries in all (the biggest ones)
+DUP_GROUPS = 500               # duplicate groups kept in the result (the ones with the most to gain)
 OLD_YEARS = 3
 SKIP = {".snapshots", ".cynthology-work"}
 
@@ -93,6 +97,89 @@ DEDUPE_STATUS = os.path.join(DIR, "dedupe.json")
 
 # ---------- the scan (pure-ish: works on any folder; unit tested) ----------
 
+class _Candidates:
+    """Files big enough to be worth comparing, kept on disk (a share can hold millions of them)."""
+
+    def __init__(self):
+        os.makedirs(DIR, exist_ok=True)
+        fd, self.path = tempfile.mkstemp(prefix=".candidates-", suffix=".db", dir=DIR)
+        os.close(fd)
+        self.db = sqlite3.connect(self.path)
+        self.db.execute("PRAGMA journal_mode=OFF")
+        self.db.execute("PRAGMA synchronous=OFF")
+        self.db.execute("CREATE TABLE f (size INTEGER, dev INTEGER, ino INTEGER, rel TEXT)")
+        self.batch: list[tuple] = []
+
+    def add(self, size: int, rel: str, dev: int, ino: int) -> None:
+        self.batch.append((size, dev, ino, rel))
+        if len(self.batch) >= 5000:
+            self.flush()
+
+    def flush(self) -> None:
+        if self.batch:
+            self.db.executemany("INSERT INTO f VALUES (?, ?, ?, ?)", self.batch)
+            self.batch = []
+
+    def groups(self):
+        """(size, [(rel, dev, ino), ...]) for every size two or more different files share, biggest first."""
+        self.flush()
+        self.db.execute("CREATE INDEX fs ON f (size)")
+        sizes = [r[0] for r in self.db.execute(
+            "SELECT size FROM f GROUP BY size HAVING COUNT(DISTINCT dev || ':' || ino) > 1 ORDER BY size DESC")]
+        for size in sizes:
+            yield size, [(r, d, i) for d, i, r in self.db.execute("SELECT dev, ino, rel FROM f WHERE size = ?", (size,))]
+
+    def close(self) -> None:
+        try:
+            self.db.close()
+        finally:
+            try:
+                os.remove(self.path)
+            except OSError:
+                pass
+
+
+def _count(node: dict) -> int:
+    return 1 + sum(_count(k) for k in node.get("c", ()))
+
+
+def _untag(node: dict) -> None:
+    node.pop("_t", None)
+    for k in node.get("c", ()):
+        _untag(k)
+
+
+def _trim(node: dict, budget: int) -> None:
+    """Keep the biggest budget-many entries below node (a bigger entry's parent is always bigger, so what's kept
+    stays connected); what's dropped from a folder is summed up as one 'smaller items' entry."""
+    heap, n, keep = [], 0, set()
+    for k in node.get("c", ()):
+        heapq.heappush(heap, (-k["s"], n, k))
+        n += 1
+    while heap and len(keep) < budget:
+        _, _, k = heapq.heappop(heap)
+        keep.add(id(k))
+        for c in k.get("c", ()):
+            heapq.heappush(heap, (-c["s"], n, c))
+            n += 1
+
+    def rebuild(x):
+        if "c" not in x:
+            return
+        kept = [k for k in x["c"] if id(k) in keep]
+        gone = [k for k in x["c"] if id(k) not in keep]
+        for k in kept:
+            rebuild(k)
+        if gone and kept:
+            kept.append({"n": f"{sum(k.get('items', 1) for k in gone)} smaller items", "s": sum(k["s"] for k in gone),
+                         "f": sum(k.get("f", 1) for k in gone), "other": 1, "items": sum(k.get("items", 1) for k in gone)})
+        if kept:
+            x["c"] = kept
+        else:
+            x.pop("c")
+    rebuild(node)
+
+
 class _Scan:
     def __init__(self, root: str, progress=None, now: float | None = None):
         self.root = root
@@ -104,7 +191,7 @@ class _Scan:
         self.largest: list[tuple[int, str, float]] = []
         self.old_top: list[tuple[int, str, float]] = []
         self.ages = {"under 1 year": 0, "1-3 years": 0, "3-5 years": 0, "over 5 years": 0}
-        self.by_size: dict[int, list[tuple[str, int, int]]] = collections.defaultdict(list)
+        self.cands = _Candidates()
         self.files = 0
         self.dirs = 0
         self.errors = 0
@@ -141,7 +228,7 @@ class _Scan:
         if age >= OLD_YEARS:
             (heapq.heappush if len(self.old_top) < TOP else heapq.heappushpop)(self.old_top, item)
         if st.st_size >= MIN_DUP:
-            self.by_size[st.st_size].append((rel, st.st_dev, st.st_ino))
+            self.cands.add(st.st_size, rel, st.st_dev, st.st_ino)
         return size
 
     def _dev(self, dfd: int) -> int:
@@ -153,12 +240,26 @@ class _Scan:
         """One folder (an open fd, never following links): {n, s, f, c}."""
         self.dirs += 1
         node = {"n": rel.rsplit("/", 1)[-1] if rel else "", "s": 0, "f": 0}
-        kids = []
+        kids: list = []
         try:
             names = os.listdir(dfd)
         except OSError:
             self.errors += 1
             return node
+        rest = {"s": 0, "f": 0, "items": 0}
+        seq = 0
+
+        def keep(k):
+            nonlocal seq
+            seq += 1
+            item = (k["s"], seq, k)
+            if len(kids) < TREE_KIDS:
+                heapq.heappush(kids, item)
+                return
+            out = heapq.heappushpop(kids, item)[2]      # (only the biggest TREE_KIDS of a folder are held)
+            rest["s"] += out["s"]
+            rest["f"] += out.get("f", 1)
+            rest["items"] += out.get("items", 1)
         for name in names:
             if not rel and name in SKIP:
                 continue
@@ -182,26 +283,29 @@ class _Scan:
                     os.close(sub)
                 node["s"] += child["s"]
                 node["f"] += child["f"]
-                kids.append(child)
+                if depth + 1 >= TREE_DEPTH:
+                    child.pop("c", None)
+                    child.pop("_t", None)
+                keep(child)
             elif stat.S_ISREG(st.st_mode):
                 size = self.file(path, name, st)
                 node["s"] += size
                 node["f"] += 1
-                kids.append({"n": name, "s": size, "file": 1})
+                keep({"n": name, "s": size, "file": 1})
             self.tick("scanning")
         if depth < TREE_DEPTH and kids:
-            kids.sort(key=lambda k: -k["s"])
-            keep, rest = kids[:TREE_KIDS], kids[TREE_KIDS:]
-            if rest:
-                keep.append({"n": f"{len(rest)} smaller items", "s": sum(k["s"] for k in rest),
-                             "f": sum(k.get("f", 1) for k in rest), "other": 1})
-            node["c"] = [k for k in keep if k["s"] > 0 or k.get("file") is None]
-        else:
-            # (deeper than the tree keeps: sizes only)
-            node.pop("c", None)
-        for k in kids:
-            if "c" in k and depth + 1 >= TREE_DEPTH:
-                k.pop("c")
+            keep_ = [k for _, _, k in sorted(kids, key=lambda x: (-x[0], x[1]))]
+            if rest["items"]:
+                keep_.append({"n": f"{rest['items']} smaller items", "s": rest["s"], "f": rest["f"], "other": 1,
+                              "items": rest["items"]})
+            node["c"] = [k for k in keep_ if k["s"] > 0 or k.get("file") is None]
+            if not node["c"]:
+                node.pop("c")
+            elif 1 + sum(k.get("_t", 1) for k in node["c"]) > TREE_NODES:
+                _trim(node, TREE_NODES)
+                node["_t"] = _count(node)
+            else:
+                node["_t"] = 1 + sum(k.get("_t", 1) for k in node["c"])
         return node
 
 
@@ -287,9 +391,15 @@ def first_extent(fd: int) -> int | None:
         return None
 
 
-def find_duplicates(root: str, by_size: dict, tick=None) -> list[dict]:
-    groups = []
-    for size, items in sorted(by_size.items(), key=lambda kv: -kv[0]):
+def find_duplicates(root: str, by_size, tick=None, totals: dict | None = None) -> list[dict]:
+    """Identical files. by_size: {size: [(rel, dev, ino)]} or a _Candidates. Only the DUP_GROUPS groups with the
+    most to gain are returned; totals (if given) gets the count and space of all of them."""
+    groups: list = []
+    seq = 0
+    totals = totals if totals is not None else {}
+    totals.update(count=0, reclaim=0)
+    pairs = by_size.groups() if hasattr(by_size, "groups") else sorted(by_size.items(), key=lambda kv: -kv[0])
+    for size, items in pairs:
         uniq = {}
         for rel, dev, ino in items:                         # (hard links to one file aren't copies)
             uniq.setdefault((dev, ino), rel)
@@ -330,28 +440,36 @@ def find_duplicates(root: str, by_size: dict, tick=None) -> list[dict]:
                 files.sort(key=lambda f: (f[0].count("/"), len(f[0]), f[0]))
                 # the space you'd get back: every copy beyond the first that doesn't already share its blocks
                 distinct = len({p if p else f"_{i}" for i, (_, p) in enumerate(files)})
-                groups.append({"id": digest.hex()[:16], "size": size, "files": [f for f, _ in files],
-                               "copies": len(files), "already_shared": len(files) - distinct,
-                               "reclaim": size * (distinct - 1)})
-    groups.sort(key=lambda g: -g["reclaim"])
-    return groups
+                g = {"id": digest.hex()[:16], "size": size, "files": [f for f, _ in files],
+                     "copies": len(files), "already_shared": len(files) - distinct, "reclaim": size * (distinct - 1)}
+                totals["count"] += 1
+                totals["reclaim"] += g["reclaim"]
+                seq += 1
+                (heapq.heappush if len(groups) < DUP_GROUPS else heapq.heappushpop)(groups, (g["reclaim"], -seq, g))
+    return [g for _, _, g in sorted(groups, key=lambda x: (-x[0], -x[1]))]
 
 
 def scan_folder(root: str, progress=None, now: float | None = None) -> dict:
     started = time.time()
     s = _Scan(root, progress, now)
-    top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
-        tree = s.walk(top, "", 0)
-    finally:
-        os.close(top)
-    done = [0]
+        top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            tree = s.walk(top, "", 0)
+        finally:
+            os.close(top)
+        s.seen_inodes.clear()
+        _untag(tree)
+        done = [0]
 
-    def tick():
-        done[0] += 1
-        s.tick("looking for duplicates", checked=done[0])
-    s._last = 0
-    dups = find_duplicates(root, s.by_size, tick)
+        def tick():
+            done[0] += 1
+            s.tick("looking for duplicates", checked=done[0])
+        s._last = 0
+        totals: dict = {}
+        dups = find_duplicates(root, s.cands, tick, totals)
+    finally:
+        s.cands.close()
     return {
         "finished": int(time.time()), "seconds": round(time.time() - started, 1),
         "total": s.total, "files": s.files, "folders": s.dirs, "errors": s.errors, "tree": tree,
@@ -360,7 +478,7 @@ def scan_folder(root: str, progress=None, now: float | None = None) -> dict:
         "largest": [{"path": p, "size": z, "mtime": int(m)} for z, p, m in sorted(s.largest, reverse=True)],
         "old": {"years": OLD_YEARS, "ages": s.ages,
                 "largest": [{"path": p, "size": z, "mtime": int(m)} for z, p, m in sorted(s.old_top, reverse=True)]},
-        "duplicates": {"groups": dups[:500], "count": len(dups), "reclaim": sum(g["reclaim"] for g in dups),
+        "duplicates": {"groups": dups, "count": totals["count"], "reclaim": totals["reclaim"],
                        "min_size": MIN_DUP},
     }
 
@@ -493,12 +611,22 @@ def do_scan(names: list[str]) -> None:
     _write(STATUS, {"state": "done", "finished": int(time.time())})
 
 
+def snapshot_count(share: dict) -> int:
+    """Snapshots (the shield's rolling ones too) still hold the blocks a clean-up lets go of: the space only comes
+    back when they're gone."""
+    try:
+        from . import snapshots
+        return len(snapshots.list_snaps(share, shield=True)) if snapshots.supported(share) else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def do_dedupe(share: str, ids: list[str]) -> None:
     s = _share(share)
     res = _read(result_path(share), {})
     groups = [g for g in res.get("duplicates", {}).get("groups", []) if g["id"] in ids]
     st = {"state": "running", "share": share, "groups": len(groups), "done": 0, "freed": 0, "files": 0,
-          "problems": [], "started": int(time.time())}
+          "problems": [], "started": int(time.time()), "snapshots": snapshot_count(s)}
     _write(DEDUPE_STATUS, st)
     for g in groups:
         r = dedupe_group(s["path"], g["files"])
@@ -569,11 +697,11 @@ def stop(_=Depends(require_admin)):
 
 @router.get("/{share}")
 def get_result(share: str, _=Depends(require_admin)):
-    _share(share)
+    s = _share(share)
     r = _read(result_path(share), None)
     if not r:
         raise HTTPException(404, "not scanned yet")
-    return r
+    return {**r, "snapshots": snapshot_count(s)}
 
 
 class DedupeReq(BaseModel):
@@ -631,7 +759,7 @@ def delete_copies(share: str, body: DeleteReq, user=Depends(require_admin)):
     res["duplicates"]["count"] = len(res["duplicates"]["groups"])
     res["duplicates"]["reclaim"] = sum(g["reclaim"] for g in res["duplicates"]["groups"])
     _write(result_path(share), res)
-    return {"ok": True, "deleted": len(want)}
+    return {"ok": True, "deleted": len(want), "snapshots": snapshot_count(s)}
 
 
 if __name__ == "__main__":

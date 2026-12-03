@@ -26,7 +26,7 @@ WM.register("space", {
         " ", h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/space/stop")); draw(); } }, "Stop")) : null;
       const dedupeNote = dd.state === "running" ? h("div", { class: "note" }, "⏳ ", `${t("Deduplicating")}: ${dd.done || 0}/${dd.groups} · ${fmtBytes(dd.freed || 0)} ${t("freed so far")}`)
         : dd.state === "done" && dd.finished > Date.now() / 1000 - 600 ? h("div", { class: "note" }, "✓ ",
-          `${t("Deduplicated")} ${dd.files} ${t("file(s)")}: ${fmtBytes(dd.freed)} ${t("freed")}.`,
+          `${t("Deduplicated")} ${dd.files} ${t("file(s)")}: ${fmtBytes(dd.freed)} ${dd.snapshots ? t("released - the space comes back once the older snapshots of this folder are gone") : t("freed")}.`,
           dd.problems?.length ? h("div", { class: "muted" }, dd.problems.slice(0, 3).map((p) => h("div", {}, h("span", { translate: "no" }, p.path), ": ", t(p.problem)))) : null) : null;
       const head = h("div", { class: "sx-head" },
         h("h2", {}, "Space Explorer"),
@@ -165,8 +165,9 @@ WM.register("space", {
         h("div", { class: "note" },
           btrfs ? [h("b", {}, t("Deduplicate")), " ", t("keeps every file where it is - same names, owners and permissions - but lets identical copies share their space on disk. Btrfs checks byte for byte that they really are identical first, and if one copy is changed later it gets its own space again. Nothing is deleted.")]
             : t("This shared folder isn't on Btrfs, so copies can't share their space - you can delete the extra copies instead.")),
+        r.snapshots ? h("div", { class: "note sx-snapnote" }, "ℹ ", `${t("This shared folder has")} ${r.snapshots} ${t("snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.")}`) : null,
         h("div", { class: "row", style: "margin:10px 0" }, sumBtn, delBtn,
-          h("span", { class: "muted" }, `${d.count} ${t("groups")} · ${fmtBytes(d.reclaim)} ${t("could be freed")}`)),
+          h("span", { class: "muted" }, `${d.count} ${t("groups")} · ${fmtBytes(d.reclaim)} ${r.snapshots ? t("could be freed (after the snapshots expire)") : t("could be freed")}`)),
         h("div", { class: "sx-dups" }, d.groups.slice(0, 200).map((g) => {
           const cb = h("input", { type: "checkbox", checked: pick.has(g.id), disabled: !g.reclaim || !btrfs,
             onchange: (e) => { e.target.checked ? pick.add(g.id) : pick.delete(g.id); refresh(); } });

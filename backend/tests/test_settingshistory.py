@@ -18,6 +18,8 @@ def st(tmp_path, monkeypatch):
     for k, v in {"STATE_DIR": d, "DIR": h, "BLOBS": h / "blobs", "INDEX": h / "index.json", "LOG": h / "log.jsonl"}.items():
         monkeypatch.setattr(sh, k, str(v))
     monkeypatch.setattr(configbackup, "_reapply", lambda report: report.append("reapplied"))
+    from cynthology import shares
+    monkeypatch.setattr(shares, "write_configs", lambda s: None)
     return d
 
 
@@ -136,13 +138,16 @@ def test_middleware_records_user_and_api(st):
     async def mw(request: Request, call_next):
         if not sh.wanted(request.method, request.url.path):
             return await call_next(request)
-        sh.before_request()
+        rid, answered = id(request), False
         try:
+            sh.before_request(rid)
             resp = await call_next(request)
-            sh.after_request(request, resp.status_code)
+            sh.after_request(request, resp.status_code, rid)
+            answered = True
             return resp
         finally:
-            sh.done()
+            if not answered:
+                sh.done(rid)
 
     c = TestClient(app)
     sh.record("system", "")
@@ -207,3 +212,87 @@ def test_torn_log_line_hides_nothing_else(st):
     put(st, "ups.json", {"a": 3})
     sh.record("admin", "")
     assert len(sh.entries()) == 2                    # (before the fix: none at all)
+
+
+class Req:
+    def __init__(self, user, path):
+        auth.SESSIONS[f"tok-{user}"] = {"user": user, "exp": 9e12}
+        self.headers = {"authorization": f"Bearer tok-{user}"}
+        self.method, self.url = "PUT", type("U", (), {"path": path})()
+
+
+def test_overlapping_requests_named_together(st):
+    put(st, "ups.json", {"enabled": False})
+    sh.record("system", "")
+    a, b = Req("anna", "/api/ups"), Req("ben", "/api/snmp")
+    try:
+        sh.before_request(1)
+        sh.before_request(2)
+        put(st, "ups.json", {"enabled": True})
+        sh.after_request(a, 200, 1)
+        assert sh.entries() == []                    # (ben's request is still running: can't tell whose is whose)
+        put(st, "notify.json", [{"name": "x"}])
+        sh.after_request(b, 200, 2)
+    finally:
+        for u in ("anna", "ben"):
+            auth.SESSIONS.pop(f"tok-{u}", None)
+    (e,) = sh.entries()
+    assert e["user"] == "anna, ben" and e["via"] == "PUT /api/ups; PUT /api/snmp"
+    assert {c["file"] for c in e["changes"]} == {"ups.json", "notify.json"}
+    sh.before_request(3)
+    put(st, "ups.json", {"enabled": False})
+    sh.done(3)                                       # (a request that never answered still lets the queue go)
+    assert sh._ACTIVE == {} and len(sh.entries()) == 1
+
+
+def test_stale_request_does_not_block_recording(st, monkeypatch):
+    put(st, "ups.json", {"enabled": False})
+    sh.record("system", "")
+    sh._ACTIVE[99] = 0.0                              # (a request that vanished long ago)
+    put(st, "ups.json", {"enabled": True})
+    sh.after_request(Req("anna", "/api/ups"), 200, 5)
+    auth.SESSIONS.pop("tok-anna", None)
+    assert sh.entries()[0]["user"] == "anna" and 99 not in sh._ACTIVE
+
+
+def test_undo_reapplies_services(st, monkeypatch):
+    from cynthology import privileges, settings, snmp, tasks
+    calls = []
+    monkeypatch.setattr(sh, "DEV", False)
+    monkeypatch.setattr(sh, "run", lambda cmd, **k: calls.append(" ".join(cmd)))
+    monkeypatch.setattr(privileges, "apply", lambda: calls.append("privileges"))
+    monkeypatch.setattr(settings, "get", lambda k, d=None: json.loads((st / "settings.json").read_text()).get(k, d))
+    monkeypatch.setattr(snmp, "apply", lambda s, old: calls.append(("snmp", s["enabled"], old.get("enabled"))))
+    monkeypatch.setattr(tasks, "load", lambda: json.loads((st / "tasks/tasks.json").read_text()))
+    monkeypatch.setattr(tasks, "remove_units", lambda t: calls.append(("rm", t["id"])))
+    from cynthology import fileservices
+    monkeypatch.setattr(fileservices, "load", lambda: json.loads((st / "fileservices.json").read_text()))
+    put(st, "privileges.json", {"ssh": ["admin"]})
+    put(st, "settings.json", {"snmp": {"enabled": False}})
+    put(st, "tasks/tasks.json", [{"id": "t1"}])
+    put(st, "fileservices.json", {"rsync": {"enabled": False}, "webdav": {"enabled": True}})
+    sh.record("system", "")
+    put(st, "privileges.json", {"ssh": ["admin", "anna"]})
+    put(st, "settings.json", {"snmp": {"enabled": True, "community": "lab1"}})
+    put(st, "tasks/tasks.json", [{"id": "t1"}, {"id": "t2"}])
+    put(st, "fileservices.json", {"rsync": {"enabled": True}, "webdav": {"enabled": True}})
+    e = sh.record("admin", "PUT /api/x")
+    r = sh.undo(e["id"], "admin")
+    assert "privileges" in calls and ("snmp", False, True) in calls and ("rm", "t2") in calls
+    assert "systemctl disable --now rsync" in calls and not any("webdav" in str(c) for c in calls)
+    assert "SNMP applied" in r["report"]
+
+
+def test_one_failing_service_does_not_stop_the_rest(st, monkeypatch):
+    from cynthology import firewall, privileges
+    monkeypatch.setattr(firewall, "_load_rules", lambda text: (_ for _ in ()).throw(RuntimeError("nft missing")))
+    seen = []
+    monkeypatch.setattr(privileges, "apply", lambda: seen.append(1))
+    put(st, "firewall.json", {"enabled": False, "rules": []})
+    put(st, "privileges.json", {"ssh": []})
+    sh.record("system", "")
+    put(st, "firewall.json", {"enabled": False, "rules": [], "x": 1})
+    put(st, "privileges.json", {"ssh": ["anna"]})
+    e = sh.record("admin", "")
+    r = sh.undo(e["id"], "admin")
+    assert seen and any("firewall: nft missing" in x for x in r["report"])

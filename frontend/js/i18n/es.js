@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2974 entries.
+// Generated from the English UI strings (see i18n.js). 2978 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2973,5 +2973,9 @@ i18nAdd("es", {
 "Space for": "Espacio para",
 "Space you promise them (GB)": "Espacio que le promete (GB)",
 "A buddy who goes 25 % over it is paused until you give them more space and resume them.": "Un compañero que lo supere en un 25 % queda en pausa hasta que le dé más espacio y lo reanude.",
-"skipped - the backup drive wasn't connected": "omitido - el disco de copia no estaba conectado"
+"skipped - the backup drive wasn't connected": "omitido - el disco de copia no estaba conectado",
+"released - the space comes back once the older snapshots of this folder are gone": "liberado - el espacio vuelve cuando desaparezcan las instantáneas anteriores de esta carpeta",
+"This shared folder has": "Esta carpeta compartida tiene",
+"snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "instantánea(s). Aún contienen las copias originales, así que deduplicar o eliminar copias solo devuelve el espacio cuando las instantáneas tomadas antes hayan caducado o se hayan eliminado.",
+"could be freed (after the snapshots expire)": "podrían liberarse (cuando caduquen las instantáneas)"
 });

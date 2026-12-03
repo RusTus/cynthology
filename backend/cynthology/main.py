@@ -55,13 +55,17 @@ async def settings_history(request: Request, call_next):
     if not settingshistory.wanted(request.method, request.url.path):
         return await call_next(request)
     from starlette.concurrency import run_in_threadpool
-    await run_in_threadpool(settingshistory.before_request)
+    rid = id(request)
+    answered = False
     try:
+        await run_in_threadpool(settingshistory.before_request, rid)
         resp = await call_next(request)
-        await run_in_threadpool(settingshistory.after_request, request, resp.status_code)
+        await run_in_threadpool(settingshistory.after_request, request, resp.status_code, rid)
+        answered = True
         return resp
     finally:
-        settingshistory.done()
+        if not answered:
+            settingshistory.done(rid)
 
 
 @app.middleware("http")
@@ -88,7 +92,6 @@ async def https_redirect(request: Request, call_next):
 @app.on_event("startup")
 def settings_history_start():
     settingshistory.before_request()     # changes made while the web interface was down: recorded as "system"
-    settingshistory.done()
 
 
 @app.on_event("startup")

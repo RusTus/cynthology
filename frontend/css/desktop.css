@@ -573,6 +573,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .sx-share.on { border-color: var(--accent); background: var(--panel-2); }
 .sx-share span { font-size: 12px; }
 .sx-reclaim { color: #2dd4bf; font-size: 12px; font-weight: 600; }
+.note.sx-snapnote { background: rgba(217, 119, 6, .14); color: #fbbf77; border: 1px solid rgba(217, 119, 6, .35); }
 .sx-detail { display: grid; gap: 10px; }
 .sx-sum { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; font-size: 13px; }
 .sx-crumbs { font-size: 13px; } .sx-crumbs a { cursor: pointer; color: var(--accent); }

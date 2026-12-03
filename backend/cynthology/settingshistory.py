@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR, write_atomic
+from .util import DEV, STATE_DIR, run, write_atomic
 
 router = APIRouter(prefix="/api/settings-history", tags=["settings-history"])
 DIR = os.path.join(STATE_DIR, "settings-history")
@@ -53,7 +53,7 @@ NO_UNDO = {"shares.json": "shared folders are created and removed on disk - chan
            "network.json": "network changes need the network's own safety check - change them back in Control Panel > Network"}
 SECRET = re.compile(r"pass|secret|token|psk|private|community|apikey|api_key|credential|otp|seed|webhook|user_key|(^|_)url$", re.I)
 
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
 
 
 def watched() -> list[str]:
@@ -357,34 +357,80 @@ def _write_back(rel: str, data: bytes | None) -> None:
     _write_bytes(p, data)
 
 
-def _reapply(files: list[str], report: list[str]) -> None:
+def _json(data: bytes | None):
+    try:
+        return json.loads(data) if data else None
+    except ValueError:
+        return None
+
+
+def _reapply(files: list[str], report: list[str], prior: dict | None = None) -> None:
+    """Make the services follow the settings an undo has just put back. prior: file -> its bytes before the undo."""
     from . import configbackup
+    prior = prior or {}
+
+    def step(label, fn):
+        try:
+            fn()
+            return True
+        except Exception as e:  # noqa: BLE001  (one service failing must not stop the others)
+            report.append(f"{label}: {getattr(e, 'detail', e)}")
+            return False
     if "firewall.json" in files:
         from . import firewall
-        cfg = firewall.load()
-        text = firewall.render(cfg) if firewall.needed(cfg) else None
-        firewall._load_rules(text)
-        if text is None and os.path.exists(firewall.NFT):
-            os.remove(firewall.NFT)
-        elif text:
-            write_atomic(firewall.NFT, text)
-        report.append("firewall rules applied")
+
+        def fw():
+            cfg = firewall.load()
+            text = firewall.render(cfg) if firewall.needed(cfg) else None
+            firewall._load_rules(text)
+            if text is None and os.path.exists(firewall.NFT):
+                os.remove(firewall.NFT)
+            elif text:
+                write_atomic(firewall.NFT, text)
+        if step("firewall", fw):
+            report.append("firewall rules applied")
     if "vpnclient.json" in files:
         from . import vpnclient
-        try:
-            vpnclient.apply(vpnclient.load())
+        if step("VPN client", lambda: vpnclient.apply(vpnclient.load())):
             report.append("VPN client applied")
-        except Exception as e:  # noqa: BLE001
-            report.append(f"VPN client: {getattr(e, 'detail', e)}")
     if "hardware.json" in files and not DEV:
         from . import hardware
         for label, fn in (("drive hibernation", hardware.apply_hibernation), ("power schedule", hardware.apply_schedule),
                           ("Wake-on-LAN", hardware.apply_wol)):
-            try:
-                fn(hardware.load())
-            except Exception as e:  # noqa: BLE001
-                report.append(f"{label}: {getattr(e, 'detail', e)}")
+            step(label, lambda fn=fn: fn(hardware.load()))
+    if "privileges.json" in files:
+        from . import privileges
+        if step("application privileges", privileges.apply):
+            report.append("application privileges applied (Samba, SSH)")
+    if "fileservices.json" in files or "settings.json" in files:
+        from . import shares
+        step("Samba/NFS shares", lambda: shares.write_configs(shares.load()))
+    if "fileservices.json" in files and not DEV:
+        from . import fileservices
+        fs = fileservices.load()
+        if not fs.get("rsync", {}).get("enabled"):
+            step("rsync server", lambda: run(["systemctl", "disable", "--now", "rsync"], check=False))
+        if not fs.get("webdav", {}).get("enabled"):
+            step("WebDAV", lambda: run(["systemctl", "disable", "--now", "cynthology-webdav"], check=False))
+    if "settings.json" in files:
+        from . import settings, snmp
+        old = (_json(prior.get("settings.json")) or {}).get("snmp") or {}
+        new = settings.get("snmp") or {}
+        if old != new:
+            full = {"enabled": False, "v2c": True, "community": "", "v3": False, "user": "", "auth_pw": "", "priv_pw": "",
+                    "networks": [], "location": "", "contact": "", **new}
+            if step("SNMP", lambda: snmp.apply(full, old)):
+                report.append("SNMP applied")
+    if "tasks/tasks.json" in files and not DEV:
+        from . import tasks
+        now = {t.get("id") for t in tasks.load()}
+        gone = [t for t in (_json(prior.get("tasks/tasks.json")) or []) if isinstance(t, dict) and t.get("id") not in now]
+        for t in gone:
+            step(f"task {t.get('name') or t.get('id')}", lambda t=t: tasks.remove_units(t))
     configbackup._reapply(report)
+    for f, page in (("directory.json", "Domain/LDAP"), ("san.json", "SAN Manager"), ("remote.json", "Remote access")):
+        if f in files:
+            report.append(f"{page}: the setting is back - open {page} and save once to apply it to the running service")
     if "settings.json" in files:
         report.append("web ports and HTTPS redirect take effect after the web interface restarts")
 
@@ -413,6 +459,7 @@ def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: li
         if cfg and not firewall._allowed(cfg, client_ip, port or 5001):
             raise HTTPException(400, f"the earlier firewall rules would block you ({client_ip}) - change them in Control Panel > Security > Firewall")
     changed_since = []
+    prior = {c["file"]: _read_current(c["file"]) for c in todo}
     for c in todo:
         data, replaced = undo_bytes(blob(c["before"]), blob(c["after"]), _read_current(c["file"]),
                                     cur.get(c["file"]) == c["after"])
@@ -420,7 +467,7 @@ def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: li
         if replaced:
             changed_since.append(c["file"])
     report: list[str] = []
-    _reapply([c["file"] for c in todo], report)
+    _reapply([c["file"] for c in todo], report, prior)
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(e["time"]))
     entry = record(user, "undo", f"undid the change of {when} by {e['user']}")
     return {"ok": True, "report": report, "entry": entry["id"] if entry else None,
@@ -444,32 +491,67 @@ def who(request: Request) -> str:
     return s["user"] if s else "system"
 
 
-def after_request(request: Request, status: int) -> None:
+_ACTIVE: dict[int, float] = {}     # changing requests in progress -> when they started
+_PENDING: list[tuple[str, str, str]] = []     # (user, via, note) of finished requests not yet recorded
+STALE = 900                         # (a request older than this is taken to have gone away)
+
+
+def _busy(now: float) -> int:
+    for k in [k for k, t in _ACTIVE.items() if now - t > STALE]:
+        _ACTIVE.pop(k, None)
+    return len(_ACTIVE)
+
+
+def before_request(rid: int | None = None) -> None:
+    """A changing request starts. If none is running, changes made meanwhile outside the web interface are
+    recorded first (as "system")."""
+    with _LOCK:
+        now = time.time()
+        if not _busy(now):
+            try:
+                record("system", "")
+            except Exception:  # noqa: BLE001
+                pass
+        if rid is not None:
+            _ACTIVE[rid] = now
+
+
+def after_request(request: Request, status: int, rid: int | None = None) -> None:
+    """A changing request ends. While others overlap it, whose change is whose can't be told apart, so the
+    recording waits until the last of them is done and names them all."""
     try:
+        user, via, note = who(request), f"{request.method} {request.url.path}", ""
         if status < 400:
             from .assistactions import note_for
-            record(who(request), f"{request.method} {request.url.path}", note_for(request.headers))
-    except Exception:  # noqa: BLE001  (history must never break a settings change)
-        pass
-
-
-_BUSY = [0]          # changing requests in progress (while one runs, a difference may be its own doing)
-
-
-def before_request() -> None:
-    with _LOCK:
-        _BUSY[0] += 1
-        alone = _BUSY[0] == 1
-    try:
-        if alone:
-            record("system", "")     # changes made meanwhile outside the web interface
+            note = note_for(request.headers)
     except Exception:  # noqa: BLE001
-        pass
-
-
-def done() -> None:
+        user, via, note = "system", "", ""
     with _LOCK:
-        _BUSY[0] -= 1
+        _ACTIVE.pop(rid, None)
+        if status < 400:
+            _PENDING.append((user, via, note))
+        _flush()
+
+
+def _flush() -> None:
+    with _LOCK:
+        if _busy(time.time()) or not _PENDING:
+            return
+        done_, _PENDING[:] = list(_PENDING), []
+        try:
+            users = list(dict.fromkeys(u for u, _, _ in done_))
+            vias = list(dict.fromkeys(v for _, v, _ in done_ if v))
+            notes = [n for _, _, n in done_ if n]
+            record(", ".join(users), "; ".join(vias), notes[0] if len(done_) == 1 and notes else "; ".join(notes))
+        except Exception:  # noqa: BLE001  (history must never break a settings change)
+            pass
+
+
+def done(rid: int | None = None) -> None:
+    """The request went away without an answer (error or cancelled)."""
+    with _LOCK:
+        _ACTIVE.pop(rid, None)
+        _flush()
 
 
 # ---------- API ----------
@@ -483,7 +565,7 @@ def list_entries(area_: str = Query("", alias="area"), user: str = "", limit: in
         d["areas"] = sorted({a for c in e["changes"] for a in change_areas(c)})
         d["count"] = len(e["changes"])
         d["undoable"] = any(c["file"] not in NO_UNDO for c in e["changes"])
-        if (area_ and area_ not in d["areas"]) or (user and d["user"] != user):
+        if (area_ and area_ not in d["areas"]) or (user and user not in d["user"].split(", ")):
             continue
         out.append(d)
         if len(out) >= min(limit, 1000):

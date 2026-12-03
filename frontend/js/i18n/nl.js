@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2920 entries.
+// Generated from the English UI strings (see i18n.js). 2924 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2919,5 +2919,9 @@ i18nAdd("nl", {
 "Space for": "Ruimte voor",
 "Space you promise them (GB)": "Beloofde ruimte (GB)",
 "A buddy who goes 25 % over it is paused until you give them more space and resume them.": "Een buddy die er 25 % overheen gaat, wordt gepauzeerd tot u meer ruimte geeft en hem hervat.",
-"skipped - the backup drive wasn't connected": "overgeslagen - de back-upschijf was niet aangesloten"
+"skipped - the backup drive wasn't connected": "overgeslagen - de back-upschijf was niet aangesloten",
+"released - the space comes back once the older snapshots of this folder are gone": "vrijgegeven - de ruimte komt terug zodra de oudere snapshots van deze map weg zijn",
+"This shared folder has": "Deze gedeelde map heeft",
+"snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "snapshot(s). Die bevatten nog de oorspronkelijke kopieën, dus ontdubbelen of kopieën verwijderen geeft de ruimte pas terug als de eerder gemaakte snapshots verlopen of verwijderd zijn.",
+"could be freed (after the snapshots expire)": "kunnen vrijkomen (na het verlopen van de snapshots)"
 });

@@ -126,3 +126,37 @@ def test_dedupe_on_btrfs():
     assert open(os.path.join(root, "four.bin"), "rb").read() == data[:-1] + b"\0"
     assert open(os.path.join(root, "one.bin"), "rb").read()[7:] == data[7:]
     shutil.rmtree(root)
+
+
+def test_big_share_keeps_result_small(tmp_path, monkeypatch):
+    monkeypatch.setattr(space, "DIR", str(tmp_path / "state"))
+    monkeypatch.setattr(space, "TREE_KIDS", 3)
+    monkeypatch.setattr(space, "TREE_NODES", 12)
+    monkeypatch.setattr(space, "DUP_GROUPS", 2)
+    monkeypatch.setattr(space, "MIN_DUP", 1)
+    root = tmp_path / "share"
+    for d in range(6):
+        for f in range(5):
+            p = root / f"d{d}" / f"sub{f}"
+            p.mkdir(parents=True)
+            (p / "x.bin").write_bytes(bytes([d]) * (100 + f) * 4096)       # (same size and bytes across sub{f}: no)
+    for g in range(4):                                                       # 4 duplicate groups of 2
+        for c in range(2):
+            (root / f"d{g}" / f"dup{c}.bin").write_bytes(bytes([g + 50]) * (8192 + g))
+    r = space.scan_folder(str(root))
+    t = r["tree"]
+
+    def nodes(n):
+        return 1 + sum(nodes(k) for k in n.get("c", ()))
+
+    def check(n):
+        if "c" in n:
+            assert sum(k["s"] for k in n["c"]) == n["s"]                     # (dropped entries summed up, never lost)
+            for k in n["c"]:
+                check(k)
+    assert r["files"] == 38 and nodes(t) <= 12 + 6 and "_t" not in t
+    check(t)
+    d = r["duplicates"]
+    assert d["count"] >= 4 and len(d["groups"]) == 2
+    assert d["groups"][0]["reclaim"] >= d["groups"][1]["reclaim"]
+    assert not [n for n in os.listdir(tmp_path / "state") if n.startswith(".candidates")]

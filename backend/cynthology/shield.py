@@ -22,7 +22,9 @@ are ordinary read-only Btrfs snapshots, also visible as Windows "Previous Versio
 folder's own snapshot schedule and retention.
 """
 import collections
+import contextlib
 import datetime
+import fcntl
 import json
 import math
 import os
@@ -45,6 +47,8 @@ DEFAULTS = {"enabled": False, "shares": [], "sensitivity": "normal", "snap_minut
             "cut_off": True, "read_only": True, "trusted": []}
 THRESHOLD = {"high": 10, "normal": 25, "low": 60}
 LOCK_DAYS = 14
+SUSPECT_WINDOW = 3600            # s: files that looked scrambled count together this long
+MAX_SUSPECT = 5000
 SAMPLE = 64 * 1024
 MAX_LOOK = 4000                 # written files examined per folder per look (a random sample beyond that)
 
@@ -151,7 +155,30 @@ def incidents() -> list[dict]:
 
 
 def _save_incidents(x: list[dict]) -> None:
-    write_json(INCIDENTS, x[-200:], indent=1)
+    closed = [i for i in x if i.get("status") != "open"]
+    drop = {id(i) for i in closed[:-200]}                   # (open incidents are kept: they hold blocks)
+    write_json(INCIDENTS, [i for i in x if id(i) not in drop], indent=1)
+
+
+@contextlib.contextmanager
+def _incidents_locked():
+    """Read-modify-write of the incidents file: the minute check (its own process) and the web interface's
+    Release / Restore / Dismiss mustn't overwrite each other."""
+    os.makedirs(os.path.dirname(INCIDENTS) or ".", exist_ok=True)
+    with open(INCIDENTS + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        x = incidents()
+        yield x
+        _save_incidents(x)
+
+
+def _update_incident(iid: str, fn) -> dict:
+    with _incidents_locked() as all_inc:
+        inc = next((i for i in all_inc if i["id"] == iid), None)
+        if not inc:
+            raise HTTPException(404, "no such incident")
+        fn(inc)
+        return dict(inc)
 
 
 def blocked() -> dict:
@@ -299,8 +326,8 @@ def _listdir(root: str, rel_dir: str) -> set[str]:
         os.close(fd)
 
 
-def examine(live: str, snap: str | None, paths: list[str]) -> tuple[dict, list[dict]]:
-    """Classify written files against the snapshot: (counts, examples)."""
+def examine(live: str, snap: str | None, paths: list[str], kinds: dict | None = None) -> tuple[dict, list[dict]]:
+    """Classify written files against the snapshot: (counts, examples); `kinds` gets path -> kind."""
     import random
     if len(paths) > MAX_LOOK:
         paths = random.sample(paths, MAX_LOOK)
@@ -316,6 +343,8 @@ def examine(live: str, snap: str | None, paths: list[str]) -> tuple[dict, list[d
         kind = classify(rel, new, old, gone_cache.get(d, set()))
         if kind:
             counts[kind] += 1
+            if kinds is not None:
+                kinds[rel] = kind
             if len(examples) < 30:
                 examples.append({"path": rel, "kind": kind})
     if len(paths) == MAX_LOOK:
@@ -327,10 +356,6 @@ def examine(live: str, snap: str | None, paths: list[str]) -> tuple[dict, list[d
 
 def shield_snaps(share: str) -> list[str]:
     return sorted(_state().get("snaps", {}).get(share, []))
-
-
-def is_shield_snap(share: str, name: str) -> bool:
-    return name in _state().get("snaps", {}).get(share, [])
 
 
 def _snap_root(share: dict, name: str) -> str:
@@ -448,8 +473,8 @@ def act(share: dict, snap: str | None, counts: dict, examples: list[dict], paths
         inc["blocked_users"] = sorted({w["user"] for w in writers if w["user"] and w["user"] != "root"})
     elif cfg["read_only"]:
         inc["read_only"] = True
-    all_inc = incidents() + [inc]
-    _save_incidents(all_inc)
+    with _incidents_locked() as all_inc:
+        all_inc.append(inc)
     try:
         if inc["blocked_ips"] or inc["blocked_users"] or inc["read_only"]:
             _rewrite_smb()             # (refuses the address/account, or makes the folder read-only)
@@ -462,7 +487,10 @@ def act(share: dict, snap: str | None, counts: dict, examples: list[dict], paths
             inc["actions"].append(f"made {share['name']} read-only (the computer writing couldn't be told)")
     except Exception as e:  # noqa: BLE001
         inc["actions"].append(f"couldn't cut off the writer: {e}")
-    _save_incidents(all_inc)
+    try:
+        _update_incident(inc["id"], lambda i: i.update(actions=inc["actions"]))   # (status: as it is now)
+    except HTTPException:
+        pass
     who = ", ".join(f"{w['ip']} ({w['user']})" for w in writers) or "an unknown computer"
     bad = counts.get("rewritten", 0) + counts.get("renamed", 0)
     _alert(f"Possible ransomware on {share['name']}",
@@ -508,12 +536,23 @@ def _check_one(share: dict, st: dict, cfg: dict, now: float, open_shares: set) -
             ss["snap_at"] = now
         return None
     base = snaps[-1]
-    counts, examples = examine(share["path"], _snap_root(share, base), paths) if paths else ({}, [])
-    bad = counts.get("rewritten", 0) + counts.get("renamed", 0)
-    if name not in open_shares and verdict(counts, THRESHOLD.get(cfg["sensitivity"], 25)):
-        return act(share, base, counts, examples, paths, cfg)
-    # a new clean snapshot when due - never while suspicious writing is going on (it would be the baseline)
+    kinds: dict = {}
+    counts, examples = examine(share["path"], _snap_root(share, base), paths, kinds) if paths else ({}, [])
+    # what looked wrong stays counted for a while: ransomware going slowly (a few files a minute) adds up
+    sus = {p: v for p, v in (ss.get("suspect") or {}).items() if now - v[0] < SUSPECT_WINDOW}
+    for p, k in kinds.items():
+        sus[p] = [sus.get(p, [now])[0], k]
+    if len(sus) > MAX_SUSPECT:
+        sus = dict(sorted(sus.items(), key=lambda x: x[1][0])[-MAX_SUSPECT:])
+    ss["suspect"] = sus
+    total = collections.Counter(k for _, k in sus.values())
+    if name not in open_shares and verdict(dict(total), THRESHOLD.get(cfg["sensitivity"], 25)):
+        ss["suspect"] = {}
+        ex = [{"path": p, "kind": k} for p, (_, k) in list(sus.items())[-30:]]
+        return act(share, base, dict(total), ex or examples, list(sus) or paths, cfg)
+    # a new clean snapshot when due - never while anything suspicious is pending (it would become the baseline)
     ss["dirty"] = ss.get("dirty", False) or bool(paths)
+    bad = sum(1 for _, k in sus.values() if k in ("rewritten", "renamed", "note"))
     if not bad and ss["dirty"] and now - ss.get("snap_at", 0) >= cfg["snap_minutes"] * 60 and name not in open_shares:
         _take(share, st)
         ss["snap_at"], ss["dirty"] = now, False
@@ -582,10 +621,7 @@ def _incident(iid: str) -> tuple[list[dict], dict]:
 @router.post("/incidents/{iid}/release")
 def release(iid: str, _=Depends(require_admin)):
     """Lift the block / read-only of this incident (after cleaning the computer, or a false alarm)."""
-    all_inc, inc = _incident(iid)
-    inc["status"] = "resolved"
-    inc["resolved_at"] = int(time.time())
-    _save_incidents(all_inc)
+    _update_incident(iid, lambda i: i.update(status="resolved", resolved_at=int(time.time())))
     _rewrite_smb()
     return {"ok": True}
 
@@ -595,23 +631,19 @@ def restore(iid: str, _=Depends(require_admin)):
     """Put the whole shared folder back as it was in the clean snapshot (the damaged state is snapshotted first,
     so nothing is lost). The block stays until released."""
     from . import snapshots
-    all_inc, inc = _incident(iid)
+    _, inc = _incident(iid)
     if not inc.get("snapshot"):
         raise HTTPException(409, "there is no clean snapshot for this incident")
-    r = snapshots.revert(inc["share"], inc["snapshot"])
-    inc["restored_at"] = int(time.time())
-    inc.setdefault("actions", []).append(f"put {inc['share']} back to {snapshots.snap_time(inc['snapshot']).astimezone():%Y-%m-%d %H:%M}")
-    _save_incidents(all_inc)
+    r = snapshots.revert(inc["share"], inc["snapshot"])          # (slow: outside the lock)
+    note = f"put {inc['share']} back to {snapshots.snap_time(inc['snapshot']).astimezone():%Y-%m-%d %H:%M}"
+    _update_incident(iid, lambda i: (i.update(restored_at=int(time.time())), i.setdefault("actions", []).append(note)))
     return {"ok": True, **(r if isinstance(r, dict) else {})}
 
 
 @router.post("/incidents/{iid}/dismiss")
 def dismiss(iid: str, _=Depends(require_admin)):
     """A false alarm: release, and mark it so."""
-    all_inc, inc = _incident(iid)
-    inc["status"] = "false_alarm"
-    inc["resolved_at"] = int(time.time())
-    _save_incidents(all_inc)
+    _update_incident(iid, lambda i: i.update(status="false_alarm", resolved_at=int(time.time())))
     _rewrite_smb()
     return {"ok": True}
 
