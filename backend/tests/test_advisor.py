@@ -33,7 +33,7 @@ def test_data_protection_gaps(monkeypatch):
     monkeypatch.setattr(backup, "load_tasks", lambda: [{"id": "t1", "name": "Nightly", "sources": ["photos"]}])
     monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "success", "finished": 9e12})
     monkeypatch.setattr(storage, "load_pools", lambda: [{"id": 1, "fs": "btrfs", "mount": "/volume1"}])
-    monkeypatch.setattr(settings, "get", lambda k, d=None: None)
+    monkeypatch.setattr(settings, "get", lambda k, d=None: "off" if k == "scrub_schedule" else None)
     c = {x["id"]: x for x in advisor.data()}
     assert c["backup-all"]["status"] == "warning" and "docs" in c["backup-all"]["detail"] and "usbdisk" not in c["backup-all"]["detail"]
     assert c["scrub"]["status"] == "warning"
@@ -42,8 +42,10 @@ def test_data_protection_gaps(monkeypatch):
 
 
 def test_smart_tests_scheduled(monkeypatch):
-    from cynthology import tasks
+    from cynthology import storage, tasks
     monkeypatch.setattr(tasks, "load", lambda: [])
-    assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "info"
+    assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "ok"        # (on by default)
+    monkeypatch.setattr(storage, "smart_tests_on", lambda: False)
+    assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "warning"
     monkeypatch.setattr(tasks, "load", lambda: [{"id": "a", "kind": "smart", "test": "long"}])
     assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "ok"

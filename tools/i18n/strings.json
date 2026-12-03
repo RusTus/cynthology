@@ -3060,5 +3060,8 @@
 "Every shared folder is in a backup",
 "Every shared folder is in at least one backup task.",
 "Data scrubbing runs regularly",
-"Drives test themselves regularly"
+"Drives test themselves regularly",
+"Automatic self-tests: a short test every week and a long one every month",
+"The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.",
+"Every drive runs a short self-test each week and a long one each month."
 ]

@@ -84,7 +84,7 @@ SETTING_KEYS = {"index_window": "Indexing Service", "tls_profile": "Security", "
                 "enforce_": "Security", "assistant": "Assistant", "portal": "Login Portal", "https_redirect": "Login Portal",
                 "http_port": "Login Portal", "https_port": "Login Portal", "snmp": "SNMP", "password_policy": "Users & Groups",
                 "ntp_server": "General", "default_lang": "General", "auto_update": "Update", "pkg_auto_update": "Package Center",
-                "scrub_schedule": "Storage Manager", "digest": "Notifications", "smb_fast_sync": "File Services"}
+                "scrub_schedule": "Storage Manager", "smart_tests": "Storage Manager", "digest": "Notifications", "smb_fast_sync": "File Services"}
 
 
 def change_areas(c: dict) -> list[str]:

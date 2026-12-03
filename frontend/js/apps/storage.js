@@ -550,13 +550,18 @@ async function createPoolWizard(p) {
 
 async function storageDisks(p, go) {
   const [disks, pools] = await Promise.all([API.get("/api/storage/disks"), API.get("/api/storage/pools")]);
+  const selftest = await API.get("/api/storage/smart-schedule").catch(() => null);
   const role = {};
   for (const x of pools) {
     x.disks.forEach((d) => (role[d] = [`${x.label}`, "ok"]));
     (x.spares || []).forEach((d) => (role[d] = [`Hot spare · ${x.label}`, "info"]));
     (x.failed || []).forEach((d) => (role[d] = [`Failed · ${x.label}`, "bad"]));
   }
-  p.append(h("h2", {}, "Drives"), h("div", { class: "drive-list" }, disks.map((d) => {
+  p.append(h("h2", {}, "Drives"), selftest ? h("label", { class: "check", style: "display:flex;gap:8px;align-items:center;margin:0 0 4px" },
+    h("input", { type: "checkbox", checked: selftest.enabled, onchange: (e) => act(() => API.put("/api/storage/smart-schedule", { enabled: e.target.checked }), "Saved") }),
+    t("Automatic self-tests: a short test every week and a long one every month")) : null,
+    selftest ? h("div", { class: "muted", style: "font-size:12px;margin-bottom:12px" }, t("The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.")) : null,
+    h("div", { class: "drive-list" }, disks.map((d) => {
     const [r, cls] = d.system ? ["System drive", "info"] : role[d.name] || (d.usage === "pool" ? [d.pool, "ok"]
       : d.usage === "foreign" ? ["Contains data from another system or an earlier installation", "warn"] : ["Not used - available for a pool", ""]);
     const details = h("div", { class: "drive-details hidden" });

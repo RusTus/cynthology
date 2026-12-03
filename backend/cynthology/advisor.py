@@ -217,9 +217,9 @@ def data() -> list[dict]:
                       "data can be lost." if missing else "Every shared folder is in at least one backup task.",
                       {"app": "backup"}))
     try:
-        from . import settings, storage
+        from . import storage
         btrfs = [p for p in storage.load_pools() if p.get("fs", "btrfs") == "btrfs"]
-        sched = settings.get("scrub_schedule") or "off"
+        sched = storage.scrub_schedule()
         if btrfs:
             out.append(_c("scrub", "Data protection", "Data scrubbing runs regularly", "ok" if sched != "off" else "warning",
                           f"Scrubbing runs {sched}: silent corruption is found and repaired from the RAID copy." if sched != "off" else
@@ -230,12 +230,15 @@ def data() -> list[dict]:
         pass
     try:
         from . import tasks as tasks_mod
+        from . import storage as storage_mod
         smart = [t for t in tasks_mod.load() if t.get("kind") == "smart" and t.get("enabled", True)]
-        out.append(_c("smart-tests", "Data protection", "Drives test themselves regularly", "ok" if smart else "info",
+        auto = storage_mod.smart_tests_on()
+        out.append(_c("smart-tests", "Data protection", "Drives test themselves regularly", "ok" if smart or auto else "warning",
+                      "Every drive runs a short self-test each week and a long one each month." if auto else
                       f"{len(smart)} scheduled S.M.A.R.T. test task(s)." if smart else
-                      "No S.M.A.R.T. self-test is scheduled. A drive only finds bad areas when they are read; a monthly "
-                      "long test (and a weekly short one) finds them while the RAID can still repair. Control Panel → "
-                      "Task Scheduler → Create → S.M.A.R.T. test.", {"app": "control"}))
+                      "Automatic drive self-tests are switched off. A drive only finds bad areas when they are read; a "
+                      "monthly long test finds them while the RAID can still repair. Storage Manager → Drives → "
+                      "Automatic self-tests.", {"app": "storage"}))
     except Exception:  # noqa: BLE001
         pass
     snapshotable = [s for s in shares_mod.load() if not s.get("usb") and not s.get("encrypted")]

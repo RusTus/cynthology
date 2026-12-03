@@ -780,8 +780,7 @@ def get_scrub(pool_id: int, _=Depends(current_user)):
     pool = next((p for p in load_pools() if p["id"] == pool_id), None)
     if not pool:
         raise HTTPException(404, "no such pool")
-    from . import settings
-    return {**scrub_status(pool), "schedule": settings.get("scrub_schedule") or "off"}
+    return {**scrub_status(pool), "schedule": scrub_schedule()}
 
 
 class ScrubSchedule(BaseModel):
@@ -797,28 +796,114 @@ def put_scrub_schedule(body: ScrubSchedule, _=Depends(require_admin)):
     return {"ok": True}
 
 
-def scrub_due() -> list[int]:
-    """Start scrubs that are due (cynthology-scrub.timer, daily)."""
+# ---------- routine maintenance: data scrubbing and drive self-tests, on unless switched off ----------
+# Neither starts right after an update or a fresh install: the first scrub comes a month after the NAS first ran
+# this check, the first long self-test a week after (busy first weeks: copying data in). An explicit "off" stays off.
+
+MAINT = os.path.join(STATE_DIR, "maintenance.json")
+DEFAULT_SCRUB = "monthly"
+SHORT_EVERY, LONG_EVERY, LONG_FIRST = 7 * 86400, 30 * 86400, 7 * 86400
+
+
+def scrub_schedule() -> str:
     from . import settings
-    days = {"monthly": 30, "quarterly": 91}.get(settings.get("scrub_schedule") or "off")
+    return settings.get("scrub_schedule") or DEFAULT_SCRUB
+
+
+def smart_tests_on() -> bool:
+    from . import settings
+    return settings.get("smart_tests") != "off"
+
+
+def _maint() -> dict:
+    try:
+        with open(MAINT) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def scrub_due(now: float | None = None) -> list[int]:
+    """Start scrubs that are due (cynthology-scrub.timer, daily). At idle disk priority; never on a pool that is
+    degraded or rebuilding (it needs all its strength for that)."""
+    now = now or time.time()
+    days = {"monthly": 30, "quarterly": 91}.get(scrub_schedule())
     started = []
     if not days:
         return started
-    for p in load_pools():
+    m = _maint()
+    since = m.setdefault("scrub_since", now)
+    write_json(MAINT, m)
+    for p in pools():
+        if p.get("status") != "healthy":
+            continue
         st = scrub_status(p)
         if not st.get("supported") or st.get("state") == "running":
             continue
-        last = 0
+        last = 0.0
         if st.get("started"):
             import datetime
             try:
-                last = datetime.datetime.strptime(st["started"], "%a %b %d %H:%M:%S %Y").timestamp()
+                last = datetime.datetime.strptime(" ".join(st["started"].split()), "%a %b %d %H:%M:%S %Y").timestamp()
             except ValueError:
                 pass
-        if time.time() - last > days * 86400:
-            run(["btrfs", "scrub", "start", p["mount"]], check=False)
+        if now - max(last, since) > days * 86400:
+            run(["btrfs", "scrub", "start", "-c", "3", p["mount"]], check=False)     # (-c 3: idle I/O class)
             started.append(p["id"])
     return started
+
+
+def smart_due(now: float | None = None, start=None) -> list[str]:
+    """Drive self-tests that are due: a short test every week, a long one every month (not both the same day).
+    The test runs inside the drive; a failed one is an alert (health.py reads the drive's self-test log)."""
+    now = now or time.time()
+    if not smart_tests_on():
+        return []
+    m = _maint()
+    recs = m.setdefault("smart", {})
+    out = []
+    for d in list_disks():
+        if not d.get("serial") or not (d.get("in_use") or d.get("system")):
+            continue
+        r = recs.setdefault(d["serial"], {"since": now})
+        kind = None
+        if now - max(r.get("long", 0), r["since"] - LONG_EVERY + LONG_FIRST) >= LONG_EVERY - 3600:
+            kind = "long"
+        elif now - r.get("short", 0) > SHORT_EVERY - 3600:
+            kind = "short"
+        if kind and (start or _smart_start)(d, kind):
+            r[kind] = now
+            if kind == "long":
+                r["short"] = now                 # (a long test covers the week's short one)
+            out.append(f"{d['name']}: {kind}")
+    write_json(MAINT, m)
+    return out
+
+
+def _smart_start(d: dict, kind: str) -> bool:
+    if DEV:
+        return True
+    try:
+        r = subprocess.run(["smartctl", "-t", kind, d["path"]], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "Testing has begun" in r.stdout or "Self-test has begun" in r.stdout or "Please wait" in r.stdout
+
+
+class SmartSchedule(BaseModel):
+    enabled: bool
+
+
+@router.get("/smart-schedule")
+def get_smart_schedule(_=Depends(current_user)):
+    return {"enabled": smart_tests_on(), "drives": _maint().get("smart", {})}
+
+
+@router.put("/smart-schedule")
+def put_smart_schedule(body: SmartSchedule, _=Depends(require_admin)):
+    from . import settings
+    settings.update(smart_tests="on" if body.enabled else "off")
+    return {"ok": True}
 
 
 # ---------- RAID consistency (parity) check: md's own "check", which Debian also runs monthly ----------
@@ -2272,5 +2357,9 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["scrub-due"]:
         print("scrubs started for pools:", scrub_due())
+        try:
+            print("drive self-tests started:", ", ".join(smart_due()) or "none due")
+        except Exception as e:  # noqa: BLE001     (a self-test problem mustn't hide the scrubs' result)
+            print("drive self-tests failed:", e)
     elif sys.argv[1:2] == ["assemble-at-boot"]:
         print("repaired:", ", ".join(assemble_at_boot()) or "nothing needed")

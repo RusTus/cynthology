@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily check for due Cynthology data scrubbing
+Description=Daily check for due data scrubbing and drive self-tests
 
 [Timer]
 OnCalendar=*-*-* 03:23

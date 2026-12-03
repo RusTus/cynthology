@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start scheduled data scrubbing
+Description=Cynthology: start scheduled data scrubbing and drive self-tests
 
 [Service]
 Type=oneshot

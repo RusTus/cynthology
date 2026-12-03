@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2958 entries.
+// Generated from the English UI strings (see i18n.js). 2961 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2957,5 +2957,8 @@ i18nAdd("de", {
 "Every shared folder is in a backup": "Jeder freigegebene Ordner ist in einer Sicherung",
 "Every shared folder is in at least one backup task.": "Jeder freigegebene Ordner ist in mindestens einer Sicherungsaufgabe.",
 "Data scrubbing runs regularly": "Die Datenbereinigung läuft regelmäßig",
-"Drives test themselves regularly": "Laufwerke testen sich regelmäßig selbst"
+"Drives test themselves regularly": "Laufwerke testen sich regelmäßig selbst",
+"Automatic self-tests: a short test every week and a long one every month": "Automatische Selbsttests: jede Woche ein kurzer und jeden Monat ein langer Test",
+"The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "Das Laufwerk testet sich im Hintergrund und bleibt nutzbar. Ein Laufwerk, das einen Test nicht besteht, löst eine Warnung aus.",
+"Every drive runs a short self-test each week and a long one each month.": "Jedes Laufwerk führt jede Woche einen kurzen und jeden Monat einen langen Selbsttest aus."
 });

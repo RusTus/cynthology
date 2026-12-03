@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2940 entries.
+// Generated from the English UI strings (see i18n.js). 2943 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2939,5 +2939,8 @@ i18nAdd("nl", {
 "Every shared folder is in a backup": "Elke gedeelde map zit in een back-up",
 "Every shared folder is in at least one backup task.": "Elke gedeelde map zit in minstens één back-uptaak.",
 "Data scrubbing runs regularly": "Gegevensopschoning draait regelmatig",
-"Drives test themselves regularly": "Schijven testen zichzelf regelmatig"
+"Drives test themselves regularly": "Schijven testen zichzelf regelmatig",
+"Automatic self-tests: a short test every week and a long one every month": "Automatische zelftests: elke week een korte en elke maand een lange test",
+"The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "De schijf test zichzelf op de achtergrond en blijft bruikbaar. Een schijf die een test niet doorstaat geeft een melding.",
+"Every drive runs a short self-test each week and a long one each month.": "Elke schijf voert elke week een korte en elke maand een lange zelftest uit."
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2994 entries.
+// Generated from the English UI strings (see i18n.js). 2997 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2993,5 +2993,8 @@ i18nAdd("es", {
 "Every shared folder is in a backup": "Cada carpeta compartida está en una copia de seguridad",
 "Every shared folder is in at least one backup task.": "Cada carpeta compartida está en al menos una tarea de copia de seguridad.",
 "Data scrubbing runs regularly": "La limpieza de datos se ejecuta con regularidad",
-"Drives test themselves regularly": "Las unidades se prueban con regularidad"
+"Drives test themselves regularly": "Las unidades se prueban con regularidad",
+"Automatic self-tests: a short test every week and a long one every month": "Autopruebas automáticas: una prueba corta cada semana y una larga cada mes",
+"The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "La unidad se prueba en segundo plano y sigue disponible. Una unidad que no supera una prueba genera una alerta.",
+"Every drive runs a short self-test each week and a long one each month.": "Cada unidad ejecuta una autoprueba corta cada semana y una larga cada mes."
 });
