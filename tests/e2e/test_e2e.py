@@ -145,7 +145,10 @@ def test_every_page_opens_without_errors(api):
         page = b.new_context(viewport={"width": 1366, "height": 900}, ignore_https_errors=True).new_page()
         page.on("pageerror", lambda e: errors.append(f"{page.url}: {e}"))
         # (errors inside async code - "Uncaught (in promise)" - only show up on the console)
-        page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(m.text))
+        # (the test NAS has a self-signed certificate: the browser refuses to install the app's service worker and
+        #  says so on the console itself, though the page handles it - expected there, not a page error)
+        noise = ("Failed to load resource", "An SSL certificate error occurred when fetching the script")
+        page.on("console", lambda m: m.type == "error" and not any(n in m.text for n in noise) and errors.append(m.text))
         page.goto(URL)
         page.fill("#login-user", USER)
         page.fill("#login-pass", PASS)
