@@ -54,6 +54,8 @@ WM.register("files", {
     const join = (a, b) => (a ? `${a}/${b}` : b);
     const rw = () => st.access === "rw" && !st.search;
     const itemPath = (it) => join(it.folder || st.path, it.name);
+    const ARCHIVE = /\.(zip|7z|iso|rar|cab|wim|img|tar|tgz|tbz2|txz|tar\.gz|tar\.bz2|tar\.xz)$/i;
+    const archiveStem = (n) => n.replace(/\.(tar\.gz|tar\.bz2|tar\.xz|zip|7z|iso|rar|cab|wim|img|tar|tgz|tbz2|txz)$/i, "") || "extracted";
     const selected = () => st.items.filter((i) => st.sel.has(itemPath(i)));
 
     // ---------- folder tree ----------
@@ -271,6 +273,10 @@ WM.register("files", {
         ["Download", downloadSel, !n],
         ["Share link…", () => shareLink(itemPath(one), one.name), !one || !!st.search && !one],
         ["Previous versions…", () => previousVersions(itemPath(one), one), !one],
+        ...(one && !one.dir && ARCHIVE.test(one.name) ? [null,
+          [`${t("Extract to")} “${archiveStem(one.name)}/”`, () => extract(one, true), !rw()],
+          [t("Extract here"), () => extract(one, false), !rw()],
+          [t("Extract to…"), () => extract(one, true, true), false]] : []),
         null,
         ["Copy to…", () => transferTo(false), !n],
         ["Move to…", () => transferTo(true), !n || !canWrite],
@@ -293,6 +299,45 @@ WM.register("files", {
       m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
       m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)) + "px";
       setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
+    }
+
+    // ---------- extract archives (backend archive.py: 7-Zip / tarfile, unpacked where nobody else can reach) ----------
+    async function extract(item, folder, pick = false, password = "") {
+      let dest;
+      if (pick) {
+        dest = await pickFolder("Extract to", st.search ? st.search.base : st.path);
+        if (!dest) return;
+      }
+      let r;
+      try { r = await API.post("/api/files/extract", { path: itemPath(item), dest, folder, password }); }
+      catch (e) { return toast("Error: " + (e.message || e)); }
+      const bar = h("div", { style: "height:100%;width:0%;background:var(--accent);transition:width .3s" });
+      const line = h("div", { class: "muted", style: "font-size:12px" }, t("Checking the archive…"));
+      let closed = false, timer = null;
+      const close = modal(`${t("Extracting")} ${item.name}`, h("div", { style: "display:grid;gap:8px;min-width:320px" },
+        h("div", { style: "height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden" }, bar), line),
+        [[t("Stop"), async () => { await API.post(`/api/files/extract/${r.id}/stop`).catch(() => {}); }, ""],
+         [t("Run in the background"), () => { closed = true; close(); }, "primary"]]);
+      const poll = async () => {
+        let j;
+        try { j = await API.get(`/api/files/extract/${r.id}`); } catch { return; }
+        bar.style.width = (j.percent || 0) + "%";
+        line.textContent = j.state === "copying" ? t("Putting the files in place…")
+          : `${j.percent || 0}%` + (j.total ? ` · ${fmtBytes(j.total)} · ${j.files} ${t("items")}` : "");
+        if (j.state === "done" || j.state === "failed") {
+          if (!closed) close();
+          if (j.state === "done") {
+            toast(`${t("Extracted")} ${item.name}` + (j.folder ? ` → ${j.folder}/` : "") + (j.dropped || j.links_refused ? ` (${t("links left out")})` : ""));
+            go(st.path, true);
+          } else if (j.code === 401) {
+            const pw = prompt(`${item.name}: ${t(j.error)}.\n${t("Password")}:`);
+            if (pw) extract(item, folder, false, pw);
+          } else toast(`${t("Couldn't extract")} ${item.name}: ${t(j.error || "")}`);
+          return;
+        }
+        timer = setTimeout(poll, 800);
+      };
+      poll();
     }
 
     // ---------- previous versions (snapshots + backups; backend versions.py) ----------

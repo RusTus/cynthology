@@ -3132,5 +3132,18 @@
 "Hourly snapshots with smart retention turned on for": "Instantáneas cada hora con retención inteligente activadas para",
 "Nothing to turn on": "Nada que activar",
 "shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "carpetas compartidas no toman instantáneas. Las instantáneas cada hora con retención inteligente conservan cada hora del último día, un día durante un mes, una semana durante 12 semanas y un mes durante un año - un error o un ransomware se deshace en segundos.",
-"Turn on for all of them": "Activar para todas"
+"Turn on for all of them": "Activar para todas",
+"Extract to": "Extraer en",
+"Extract here": "Extraer aquí",
+"Extract to…": "Extraer en…",
+"Checking the archive…": "Comprobando el archivo…",
+"Extracting": "Extrayendo",
+"Run in the background": "Ejecutar en segundo plano",
+"Putting the files in place…": "Colocando los archivos…",
+"items": "elementos",
+"Extracted": "Extraído",
+"links left out": "enlaces omitidos",
+"Couldn't extract": "No se pudo extraer",
+"this archive is protected by a password": "este archivo está protegido con contraseña",
+"this archive is protected by a password - the password is wrong": "este archivo está protegido con contraseña - la contraseña es incorrecta"
 }

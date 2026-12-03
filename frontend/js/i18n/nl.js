@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3012 entries.
+// Generated from the English UI strings (see i18n.js). 3024 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3011,5 +3011,17 @@ i18nAdd("nl", {
 "Hourly snapshots with smart retention turned on for": "Snapshots per uur met slimme bewaring ingeschakeld voor",
 "Nothing to turn on": "Niets in te schakelen",
 "shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "gedeelde mappen maken geen snapshots. Snapshots per uur met slimme bewaring houden elk uur van de laatste dag, een dag voor een maand, een week voor 12 weken en een maand voor een jaar - een vergissing of ransomware is in seconden ongedaan te maken.",
-"Turn on for all of them": "Voor allemaal inschakelen"
+"Turn on for all of them": "Voor allemaal inschakelen",
+"Extract to": "Uitpakken naar",
+"Extract here": "Hier uitpakken",
+"Extract to…": "Uitpakken naar…",
+"Checking the archive…": "Archief wordt gecontroleerd…",
+"Extracting": "Uitpakken:",
+"Run in the background": "Op de achtergrond uitvoeren",
+"Putting the files in place…": "Bestanden worden geplaatst…",
+"Extracted": "Uitgepakt:",
+"links left out": "koppelingen weggelaten",
+"Couldn't extract": "Kan niet uitpakken:",
+"this archive is protected by a password": "dit archief is met een wachtwoord beveiligd",
+"this archive is protected by a password - the password is wrong": "dit archief is met een wachtwoord beveiligd - het wachtwoord is onjuist"
 });

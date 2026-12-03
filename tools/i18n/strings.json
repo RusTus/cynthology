@@ -3132,5 +3132,18 @@
 "Hourly snapshots with smart retention turned on for",
 "Nothing to turn on",
 "shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.",
-"Turn on for all of them"
+"Turn on for all of them",
+"Extract to",
+"Extract here",
+"Extract to…",
+"Checking the archive…",
+"Extracting",
+"Run in the background",
+"Putting the files in place…",
+"items",
+"Extracted",
+"links left out",
+"Couldn't extract",
+"this archive is protected by a password",
+"this archive is protected by a password - the password is wrong"
 ]

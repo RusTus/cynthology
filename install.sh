@@ -32,7 +32,7 @@ apt-get install -y -q --no-install-recommends \
   samba smbclient nfs-kernel-server avahi-daemon \
   docker.io initramfs-tools targetcli-fb python3-rtslib-fb nftables certbot gocryptfs fuse3 winbind libnss-winbind libpam-winbind krb5-user wireguard-tools restic-rest-server python3-bcrypt hd-idle hdparm ethtool python3-pil ffmpeg poppler-utils libjs-pdf rclone python3-fido2 jq python3-websockets gpgv sshpass python3-pyvmomi fuse2fs qemu-utils
 # optional packages whose names differ between Debian releases
-for alts in "wsdd2 wsdd" "docker-cli" "docker-compose docker-compose-plugin"; do
+for alts in "wsdd2 wsdd" "docker-cli" "docker-compose docker-compose-plugin" "7zip p7zip-full"; do
   for p in $alts; do
     if apt-cache show "$p" >/dev/null 2>&1; then apt-get install -y -q --no-install-recommends "$p" && break; fi
   done

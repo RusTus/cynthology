@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3019 entries.
+// Generated from the English UI strings (see i18n.js). 3032 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3018,5 +3018,18 @@ i18nAdd("fr", {
 "Hourly snapshots with smart retention turned on for": "Instantanés horaires avec conservation intelligente activés pour",
 "Nothing to turn on": "Rien à activer",
 "shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "dossiers partagés ne prennent pas d'instantanés. Les instantanés horaires avec conservation intelligente gardent chaque heure du dernier jour, un jour pendant un mois, une semaine pendant 12 semaines et un mois pendant un an - une erreur ou un rançongiciel s'annule en quelques secondes.",
-"Turn on for all of them": "Activer pour tous"
+"Turn on for all of them": "Activer pour tous",
+"Extract to": "Extraire vers",
+"Extract here": "Extraire ici",
+"Extract to…": "Extraire vers…",
+"Checking the archive…": "Vérification de l'archive…",
+"Extracting": "Extraction :",
+"Run in the background": "Exécuter en arrière-plan",
+"Putting the files in place…": "Mise en place des fichiers…",
+"items": "éléments",
+"Extracted": "Extrait :",
+"links left out": "liens ignorés",
+"Couldn't extract": "Impossible d'extraire",
+"this archive is protected by a password": "cette archive est protégée par un mot de passe",
+"this archive is protected by a password - the password is wrong": "cette archive est protégée par un mot de passe - le mot de passe est incorrect"
 });
