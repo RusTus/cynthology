@@ -27,7 +27,7 @@ from pydantic import BaseModel
 
 from . import shares as shares_mod
 from .auth import require_admin
-from .util import DEV, STATE_DIR, run
+from .util import DEV, STATE_DIR, run, write_json
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 DIR = os.path.join(STATE_DIR, "backup")
@@ -466,6 +466,25 @@ def _gap_days(days: list[int]) -> int:
     return max(((ds[(i + 1) % len(ds)] - d) % 7) or 7 for i, d in enumerate(ds))
 
 
+WATCH = os.path.join(STATE_DIR, "backup-watch.json")
+
+
+def _watched_since(tid: str, now: float) -> float:
+    """A task that has never succeeded: counted from when the health check first saw it scheduled."""
+    try:
+        with open(WATCH) as f:
+            seen = json.load(f)
+    except (OSError, ValueError):
+        seen = {}
+    if tid not in seen:
+        seen[tid] = now
+        try:
+            write_json(WATCH, seen)
+        except OSError:
+            pass
+    return seen[tid]
+
+
 def health_issues(now: float | None = None) -> dict:
     """A scheduled backup that hasn't succeeded for longer than its schedule allows - whatever the reason
     (failing, hanging, its timer stopped, the NAS asleep at the time): said once, until it succeeds again."""
@@ -477,9 +496,7 @@ def health_issues(now: float | None = None) -> dict:
             continue
         st = read_status(t["id"])
         since = st.get("succeeded") or (st.get("finished") if st.get("state") in ("success", "warning") else 0) \
-            or t.get("created") or 0
-        if not since:
-            continue
+            or _watched_since(t["id"], now)
         allowed = (_gap_days(sch.get("days", [])) + 2) * 86400
         if now - since > allowed:
             days = int((now - since) // 86400)

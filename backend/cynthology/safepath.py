@@ -212,5 +212,12 @@ def move_at(sfd: int, sname: str, dfd: int, dname: str) -> None:
     except OSError as e:
         if e.errno != errno.EXDEV:
             raise
-        copy_at(sfd, sname, dfd, dname)
+        try:
+            copy_at(sfd, sname, dfd, dname)
+        except BaseException:
+            try:
+                remove_at(dfd, dname)                # (a half-made copy never takes the name; the source stays)
+            except OSError:
+                pass
+            raise
         remove_at(sfd, sname)

@@ -91,3 +91,14 @@ def test_stale_backup_alerts(monkeypatch):
     monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "running", "succeeded": now - 9 * 86400})
     i = backup.health_issues(now)["backup-t1-stale"]
     assert i["level"] == "critical" and "stuck" in i["detail"]
+
+
+def test_never_succeeded_is_counted_from_first_seen(tmp_path, monkeypatch):
+    monkeypatch.setattr(backup, "WATCH", str(tmp_path / "watch.json"))
+    now = MON_0300.timestamp()
+    t = {**task(), "name": "New task"}
+    monkeypatch.setattr(backup, "load_tasks", lambda: [t])
+    monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "failed", "error": "wrong password"})
+    assert backup.health_issues(now) == {}
+    i = backup.health_issues(now + 4 * 86400)["backup-t1-stale"]
+    assert "wrong password" in i["detail"]

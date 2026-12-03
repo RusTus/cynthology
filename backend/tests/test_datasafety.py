@@ -57,12 +57,12 @@ def test_recycle_bin_counts_from_when_it_went_in(tmp_path):
     t1 = os.stat(bin_ / "Photos 2019").st_ctime
     assert t1 > t0
     mid = (t0 + t1) / 2
-    assert tasks.empty_bin(str(bin_), 30) == 0                # (30 days: nothing is that old in the bin)
+    assert tasks.empty_bin(str(bin_), 30, db_path=str(tmp_path / "seen.db")) == 0                # (30 days: nothing is that old in the bin)
     assert (bin_ / "Photos 2019" / "beach.jpg").exists()
-    tasks.empty_bin(str(bin_), 1, now=mid + 86400)            # (a day after the first went in)
+    tasks.empty_bin(str(bin_), 1, now=mid + 86400, db_path=str(tmp_path / "seen.db"))            # (a day after the first went in)
     assert not (bin_ / "gone-long-ago.txt").exists()
     assert (bin_ / "Photos 2019" / "beach.jpg").read_bytes() == b"x"
-    tasks.empty_bin(str(bin_), 1, now=t1 + 2 * 86400)
+    tasks.empty_bin(str(bin_), 1, now=t1 + 2 * 86400, db_path=str(tmp_path / "seen.db"))
     assert os.listdir(bin_) == []
 
 
@@ -142,3 +142,43 @@ def test_pool_in_use_by_data_outside_shared_folders(tmp_path, monkeypatch):
     (m / "@vms" / "win11" / "disk.qcow2").write_bytes(b"vm")
     users = storage.pool_users(pool)
     assert "virtual machines (@vms)" in users and "the mail server's mailboxes (@mail)" in users
+
+
+def _age(db, days):
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute("UPDATE seen SET t = t - ?", (days * 86400,))      # (as if these were first seen days ago)
+    c.commit()
+    c.close()
+
+
+def test_recycle_bin_path_folders_dont_hold_old_files_back(tmp_path):
+    import time
+    from cynthology import tasks
+    db = str(tmp_path / "seen.db")
+    bin_ = tmp_path / "#recycle"
+    (bin_ / "docs").mkdir(parents=True)                       # (the bin keeps the path: #recycle/docs/...)
+    (bin_ / "docs" / "old.txt").write_bytes(b"1")
+    tasks.empty_bin(str(bin_), 30, db_path=db)
+    _age(db, 40)
+    time.sleep(0.02)
+    (bin_ / "docs" / "new.txt").write_bytes(b"2")             # (more deleted since: docs' change time moved on)
+    tasks.empty_bin(str(bin_), 30, db_path=db)
+    assert not (bin_ / "docs" / "old.txt").exists() and (bin_ / "docs" / "new.txt").exists()
+
+
+def test_recycle_bin_forgets_what_it_removed(tmp_path):
+    import sqlite3
+    from cynthology import tasks
+    db = str(tmp_path / "seen.db")
+    bin_ = tmp_path / "#recycle"
+    bin_.mkdir()
+    (bin_ / "report.odt").write_bytes(b"v1")
+    tasks.empty_bin(str(bin_), 1, db_path=db)
+    _age(db, 3)
+    tasks.empty_bin(str(bin_), 1, db_path=db)                 # (v1 removed after its day)
+    assert not (bin_ / "report.odt").exists()
+    assert sqlite3.connect(db).execute("SELECT count(*) FROM seen WHERE path LIKE '%report.odt'").fetchone()[0] == 0
+    (bin_ / "report.odt").write_bytes(b"v2")                 # (another file of that name deleted)
+    tasks.empty_bin(str(bin_), 1, db_path=db)
+    assert (bin_ / "report.odt").read_bytes() == b"v2"

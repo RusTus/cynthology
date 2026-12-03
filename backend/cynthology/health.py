@@ -51,6 +51,11 @@ def _mount_options(mount: str, table: str = "/proc/mounts") -> list[str]:
 def collect() -> dict[str, dict]:
     """key -> {level: 'critical'|'warning', title, detail}. Keys are stable so changes can be detected."""
     issues = {}
+    try:
+        with open(STATE_FILE) as f:
+            prev = json.load(f)                  # (the issues of the last check)
+    except (OSError, ValueError):
+        prev = {}
     ASLEEP.clear()
     UNAVAILABLE.clear()
     if not DEV and os.path.exists("/usr/lib/cynthology/md-tune"):   # (a rebuild that just started gets its minimum speed)
@@ -65,7 +70,7 @@ def collect() -> dict[str, dict]:
                           "mounted; they are hidden underneath it now and use space on the system disk. Ask for help "
                           "moving them onto the pool (they can be reached by unmounting it briefly)."}
         if p["status"] == "not available":
-            UNAVAILABLE.add((p["id"], os.path.basename(p["mount"].rstrip("/"))))
+            UNAVAILABLE.add((p["id"], p.get("name") or p["mount"]))    # (the name forecast.py keys its alerts by)
             issues[f"pool-{p['id']}-unavailable"] = {
                 "level": "critical", "title": f"{p['label']} is not available",
                 "detail": f"{p['label']} ({p['mount']}) did not start or is not mounted - its shared folders, backups "
@@ -138,6 +143,8 @@ def collect() -> dict[str, dict]:
                           f"{s['last_test'].get('result')}. Back up and replace it soon."}
         temp, nvme = s.get("temperature"), d["name"].startswith("nvme")
         warn_t, crit_t = (70, 80) if nvme else (55, 63)          # (hard drives age fast above ~55 C)
+        if f"disk-{d.get('serial') or d['name']}-hot" in prev:
+            warn_t -= 3                          # (cleared only 3 degrees below: no alert ping-pong at the threshold)
         if isinstance(temp, (int, float)) and temp >= warn_t:
             issues[f"disk-{d.get('serial') or d['name']}-hot"] = {
                 "level": "critical" if temp >= crit_t else "warning", "title": f"{dn} is running hot ({temp} °C)",

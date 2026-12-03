@@ -55,7 +55,8 @@ restore)
   for f in snapshot-locks.json shares.json; do [ -f "$STATE/$f" ] && cp -a "$STATE/$f" "$keep/$f"; done
   tar xzf "$p/state.tar.gz" -C "$STATE"
   [ -f "$keep/snapshot-locks.json" ] && cp -a "$keep/snapshot-locks.json" "$STATE/snapshot-locks.json"
-  [ -f "$keep/shares.json" ] && python3 - "$keep/shares.json" "$STATE/shares.json" <<'PY' || echo "(could not merge shared folders created since)"
+  if [ -f "$keep/shares.json" ]; then
+  python3 - "$keep/shares.json" "$STATE/shares.json" <<'PY' || echo "(could not merge shared folders created since)"
 import json, os, sys
 now, path = sys.argv[1], sys.argv[2]
 try:
@@ -70,6 +71,7 @@ if added:
     os.replace(path + ".new", path)
     print("==> Kept shared folders created since: " + ", ".join(s["name"] for s in added))
 PY
+  fi
   rm -rf "$keep"
   if [ -f "$p/src.tar.gz" ]; then
     w=$(mktemp -d); trap 'rm -rf "$w"' EXIT

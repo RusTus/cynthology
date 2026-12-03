@@ -188,3 +188,31 @@ def test_locked_folder_stays_listed(env, monkeypatch):
     r = c.request("PROPFIND", "/remote.php/dav/files/alice/", headers={**H, "Depth": "1"})
     assert r.status_code == 207 and "/docs/" in r.text                 # (not gone: the apps keep their copies)
     assert c.request("PROPFIND", "/remote.php/dav/files/alice/docs/", headers={**H, "Depth": "1"}).status_code == 423
+
+
+def test_cross_volume_move_failing_halfway_restores_the_old_one(env, monkeypatch):
+    import errno
+    from cynthology import safepath
+    c, docs = env
+    H = basic("alice", ncsync.new_app_password("alice", "test"))
+    (docs / "a.txt").write_bytes(b"new")
+    (docs / "b.txt").write_bytes(b"old but precious")
+    to_b = {**H, "Destination": "http://testserver/remote.php/dav/files/alice/docs/b.txt", "Overwrite": "T"}
+    real_rename = os.rename
+
+    def rename(src, dst, src_dir_fd=None, dst_dir_fd=None):
+        if src == "a.txt":
+            raise OSError(errno.EXDEV, "cross-device")              # (another subvolume: copy + delete)
+        return real_rename(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+
+    def half_copy(sfd, sname, dfd, dname, owner=None):
+        fd = os.open(dname, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=dfd)
+        os.write(fd, b"ne")
+        os.close(fd)
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(safepath.os, "rename", rename)
+    monkeypatch.setattr(safepath, "copy_at", half_copy)
+    with pytest.raises(OSError):
+        c.request("MOVE", "/remote.php/dav/files/alice/docs/a.txt", headers=to_b)
+    assert (docs / "b.txt").read_bytes() == b"old but precious" and (docs / "a.txt").read_bytes() == b"new"
+    assert not [n for n in os.listdir(docs) if n.endswith(".replaced")]

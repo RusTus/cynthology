@@ -117,13 +117,18 @@ KERNEL_RES = [
 ]
 
 
+IGNORE_DEV = re.compile(r"^(sr|fd|loop|nbd|zram|ram)\d")
+
+
 def parse_kernel(lines: list[tuple[float, str]]) -> list[dict]:
     out = []
     for ts, line in lines:
         for rx in KERNEL_RES:
             m = rx.search(line)
             if m:
-                out.append({"t": ts, "dev": m.groupdict().get("part") or m["dev"], "line": line.strip()[:300]})
+                dev = m.groupdict().get("part") or m["dev"]
+                if not IGNORE_DEV.match(dev):     # (an empty optical drive, a floppy, a loop or network device)
+                    out.append({"t": ts, "dev": dev, "line": line.strip()[:300]})
                 break
     return out
 

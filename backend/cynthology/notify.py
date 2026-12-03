@@ -6,6 +6,8 @@ channel webhook) and Pushover. Each service has its own minimum level (info / wa
 Pushes are sent in parallel with a short timeout; a broken service never stops the others or the
 thing that raised the alert.
 """
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -175,10 +177,26 @@ def _outbox() -> list[dict]:
         return []
 
 
+@contextlib.contextmanager
+def _outbox_lock():
+    """Alerts come from many processes (backup units, timers, the web service): one at a time on the outbox."""
+    fd = os.open(OUTBOX + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _key(w: dict) -> tuple:
+    return (w.get("time"), w.get("title"), w.get("detail"))
+
+
 def retry_unsent() -> bool:
     """Alerts nobody could be told about (mail down, no internet): sent again, together, once a channel works.
     Called on every health check. True if nothing is left waiting."""
-    waiting = _outbox()
+    with _outbox_lock():
+        waiting = _outbox()
     if not waiting:
         return True
     order = {"info": 0, "warning": 1, "critical": 2}
@@ -188,11 +206,17 @@ def retry_unsent() -> bool:
                        for w in waiting)
     if _deliver(worst, title, body) is False:
         return False
-    try:
-        os.remove(OUTBOX)
-    except OSError:
-        pass
-    return True
+    sent = {_key(w) for w in waiting}
+    with _outbox_lock():                         # (only what was sent: alerts queued meanwhile stay)
+        left = [w for w in _outbox() if _key(w) not in sent]
+        try:
+            if left:
+                write_json(OUTBOX, left)
+            else:
+                os.remove(OUTBOX)
+        except OSError:
+            pass
+    return not left
 
 
 def _deliver(level: str, title: str, detail: str) -> bool | None:
@@ -239,8 +263,9 @@ def notify(level: str, title: str, detail: str = "", event: str = "alert", log: 
         if _deliver(level, title, detail) is False and level != "info":
             # nobody could be told: kept, and sent again once mail or a push service works (retry_unsent)
             try:
-                waiting = (_outbox() + [{"level": level, "title": title, "detail": detail, "time": int(time.time())}])
-                write_json(OUTBOX, waiting[-OUTBOX_MAX:])
+                with _outbox_lock():
+                    waiting = (_outbox() + [{"level": level, "title": title, "detail": detail, "time": int(time.time())}])
+                    write_json(OUTBOX, waiting[-OUTBOX_MAX:])
             except Exception as e:  # noqa: BLE001
                 print("alert outbox:", e)
     except Exception as e:  # (alerts must never break what raised them)

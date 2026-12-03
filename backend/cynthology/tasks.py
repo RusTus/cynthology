@@ -194,46 +194,103 @@ def do_smart(t: dict) -> tuple[int, str]:
     return rc, "\n".join(out)
 
 
-def empty_bin(bin_: str, days: int, now: float | None = None) -> int:
+RECYCLE_SEEN = None                # (sqlite file: when each item in a recycle bin was first seen; set below)
+
+
+def empty_bin(bin_: str, days: int, now: float | None = None, db_path: str | None = None) -> int:
     """Remove what has been in the recycle bin for at least `days` days. How long an item has been there is
-    told by its change time (moving it in sets it) - never its modified time, which is how old the content
-    is: a 2019 photo deleted today stays its full time. Everything inside a folder that went in recently
-    stays with it. Works through open folders, never through links."""
-    cutoff = (now or time.time()) - days * 86400
+    remembered from the first time it was seen in the bin. Something already there when it is first seen is
+    dated by its change time (moving it in sets it) - never its modified time, which is how old the content is:
+    a 2019 photo deleted today stays its full time - and never earlier than the folder it sits in (a folder
+    moved in keeps its old contents' times). Folders the bin keeps for paths (#recycle/docs) don't hold their
+    contents back. Works through open folders, never through links."""
+    import sqlite3
+    now = now or time.time()
+    cutoff = now - days * 86400
     removed = 0
-    fresh: set[str] = set()
-    old_dirs: list[str] = []
-    for top, dirs, names, dfd in os.fwalk(bin_, follow_symlinks=False):
-        if top != bin_:
-            old_dirs.append(top)
-        keep = []
-        for d in dirs:
-            try:
-                st = os.stat(d, dir_fd=dfd, follow_symlinks=False)
-            except OSError:
-                continue
-            if stat.S_ISLNK(st.st_mode):
-                names.append(d)                       # (a link to a folder is removed like a file)
-                continue
-            if days and st.st_ctime > cutoff:
-                fresh.add(os.path.join(top, d))       # (recently binned: all of it stays)
-            else:
-                keep.append(d)
-        dirs[:] = keep
-        for name in names:
-            try:
-                st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
-                if not days or st.st_ctime <= cutoff:
+    if not days:                                 # (no age limit: everything goes)
+        dirs_out: list[str] = []
+        for top, dirs, names, dfd in os.fwalk(bin_, follow_symlinks=False):
+            if top != bin_:
+                dirs_out.append(top)
+            for d in list(dirs):
+                if os.path.islink(os.path.join(top, d)):
+                    dirs.remove(d)
+                    names.append(d)                    # (a link to a folder is removed like a file)
+            for name in names:
+                try:
                     os.unlink(name, dir_fd=dfd)
                     removed += 1
+                except OSError:
+                    pass
+        for d in reversed(dirs_out):
+            try:
+                os.rmdir(d)
+                removed += 1
             except OSError:
                 pass
-    for d in reversed(old_dirs):                    # (deepest first; only folders left empty)
-        try:
-            os.rmdir(d)
-            removed += 1
-        except OSError:
-            pass
+        return removed
+    db = sqlite3.connect(db_path or RECYCLE_SEEN or os.path.join(STATE_DIR, "recycle-seen.db"), timeout=60)
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS seen (path TEXT PRIMARY KEY, t REAL, c REAL)")
+        db.execute("CREATE TEMP TABLE here (path TEXT PRIMARY KEY)")
+        root = os.path.realpath(bin_)
+
+        def first_seen(path: str, st: os.stat_result, parent: float) -> float:
+            row = db.execute("SELECT t, c FROM seen WHERE path = ?", (path,)).fetchone()
+            if row and st.st_ctime == row[1]:
+                return row[0]
+            # first seen - or changed since (taken out and put back, a new item of the same name): from now on
+            t = min(now, max(st.st_ctime, parent if not row else 0))
+            db.execute("INSERT OR REPLACE INTO seen VALUES (?, ?, ?)", (path, t, st.st_ctime))
+            return t
+
+        when: dict[str, float] = {root: 0.0}
+        old_dirs: list[str] = []
+        for top, dirs, names, dfd in os.fwalk(root, follow_symlinks=False):
+            parent = when.get(top, 0.0)
+            for d in list(dirs):
+                full = os.path.join(top, d)
+                try:
+                    st = os.stat(d, dir_fd=dfd, follow_symlinks=False)
+                except OSError:
+                    dirs.remove(d)
+                    continue
+                if stat.S_ISLNK(st.st_mode):
+                    dirs.remove(d)
+                    names.append(d)                    # (a link to a folder is removed like a file)
+                    continue
+                db.execute("INSERT OR IGNORE INTO here VALUES (?)", (full,))
+                when[full] = first_seen(full, st, parent)
+                if when[full] <= cutoff:
+                    old_dirs.append(full)
+            for name in names:
+                full = os.path.join(top, name)
+                try:
+                    st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+                except OSError:
+                    continue
+                if first_seen(full, st, parent) <= cutoff:
+                    try:
+                        os.unlink(name, dir_fd=dfd)
+                        removed += 1
+                        continue                         # (gone: forgotten below)
+                    except OSError:
+                        pass
+                db.execute("INSERT OR IGNORE INTO here VALUES (?)", (full,))
+        for d in reversed(old_dirs):                # (deepest first; only old folders left empty)
+            try:
+                os.rmdir(d)
+                removed += 1
+                db.execute("DELETE FROM here WHERE path = ?", (d,))
+            except OSError:
+                pass
+        # forget what is no longer in this bin (removed, restored, or emptied by hand)
+        db.execute("DELETE FROM seen WHERE (path = ? OR substr(path, 1, ?) = ?) AND path NOT IN (SELECT path FROM here)",
+                   (root, len(root) + 1, root + "/"))
+        db.commit()
+    finally:
+        db.close()
     return removed
 
 

@@ -120,3 +120,28 @@ def test_antivirus_fatal_error_only_for_engine_failures(tmp_path):
     assert antivirus._fatal_error(str(log)) == ""                       # (one unreadable file: the scan still ran)
     log.write_text("LibClamAV Error: cli_loaddbdir(): No supported database files found in /var/lib/clamav\n")
     assert "database" in antivirus._fatal_error(str(log))
+
+
+def test_alert_queued_during_retry_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(notify, "OUTBOX", str(tmp_path / "alerts-unsent.json"))
+    notify.write_json(notify.OUTBOX, [{"level": "warning", "title": "old", "detail": "", "time": 1}])
+
+    def deliver(level, title, detail):           # (meanwhile, another process couldn't send its alert either)
+        q = notify._outbox() + [{"level": "critical", "title": "new", "detail": "", "time": 2}]
+        notify.write_json(notify.OUTBOX, q)
+        return True
+    monkeypatch.setattr(notify, "_deliver", deliver)
+    assert notify.retry_unsent() is False
+    assert [w["title"] for w in notify._outbox()] == ["new"]
+
+
+def test_hot_drive_doesnt_flap(st, monkeypatch):
+    monkeypatch.setattr(storage, "pools", lambda: [])
+    monkeypatch.setattr(storage, "list_disks", lambda: [{"name": "sda", "model": "HDD", "serial": "A1", "in_use": True}])
+    temp = [55]
+    monkeypatch.setattr(storage, "smart", lambda n, let_sleep=False: {"supported": True, "passed": True, "temperature": temp[0]})
+    health.run_check()
+    temp[0] = 54
+    assert "disk-A1-hot" in health.collect()                 # (still warm: stays)
+    temp[0] = 51
+    assert "disk-A1-hot" not in health.collect()

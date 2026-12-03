@@ -71,3 +71,9 @@ def test_kernel_errors_kept_for_a_day(tmp_path, monkeypatch):
 def test_md_disk_failure_names_the_drive():
     h = diskerrors.parse_kernel([(1.0, "md/raid1:md2: Disk failure on sdb3, disabling device.")])
     assert h[0]["dev"] == "sdb3"
+
+
+def test_kernel_ignores_optical_floppy_loop():
+    lines = [(1.0, "I/O error, dev sr0, sector 0 op 0x0:(READ)"), (2.0, "Buffer I/O error on dev fd0, logical block 0"),
+             (3.0, "I/O error, dev loop3, sector 8"), (4.0, "I/O error, dev sdb, sector 8")]
+    assert [h["dev"] for h in diskerrors.parse_kernel(lines)] == ["sdb"]

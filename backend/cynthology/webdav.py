@@ -388,8 +388,11 @@ def copy_move(user: dict, path: str, request: Request, move: bool, dpath: str | 
             if aside:
                 if not move:
                     safepath.remove_at(dfd, name)          # (a half-made copy)
-                if safepath.lstat_at(dfd, name) is None:
+                if safepath.lstat_at(dfd, name) is None:   # (move_at removes its own half-made copy)
                     os.rename(aside, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+                else:                                       # (moved, but the source couldn't be cleared: the new
+                    rel = os.path.relpath(os.path.join(folder, name), os.path.realpath(dshare["path"]))
+                    files.discard_at(dshare, dfd, aside, rel)    # one stays - the old one goes to the bin, not hidden)
             raise
         files._own_at(dfd, name, user)
         if aside:                  # the replaced item goes to the recycle bin (under its own name)
