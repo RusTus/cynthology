@@ -3109,5 +3109,21 @@
 "Not counted": "No contadas",
 "holding backups": "contienen copias de seguridad",
 "marked as not needing a backup": "marcadas como «no necesita copia»",
-"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "La carpeta sigue apareciendo, pero ya no cuenta como desprotegida - en el widget, el asesor y el informe diario. Sus datos se pierden si falla el grupo. Puede deshacerlo en cualquier momento."
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "La carpeta sigue apareciendo, pero ya no cuenta como desprotegida - en el widget, el asesor y el informe diario. Sus datos se pierden si falla el grupo. Puede deshacerlo en cualquier momento.",
+"Check waiting": "Comprobación en espera",
+"Identical to the old NAS": "Idéntico al NAS antiguo",
+"Differences found": "Se encontraron diferencias",
+"Check failed": "La comprobación falló",
+"more - download the full list": "más - descargue la lista completa",
+"No list yet": "Aún no hay lista",
+"files compared": "archivos comparados",
+"Missing here": "Faltan aquí",
+"Different contents": "Contenido distinto",
+"of the different files were changed here after the copy - expected if people already work on this NAS.": "de los archivos distintos se modificaron aquí después de la copia - es normal si ya se trabaja en este NAS.",
+"Only on this NAS": "Solo en este NAS",
+"Download the full list": "Descargar la lista completa",
+"Check the copy": "Comprobar la copia",
+"Check": "Comprobar",
+"checking now - you can close this window": "comprobando - puede cerrar esta ventana",
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Cada archivo se lee en ambos NAS y se compara su contenido - no solo nombres y tamaños. No se cambia nada en ningún lado. Tarda aproximadamente lo que leer todos los datos una vez; puede cerrar esta ventana y recibirá una notificación al terminar."
 }

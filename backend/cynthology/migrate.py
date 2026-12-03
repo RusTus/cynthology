@@ -9,6 +9,8 @@ Linux NAS) - with standard tools only: SSH + rsync, and optionally DSM's own web
      chosen permissions, then copied by rsync in a background job (cynthology-migrate) with progress.
   4. sync again: copies what changed since (e.g. just before switching over), optionally also deleting
      what was deleted on the old NAS.
+  5. verify: reads every file on both NAS boxes and compares the contents (rsync --checksum, changing nothing),
+     listing what is missing here, what differs and what exists only here - proof before the old NAS is wiped.
 
 Copies never carry setuid/setgid bits, device files or Synology's metadata folders (@eaDir, #recycle...).
 Files keep their owner by user name; names that don't exist here end up owned by root:users. The old NAS's
@@ -29,7 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from .auth import require_admin
@@ -437,11 +439,38 @@ def sync(body: Sync, _=Depends(require_admin)):
     return {"ok": True}
 
 
-def _launch(password: str, delete: bool) -> None:
+@router.post("/verify")
+def verify(body: Sync, _=Depends(require_admin)):
+    """Compare every copied folder with the old NAS, file by file (contents, not dates). Changes nothing."""
+    s = _state()
+    if not s.get("jobs"):
+        raise HTTPException(400, "nothing to verify - start a migration first")
+    if _active():
+        raise HTTPException(409, "a copy or check is already running")
+    for j in s["jobs"]:
+        j["verify"] = {"status": "waiting"}
+    _save(s)
+    _launch(body.password, delete=False, verify=True)
+    return {"ok": True}
+
+
+@router.get("/verify/{index}/list")
+def verify_list(index: int, _=Depends(require_admin)):
+    """Every difference found for one folder (the page shows the first few hundred)."""
+    try:
+        with open(os.path.join(DIR, f"verify-{int(index)}.txt"), "rb") as f:
+            data = f.read(20_000_000)
+    except OSError:
+        raise HTTPException(404, "no check for this folder yet")
+    return Response(data, media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="migration-check-{int(index)}.txt"'})
+
+
+def _launch(password: str, delete: bool, verify: bool = False) -> None:
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     fd = os.open(JOB, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"password": password, "delete": delete}, f)
+        json.dump({"password": password, "delete": delete, "verify": verify}, f)
     if DEV:
         run_jobs()
         return
@@ -463,6 +492,8 @@ def stop(_=Depends(require_admin)):
     for j in s.get("jobs", []):
         if j["status"] in ("copying", "waiting"):
             j["status"] = "stopped"
+        if (j.get("verify") or {}).get("status") in ("verifying", "waiting"):
+            j["verify"]["status"] = "stopped"
     _save(s)
     return {"ok": True}
 
@@ -510,6 +541,130 @@ def rsync_cmd(src: dict, frm: str, to: str, delete: bool, stamp: str | None = No
         cmd += ["--delete"]
     cmd += ["--", f"{src['user']}@{src['host']}:{frm.rstrip('/')}/", to.rstrip("/") + "/"]
     return cmd
+
+
+def verify_cmd(src: dict, frm: str, to: str) -> list[str]:
+    """A dry run that compares contents (pure; unit tested): -c reads every file on both sides; nothing is written.
+    No -t/-p/-o/-g: only what is in the files counts, not dates or owners (those differ by design)."""
+    ssh_cmd = " ".join(shlex.quote(a) for a in _ssh_base(src["port"]))
+    cmd = ["sshpass", "-e", "rsync", "-rl", "--dry-run", "--checksum", "--itemize-changes", "--delete", "--stats",
+           "--protect-args", "--timeout=600", "-e", ssh_cmd]
+    cmd += [f"--exclude={e}" for e in EXCLUDE + [".snapshots"]]
+    cmd += ["--", f"{src['user']}@{src['host']}:{frm.rstrip('/')}/", to.rstrip("/") + "/"]
+    return cmd
+
+
+ITEM = re.compile(r"^([<>ch.])([fdLDS])(\S{9}) (.+)$")
+SAMPLES = 300
+
+
+class VerifyResult:
+    """Counts what a verify dry run reports, line by line (pure; unit tested)."""
+
+    def __init__(self, local_root: str = "", since: float = 0):
+        self.root, self.since = local_root, since
+        self.missing = self.differ = self.newer_here = self.extra = 0
+        self.checked = None
+        self.samples: dict[str, list[str]] = {"missing": [], "differ": [], "extra": []}
+
+    def _add(self, kind: str, path: str) -> str:
+        if len(self.samples[kind]) < SAMPLES:
+            self.samples[kind].append(path)
+        return f"{kind}\t{path}"
+
+    def line(self, ln: str) -> str | None:
+        """One output line -> a line for the full list (or None when it's nothing to report)."""
+        ln = ln.rstrip("\n")
+        if ln.startswith("*deleting"):
+            path = ln[len("*deleting"):].strip()
+            if path:
+                self.extra += 1
+                return self._add("extra", path)
+            return None
+        m = re.match(r"^Number of regular files transferred:", ln)
+        if m:
+            return None
+        m = re.match(r"^Number of files: [\d,]+ \(reg: ([\d,]+)", ln)
+        if m:
+            self.checked = int(m.group(1).replace(",", ""))
+            return None
+        m = ITEM.match(ln)
+        if not m or m.group(1) == ".":                      # (attributes only - not compared)
+            return None
+        kind, path = m.group(2), m.group(4)
+        if m.group(3).startswith("+++"):
+            self.missing += 1
+            return self._add("missing", path)
+        if kind == "d":
+            return None
+        self.differ += 1
+        if self.root and self.since:
+            try:
+                if os.lstat(os.path.join(self.root, path)).st_mtime > self.since:
+                    self.newer_here += 1             # (changed here after the copy - expected once people work here)
+            except OSError:
+                pass
+        return self._add("differ", path)
+
+    def result(self) -> dict:
+        return {"checked": self.checked, "missing": self.missing, "differ": self.differ, "newer_here": self.newer_here,
+                "extra": self.extra, "samples": self.samples}
+
+
+def run_verify(s: dict, env: dict, log) -> None:
+    since = s.get("finished") or 0
+    total = {"missing": 0, "differ": 0, "extra": 0, "checked": 0, "failed": 0}
+    for i, j in enumerate(s["jobs"]):
+        j["verify"] = {"status": "verifying", "started": int(time.time())}
+        _save(s)
+        log.write(f"--- check {j['label']}: {j['from']} <-> {j['to']}\n")
+        log.flush()
+        if DEV:
+            j["verify"] = {"status": "verified", "checked": 0, "missing": 0, "differ": 0, "newer_here": 0, "extra": 0,
+                           "samples": {"missing": [], "differ": [], "extra": []}, "finished": int(time.time())}
+            continue
+        vr = VerifyResult(j["to"], since)
+        p = subprocess.Popen(verify_cmd(s["source"], j["from"], j["to"]), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             env=env, text=True, errors="replace")
+        fd = os.open(os.path.join(DIR, f"verify-{i}.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as out:
+            for ln in p.stdout:
+                r = vr.line(ln)
+                if r:
+                    out.write(r + "\n")
+        err = p.stderr.read()
+        p.wait()
+        res = vr.result()
+        if p.returncode in (0, 24):
+            st = "verified" if not (res["missing"] or res["differ"]) else "differences"
+        elif p.returncode == 23:
+            st, res["error"] = "differences", "some files couldn't be read on one of the NAS boxes - see the log"
+        else:
+            st, res["error"] = "failed", ((err or "").strip().splitlines() or [f"rsync exit {p.returncode}"])[-1][:300]
+            total["failed"] += 1
+        if err.strip():
+            log.write(err.strip()[-3000:] + "\n")
+        j["verify"] = {**res, "status": st, "finished": int(time.time())}
+        for k in ("missing", "differ", "extra"):
+            total[k] += res[k]
+        total["checked"] += res["checked"] or 0
+        log.write(f"    {st}: {res['checked']} files compared, {res['missing']} missing here, {res['differ']} different, "
+                  f"{res['extra']} only here\n")
+        log.flush()
+        _save(s)
+    s["verified"] = int(time.time())
+    _save(s)
+    try:
+        from .notify import notify
+        if total["failed"] or total["missing"] or total["differ"]:
+            notify("warning", "Migration check found differences",
+                   f"{total['missing']} file(s) missing here, {total['differ']} different, {total['failed']} folder(s) "
+                   "couldn't be checked. Migration Assistant lists them.", event="migrate")
+        else:
+            notify("info", "Migration check passed",
+                   f"All {total['checked']} files are here and identical to the old NAS.", event="migrate")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 PROGRESS = re.compile(r"^\s*([\d,]+)\s+(\d+)%")
@@ -561,6 +716,12 @@ def run_jobs() -> None:
     except OSError:
         pass
     env = {"SSHPASS": job["password"], "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": DIR, "LC_ALL": "C"}
+    if job.get("verify"):
+        with open(LOG, "a") as log:
+            log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} check started (comparing contents, nothing is changed)\n")
+            run_verify(s, env, log)
+            log.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} check finished\n")
+        return
     with open(LOG, "a") as log:
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} copy started{' (deleting what was deleted there)' if job['delete'] else ''}\n")
         for j in s["jobs"]:

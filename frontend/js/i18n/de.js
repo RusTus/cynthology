@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3007 entries.
+// Generated from the English UI strings (see i18n.js). 3023 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3006,5 +3006,21 @@ i18nAdd("de", {
 "Not counted": "Nicht mitgezählt",
 "holding backups": "enthalten Sicherungen",
 "marked as not needing a backup": "als „keine Sicherung nötig“ markiert",
-"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "Der Ordner bleibt aufgeführt, zählt aber nicht mehr als ungeschützt - im Widget, im Berater und im täglichen Bericht. Fällt der Pool aus, sind seine Daten verloren. Sie können das jederzeit rückgängig machen."
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "Der Ordner bleibt aufgeführt, zählt aber nicht mehr als ungeschützt - im Widget, im Berater und im täglichen Bericht. Fällt der Pool aus, sind seine Daten verloren. Sie können das jederzeit rückgängig machen.",
+"Check waiting": "Prüfung wartet",
+"Identical to the old NAS": "Identisch mit dem alten NAS",
+"Differences found": "Unterschiede gefunden",
+"Check failed": "Prüfung fehlgeschlagen",
+"more - download the full list": "weitere - vollständige Liste herunterladen",
+"No list yet": "Noch keine Liste",
+"files compared": "Dateien verglichen",
+"Missing here": "Fehlen hier",
+"Different contents": "Anderer Inhalt",
+"of the different files were changed here after the copy - expected if people already work on this NAS.": "der abweichenden Dateien wurden hier nach dem Kopieren geändert - zu erwarten, wenn schon auf diesem NAS gearbeitet wird.",
+"Only on this NAS": "Nur auf diesem NAS",
+"Download the full list": "Vollständige Liste herunterladen",
+"Check the copy": "Kopie prüfen",
+"Check": "Prüfen",
+"checking now - you can close this window": "wird geprüft - Sie können dieses Fenster schließen",
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Jede Datei wird auf beiden NAS gelesen und der Inhalt verglichen - nicht nur Namen und Größen. Auf keiner Seite wird etwas geändert. Das dauert etwa so lange, wie alle Daten einmal zu lesen; Sie können dieses Fenster schließen und erhalten eine Benachrichtigung, wenn es fertig ist."
 });

@@ -108,3 +108,77 @@ def test_copying_again_never_loses_what_changed_here(tmp_path):
     bin_ = new / "#recycle" / "Replaced by migration S"
     assert (bin_ / "made-here.txt").read_bytes() == b"new work"                 # (deleted by --delete: kept aside)
     assert (bin_ / "gone-there.txt").exists()
+
+
+def test_verify_command_changes_nothing():
+    cmd = migrate.verify_cmd({"host": "ds920.local", "port": 22, "user": "admin"}, "/volume1/photo", "/volume1/photo")
+    assert "--dry-run" in cmd and "--checksum" in cmd and "--itemize-changes" in cmd and "--protect-args" in cmd
+    assert not any(a in cmd for a in ("-rlptgoH", "--backup", "--update")) and "--exclude=@eaDir" in cmd
+    assert cmd[-2:] == ["admin@ds920.local:/volume1/photo/", "/volume1/photo/"] and cmd[-3] == "--"
+
+
+def test_verify_parser():
+    out = """*deleting   extra.txt
+cL+++++++++ link -> s.txt
+>f+++++++++ missing.txt
+cd+++++++++ newdir/
+>f+++++++++ newdir/z
+>fc.T...... sub/x
+.d..t...... sub/
+.f..T...... same-but-touched.txt
+
+Number of files: 8 (reg: 4, dir: 3, link: 1)
+Number of regular files transferred: 3
+"""
+    vr = migrate.VerifyResult()
+    full = [x for x in (vr.line(ln) for ln in out.splitlines()) if x]
+    r = vr.result()
+    assert r["checked"] == 4 and r["missing"] == 4 and r["differ"] == 1 and r["extra"] == 1
+    assert r["samples"]["differ"] == ["sub/x"] and "missing\tnewdir/z" in full and "extra\textra.txt" in full
+
+
+@pytest.mark.skipif(not shutil.which("rsync"), reason="needs rsync")
+def test_verify_finds_damage_and_touches_nothing(tmp_path):
+    import subprocess
+    import time as t
+    old, new = tmp_path / "old", tmp_path / "new"
+    for d in (old, new, old / "sub", new / "sub"):
+        d.mkdir()
+    (old / "a.jpg").write_bytes(b"photo")
+    (new / "a.jpg").write_bytes(b"photo")
+    (old / "sub" / "b.doc").write_bytes(b"AAAA")
+    (new / "sub" / "b.doc").write_bytes(b"AAAB")                   # (same size, one byte different: only -c sees it)
+    os.utime(new / "sub" / "b.doc", (os.path.getmtime(old / "sub" / "b.doc"),) * 2)
+    (old / "lost.txt").write_bytes(b"never arrived")
+    (new / "@eaDir").mkdir()                                       # (excluded: not reported)
+    since = t.time() - 3600
+    cmd = migrate.verify_cmd({"host": "h", "port": 22, "user": "u"}, str(old), str(new))
+    i = cmd.index("-e", 3)
+    local = cmd[2:i] + cmd[i + 2:-2] + [str(old) + "/", str(new) + "/"]
+    before = sorted(os.listdir(new))
+    p = subprocess.run(local, capture_output=True, text=True, check=True)
+    vr = migrate.VerifyResult(str(new), since)
+    for ln in p.stdout.splitlines():
+        vr.line(ln)
+    r = vr.result()
+    assert r["samples"]["missing"] == ["lost.txt"] and r["samples"]["differ"] == ["sub/b.doc"] and r["extra"] == 0
+    assert r["newer_here"] == 1 and r["checked"] == 3
+    assert sorted(os.listdir(new)) == before and (new / "sub" / "b.doc").read_bytes() == b"AAAB"
+
+
+def test_verify_endpoint_in_dev(monkeypatch, tmp_path):
+    from fastapi import HTTPException
+    monkeypatch.setattr(migrate, "DIR", str(tmp_path))
+    monkeypatch.setattr(migrate, "STATE", str(tmp_path / "state.json"))
+    monkeypatch.setattr(migrate, "JOB", str(tmp_path / "job.json"))
+    monkeypatch.setattr(migrate, "LOG", str(tmp_path / "copy.log"))
+    with pytest.raises(HTTPException):
+        migrate.verify(migrate.Sync(password="x"))
+    migrate._save({"source": {"host": "h", "port": 22, "user": "u"}, "finished": 1,
+                   "jobs": [{"label": "photo", "from": "/volume1/photo", "to": str(tmp_path / "photo"), "kind": "share", "status": "done"}]})
+    migrate.verify(migrate.Sync(password="x"))
+    s = migrate._state()
+    assert s["jobs"][0]["verify"]["status"] == "verified" and s["verified"] and s["jobs"][0]["status"] == "done"
+    assert not os.path.exists(migrate.JOB)                         # (the password file is gone)
+    with pytest.raises(HTTPException):
+        migrate.verify_list(0)

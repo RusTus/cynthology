@@ -3109,5 +3109,21 @@
 "Not counted",
 "holding backups",
 "marked as not needing a backup",
-"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time."
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.",
+"Check waiting",
+"Identical to the old NAS",
+"Differences found",
+"Check failed",
+"more - download the full list",
+"No list yet",
+"files compared",
+"Missing here",
+"Different contents",
+"of the different files were changed here after the copy - expected if people already work on this NAS.",
+"Only on this NAS",
+"Download the full list",
+"Check the copy",
+"Check",
+"checking now - you can close this window",
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done."
 ]

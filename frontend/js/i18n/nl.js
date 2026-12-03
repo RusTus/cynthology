@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2989 entries.
+// Generated from the English UI strings (see i18n.js). 3005 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2988,5 +2988,21 @@ i18nAdd("nl", {
 "Not counted": "Niet meegeteld",
 "holding backups": "bevatten back-ups",
 "marked as not needing a backup": "gemarkeerd als ‘geen back-up nodig’",
-"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "De map blijft in de lijst, maar telt niet meer als onbeschermd - in de widget, de adviseur en het dagelijkse rapport. Als de pool uitvalt, zijn de gegevens weg. U kunt dit altijd terugdraaien."
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "De map blijft in de lijst, maar telt niet meer als onbeschermd - in de widget, de adviseur en het dagelijkse rapport. Als de pool uitvalt, zijn de gegevens weg. U kunt dit altijd terugdraaien.",
+"Check waiting": "Controle wacht",
+"Identical to the old NAS": "Identiek aan de oude NAS",
+"Differences found": "Verschillen gevonden",
+"Check failed": "Controle mislukt",
+"more - download the full list": "meer - download de volledige lijst",
+"No list yet": "Nog geen lijst",
+"files compared": "bestanden vergeleken",
+"Missing here": "Ontbreken hier",
+"Different contents": "Andere inhoud",
+"of the different files were changed here after the copy - expected if people already work on this NAS.": "van de afwijkende bestanden zijn hier na het kopiëren gewijzigd - te verwachten als er al op deze NAS wordt gewerkt.",
+"Only on this NAS": "Alleen op deze NAS",
+"Download the full list": "Volledige lijst downloaden",
+"Check the copy": "Kopie controleren",
+"Check": "Controleren",
+"checking now - you can close this window": "wordt gecontroleerd - u kunt dit venster sluiten",
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Elk bestand wordt op beide NAS'en gelezen en de inhoud vergeleken - niet alleen namen en groottes. Aan geen van beide kanten wordt iets gewijzigd. Dit duurt ongeveer zo lang als alle gegevens één keer lezen; u kunt dit venster sluiten en krijgt een melding als het klaar is."
 });

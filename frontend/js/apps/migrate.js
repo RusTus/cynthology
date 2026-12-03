@@ -129,7 +129,7 @@ WM.register("migrate", {
                    failed: ["bad", "Failed"], stopped: ["", "Stopped"] };
       pane.replaceChildren(h("h2", {}, "Migration Assistant"),
         h("p", { class: "muted" }, `${t("From")} `, h("b", { translate: "no" }, s.source?.host || "?"),
-          s.running ? ` · ${t("copying now - you can close this window")}` : s.finished ? ` · ${t("finished")} ${new Date(s.finished * 1000).toLocaleString()}` : ""),
+          s.running ? ` · ${s.jobs.some((j) => ["verifying", "waiting"].includes(j.verify?.status)) ? t("checking now - you can close this window") : t("copying now - you can close this window")}` : s.finished ? ` · ${t("finished")} ${new Date(s.finished * 1000).toLocaleString()}` : ""),
         h("div", { style: "display:grid;gap:8px" }, s.jobs.map((j) => {
           const st = ST[j.status] || ["", j.status];
           return h("div", { class: "card", style: "display:grid;gap:6px" },
@@ -138,17 +138,58 @@ WM.register("migrate", {
             j.status === "copying" ? h("div", { style: "height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden" },
               h("div", { style: `height:100%;width:${j.percent}%;background:var(--accent)` })) : null,
             h("div", { class: "muted", style: "font-size:12px" }, `${fmtBytes(j.bytes)}${j.status === "copying" ? ` · ${j.percent}%` : ""}`),
-            j.error ? h("div", { class: "err" }, j.error) : null);
+            j.error ? h("div", { class: "err" }, j.error) : null,
+            j.verify ? verifyBox(j.verify, s.jobs.indexOf(j)) : null);
         })),
         h("div", { class: "toolbar" },
           s.running ? h("button", { class: "btn danger", onclick: async () => { await act(() => API.post("/api/migrate/stop"), "Stopped"); draw(); } }, t("Stop"))
             : [h("button", { class: "btn primary", onclick: syncAgain }, t("Copy what changed")),
+               h("button", { class: "btn", onclick: verifyAll }, t("Check the copy")),
                h("button", { class: "btn", onclick: async () => {
                  if (!confirm(t("Start over? The list here is forgotten - everything already copied stays."))) return;
                  await act(() => API.post("/api/migrate/reset")); found = null; perms = null; draw();
                } }, t("Start over"))]),
         s.log ? h("details", {}, h("summary", { class: "muted" }, t("Log")), h("pre", { class: "mono", translate: "no", style: "white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto" }, s.log)) : null);
       if (s.running) timer = setTimeout(draw, 3000);
+    }
+
+    function verifyBox(v, i) {
+      const VS = { waiting: ["", "Check waiting"], verifying: ["info", "Checking…"], verified: ["ok", "Identical to the old NAS"],
+                   differences: ["warn", "Differences found"], failed: ["bad", "Check failed"], stopped: ["", "Check stopped"] };
+      const st = VS[v.status] || ["", v.status];
+      const list = (label, items, n) => n ? h("details", {}, h("summary", { class: "muted", style: "font-size:12px" }, `${t(label)}: ${n}`),
+        h("div", { class: "mono", translate: "no", style: "font-size:11px;max-height:180px;overflow:auto;white-space:pre-wrap" },
+          items.join("\n") + (n > items.length ? `\n… ${n - items.length} ${t("more - download the full list")}` : ""))) : null;
+      const download = async () => {
+        const res = await fetch(`/api/migrate/verify/${i}/list`, { headers: { Authorization: `Bearer ${API.token}` } });
+        if (!res.ok) return toast(t("No list yet"));
+        const a = h("a", { href: URL.createObjectURL(await res.blob()), download: `migration-check-${i}.txt` });
+        document.body.append(a); a.click(); a.remove();
+      };
+      const done = ["verified", "differences"].includes(v.status);
+      return h("div", { style: "display:grid;gap:4px;border-top:1px solid var(--line);padding-top:6px" },
+        h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("span", { class: "pill " + st[0] }, t(st[1])),
+          done ? h("span", { class: "muted", style: "font-size:12px" },
+            `${v.checked ?? "?"} ${t("files compared")} · ${new Date(v.finished * 1000).toLocaleString()}`) : null),
+        v.error ? h("div", { class: "err" }, v.error) : null,
+        done ? h("div", { style: "display:grid;gap:2px" },
+          list("Missing here", v.samples?.missing || [], v.missing),
+          list("Different contents", v.samples?.differ || [], v.differ),
+          v.newer_here ? h("div", { class: "muted", style: "font-size:12px" }, `${v.newer_here} ${t("of the different files were changed here after the copy - expected if people already work on this NAS.")}`) : null,
+          list("Only on this NAS", v.samples?.extra || [], v.extra),
+          v.missing || v.differ || v.extra ? h("div", {}, h("button", { class: "btn", style: "padding:2px 10px;font-size:12px", onclick: download }, t("Download the full list"))) : null) : null);
+    }
+
+    function verifyAll() {
+      let pw = "";
+      const close = modal(t("Check the copy"), h("div", { class: "form" },
+        h("p", { class: "muted", style: "margin:0" }, t("Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.")),
+        h("label", {}, t("Password of the old NAS"), h("input", { type: "password", autocomplete: "off", oninput: (e) => (pw = e.target.value) }))),
+        [["Cancel", null], [t("Check"), async () => {
+          if (!pw) return toast(t("Enter the password"));
+          try { await act(() => API.post("/api/migrate/verify", { password: pw }), t("Check started")); } catch { return; }
+          close(); draw();
+        }, "primary"]]);
     }
 
     function syncAgain() {
