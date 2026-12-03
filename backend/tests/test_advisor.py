@@ -39,3 +39,11 @@ def test_data_protection_gaps(monkeypatch):
     assert c["scrub"]["status"] == "warning"
     monkeypatch.setattr(settings, "get", lambda k, d=None: "monthly" if k == "scrub_schedule" else None)
     assert {x["id"]: x for x in advisor.data()}["scrub"]["status"] == "ok"
+
+
+def test_smart_tests_scheduled(monkeypatch):
+    from cynthology import tasks
+    monkeypatch.setattr(tasks, "load", lambda: [])
+    assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "info"
+    monkeypatch.setattr(tasks, "load", lambda: [{"id": "a", "kind": "smart", "test": "long"}])
+    assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "ok"

@@ -228,6 +228,16 @@ def data() -> list[dict]:
                           "(Storage Manager → the pool → Data scrubbing).", {"app": "storage"}))
     except Exception:  # noqa: BLE001
         pass
+    try:
+        from . import tasks as tasks_mod
+        smart = [t for t in tasks_mod.load() if t.get("kind") == "smart" and t.get("enabled", True)]
+        out.append(_c("smart-tests", "Data protection", "Drives test themselves regularly", "ok" if smart else "info",
+                      f"{len(smart)} scheduled S.M.A.R.T. test task(s)." if smart else
+                      "No S.M.A.R.T. self-test is scheduled. A drive only finds bad areas when they are read; a monthly "
+                      "long test (and a weekly short one) finds them while the RAID can still repair. Control Panel → "
+                      "Task Scheduler → Create → S.M.A.R.T. test.", {"app": "control"}))
+    except Exception:  # noqa: BLE001
+        pass
     snapshotable = [s for s in shares_mod.load() if not s.get("usb") and not s.get("encrypted")]
     scheduled = [s for s in snapshotable if (s.get("snap_schedule") or "off") != "off"]
     out.append(_c("snapshots", "Data protection", "Snapshots on a schedule",

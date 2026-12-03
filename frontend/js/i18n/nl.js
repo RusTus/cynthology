@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2939 entries.
+// Generated from the English UI strings (see i18n.js). 2940 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2938,5 +2938,6 @@ i18nAdd("nl", {
 "Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs telt elke lees-, schrijf- en controlesomfout per schijf gedurende de hele levensduur van de pool. Nieuwe fouten geven een melding; Markeren als gezien neemt de cijfers van vandaag als beginpunt.",
 "Every shared folder is in a backup": "Elke gedeelde map zit in een back-up",
 "Every shared folder is in at least one backup task.": "Elke gedeelde map zit in minstens één back-uptaak.",
-"Data scrubbing runs regularly": "Gegevensopschoning draait regelmatig"
+"Data scrubbing runs regularly": "Gegevensopschoning draait regelmatig",
+"Drives test themselves regularly": "Schijven testen zichzelf regelmatig"
 });

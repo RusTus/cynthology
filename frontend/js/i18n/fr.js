@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2946 entries.
+// Generated from the English UI strings (see i18n.js). 2947 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2945,5 +2945,6 @@ i18nAdd("fr", {
 "Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs compte chaque erreur de lecture, d'écriture et de somme de contrôle par disque pendant toute la vie du pool. Les nouvelles erreurs déclenchent une alerte ; « Marquer comme vu » prend les chiffres d'aujourd'hui comme point de départ.",
 "Every shared folder is in a backup": "Chaque dossier partagé est sauvegardé",
 "Every shared folder is in at least one backup task.": "Chaque dossier partagé figure dans au moins une tâche de sauvegarde.",
-"Data scrubbing runs regularly": "Le nettoyage des données s'exécute régulièrement"
+"Data scrubbing runs regularly": "Le nettoyage des données s'exécute régulièrement",
+"Drives test themselves regularly": "Les disques se testent régulièrement"
 });

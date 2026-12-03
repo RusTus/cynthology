@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2957 entries.
+// Generated from the English UI strings (see i18n.js). 2958 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2956,5 +2956,6 @@ i18nAdd("de", {
 "Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs zählt jeden Lese-, Schreib- und Prüfsummenfehler pro Laufwerk über die gesamte Lebensdauer des Pools. Neue Fehler lösen eine Warnung aus; „Als gesehen markieren“ nimmt die heutigen Zahlen als Ausgangspunkt.",
 "Every shared folder is in a backup": "Jeder freigegebene Ordner ist in einer Sicherung",
 "Every shared folder is in at least one backup task.": "Jeder freigegebene Ordner ist in mindestens einer Sicherungsaufgabe.",
-"Data scrubbing runs regularly": "Die Datenbereinigung läuft regelmäßig"
+"Data scrubbing runs regularly": "Die Datenbereinigung läuft regelmäßig",
+"Drives test themselves regularly": "Laufwerke testen sich regelmäßig selbst"
 });
