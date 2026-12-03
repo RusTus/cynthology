@@ -3098,5 +3098,16 @@
 "Copy the configuration to the storage pools every night": "Copiar la configuración a los grupos de almacenamiento cada noche",
 "Make a copy now": "Hacer una copia ahora",
 "Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Cada noche se escribe una copia cifrada de esta configuración - usuarios, carpetas compartidas, permisos y las tareas de copia de seguridad con sus contraseñas - en cada grupo de almacenamiento (en @cynthology/config, fuera de las carpetas compartidas; se conservan las 14 más recientes). Si falla la unidad del sistema: reinstale, importe los grupos y restaure desde aquí.",
-"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Anote la contraseña y guárdela lejos del NAS - sin ella no se pueden abrir las copias. Las claves de las carpetas cifradas nunca se incluyen."
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Anote la contraseña y guárdela lejos del NAS - sin ella no se pueden abrir las copias. Las claves de las carpetas cifradas nunca se incluyen.",
+"Holds backups": "Contiene copias de seguridad",
+"No backup needed": "No necesita copia de seguridad",
+"No backup needed…": "No necesita copia de seguridad…",
+"No backup needed for": "No necesita copia de seguridad:",
+"e.g. can be downloaded again": "p. ej. se puede volver a descargar",
+"Why (optional)": "Por qué (opcional)",
+"Count it again": "Volver a contarla",
+"Not counted": "No contadas",
+"holding backups": "contienen copias de seguridad",
+"marked as not needing a backup": "marcadas como «no necesita copia»",
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "La carpeta sigue apareciendo, pero ya no cuenta como desprotegida - en el widget, el asesor y el informe diario. Sus datos se pierden si falla el grupo. Puede deshacerlo en cualquier momento."
 }

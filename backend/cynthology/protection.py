@@ -6,16 +6,69 @@ backups (and whether one is outside this building), replicas on another NAS - an
               ransomware quickly, or every copy is in the same building (a USB drive next to the NAS)
   good      - snapshots, and a recent copy away from this NAS
 
+  copy      - the folder is where backups are kept (a backup task, Microsoft 365, VMware or Proxmox Backup writes
+              into it): it is itself a copy of something else, so it isn't counted as unprotected
+  skipped   - the administrator marked it "no backup needed" (downloads, scratch space, a backup target of
+              another product), with the reason they gave
+
 Two-way Cloud Sync is listed but never counted as a copy: it passes deletions and encryption by ransomware on.
 """
+import json
+import os
 import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from .auth import require_admin
+from .util import STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/protection", tags=["protection"])
 OFFSITE = ("vault", "sftp", "s3", "rest")
+EXEMPT = os.path.join(STATE_DIR, "protection-exempt.json")
+COUNTED = ("exposed", "partial", "good")      # (copy and skipped are listed, but don't count for or against)
+
+
+def exempt() -> dict[str, dict]:
+    try:
+        with open(EXEMPT) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _inside(path: str, root: str) -> bool:
+    path, root = os.path.realpath(path), os.path.realpath(root)
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def destinations(shares: list[dict], tasks: list[dict], products: dict[str, str]) -> dict[str, list[str]]:
+    """{share: [what keeps its backups there]} - backup tasks to a folder on this NAS, and the backup products
+    (Microsoft 365, VMware, Proxmox Backup) whose store is in a shared folder ({product: share name})."""
+    out: dict[str, list[str]] = {}
+    for t in tasks:
+        d = t.get("dest") or {}
+        if d.get("type") != "local" or d.get("uuid") or not d.get("path"):
+            continue                                  # (USB drives and remote places aren't shared folders here)
+        for s in shares:
+            if s.get("path") and _inside("/" + d["path"].strip("/"), s["path"]):
+                out.setdefault(s["name"], []).append(f"backup task {t.get('name')}")
+    for what, name in products.items():
+        if name and any(s["name"] == name for s in shares):
+            out.setdefault(name, []).append(what)
+    return out
+
+
+def _products() -> dict[str, str]:
+    out = {}
+    for label, mod in (("Microsoft 365 Backup", "m365"), ("VMware Backup", "vmware"), ("Proxmox Backup Server", "pbs")):
+        try:
+            m = __import__(f"cynthology.{mod}", fromlist=["config"])
+            out[label] = m.config().get("share") or ""
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def _backup_rows(tasks: list[dict], read_status, gap_days) -> dict[str, list[dict]]:
@@ -64,8 +117,10 @@ def fixes(level: str, reasons: list[str], snaps: dict) -> list[str]:
     """What the page offers to do about it: backup (a new task for this folder), offsite (a new task to
     somewhere else), snapshots (switch them on), overdue (open the backup tasks)."""
     out = []
+    if level == "skipped":
+        return ["unexempt"]
     if level == "exposed":
-        out.append("backup")
+        out += ["backup", "exempt"]
     if any("same place" in r for r in reasons):
         out.append("offsite")
     if any("overdue" in r for r in reasons):
@@ -90,9 +145,10 @@ def overview() -> list[dict]:
         cs.setdefault(t.get("share"), []).append({"name": t.get("name"), "direction": t.get("direction"),
                                                   "state": cloudsync.read_status(t["id"]).get("state") or "never"})
     out = []
-    for s in shares_mod.load():
-        if s.get("usb"):
-            continue
+    all_shares = [s for s in shares_mod.load() if not s.get("usb")]
+    dests = destinations(all_shares, backup.load_tasks(), _products())
+    skip = exempt()
+    for s in all_shares:
         try:
             sup = snapshots.supported(s)
             lst = snapshots.list_snaps(s) if sup else []
@@ -103,12 +159,38 @@ def overview() -> list[dict]:
                  "lock_days": int(s.get("snap_lock_days") or 0)}
         b, r, c = by_backup.get(s["name"], []), rep.get(s["name"], []), cs.get(s["name"], [])
         level, reasons = assess(s, snaps, b, r, c)
-        out.append({"share": s["name"], "encrypted": bool(s.get("encrypted")), "recycle_bin": bool(s.get("recycle_bin", True)),
+        held = dests.get(s["name"], [])
+        if s["name"] in skip:
+            x = skip[s["name"]]
+            level, reasons = "skipped", ["Marked as not needing a backup" + (f": {x['reason']}" if x.get("reason") else ".")]
+        elif held and level == "exposed":
+            level, reasons = "copy", ["Holds backups (" + ", ".join(held) + "): it is itself a copy, so it isn't counted. "
+                                      "For a second copy of those backups, back this folder up too."]
+        out.append({"destination_of": held, "share": s["name"], "encrypted": bool(s.get("encrypted")), "recycle_bin": bool(s.get("recycle_bin", True)),
                     "snapshots": snaps, "backups": b, "replicas": r, "cloud": c, "level": level, "reasons": reasons, "fixes": fixes(level, reasons, snaps)})
-    order = {"exposed": 0, "partial": 1, "good": 2}
+    order = {"exposed": 0, "partial": 1, "good": 2, "copy": 3, "skipped": 4}
     return sorted(out, key=lambda x: (order[x["level"]], x["share"].lower()))
 
 
 @router.get("")
 def get_overview(_=Depends(require_admin)):
     return overview()
+
+
+class Exempt(BaseModel):
+    exempt: bool
+    reason: str = Field("", max_length=200)
+
+
+@router.put("/{share}/exempt")
+def put_exempt(share: str, body: Exempt, _=Depends(require_admin)):
+    from . import shares as shares_mod
+    if not any(s["name"] == share for s in shares_mod.load()):
+        raise HTTPException(404, "no such shared folder")
+    d = exempt()
+    if body.exempt:
+        d[share] = {"reason": body.reason.strip(), "t": int(time.time())}
+    else:
+        d.pop(share, None)
+    write_json(EXEMPT, d)
+    return {"ok": True}

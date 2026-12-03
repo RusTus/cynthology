@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2996 entries.
+// Generated from the English UI strings (see i18n.js). 3007 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2995,5 +2995,16 @@ i18nAdd("de", {
 "Copy the configuration to the storage pools every night": "Die Konfiguration jede Nacht auf die Speicherpools kopieren",
 "Make a copy now": "Jetzt eine Kopie erstellen",
 "Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Jede Nacht wird eine verschlüsselte Kopie dieser Konfiguration - Benutzer, freigegebene Ordner, Berechtigungen und die Sicherungsaufgaben mit ihren Passwörtern - auf jeden Speicherpool geschrieben (in @cynthology/config, außerhalb der freigegebenen Ordner; die neuesten 14 werden behalten). Fällt das Systemlaufwerk aus: neu installieren, die Pools importieren und hier wiederherstellen.",
-"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Schreiben Sie das Passwort auf und bewahren Sie es getrennt vom NAS auf - ohne es lassen sich die Kopien nicht öffnen. Schlüssel verschlüsselter Ordner sind nie enthalten."
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Schreiben Sie das Passwort auf und bewahren Sie es getrennt vom NAS auf - ohne es lassen sich die Kopien nicht öffnen. Schlüssel verschlüsselter Ordner sind nie enthalten.",
+"Holds backups": "Enthält Sicherungen",
+"No backup needed": "Keine Sicherung nötig",
+"No backup needed…": "Keine Sicherung nötig…",
+"No backup needed for": "Keine Sicherung nötig für",
+"e.g. can be downloaded again": "z. B. kann erneut heruntergeladen werden",
+"Why (optional)": "Warum (optional)",
+"Count it again": "Wieder mitzählen",
+"Not counted": "Nicht mitgezählt",
+"holding backups": "enthalten Sicherungen",
+"marked as not needing a backup": "als „keine Sicherung nötig“ markiert",
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "Der Ordner bleibt aufgeführt, zählt aber nicht mehr als ungeschützt - im Widget, im Berater und im täglichen Bericht. Fällt der Pool aus, sind seine Daten verloren. Sie können das jederzeit rückgängig machen."
 });

@@ -100,10 +100,11 @@ def build(since: int) -> tuple[str, str, str]:
         rows = prot.overview()
         n = 0
         for r in rows:
-            if r["level"] == "good":
+            if r["level"] not in ("exposed", "partial"):
                 continue
             n += 1
             lines.append(f"  {'✗' if r['level'] == 'exposed' else '!'} {r['share']}: " + " ".join(r["reasons"]))
+        rows = [r for r in rows if r["level"] in prot.COUNTED]
         if rows and not n:
             lines.append(f"  ✓ All {len(rows)} shared folders have snapshots and a recent copy away from this NAS.")
         elif n:

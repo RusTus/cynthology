@@ -286,7 +286,21 @@ async function protectionView(pane, back, fix = {}) {
     const d = (Date.now() / 1000 - ts) / 86400;
     return d < 1 ? t_("today") : d < 2 ? t_("yesterday") : `${Math.floor(d)} ${t_("days ago")}`;
   };
-  const LV = { good: ["ok", "Protected"], partial: ["warn", "Gaps"], exposed: ["bad", "Not backed up"] };
+  const LV = { good: ["ok", "Protected"], partial: ["warn", "Gaps"], exposed: ["bad", "Not backed up"], copy: ["info", "Holds backups"], skipped: ["", "No backup needed"] };
+  const reload = () => protectionView(pane, back, fix);
+  const exemptDialog = (share) => {
+    const reason = h("input", { type: "text", maxlength: 200, placeholder: t_("e.g. can be downloaded again"), style: "width:100%" });
+    const close = modal(t_("No backup needed for") + " " + share, h("div", {},
+      h("div", { class: "muted", style: "font-size:12px" }, t_("The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.")),
+      h("label", { style: "display:grid;gap:4px;margin-top:8px" }, t_("Why (optional)"), reason)),
+      [[t_("Cancel"), null, ""], [t_("No backup needed"), async () => {
+        await act(() => API.put(`/api/protection/${encodeURIComponent(share)}/exempt`, { exempt: true, reason: reason.value }), t_("Saved"));
+        close(); reload();
+      }, "primary"]]);
+    reason.focus();
+  };
+  fix = { ...fix, exempt: exemptDialog,
+    unexempt: async (share) => { await act(() => API.put(`/api/protection/${encodeURIComponent(share)}/exempt`, { exempt: false }), t_("Saved")); reload(); } };
   const count = (lv) => rows.filter((r) => r.level === lv).length;
   const snapCell = (s) => !s.supported ? h("span", { class: "muted" }, t_("not possible (encrypted or ext4)"))
     : s.schedule === "off" ? h("span", { class: "pill warn" }, t_("off"))
@@ -301,6 +315,8 @@ async function protectionView(pane, back, fix = {}) {
     h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: back }, "← " + t_("Back")), h("h2", { style: "margin:0" }, t_("Protection overview"))),
     h("div", { class: "prot-sum" }, ["exposed", "partial", "good"].map((lv) =>
       h("div", { class: "prot-tile " + LV[lv][0] }, h("div", { class: "prot-n" }, String(count(lv))), h("div", {}, t_(LV[lv][1]))))),
+    count("copy") || count("skipped") ? h("div", { class: "muted", style: "font-size:12px;margin:-6px 0 12px" },
+      `${t_("Not counted")}: ${count("copy")} ${t_("holding backups")}, ${count("skipped")} ${t_("marked as not needing a backup")}`) : null,
     rows.length ? h("table", { class: "table prot" },
       h("thead", {}, h("tr", {}, [t_("Shared folder"), t_("Snapshots"), t_("Backups"), t_("Other copies"), t_("Status")].map((x) => h("th", {}, x)))),
       h("tbody", {}, rows.map((r) => h("tr", {},
@@ -310,7 +326,8 @@ async function protectionView(pane, back, fix = {}) {
           r.reasons.map((x) => h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, t_(x))),
           (r.fixes || []).length ? h("div", { class: "toolbar", style: "margin:6px 0 0;gap:6px;flex-wrap:wrap" }, r.fixes.map((k) =>
             h("button", { class: "btn" + (k === "backup" ? " primary" : ""), style: "padding:3px 10px;font-size:12px", onclick: () => fix[k]?.(r.share) },
-              t_({ backup: "Back it up", offsite: "Add an off-site backup", overdue: "See the backup", snapshots: "Turn on snapshots" }[k])))) : null))))) :
+              t_({ backup: "Back it up", offsite: "Add an off-site backup", overdue: "See the backup", snapshots: "Turn on snapshots",
+                exempt: "No backup needed…", unexempt: "Count it again" }[k])))) : null))))) :
       h("div", { class: "note" }, t_("No shared folders yet.")),
     h("div", { class: "muted", style: "font-size:12px;margin-top:10px" },
       t_("Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.")));

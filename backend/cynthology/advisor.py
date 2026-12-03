@@ -211,10 +211,16 @@ def data() -> list[dict]:
                       f"{len(tasks)} backup task(s), all recent.", {"app": "backup"}))
     if tasks:                                    # (a backup that leaves shared folders out)
         covered = {src for t in tasks for src in t.get("sources", [])}
+        try:
+            from . import protection
+            all_s = [s for s in shares_mod.load() if not s.get("usb")]
+            covered |= set(protection.exempt()) | set(protection.destinations(all_s, tasks, protection._products()))
+        except Exception:  # noqa: BLE001
+            pass
         missing = [s["name"] for s in shares_mod.load() if not s.get("usb") and s["name"] not in covered]
         out.append(_c("backup-all", "Data protection", "Every shared folder is in a backup", "warning" if missing else "ok",
-                      f"Not in any backup task: {', '.join(missing)}. Add them to a backup task, or ignore this if their "
-                      "data can be lost." if missing else "Every shared folder is in at least one backup task.",
+                      f"Not in any backup task: {', '.join(missing)}. Add them to a backup task, or mark them \"No backup "
+                      "needed\" in Backup > Protection overview if their data can be lost." if missing else "Every shared folder is in at least one backup task.",
                       {"app": "backup"}))
     try:
         from . import storage

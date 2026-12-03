@@ -194,8 +194,8 @@ const PROTECTION = { checked: 0, rows: null };
 
 // Data protection at a glance: shared folders without a backup, or with gaps (Backup > Protection overview).
 function protectionWidget() {
-  const rows = PROTECTION.rows;
-  if (!rows || !rows.length) return null;
+  const rows = (PROTECTION.rows || []).filter((r) => ["exposed", "partial", "good"].includes(r.level));   // (backup stores and "no backup needed" don't count)
+  if (!rows.length) return null;
   const bad = rows.filter((r) => r.level === "exposed"), gaps = rows.filter((r) => r.level === "partial");
   const open = (e) => { e.preventDefault(); WM.open("backup", "protection"); };
   const cls = bad.length ? "bad" : gaps.length ? "warn" : "ok";

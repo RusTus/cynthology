@@ -3098,5 +3098,16 @@
 "Copy the configuration to the storage pools every night": "De configuratie elke nacht naar de opslagpools kopiëren",
 "Make a copy now": "Nu een kopie maken",
 "Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Elke nacht wordt een versleutelde kopie van deze configuratie - gebruikers, gedeelde mappen, rechten en de back-uptaken met hun wachtwoorden - naar elke opslagpool geschreven (in @cynthology/config, buiten de gedeelde mappen; de nieuwste 14 blijven bewaard). Valt de systeemschijf uit: opnieuw installeren, de pools importeren en hier herstellen.",
-"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Schrijf het wachtwoord op en bewaar het uit de buurt van de NAS - zonder kunnen de kopieën niet worden geopend. Sleutels van versleutelde mappen worden nooit meegenomen."
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Schrijf het wachtwoord op en bewaar het uit de buurt van de NAS - zonder kunnen de kopieën niet worden geopend. Sleutels van versleutelde mappen worden nooit meegenomen.",
+"Holds backups": "Bevat back-ups",
+"No backup needed": "Geen back-up nodig",
+"No backup needed…": "Geen back-up nodig…",
+"No backup needed for": "Geen back-up nodig voor",
+"e.g. can be downloaded again": "bijv. kan opnieuw worden gedownload",
+"Why (optional)": "Waarom (optioneel)",
+"Count it again": "Weer meetellen",
+"Not counted": "Niet meegeteld",
+"holding backups": "bevatten back-ups",
+"marked as not needing a backup": "gemarkeerd als ‘geen back-up nodig’",
+"The folder stays listed, but no longer counts as unprotected - in the widget, the advisor and the daily report. Its data is lost if the pool fails. You can change this back at any time.": "De map blijft in de lijst, maar telt niet meer als onbeschermd - in de widget, de adviseur en het dagelijkse rapport. Als de pool uitvalt, zijn de gegevens weg. U kunt dit altijd terugdraaien."
 }
