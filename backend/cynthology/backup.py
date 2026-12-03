@@ -83,11 +83,20 @@ def read_status(tid: str) -> dict:
         return {"state": "never"}
 
 
+NOT_CONNECTED = "the backup drive is not connected"
+
+
 def write_status(tid: str, **values) -> dict:
-    s = read_status(tid)
-    s.update(values)
-    with open(_status_file(tid), "w") as f:
-        json.dump(s, f)
+    """Read-modify-write under a lock (a backup and its fire drill both report here), written atomically
+    (a reader never sees a half-written file)."""
+    with open(os.path.join(DIR, f"{tid}.status.lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        s = read_status(tid)
+        s.update(values)
+        tmp = _status_file(tid) + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(s, f)
+        os.replace(tmp, _status_file(tid))
     return s
 
 
@@ -129,7 +138,7 @@ def _mount_usb(uuid: str) -> str:
         return mp
     dev = f"/dev/disk/by-uuid/{uuid}"
     if not os.path.exists(dev):
-        raise RuntimeError("the backup drive is not connected")
+        raise RuntimeError(NOT_CONNECTED)
     os.makedirs(mp, exist_ok=True)
     subprocess.run(["mount", dev, mp], check=True, capture_output=True, text=True)
     return mp
@@ -275,7 +284,9 @@ def do_backup(tid: str) -> None:
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        return  # already running
+        if (read_status(tid).get("drill") or {}).get("state") != "running":
+            return  # already running
+        fcntl.flock(lock, fcntl.LOCK_EX)    # (its fire drill is restoring: wait for it, then back up)
     open(_log_file(tid), "w").close()
     from . import vmoffsite
     hold = vmoffsite.copy_hold() if vmoffsite.SRC in t.get("sources", []) else contextlib.nullcontext()

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2915 entries.
+// Generated from the English UI strings (see i18n.js). 2920 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2914,5 +2914,10 @@ i18nAdd("nl", {
 "a day, on average": "per dag, gemiddeld",
 "a month": "per maand",
 "a year": "per jaar",
-"Energy per day": "Energie per dag"
+"Energy per day": "Energie per dag",
+"Space": "Ruimte",
+"Space for": "Ruimte voor",
+"Space you promise them (GB)": "Beloofde ruimte (GB)",
+"A buddy who goes 25 % over it is paused until you give them more space and resume them.": "Een buddy die er 25 % overheen gaat, wordt gepauzeerd tot u meer ruimte geeft en hem hervat.",
+"skipped - the backup drive wasn't connected": "overgeslagen - de back-upschijf was niet aangesloten"
 });

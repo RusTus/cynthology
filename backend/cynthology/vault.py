@@ -36,9 +36,16 @@ DEFAULTS = {"enabled": False, "port": 6281, "pool_id": None, "append_only": True
 
 def load() -> dict:
     try:
-        return {**DEFAULTS, **json.load(open(CFG))}
+        raw = json.load(open(CFG))
     except (OSError, ValueError):
         return dict(DEFAULTS)
+    if isinstance(raw, dict) and "own_cert" not in raw:     # (decided once, then kept: guessing it from the
+        raw["own_cert"] = own_cert(raw)                       #  accounts each time could flip it later)
+        try:
+            save(raw)
+        except OSError:
+            pass
+    return {**DEFAULTS, **raw}
 
 
 def save(cfg: dict) -> None:
@@ -108,11 +115,36 @@ def fingerprint(pem_path: str | None = None) -> str:
 OWN_TLS = os.path.join(STATE_DIR, "vault-tls")
 
 
+CONTAINER_IF = ("docker", "br-", "veth", "virbr", "vnet", "tailscale", "lo")
+
+
+def stable_ips() -> list[str]:
+    """This NAS's own addresses worth putting in a certificate: not container or VM bridges, and IPv6 only
+    unique-local (a provider's global prefix and privacy addresses change by themselves)."""
+    import ipaddress
+    import socket
+    import psutil
+    out = set()
+    for ifname, addrs in psutil.net_if_addrs().items():
+        if ifname.startswith(CONTAINER_IF):
+            continue
+        for a in addrs:
+            if a.family not in (socket.AF_INET, socket.AF_INET6):
+                continue
+            try:
+                ip = ipaddress.ip_address(a.address.split("%")[0])
+            except ValueError:
+                continue
+            if ip.is_link_local or ip.is_loopback or (ip.version == 6 and ip not in ipaddress.ip_network("fc00::/7")):
+                continue
+            out.add(str(ip))
+    return sorted(out)
+
+
 def names() -> list[str]:
     """Every name and address the vault may be reached at (sorted; pure apart from reading them)."""
     import socket
-    from .tls import local_ips
-    out = {socket.gethostname(), socket.gethostname() + ".local", "localhost", *local_ips()}
+    out = {socket.gethostname(), socket.gethostname() + ".local", "localhost", *stable_ips()}
     try:
         from . import remote
         if remote.installed() and not DEV:
@@ -161,8 +193,9 @@ def ensure_own_cert(ns: list[str] | None = None, now: float | None = None) -> bo
         old = json.load(open(meta))
     except (OSError, ValueError):
         old = {}
-    if old.get("names") == ns and old.get("until", 0) > (now or time.time()) + 60 * 86400 and os.path.exists(crt):
-        return False
+    if set(ns) <= set(old.get("names") or []) and old.get("until", 0) > (now or time.time()) + 60 * 86400 and os.path.exists(crt):
+        return False          # (an address gone is no reason to restart the vault under running backups)
+    ns = sorted(set(ns) | set(old.get("names") or [])) if old.get("until", 0) > (now or time.time()) else ns
     with tempfile.TemporaryDirectory() as d:
         k, csr, leaf, ext = (os.path.join(d, n) for n in ("k.pem", "c.csr", "c.pem", "ext.cnf"))
         with open(ext, "w") as f:

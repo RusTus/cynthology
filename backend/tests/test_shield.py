@@ -143,3 +143,22 @@ def test_writer_cut_off(env, monkeypatch):
 def test_off_does_nothing(env):
     json.dump({**shield.DEFAULTS, "enabled": False}, open(shield.CFG, "w"))
     assert shield.check(now=1) == [] and shield.shield_snaps("docs") == []
+
+
+def test_one_folder_failing_doesnt_stop_the_rest(env, tmp_path, monkeypatch):
+    """A folder that can't be snapshotted is left out; one that errors doesn't stop the others or lose the state
+    (else every snapshot taken that minute would be forgotten as the shield's own, every minute)."""
+    docs, share, alerts = env
+    plain = {**share, "name": "plain", "path": str(tmp_path / "plain")}
+    broken = {**share, "name": "broken", "path": str(tmp_path / "broken")}
+    os.mkdir(plain["path"])
+    os.mkdir(broken["path"])
+    monkeypatch.setattr(shares, "load", lambda: [broken, plain, share])
+    real = snapshots.supported
+    monkeypatch.setattr(snapshots, "supported", lambda s: s["name"] != "plain" and real(s))
+    assert [s["name"] for s in shield.watched_shares()] == ["broken", "docs"]
+    real_take = shield._take
+    monkeypatch.setattr(shield, "_take", lambda s, st: (_ for _ in ()).throw(RuntimeError("no")) if s["name"] == "broken" else real_take(s, st))
+    assert shield.check(now=1_800_000_000) == []
+    st = json.load(open(shield.STATE))
+    assert st["snaps"]["docs"] and "seen" in st["shares"]["docs"]

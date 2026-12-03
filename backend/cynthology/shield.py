@@ -55,7 +55,8 @@ NOTE_EXT = (".txt", ".html", ".htm", ".hta", ".url", ".rtf")
 MAGIC = [(0, b"%PDF"), (0, b"PK\x03\x04"), (0, b"\xff\xd8\xff"), (0, b"\x89PNG"), (0, b"GIF8"), (0, b"\xd0\xcf\x11\xe0"),
          (0, b"ID3"), (4, b"ftyp"), (0, b"RIFF"), (0, b"7z\xbc\xaf"), (0, b"Rar!"), (0, b"\x1f\x8b"), (0, b"BM"),
          (0, b"II*\x00"), (0, b"MM\x00*"), (0, b"\x1aE\xdf\xa3"), (0, b"OggS"), (0, b"fLaC"), (0, b"SQLite format 3"),
-         (0, b"{\\rtf"), (0, b"<?xml"), (0, b"\xef\xbb\xbf"), (0, b"8BPS"), (0, b"wOF"), (0, b"\x00\x00\x01\x00")]
+         (0, b"{\\rtf"), (0, b"<?xml"), (0, b"\xef\xbb\xbf"), (0, b"8BPS"), (0, b"wOF"), (0, b"\x00\x00\x01\x00"),
+         (0, b"\x28\xb5\x2f\xfd"), (0, b"\xfd7zXZ\x00"), (0, b"BZh"), (0, b"\x04\x22\x4d\x18")]   # (zstd, xz, bzip2, lz4: rotated logs)
 
 
 # ---------- what a file looks like (pure; unit tested) ----------
@@ -181,10 +182,16 @@ def watched_shares(cfg: dict | None = None) -> list[dict]:
     from . import shares as shares_mod
     cfg = cfg or load()
     out = []
+    from . import snapshots
     for s in shares_mod.load():
         if s.get("usb") or s.get("encrypted") or s.get("homes") or s.get("converting") or not os.path.isdir(s["path"]):
             continue
         if cfg["shares"] and s["name"] not in cfg["shares"]:
+            continue
+        try:
+            if not snapshots.supported(s):     # (not a Btrfs subvolume, e.g. on an ext4 volume: no clean copy to go back to)
+                continue
+        except Exception:  # noqa: BLE001
             continue
         out.append(s)
     return out
@@ -399,10 +406,10 @@ def smb_writers(status: dict, share_path: str, paths: list[str]) -> list[dict]:
 def _smbstatus() -> dict:
     if DEV:
         return {}
-    r = subprocess.run(["smbstatus", "-j"], capture_output=True, text=True, timeout=30)
-    try:
+    try:                 # (Samba missing or stalled: still record and report the incident)
+        r = subprocess.run(["smbstatus", "-j"], capture_output=True, text=True, timeout=30)
         return json.loads(r.stdout or "{}")
-    except ValueError:
+    except (OSError, subprocess.TimeoutExpired, ValueError):
         return {}
 
 
@@ -474,33 +481,45 @@ def check(now: float | None = None) -> list[dict]:
     st = _state()
     out = []
     open_shares = {i["share"] for i in incidents() if i.get("status") == "open"}
-    for share in watched_shares(cfg):
-        name = share["name"]
-        ss = st.setdefault("shares", {}).setdefault(name, {})
-        snaps = [n for n in st.get("snaps", {}).get(name, [])]
-        paths, gen = written_since(share, ss.get("gen"), ss.get("seen", now))
-        first = "seen" not in ss
-        ss["seen"], ss["gen"] = now, gen if gen is not None else ss.get("gen")
-        if first or not snaps:
-            if not snaps:
-                _take(share, st)
-                ss["snap_at"] = now
-            continue
-        base = snaps[-1]
-        counts, examples = examine(share["path"], _snap_root(share, base), paths) if paths else ({}, [])
-        bad = counts.get("rewritten", 0) + counts.get("renamed", 0)
-        if name not in open_shares and verdict(counts, THRESHOLD.get(cfg["sensitivity"], 25)):
-            out.append(act(share, base, counts, examples, paths, cfg))
-            continue
-        # a new clean snapshot when due - never while suspicious writing is going on (it would be the baseline)
-        ss["dirty"] = ss.get("dirty", False) or bool(paths)
-        if not bad and ss["dirty"] and now - ss.get("snap_at", 0) >= cfg["snap_minutes"] * 60 and name not in open_shares:
-            _take(share, st)
-            ss["snap_at"], ss["dirty"] = now, False
-        keep = {i["snapshot"] for i in incidents() if i["share"] == name and i.get("status") == "open"}
-        _prune(share, st, cfg["keep_hours"], keep)
-    _save_state(st)
+    try:
+        for share in watched_shares(cfg):
+            try:
+                inc = _check_one(share, st, cfg, now, open_shares)
+                if inc:
+                    out.append(inc)
+            except Exception as e:  # noqa: BLE001  (one folder's trouble mustn't stop the others, or lose the state)
+                print(f"shield: {share['name']}: {e}")
+    finally:
+        _save_state(st)                        # (snapshots taken are recorded as the shield's own, whatever happened)
     return out
+
+
+def _check_one(share: dict, st: dict, cfg: dict, now: float, open_shares: set) -> dict | None:
+    """One look at one folder; an incident, if this look found one."""
+    name = share["name"]
+    ss = st.setdefault("shares", {}).setdefault(name, {})
+    snaps = [n for n in st.get("snaps", {}).get(name, [])]
+    paths, gen = written_since(share, ss.get("gen"), ss.get("seen", now))
+    first = "seen" not in ss
+    ss["seen"], ss["gen"] = now, gen if gen is not None else ss.get("gen")
+    if first or not snaps:
+        if not snaps:
+            _take(share, st)
+            ss["snap_at"] = now
+        return None
+    base = snaps[-1]
+    counts, examples = examine(share["path"], _snap_root(share, base), paths) if paths else ({}, [])
+    bad = counts.get("rewritten", 0) + counts.get("renamed", 0)
+    if name not in open_shares and verdict(counts, THRESHOLD.get(cfg["sensitivity"], 25)):
+        return act(share, base, counts, examples, paths, cfg)
+    # a new clean snapshot when due - never while suspicious writing is going on (it would be the baseline)
+    ss["dirty"] = ss.get("dirty", False) or bool(paths)
+    if not bad and ss["dirty"] and now - ss.get("snap_at", 0) >= cfg["snap_minutes"] * 60 and name not in open_shares:
+        _take(share, st)
+        ss["snap_at"], ss["dirty"] = now, False
+    keep = {i["snapshot"] for i in incidents() if i["share"] == name and i.get("status") == "open"}
+    _prune(share, st, cfg["keep_hours"], keep)
+    return None
 
 
 # ---------- API ----------

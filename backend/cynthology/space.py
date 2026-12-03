@@ -144,6 +144,11 @@ class _Scan:
             self.by_size[st.st_size].append((rel, st.st_dev, st.st_ino))
         return size
 
+    def _dev(self, dfd: int) -> int:
+        if getattr(self, "root_dev", None) is None:
+            self.root_dev = os.fstat(dfd).st_dev
+        return self.root_dev
+
     def walk(self, dfd: int, rel: str, depth: int) -> dict:
         """One folder (an open fd, never following links): {n, s, f, c}."""
         self.dirs += 1
@@ -164,6 +169,8 @@ class _Scan:
                 self.errors += 1
                 continue
             if stat.S_ISDIR(st.st_mode):
+                if st.st_dev != self._dev(dfd):     # (a nested subvolume, a replica or a mount: not this folder's space)
+                    continue
                 try:
                     sub = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
                 except OSError:
@@ -226,6 +233,40 @@ def _full(fd: int) -> bytes:
         h.update(b)
         off += len(b)
     return h.digest()
+
+
+def _digest(root: str, rel: str, size: int) -> bytes | None:
+    """The full hash of a regular file of this size, opened without following links; None if it isn't one now."""
+    try:
+        fd = _open_file(root, rel)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size != size:
+            return None
+        return _full(fd)
+    finally:
+        os.close(fd)
+
+
+def still_identical(root: str, groups: list[dict], want: set) -> list[str]:
+    """The paths about to be deleted that are no longer identical to a copy being kept (or the kept copy is gone)."""
+    bad = []
+    for g in groups:
+        drop = [f for f in g["files"] if f in want]
+        if not drop:
+            continue
+        keep = None
+        for f in g["files"]:
+            if f not in want:
+                keep = _digest(root, f, g["size"])
+                if keep is not None:
+                    break
+        for f in drop:
+            if keep is None or _digest(root, f, g["size"]) != keep:
+                bad.append(f)
+    return bad
 
 
 FS_IOC_FIEMAP = 0xC020660B
@@ -509,6 +550,8 @@ class ScanReq(BaseModel):
 def scan(body: ScanReq, _=Depends(require_admin)):
     if _unit_active(UNIT):
         raise HTTPException(409, "a scan is already running")
+    if _unit_active(DEDUPE_UNIT):
+        raise HTTPException(409, "wait until deduplicating is done (its results would be overwritten)")
     for n in body.shares:
         _share(n)
     _write(STATUS, {"state": "running", "phase": "starting", "files": 0, "bytes": 0, "started": int(time.time())})
@@ -544,6 +587,8 @@ def dedupe(share: str, body: DedupeReq, _=Depends(require_admin)):
         raise HTTPException(400, "deduplicating needs a Btrfs volume - you can still delete the extra copies")
     if _unit_active(DEDUPE_UNIT):
         raise HTTPException(409, "already deduplicating")
+    if _unit_active(UNIT):
+        raise HTTPException(409, "wait until the scan is done")
     if not body.groups:
         raise HTTPException(400, "nothing selected")
     _write(DEDUPE_STATUS, {"state": "running", "share": share, "groups": len(body.groups), "done": 0, "freed": 0,
@@ -571,6 +616,10 @@ def delete_copies(share: str, body: DeleteReq, user=Depends(require_admin)):
     for g in groups:
         if set(g["files"]) <= want:
             raise HTTPException(400, "keep at least one copy of every file")
+    changed = still_identical(s["path"], groups, want)     # (the scan may be weeks old: check before deleting)
+    if changed:
+        raise HTTPException(409, "these files changed since the scan, so they may not be copies any more - scan "
+                                 "again first: " + ", ".join(changed[:5]) + (" …" if len(changed) > 5 else ""))
     files.delete(files.Paths(paths=[f"{s['name']}/{p}" for p in sorted(want)]), user=user)
     for g in groups:
         g["files"] = [f for f in g["files"] if f not in want]

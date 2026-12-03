@@ -51,7 +51,7 @@ DIRS = {"backup": "Backup", "repl": "Replication", "vault": "Backup Vault", "ant
 # shown, but changed back on their own page
 NO_UNDO = {"shares.json": "shared folders are created and removed on disk - change them back in Control Panel > Shared Folder",
            "network.json": "network changes need the network's own safety check - change them back in Control Panel > Network"}
-SECRET = re.compile(r"pass|secret|token|psk|private|community|apikey|api_key|credential|otp|seed", re.I)
+SECRET = re.compile(r"pass|secret|token|psk|private|community|apikey|api_key|credential|otp|seed|webhook|user_key|(^|_)url$", re.I)
 
 _LOCK = threading.Lock()
 
@@ -170,11 +170,18 @@ def _read(rel: str) -> bytes | None:
 
 
 def entries() -> list[dict]:
+    out = []
     try:
         with open(LOG) as f:
-            return [json.loads(x) for x in f if x.strip()]
-    except (OSError, ValueError):
-        return []
+            for x in f:
+                try:
+                    if x.strip():
+                        out.append(json.loads(x))
+                except ValueError:        # (a line torn by a full disk or power loss: the rest still counts)
+                    continue
+    except OSError:
+        pass
+    return out
 
 
 def _append(entry: dict) -> None:
@@ -288,6 +295,56 @@ def describe(e: dict) -> dict:
 
 # ---------- undo ----------
 
+_MISSING = object()
+
+
+def revert(before, after, current):
+    """(value, replaced): `current` with what the change from `before` to `after` did taken back - only the
+    fields it changed; fields changed later by others stay as they are now (pure; unit tested). A field this
+    change set and that was changed again since is put back too (replaced = True): undo means "as before"."""
+    if before == after:
+        return current, False
+    if isinstance(before, dict) and isinstance(after, dict) and isinstance(current, dict):
+        out, replaced = dict(current), False
+        for k in list(before) + [k for k in after if k not in before]:
+            b, a, c = before.get(k, _MISSING), after.get(k, _MISSING), current.get(k, _MISSING)
+            if b == a:
+                continue
+            if isinstance(b, dict) and isinstance(a, dict) and isinstance(c, dict):
+                v, r = revert(b, a, c)
+            else:
+                v, r = b, c != a
+            if v is _MISSING:
+                out.pop(k, None)
+            else:
+                out[k] = v
+            replaced = replaced or r
+        return out, replaced
+    return before, current != after                 # (lists, values: as a whole)
+
+
+def undo_bytes(before: bytes | None, after: bytes | None, current: bytes | None, unchanged: bool) -> tuple[bytes | None, bool]:
+    """What to write back for one file, and whether later changes to the same settings were replaced."""
+    if unchanged or before is None or after is None or current is None:
+        return before, not unchanged
+    try:
+        b, a, c = json.loads(before), json.loads(after), json.loads(current)
+    except ValueError:
+        return before, True
+    v, replaced = revert(b, a, c)
+    if v == b:
+        return before, replaced
+    return json.dumps(v, indent=1).encode(), replaced
+
+
+def _read_current(rel: str) -> bytes | None:
+    try:
+        with open(os.path.join(STATE_DIR, rel), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def _write_back(rel: str, data: bytes | None) -> None:
     p = os.path.join(STATE_DIR, rel)
     if data is None:
@@ -355,13 +412,17 @@ def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: li
             cfg = {}
         if cfg and not firewall._allowed(cfg, client_ip, port or 5001):
             raise HTTPException(400, f"the earlier firewall rules would block you ({client_ip}) - change them in Control Panel > Security > Firewall")
+    changed_since = []
     for c in todo:
-        _write_back(c["file"], blob(c["before"]))
+        data, replaced = undo_bytes(blob(c["before"]), blob(c["after"]), _read_current(c["file"]),
+                                    cur.get(c["file"]) == c["after"])
+        _write_back(c["file"], data)
+        if replaced:
+            changed_since.append(c["file"])
     report: list[str] = []
     _reapply([c["file"] for c in todo], report)
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(e["time"]))
     entry = record(user, "undo", f"undid the change of {when} by {e['user']}")
-    changed_since = [c["file"] for c in todo if cur.get(c["file"]) != c["after"]]
     return {"ok": True, "report": report, "entry": entry["id"] if entry else None,
             "later_changes_overwritten": [area(f) for f in changed_since]}
 

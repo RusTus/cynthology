@@ -29,6 +29,7 @@ from .util import DEV, STATE_DIR, write_json
 router = APIRouter(prefix="/api/hardware/fans", tags=["hardware"])
 CFG = os.path.join(STATE_DIR, "fans.json")
 STATE = os.path.join(STATE_DIR, "fans-state.json")
+PROBING = os.path.join(STATE_DIR, "fans-probing.json")      # (a fan test under way: how each header was)
 HWMON = os.environ.get("CYN_HWMON") or (os.path.join(STATE_DIR, "fake-hwmon") if DEV else "/sys/class/hwmon")
 UNIT = "cynthology-fans.service"
 INTERVAL = 5
@@ -103,7 +104,7 @@ def temps(drives: dict | None = None) -> dict:
                 break
     except (AttributeError, OSError, ImportError):
         pass
-    d = [t for t in (drives or {}).values() if t]
+    d = [t for t in (drives or {}).values() if isinstance(t, (int, float)) and t]
     return {"cpu": cpu, "drive": max(d) if d else None}
 
 
@@ -114,9 +115,9 @@ def drive_temps() -> dict:
         name = d["name"]
         try:
             s = storage.smart(name, let_sleep=True)
-            out[name] = None if s.get("asleep") else s.get("temperature")
+            out[name] = None if s.get("asleep") else (s.get("temperature") or "?")
         except Exception:  # noqa: BLE001
-            out[name] = None
+            out[name] = "?"                      # (awake or not, its temperature is unknown)
     return out
 
 
@@ -185,17 +186,58 @@ def give_back(cfg: dict | None = None) -> None:
     by = {h["id"]: h for h in headers()}
     for i, ch in cfg["channels"].items():
         h = by.get(i)
-        if not h or ch.get("orig_enable") is None:
+        if not h:
             continue
-        try:
-            if str(ch["orig_enable"]) == "1" and ch.get("orig_pwm") is not None:
-                _write(h["pwm"], ch["orig_pwm"])
-            _write(h["enable"], ch["orig_enable"])
-        except OSError:
-            pass
+        if ch.get("orig_enable") is None:
+            if ch.get("controls"):                 # (how the BIOS had it is unknown: never leave it slow)
+                try:
+                    _write(h["pwm"], 255)
+                except OSError:
+                    pass
+            continue
+        restore(h, ch["orig_enable"], ch.get("orig_pwm"))
+
+
+def restore(h: dict, enable, pwm, set_pwm: bool = False) -> None:
+    """Put one header back. Each write tried on its own; a header that can't be handed back runs at full speed.
+    set_pwm: also its speed value when the BIOS controls it (right after a test: it hasn't moved since)."""
+    try:
+        if pwm is not None and (str(enable) == "1" or set_pwm):
+            _write(h["pwm"], pwm)
+    except OSError:
+        pass
+    try:
+        _write(h["enable"], enable)
+        return
+    except OSError:
+        pass
+    try:
+        _write(h["pwm"], 255)
+    except OSError:
+        pass
 
 
 # ---------- step 1: find the fans (only when asked) ----------
+
+def _unlink(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def recover_probe() -> None:
+    """At start-up: a fan test cut off by a restart or crash left headers in manual mode - put them back."""
+    try:
+        with open(PROBING) as f:
+            pending = json.load(f)
+    except (OSError, ValueError):
+        return
+    by = {h["id"]: h for h in headers()}
+    for hid, o in pending.items():
+        if hid in by and o.get("enable") is not None:
+            restore(by[hid], o["enable"], o.get("pwm"), set_pwm=True)
+    _unlink(PROBING)
 
 def _dev_rpm_follow(h: dict, fan: dict) -> int | None:
     """(DEV: a pretend board - fan N spins with pwm N, the last header has nothing connected)"""
@@ -212,8 +254,11 @@ def probe(settle: float = 6.0) -> dict:
     cfg = load()
     found = {}
     try:
+        pending = {}
         for h in hs:
             orig_en, orig_pwm = _read(h["enable"]), _read(h["pwm"])
+            pending[h["id"]] = {"enable": orig_en, "pwm": orig_pwm}
+            write_json(PROBING, pending)                   # (before touching it: a restart mid-test puts it back)
             read = (lambda f, h=h: _dev_rpm_follow(h, f)) if DEV else (lambda f: rpm(f["path"]))
             try:
                 _write(h["enable"], 1)
@@ -227,13 +272,13 @@ def probe(settle: float = 6.0) -> dict:
                 found[h["id"]] = {"controls": [], "error": str(e), "orig_enable": orig_en, "orig_pwm": orig_pwm}
                 continue
             finally:
-                try:
-                    if orig_pwm is not None:
+                if orig_en is not None:
+                    restore(h, orig_en, orig_pwm, set_pwm=True)
+                elif orig_pwm is not None:
+                    try:
                         _write(h["pwm"], orig_pwm)
-                    if orig_en is not None:
-                        _write(h["enable"], orig_en)
-                except OSError:
-                    pass
+                    except OSError:
+                        pass
                 _probe["done"] += 1
             ctl = [f for f in hi if (hi[f] or 0) > 200 and (lo[f] or 0) < hi[f] * 0.8]
             stalls = any((hi[f] or 0) > 200 and not lo[f] for f in ctl)
@@ -243,6 +288,7 @@ def probe(settle: float = 6.0) -> dict:
         cfg["channels"] = found
         cfg["probed"] = int(time.time())
         save(cfg)
+        _unlink(PROBING)
         return found
     except Exception as e:  # noqa: BLE001
         _probe["error"] = str(e)
@@ -253,26 +299,52 @@ def probe(settle: float = 6.0) -> dict:
 
 # ---------- the service (cynthology-fans) ----------
 
+class DriveReader(threading.Thread):
+    """Drive temperatures every DRIVE_EVERY s beside the fan loop: a hanging drive mustn't freeze the fans."""
+    def __init__(self, stop: threading.Event):
+        super().__init__(daemon=True, name="drive-temps")
+        self.stop, self.value, self.at = stop, None, 0.0
+
+    def run(self):
+        while not self.stop.is_set():
+            try:
+                self.value, self.at = drive_temps(), time.time()
+            except Exception:  # noqa: BLE001
+                pass
+            self.stop.wait(DRIVE_EVERY)
+
+    def current(self) -> dict | None:
+        """The latest reading, or None when there's none from the last 3 readings' time."""
+        if self.value is None:
+            return {} if time.time() - self.started_at < 3 * DRIVE_EVERY else None
+        return self.value if time.time() - self.at < 3 * DRIVE_EVERY else None
+
+    def start(self):
+        self.started_at = time.time()
+        super().start()
+
 def run() -> None:
     cfg = load()
     stop = threading.Event()
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGTERM, lambda *_: stop.set())
         signal.signal(signal.SIGINT, lambda *_: stop.set())
-    last, drives, drives_at = {}, {}, 0.0
+    last = {}
+    reader = DriveReader(stop)
+    reader.start()
     try:
         while not stop.is_set():
             cfg = load()
             if cfg["mode"] == "bios":
                 break
-            if time.time() - drives_at >= DRIVE_EVERY:
-                try:
-                    drives = drive_temps()
-                except Exception:  # noqa: BLE001  (no drive temperatures: the processor's, else full speed)
-                    drives = {}
-                drives_at = time.time()
+            drives = reader.current()
             t = temps(drives)
-            want, why = target(cfg["mode"], t, drives_seen=bool([v for v in drives.values() if v]) or not drives)
+            if drives is None:                    # (no recent reading - a drive or controller hangs: assume the worst)
+                drives = {}
+                seen = True
+            else:
+                seen = any(v is not None for v in drives.values()) or not drives
+            want, why = target(cfg["mode"], t, drives_seen=seen)
             out = {}
             for h in used(cfg):
                 pct = max(want, h.get("min_pct", 30), h.get("min_user", 0))

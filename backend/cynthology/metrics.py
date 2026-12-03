@@ -95,8 +95,9 @@ def record_volumes(db: sqlite3.Connection, now: int) -> None:
             v = os.statvfs(p["mount"])
         except OSError:
             continue
-        size = v.f_blocks * v.f_frsize
-        db.execute("INSERT OR REPLACE INTO volumes VALUES (?, ?, ?, ?)", (ts, p.get("name") or p["mount"], size - v.f_bfree * v.f_frsize, size))
+        used = (v.f_blocks - v.f_bfree) * v.f_frsize
+        size = used + v.f_bavail * v.f_frsize      # (what can still be written: without ext4's root reserve; Btrfs's own estimate)
+        db.execute("INSERT OR REPLACE INTO volumes VALUES (?, ?, ?, ?)", (ts, p.get("name") or p["mount"], used, size))
 
 
 def _loop() -> None:

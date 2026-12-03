@@ -51,10 +51,20 @@ async function buddyView(pane, back) {
             h("td", { class: "bd-row bd-end" },
               h("button", { class: "btn small", onclick: async () => { await act(() => API.put(`/api/buddy/offers/${o.name}`, { paused: !o.paused }), o.paused ? "Resumed" : "Paused"); redraw(); } },
                 o.paused ? t("Resume") : t("Pause")),
+              h("button", { class: "btn small", onclick: () => space(o) }, t("Space")),
               h("button", { class: "btn small", onclick: () => invite(null, o) }, t("New code")),
               h("button", { class: "btn small danger", onclick: () => remove(o) }, t("Remove"))));
         }))
         : h("p", { class: "muted" }, t("Nobody yet. Invite a buddy to give them space for their backups.")));
+  }
+
+  function space(o) {
+    const inp = h("input", { type: "number", min: 1, max: 1000000, value: Math.round(o.quota / 1e9), style: "width:120px" });
+    const close = modal(t("Space for") + " " + o.name, h("div", { class: "form" },
+      h("label", { style: "display:grid;gap:4px" }, t("Space you promise them (GB)"), inp),
+      h("div", { class: "muted", style: "font-size:12px" }, t("A buddy who goes 25 % over it is paused until you give them more space and resume them."))),
+      [[t("Save"), async () => { await act(() => API.put(`/api/buddy/offers/${o.name}`, { paused: o.paused, quota_gb: +inp.value }), t("Saved")); close(); redraw(); }, "primary"],
+       [t("Cancel"), null]]);
   }
 
   // ---- your backups at buddies ----

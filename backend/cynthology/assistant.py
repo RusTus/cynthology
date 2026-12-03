@@ -301,7 +301,8 @@ async def confirm_action(pid: str, request: Request, user=Depends(require_admin)
     entry = next((e for e in reversed(await run_in_threadpool(settingshistory.entries))
                   if e.get("time", 0) >= int(start) - 1 and e.get("user") == user["user"] and e.get("note")), None)
     undo = assistactions.remember(user, preview["title"], preview.get("inverse"),
-                                  entry["id"] if entry and preview.get("undo") else None) if preview.get("undo") else None
+                                  entry["id"] if entry and preview.get("undo") else None,
+                                  assistactions.FILES.get(p["action"])) if preview.get("undo") else None
     return {"ok": True, "title": preview["title"], "undo": undo, "history": entry["id"] if entry else None}
 
 
@@ -312,7 +313,8 @@ async def undo_action(uid: str, request: Request, user=Depends(require_admin)):
     if d["inverse"]:
         await _send(request, d["inverse"])
         return {"ok": True}
-    return await _send(request, [("POST", f"/api/settings-history/{d['history']}/undo", {})])
+    body = {"files": d["files"]} if d.get("files") else {}
+    return await _send(request, [("POST", f"/api/settings-history/{d['history']}/undo", body)])
 
 
 async def _send(request: Request, reqs: list) -> dict:

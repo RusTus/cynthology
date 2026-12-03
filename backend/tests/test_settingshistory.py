@@ -172,3 +172,38 @@ def test_settings_json_named_by_page(st):
 def test_new_file_has_no_empty_value_row():
     rows = sh.diff(None, b'{"enabled": true}')
     assert rows == [{"field": "enabled", "before": None, "after": True}]
+
+
+def test_revert_only_what_the_change_did():
+    before = {"ntp": "pool", "pw": {"min": 8, "upper": False}, "tls": "modern"}
+    after = {"ntp": "time.example", "pw": {"min": 8, "upper": False}, "tls": "modern"}
+    later = {"ntp": "time.example", "pw": {"min": 12, "upper": True}, "tls": "strict", "new": 1}
+    assert sh.revert(before, after, later) == ({**later, "ntp": "pool"}, False)    # (the later policy stays)
+    assert sh.revert({"a": 1}, {"a": 2}, {"a": 3}) == ({"a": 1}, True)           # (same field changed again: replaced)
+    assert sh.revert({"a": 1}, {"a": 1, "b": 2}, {"a": 5, "b": 2}) == ({"a": 5}, False)    # (added: removed again)
+    assert sh.revert([1], [1, 2], [1, 2, 3]) == ([1], True)                       # (lists as a whole)
+
+
+def test_undo_keeps_unrelated_later_changes(st):
+    put(st, "settings.json", {"ntp": "pool", "enforce_2fa": False})
+    sh.record("system", "")
+    put(st, "settings.json", {"ntp": "time.example", "enforce_2fa": False})
+    e = sh.record("admin", "")
+    put(st, "settings.json", {"ntp": "time.example", "enforce_2fa": True})     # (a stricter policy, later)
+    sh.record("admin", "")
+    r = sh.undo(e["id"], "admin")
+    assert json.loads((st / "settings.json").read_text()) == {"ntp": "pool", "enforce_2fa": True}
+    assert r["later_changes_overwritten"] == []
+
+
+def test_torn_log_line_hides_nothing_else(st):
+    put(st, "ups.json", {"a": 1})
+    sh.record("system", "")
+    put(st, "ups.json", {"a": 2})
+    sh.record("admin", "")
+    assert len(sh.entries()) == 1
+    with open(sh.LOG, "a") as f:
+        f.write('{"id": "torn", "ti\n')
+    put(st, "ups.json", {"a": 3})
+    sh.record("admin", "")
+    assert len(sh.entries()) == 2                    # (before the fix: none at all)

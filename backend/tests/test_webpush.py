@@ -129,10 +129,20 @@ def test_message_reaches_browser_intact(st, monkeypatch):
     def urlopen(req, timeout):
         posted.update(url=req.full_url, body=req.data, headers=dict(req.header_items()))
         return R()
-    monkeypatch.setattr(wp.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(wp, "_open", urlopen)
     sub = {"id": "x", "endpoint": "https://updates.push.services.mozilla.com/wpush/v2/abc", "keys": {"p256dh": p256dh, "auth": auth}}
     assert wp.send_one(sub, {"title": "Backup failed", "body": "nightly"}, "high") == 201
     assert posted["headers"]["Content-encoding"] == "aes128gcm" and posted["headers"]["Urgency"] == "high"
     assert posted["headers"]["Authorization"].startswith("vapid t=")
     assert json.loads(decrypt(posted["body"], k, p256dh, auth)) == {"title": "Backup failed", "body": "nightly"}
     assert wp.send_one({**sub, "endpoint": "https://10.0.0.1/x"}, {"title": "x"}) == 400        # (never contacted)
+
+
+def test_redirect_not_followed():
+    import urllib.error
+    import urllib.request
+    h = wp._NoRedirect()
+    req = urllib.request.Request("https://fcm.googleapis.com/x", data=b"x", method="POST")
+    with pytest.raises(urllib.error.HTTPError) as e:
+        h.redirect_request(req, None, 307, "x", {}, "https://10.0.0.1/steal")
+    assert e.value.code == 307

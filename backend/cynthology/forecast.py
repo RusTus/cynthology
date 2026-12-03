@@ -87,11 +87,11 @@ def connect(path: str | None = None) -> sqlite3.Connection:
 
 def record_drive(db: sqlite3.Connection, d: dict, counters: dict, now: float | None = None) -> None:
     """Called by the health check for every drive it reads (several times a day: the day's last reading wins)."""
-    if not counters:
-        return
+    if not counters or not d.get("serial"):      # (no serial: sdX names change between boots - one drive's
+        return                                      #  history would carry on as another's)
     day = int((now or time.time()) // DAY)
     db.execute("INSERT OR REPLACE INTO drives VALUES (?, ?, ?, ?, ?)",
-               (day, d.get("serial") or d["name"], d["name"], d.get("model", ""), json.dumps(counters)))
+               (day, d["serial"], d["name"], d.get("model", ""), json.dumps(counters)))
     db.execute("DELETE FROM drives WHERE day < ?", (day - 400,))
     db.commit()
 

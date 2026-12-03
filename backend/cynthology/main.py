@@ -97,6 +97,10 @@ def start_metrics():
     if DEV:
         energy.dev_history()
     energy.start()                  # Energy: a sample a minute
+    try:
+        fans.recover_probe()        # (a fan test cut off by a restart: hand those fans back to the BIOS)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @app.on_event("startup")

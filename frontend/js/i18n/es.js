@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2969 entries.
+// Generated from the English UI strings (see i18n.js). 2974 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2968,5 +2968,10 @@ i18nAdd("es", {
 "a day, on average": "al día, de media",
 "a month": "al mes",
 "a year": "al año",
-"Energy per day": "Energía por día"
+"Energy per day": "Energía por día",
+"Space": "Espacio",
+"Space for": "Espacio para",
+"Space you promise them (GB)": "Espacio que le promete (GB)",
+"A buddy who goes 25 % over it is paused until you give them more space and resume them.": "Un compañero que lo supere en un 25 % queda en pausa hasta que le dé más espacio y lo reanude.",
+"skipped - the backup drive wasn't connected": "omitido - el disco de copia no estaba conectado"
 });

@@ -148,10 +148,19 @@ def send_one(sub: dict, message: dict, urgency: str = "normal", ttl: int = 86400
         "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": str(ttl),
         "Urgency": urgency, "Authorization": vapid_header(sub["endpoint"])})
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with _open(req, timeout=15) as r:
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A push service never redirects; following one would send the message (and our signature) elsewhere."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
+_open = urllib.request.build_opener(_NoRedirect).open
 
 
 def send_all(level: str, title: str, detail: str) -> list[str]:
@@ -269,8 +278,11 @@ def unsubscribe(sid: str, user=Depends(require_admin)):
 def test(sid: str, user=Depends(require_admin)):
     _, s = _own(sid, user)
     import socket
-    st = send_one(s, {"title": f"Test from {socket.gethostname()}", "body": "Alerts from your NAS will arrive like this.",
-                      "level": "info", "time": int(time.time()), "tag": "test"})
+    try:
+        st = send_one(s, {"title": f"Test from {socket.gethostname()}", "body": "Alerts from your NAS will arrive like this.",
+                          "level": "info", "time": int(time.time()), "tag": "test"})
+    except OSError as e:                      # (URLError, timeouts: the push service can't be reached)
+        raise HTTPException(502, f"couldn't reach the push service: {getattr(e, 'reason', None) or e}")
     if st in (404, 410):
         with _LOCK:
             save([x for x in load() if x["id"] != sid])

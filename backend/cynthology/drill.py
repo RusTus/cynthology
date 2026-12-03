@@ -11,11 +11,16 @@ It also notices a backup that silently stopped (its newest version is much older
 The result shows on each task in the Backup app; a failed drill raises an alert. The restored files are removed.
 """
 import datetime
+import fcntl
 import hashlib
 import json
 import os
 import random
+import re
 import shutil
+import subprocess
+import tempfile
+import threading
 import time
 
 from .util import DEV, STATE_DIR
@@ -154,11 +159,65 @@ def _work_dir(t: dict) -> str:
     return d
 
 
+def pattern(path: str) -> str:
+    """A path as a restic --include pattern matching only itself: [ ] * ? and \\ are pattern characters
+    (pure; unit tested)."""
+    return re.sub(r"([\[\]*?\\])", r"\\\1", path)
+
+
+def list_and_pick(t: dict, snap_id: str) -> list[dict]:
+    """`restic ls` read line by line into the sampler: a backup of millions of files never sits in memory."""
+    from . import backup
+    repo, env = backup.repo_and_env(t)
+    cmd = ["restic", "-r", repo]
+    if "CYN_SFTP_COMMAND" in env:
+        cmd += ["-o", f"sftp.command={env.pop('CYN_SFTP_COMMAND')}"]
+    cmd += ["--json", "ls", snap_id]
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=err, text=True)
+
+        def nodes():
+            for line in p.stdout:
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    pass
+        timer = threading.Timer(3 * 3600, p.kill)
+        timer.start()
+        try:
+            chosen = pick(nodes())
+            p.stdout.read()
+            code = p.wait()
+        finally:
+            timer.cancel()
+            if p.poll() is None:
+                p.kill()
+        if code != 0:
+            err.seek(0)
+            last = (err.read().decode(errors="replace").strip().splitlines() or [f"restic exited with code {code}"])[-1]
+            raise RuntimeError("couldn't list the backup: " + last)
+    return chosen
+
+
 def run(tid: str, now: float | None = None) -> dict:
     """One fire drill (runs in its own systemd unit, like a backup)."""
     from . import backup
     t = backup.get_task(tid)
     started = time.time()
+    lock = open(os.path.join(backup.DIR, f"{tid}.lock"), "w")      # (the backup's own lock: never both at once -
+    try:                                                            #  prune needs the repository to itself)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        return {"state": "skipped", "reason": "the backup is running"}
+    try:
+        return _run(t, tid, started, now)
+    finally:
+        lock.close()
+
+
+def _run(t: dict, tid: str, started: float, now: float | None) -> dict:
+    from . import backup
     backup.write_status(tid, drill={"state": "running", "started": int(started)})
     res = {"state": "failed", "started": int(started), "files": 0, "bytes": 0, "match": 0, "changed": 0,
            "problems": [], "warning": None}
@@ -167,30 +226,21 @@ def run(tid: str, now: float | None = None) -> dict:
         r = backup.restic(t, "snapshots", "--tag", f"cyn-{tid}", "--latest", "1", json_out=True, timeout=1800)
         if r.returncode != 0:
             raise RuntimeError("couldn't open the backup: " + backup._err(r))
-        snaps = json.loads(r.stdout or "[]")
-        latest = snaps[-1] if snaps else None
+        snaps = json.loads(r.stdout or "[]")              # (--latest 1 is per host and folder set: the newest of them)
+        latest = max(snaps, key=lambda x: _mtime(x["time"])) if snaps else None
         res["warning"] = stale(_mtime(latest["time"]) if latest else None, t, now or time.time())
         if not latest:
             raise RuntimeError("there is no backup version to restore from yet")
         res["version"], res["version_time"] = latest["short_id"], latest["time"]
         total = (latest.get("summary") or {}).get("total_bytes_processed")
-        r = backup.restic(t, "ls", latest["id"], json_out=True, timeout=3 * 3600)
-        if r.returncode != 0:
-            raise RuntimeError("couldn't list the backup: " + backup._err(r))
-        nodes = []
-        for line in r.stdout.splitlines():
-            try:
-                nodes.append(json.loads(line))
-            except ValueError:
-                pass
-        chosen = pick(nodes)
+        chosen = list_and_pick(t, latest["id"])
         if not chosen:
             raise RuntimeError("the backup holds no files")
         work = _work_dir(t)
         t0 = time.time()
         args = ["restore", latest["id"], "--target", work, "--verify"]
         for n in chosen:
-            args += ["--include", n["path"]]
+            args += ["--include", pattern(n["path"])]
         r = backup.restic(t, *args, log=True, timeout=6 * 3600)
         secs = max(time.time() - t0, 0.001)
         if r.returncode != 0:
@@ -213,7 +263,10 @@ def run(tid: str, now: float | None = None) -> dict:
             res["full_restore_seconds"] = int(total / res["speed"])
         res["state"] = "failed" if res["problems"] else ("warning" if res["warning"] else "ok")
     except Exception as e:  # noqa: BLE001
-        res["problems"].append({"path": "", "problem": str(e)[:500]})
+        if str(e) == backup.NOT_CONNECTED:     # (a USB drive taken off-site or swapped: nothing to test this week)
+            res.update(state="skipped", reason=str(e))
+        else:
+            res["problems"].append({"path": "", "problem": str(e)[:500]})
     finally:
         if work:
             shutil.rmtree(work, ignore_errors=True)

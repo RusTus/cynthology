@@ -60,6 +60,7 @@ def setup(tmp_path, monkeypatch):
     for i in range(8):
         (docs / f"note{i}.txt").write_text(f"note {i}\n" * 50)
     (docs / "sub" / "big.bin").write_bytes(os.urandom(2 << 20))
+    (docs / "Holiday [2019] *best*?.txt").write_text("pattern characters in the name\n" * 20)
     monkeypatch.setattr(shares, "load", lambda: [{"name": "docs", "path": str(docs)}])
     t = {"id": "t1", "name": "Nightly", "sources": ["docs"], "dest": {"type": "local", "path": str(tmp_path / "repo")},
          "schedule": {"enabled": True, "days": [0, 1, 2, 3, 4, 5, 6], "time": "02:00"}, "retention": {}, "exclude": []}
@@ -76,7 +77,7 @@ def test_drill_restores_and_matches(setup):
     tmp, docs, alerts = setup
     r = drill.run("t1")
     assert r["state"] == "ok", r
-    assert r["files"] == 9 and r["match"] == 9 and not r["problems"]
+    assert r["files"] == 10 and r["match"] == 10 and not r["problems"]
     assert r["full_restore_seconds"] >= 0 and r["speed"] > 0
     assert backup.read_status("t1")["drill"]["state"] == "ok"
     assert not os.listdir(os.path.join(drill.STATE_DIR, "drill-work")) or not os.path.exists(os.path.join(drill.STATE_DIR, "drill-work", "t1"))
@@ -84,7 +85,7 @@ def test_drill_restores_and_matches(setup):
     # a file edited since: still restored and verified, just not compared
     (docs / "note1.txt").write_text("edited")
     r = drill.run("t1")
-    assert r["state"] == "ok" and r["changed"] == 1 and r["match"] == 8
+    assert r["state"] == "ok" and r["changed"] == 1 and r["match"] == 9
 
 
 def test_drill_catches_a_damaged_backup(setup):
@@ -111,3 +112,16 @@ def test_due(setup, monkeypatch):
     tasks[0]["drill"] = {"enabled": False}
     backup.save_tasks(tasks)
     assert drill.due(now + 30 * 86400) == []
+
+
+def test_drill_waits_for_its_backup(setup):
+    """Never at the same time as its backup (prune needs the repository to itself)."""
+    import fcntl
+    with open(os.path.join(backup.DIR, "t1.lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        assert drill.run("t1")["state"] == "skipped"
+    assert drill.run("t1")["state"] == "ok"
+
+
+def test_include_pattern():
+    assert drill.pattern("/v/a [1]/b*?.txt") == "/v/a \\[1\\]/b\\*\\?.txt"

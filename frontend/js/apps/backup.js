@@ -59,7 +59,7 @@ WM.register("backup", {
       if (!d) return on ? h("div", { class: "drill-line muted" }, "🧯 " + t_("Fire drill: the first test restore runs after the first backup")) : null;
       if (d.state === "running") return h("div", { class: "drill-line" }, h("span", { class: "pill warn" }, "🧯 " + t_("Fire drill running…")));
       const pill = { ok: "ok", warning: "warn", failed: "bad" }[d.state] || "";
-      const label = { ok: t_("passed"), warning: t_("passed, with a warning"), failed: t_("FAILED") }[d.state] || d.state;
+      const label = { ok: t_("passed"), warning: t_("passed, with a warning"), failed: t_("FAILED"), skipped: t_("skipped - the backup drive wasn't connected") }[d.state] || d.state;
       const det = h("details", { class: "drill-det" },
         h("summary", {}, h("span", { class: "pill " + pill }, "🧯 " + t_("Fire drill") + " " + label), " ", h("span", { class: "muted" }, fmtTime(d.finished))),
         h("div", { class: "muted", style: "font-size:12px;display:grid;gap:2px;margin-top:4px" },

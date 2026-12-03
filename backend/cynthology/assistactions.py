@@ -197,12 +197,18 @@ def take(pid: str, user: dict) -> dict:
     return p
 
 
-def remember(user: dict, title: str, inverse: list | None, history: str | None) -> str | None:
+# the settings file each undoable action changes: its Undo puts back only that (a Settings History entry can hold
+# other changes made at the same moment, by someone else)
+FILES = {"ransomware_shield": ["shield.json"], "https_redirect": ["settings.json"], "drive_sleep": ["hardware.json"]}
+
+
+def remember(user: dict, title: str, inverse: list | None, history: str | None, files: list[str] | None = None) -> str | None:
     if not inverse and not history:
         return None
     uid = secrets.token_urlsafe(9)
     with _LOCK:
-        _DONE[uid] = {"user": user["user"], "title": title, "inverse": inverse, "history": history, "time": time.time()}
+        _DONE[uid] = {"user": user["user"], "title": title, "inverse": inverse, "history": history, "files": files,
+                      "time": time.time()}
         for k in sorted(_DONE, key=lambda k: _DONE[k]["time"])[:-200]:
             del _DONE[k]
     return uid
@@ -255,5 +261,6 @@ async def call(app, method: str, path: str, body: dict, auth: str) -> tuple[int,
 
 
 def note_for(headers) -> str:
-    return "suggested by the Assistant" if secrets.compare_digest(headers.get("x-cyn-assistant", ""), INTERNAL_KEY) else ""
+    got = headers.get("x-cyn-assistant", "").encode("utf-8", "surrogateescape")
+    return "suggested by the Assistant" if secrets.compare_digest(got, INTERNAL_KEY.encode()) else ""
 

@@ -20,6 +20,7 @@ def board(tmp_path, monkeypatch):
     monkeypatch.setattr(fans, "HWMON", str(tmp_path / "hwmon"))
     monkeypatch.setattr(fans, "CFG", str(tmp_path / "fans.json"))
     monkeypatch.setattr(fans, "STATE", str(tmp_path / "fans-state.json"))
+    monkeypatch.setattr(fans, "PROBING", str(tmp_path / "fans-probing.json"))
     monkeypatch.setattr(fans, "_service", lambda on: None)                   # (the loop is started by the tests)
     fans.dev_board()
     (tmp_path / "hwmon" / "hwmon0").mkdir()
@@ -110,3 +111,59 @@ def test_drive_temps_from_storage():
     """(the real readout, on the DEV storage data: spinning drives only, by name)"""
     t = fans.drive_temps()
     assert t and all(isinstance(k, str) for k in t) and all(v is None or isinstance(v, (int, float)) for v in t.values())
+
+
+def test_probe_cut_off_is_put_back_at_start(board, monkeypatch):
+    """The web service restarted in the middle of "Find my fans": the next start hands the header back."""
+    def crash(settle):
+        raise SystemExit
+    monkeypatch.setattr(fans.time, "sleep", crash)
+    with pytest.raises(SystemExit):              # (dies after setting the first header to manual, 100 %)
+        fans.probe(settle=1)
+    # the probe's own finally put it back here; simulate the process dying before it could
+    (board / "pwm1_enable").write_text("1")
+    (board / "pwm1").write_text("255")
+    assert os.path.exists(fans.PROBING)
+    fans.recover_probe()
+    assert (rd(board, "pwm1_enable"), rd(board, "pwm1")) == ("5", "120") and not os.path.exists(fans.PROBING)
+
+
+def test_give_back_when_a_write_fails(board, monkeypatch):
+    fans.probe(settle=0)
+    (board / "pwm1_enable").write_text("1")
+    real = fans._write
+
+    def flaky(path, value):
+        if path.endswith("pwm1"):
+            raise OSError(5, "EIO")
+        real(path, value)
+    monkeypatch.setattr(fans, "_write", flaky)
+    fans.give_back()
+    assert rd(board, "pwm1_enable") == "5"                         # (the BIOS still gets it back)
+    monkeypatch.setattr(fans, "_write", lambda p, v: (_ for _ in ()).throw(OSError(5, "EIO")) if p.endswith("enable") else real(p, v))
+    (board / "pwm2_enable").write_text("1")
+    (board / "pwm2").write_text("40")
+    fans.give_back()
+    assert rd(board, "pwm2") == "255"                              # (can't hand it back: full speed, never slow)
+
+
+def test_unknown_drive_temperature_is_not_asleep(monkeypatch):
+    from cynthology import hardware, storage
+    monkeypatch.setattr(hardware, "hard_drives", lambda: [{"name": "sda"}, {"name": "sdb"}, {"name": "sdc"}])
+    monkeypatch.setattr(storage, "smart", lambda n, let_sleep: {"sda": {"asleep": True}, "sdb": {}}.get(n) or (_ for _ in ()).throw(RuntimeError()))
+    d = fans.drive_temps()
+    assert d == {"sda": None, "sdb": "?", "sdc": "?"}
+    t = fans.temps(d)
+    assert t["drive"] is None
+    seen = any(v is not None for v in d.values())
+    assert fans.target("quiet", {"drive": None, "cpu": None}, drives_seen=seen) == (100, "no temperature to go by")
+
+
+def test_stale_drive_reading_counts_as_unknown(monkeypatch):
+    r = fans.DriveReader(threading.Event())
+    r.started_at = time.time() - 1000
+    assert r.current() is None
+    r.value, r.at = {"sda": 40}, time.time()
+    assert r.current() == {"sda": 40}
+    r.at -= 3 * fans.DRIVE_EVERY + 1
+    assert r.current() is None

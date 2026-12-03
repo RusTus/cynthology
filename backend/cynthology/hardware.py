@@ -83,7 +83,11 @@ def drive_states() -> list[dict]:
     for d in hard_drives() if not DEV else [{"name": "sdb", "model": "WD Red", "serial": "X"}]:
         state = "unknown"
         if not DEV:
-            r = subprocess.run(["hdparm", "-C", f"/dev/{d['name']}"], capture_output=True, text=True)
+            try:                    # (a drive stuck in the kernel mustn't hang the caller)
+                r = subprocess.run(["hdparm", "-C", f"/dev/{d['name']}"], capture_output=True, text=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                out.append({"name": d["name"], "model": d.get("model", ""), "serial": d.get("serial", ""), "state": "unknown"})
+                continue
             m = re.search(r"drive state is:\s+(.+)", r.stdout)
             state = "asleep" if m and "standby" in m.group(1) else "spinning" if m else "unknown"
         out.append({"name": d["name"], "model": d.get("model", ""), "serial": d.get("serial", ""), "state": state})

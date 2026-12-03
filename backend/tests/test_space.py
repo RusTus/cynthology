@@ -2,6 +2,7 @@ import os
 import time
 
 import pytest
+from fastapi import HTTPException
 
 os.environ["CYN_DEV"] = "1"
 
@@ -71,6 +72,20 @@ def test_delete_keeps_one_copy(tmp_path, monkeypatch):
         space.delete_copies("data", space.DeleteReq(paths=g["files"]), user=admin)
     with pytest.raises(Exception):
         space.delete_copies("data", space.DeleteReq(paths=["Docs/small.txt"]), user=admin)
+    # edited since the scan (same size, different bytes): not a copy any more - refused
+    target = os.path.join(root, g["files"][1])
+    orig = open(target, "rb").read()
+    open(target, "wb").write(bytes([orig[0] ^ 1]) + orig[1:])
+    with pytest.raises(HTTPException) as e:
+        space.delete_copies("data", space.DeleteReq(paths=g["files"][1:]), user=admin)
+    assert e.value.status_code == 409 and os.path.exists(target)
+    open(target, "wb").write(orig)
+    # the copy to keep was removed by hand since: refused too
+    kept = os.path.join(root, g["files"][0])
+    os.rename(kept, kept + ".moved")
+    with pytest.raises(HTTPException):
+        space.delete_copies("data", space.DeleteReq(paths=g["files"][1:]), user=admin)
+    os.rename(kept + ".moved", kept)
     space.delete_copies("data", space.DeleteReq(paths=g["files"][1:]), user=admin)
     assert os.path.exists(os.path.join(root, "#recycle/Backup/old/a copy.jpg"))
     assert space.get_result("data")["duplicates"]["count"] == 0

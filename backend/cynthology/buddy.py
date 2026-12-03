@@ -22,6 +22,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import socket
 import time
 
@@ -73,6 +74,8 @@ def decode(code: str) -> dict:
     need = {"from": str, "hosts": list, "port": int, "account": str, "password": str, "fingerprint": str}
     if not isinstance(inv, dict) or any(not isinstance(inv.get(k), t) for k, t in need.items()):
         raise ValueError("the invite code is incomplete - copy it again, all of it")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", inv["password"]):
+        raise ValueError("the invite code isn't valid")
     if not vault.ACCOUNT_RE.fullmatch(inv["account"]) or not 0 < inv["port"] < 65536 or not inv["hosts"]:
         raise ValueError("the invite code isn't valid")
     if not re.fullmatch(r"([0-9A-F]{2}:){31}[0-9A-F]{2}", inv["fingerprint"]):
@@ -143,6 +146,9 @@ def last_backup(account: str) -> int | None:
     return newest
 
 
+HARD_LIMIT = 1.25                # x the promised space: the buddy is paused
+
+
 class Invite(BaseModel):
     name: str                       # what you call your buddy, e.g. "alex"
     quota_gb: int = 1000            # the space you promise them
@@ -210,6 +216,7 @@ def overview(_=Depends(require_admin)):
 
 class Pause(BaseModel):
     paused: bool
+    quota_gb: int | None = None     # (also: change the space promised)
 
 
 @router.put("/offers/{name}")
@@ -219,20 +226,32 @@ def pause(name: str, body: Pause, _=Depends(require_admin)):
     o = c["offers"].get(name)
     if not o:
         raise HTTPException(404, "no such buddy")
+    if body.quota_gb is not None:
+        if not 1 <= body.quota_gb <= 1_000_000:
+            raise HTTPException(400, "promise between 1 GB and 1 PB")
+        o["quota"] = body.quota_gb * GB
+    if not set_paused(o, body.paused):
+        raise HTTPException(404, "the buddy's vault account is gone - invite them again")
+    o.pop("over_quota", None)
+    save(c)
+    return {"ok": True}
+
+
+def set_paused(o: dict, paused: bool) -> bool:
+    """A paused buddy's account password fails (its backups stay); False: the account is gone."""
     acc = vault.accounts()
     h = acc.get(o["account"])
     if h is None:
-        raise HTTPException(404, "the buddy's vault account is gone - invite them again")
-    if body.paused and not h.startswith("!"):
+        return False
+    if paused and not h.startswith("!"):
         acc[o["account"]] = "!" + h
-    elif not body.paused and h.startswith("!"):
+    elif not paused and h.startswith("!"):
         acc[o["account"]] = h[1:]
     vault._write_htpasswd(acc)
     if not DEV:
         run(["systemctl", "reload-or-restart", vault.UNIT], check=False)
-    o["paused"] = body.paused
-    save(c)
-    return {"ok": True}
+    o["paused"] = paused
+    return True
 
 
 @router.delete("/offers/{name}")
@@ -265,10 +284,22 @@ def health_issues(now: float | None = None) -> dict:
             return issues
         sizes = vault.repo_sizes(vault.load())
         for name, o in c["offers"].items():
+            if o.get("over_quota"):
+                issues[f"buddy-{name}-stopped"] = {
+                    "level": "warning", "title": f"Buddy {name} was paused: far over the space you promised",
+                    "detail": f"{o['over_quota'] / GB:.0f} GB of {o['quota'] / GB:.0f} GB. Their backups stay here, but they can't add "
+                              "more until you give them more space and resume them (Backup > Buddy backup)."}
             if o.get("paused"):
                 continue
             used = sizes.get(o["account"], 0)
-            if used > o["quota"] * 1.1:
+            if used > o["quota"] * HARD_LIMIT:          # (the vault itself has no per-account limit: stop them here)
+                if set_paused(o, True):
+                    o["over_quota"] = used
+                    save(c)
+                    from . import notify
+                    notify.push("warning", f"Buddy {name} paused: over the promised space",
+                                f"{used / GB:.0f} GB of {o['quota'] / GB:.0f} GB promised.")
+            elif used > o["quota"] * 1.1:
                 issues[f"buddy-{name}-quota"] = {
                     "level": "warning", "title": f"Buddy {name} uses more than the space you promised",
                     "detail": f"{used / GB:.0f} GB of {o['quota'] / GB:.0f} GB. Ask them to back up less or keep fewer "
@@ -397,8 +428,8 @@ account password above, compare the fingerprint, and the encryption password. Th
 Restoring with plain restic on any Linux machine
 ------------------------------------------------
 Save the certificate below as buddy.pem, then:
-  export RESTIC_REST_USERNAME='{d['user']}'
-  export RESTIC_REST_PASSWORD='{d.get('secret_key', '')}'
+  export RESTIC_REST_USERNAME={shlex.quote(d['user'])}
+  export RESTIC_REST_PASSWORD={shlex.quote(d.get('secret_key', ''))}
   export RESTIC_PASSWORD='<the encryption password above>'
   restic -r {url} --cacert buddy.pem snapshots
   restic -r {url} --cacert buddy.pem restore latest --target ./restored
