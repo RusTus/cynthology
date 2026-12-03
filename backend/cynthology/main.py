@@ -10,12 +10,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import buddy, space, forecast, shield, settingshistory, indexing, vpnclient, clonezilla, assistant, office, remote, sharecrypt, dav, photos, migrate, account, advisor, antivirus, vmm, pcbackup, downloads, surveillance, search, cloudsync, digest, ncsync, versions, passkeys, portal, privileges, snmp, apps, hardware, preview, auth, configbackup, vault, fileservices, metrics, notify, sharelinks, ddns, directory, logcenter, tasks, vpn, firewall, san, webstation, backup, containers, files, health, network, repl, services, settings, setup, shares, snapshots, spk, storage, sysinfo, tls, twofa, ups, update, usb, users
+from . import webpush, buddy, space, forecast, shield, settingshistory, indexing, vpnclient, clonezilla, assistant, office, remote, sharecrypt, dav, photos, migrate, account, advisor, antivirus, vmm, pcbackup, downloads, surveillance, search, cloudsync, digest, ncsync, versions, passkeys, portal, privileges, snmp, apps, hardware, preview, auth, configbackup, vault, fileservices, metrics, notify, sharelinks, ddns, directory, logcenter, tasks, vpn, firewall, san, webstation, backup, containers, files, health, network, repl, services, settings, setup, shares, snapshots, spk, storage, sysinfo, tls, twofa, ups, update, usb, users
 from . import gitserver, m365, pbs, vmware, mailserver  # noqa: E402
 from .util import DEV
 
 app = FastAPI(title="Cynthology", version="0.1.0", docs_url="/api/docs" if DEV else None)
-for r in (buddy.router, space.router, office.router, remote.router, sharecrypt.router, dav.router, photos.router, migrate.router, auth.router, account.router, antivirus.router, vmm.router, vmm.public, pcbackup.router, pcbackup.public, downloads.router, surveillance.router, search.router, cloudsync.router, digest.router, versions.router, ncsync.router, ncsync.api, passkeys.router, passkeys.public, portal.router, portal.go, settingshistory.router, shield.router, forecast.router, indexing.router, vpnclient.router, clonezilla.router, assistant.router, privileges.router, snmp.router, sysinfo.router, storage.router, shares.router, users.router, services.router, apps.router, spk.router,
+for r in (webpush.router, buddy.router, space.router, office.router, remote.router, sharecrypt.router, dav.router, photos.router, migrate.router, auth.router, account.router, antivirus.router, vmm.router, vmm.public, pcbackup.router, pcbackup.public, downloads.router, surveillance.router, search.router, cloudsync.router, digest.router, versions.router, ncsync.router, ncsync.api, passkeys.router, passkeys.public, portal.router, portal.go, settingshistory.router, shield.router, forecast.router, indexing.router, vpnclient.router, clonezilla.router, assistant.router, privileges.router, snmp.router, sysinfo.router, storage.router, shares.router, users.router, services.router, apps.router, spk.router,
           tls.router, setup.router, files.router, snapshots.router, health.router, backup.router, ups.router, twofa.router, repl.router, containers.router, usb.router, network.router, update.router, webstation.router, san.router, firewall.router, ddns.router, tasks.router, directory.router, vpn.router, logcenter.router, fileservices.router, notify.router, metrics.router, sharelinks.router, sharelinks.public, configbackup.router, vault.router, advisor.router, hardware.router, preview.router, gitserver.router, m365.router, vmware.router, pbs.router, mailserver.router):
     app.include_router(r)
 
@@ -179,3 +179,26 @@ if os.path.isdir(PDFJS):
 @app.get("/")
 def index():
     return FileResponse(os.path.join(FRONTEND, "index.html"))
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """The app's service worker (alerts while the app is closed, installable): served from the root so it covers it."""
+    return FileResponse(os.path.join(FRONTEND, "js", "sw.js"), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    """Install the web interface as an app (phone home screen, desktop)."""
+    import socket
+    from fastapi.responses import JSONResponse
+    name = socket.gethostname()
+    return JSONResponse({
+        "name": f"{name} - Cynthology", "short_name": name[:12], "id": "/", "start_url": "/", "scope": "/",
+        "display": "standalone", "background_color": "#0a1018", "theme_color": "#0a1018",
+        "description": "Your Cynthology NAS",
+        "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                  {"src": "/static/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]},
+        media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})

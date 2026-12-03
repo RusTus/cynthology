@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2856 entries.
+// Generated from the English UI strings (see i18n.js). 2868 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2855,5 +2855,17 @@ i18nAdd("nl", {
 "You can undo it afterwards.": "U kunt het daarna ongedaan maken.",
 "A one-off job - it changes no settings.": "Een eenmalige taak - er verandert geen instelling.",
 "Suggested": "Voorstel",
-"suggested by the Assistant": "voorgesteld door de Assistent"
+"suggested by the Assistant": "voorgesteld door de Assistent",
+"This device": "Dit apparaat",
+"The app on your phone and computer": "De app op uw telefoon en computer",
+"Install this web interface as an app and get the NAS's alerts as notifications - no other app or service needed. Messages are encrypted for each device.": "Installeer deze webinterface als app en ontvang de waarschuwingen van de NAS als meldingen - geen andere app of dienst nodig. Berichten worden per apparaat versleuteld.",
+"Install the app": "App installeren",
+"Alerts are on for this device": "Waarschuwingen staan aan voor dit apparaat",
+"Get alerts on this device": "Waarschuwingen op dit apparaat ontvangen",
+"Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).": "Waarschuwingen op dit apparaat hebben het veilige adres nodig (https://) - open de NAS met https en een certificaat dat dit apparaat vertrouwt (Let's Encrypt in Configuratiescherm > Beveiliging, of uw Tailscale-naam).",
+"On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.": "Zet de NAS op iPhone en iPad eerst op het beginscherm (Deel > Zet op beginscherm), open hem daarvandaan en zet de waarschuwingen aan.",
+"This browser can't receive alerts while closed.": "Deze browser kan geen waarschuwingen ontvangen als hij gesloten is.",
+"The NAS is missing a component for this (python3-cryptography) - update Cynthology.": "De NAS mist hiervoor een onderdeel (python3-cryptography) - werk Cynthology bij.",
+"Notifications are blocked for this site - allow them in the browser's site settings.": "Meldingen zijn geblokkeerd voor deze site - sta ze toe in de site-instellingen van de browser.",
+"Couldn't turn alerts on": "Kon waarschuwingen niet aanzetten"
 });

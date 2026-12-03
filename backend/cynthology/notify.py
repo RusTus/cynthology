@@ -138,11 +138,16 @@ def push(level: str, title: str, detail: str) -> None:
     threads = [threading.Thread(target=one, args=(c,)) for c in chans]
     for th in threads:
         th.start()
+    try:
+        from . import webpush                    # (devices with the app: Control Panel > Notifications > This device)
+        errors += [({"type": "push", "name": e.split(":")[0]}, e) for e in webpush.send_all(level, title, detail)]
+    except Exception as e:  # noqa: BLE001
+        errors.append(({"type": "push", "name": "app"}, str(e)))
     for th in threads:
         th.join(15)
     if errors:
         from . import health
-        health._log([{"level": "warning", "title": f"Could not send a notification to {TYPES.get(c['type'], c['type'])} ({c.get('name') or c['type']})",
+        health._log([{"level": "warning", "title": f"Could not send a notification to {TYPES.get(c['type'], 'the app' if c['type'] == 'push' else c['type'])} ({c.get('name') or c['type']})",
                       "detail": err, "event": "notify", "time": int(time.time())} for c, err in errors])
 
 

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2908 entries.
+// Generated from the English UI strings (see i18n.js). 2920 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2907,5 +2907,17 @@ i18nAdd("es", {
 "You can undo it afterwards.": "Podrá deshacerlo después.",
 "A one-off job - it changes no settings.": "Una tarea puntual: no cambia ningún ajuste.",
 "Suggested": "Sugerencia",
-"suggested by the Assistant": "sugerido por el Asistente"
+"suggested by the Assistant": "sugerido por el Asistente",
+"This device": "Este dispositivo",
+"The app on your phone and computer": "La app en su teléfono y ordenador",
+"Install this web interface as an app and get the NAS's alerts as notifications - no other app or service needed. Messages are encrypted for each device.": "Instale esta interfaz web como una app y reciba las alertas del NAS como notificaciones, sin ninguna otra app ni servicio. Los mensajes se cifran para cada dispositivo.",
+"Install the app": "Instalar la app",
+"Alerts are on for this device": "Las alertas están activadas en este dispositivo",
+"Get alerts on this device": "Recibir alertas en este dispositivo",
+"Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).": "Las alertas en este dispositivo necesitan la dirección segura (https://): abra el NAS con https y un certificado en el que este dispositivo confíe (Let's Encrypt en Panel de control > Seguridad, o su nombre de Tailscale).",
+"On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.": "En iPhone y iPad, añada primero el NAS a la pantalla de inicio (Compartir > Añadir a pantalla de inicio), luego ábralo desde ahí y active las alertas.",
+"This browser can't receive alerts while closed.": "Este navegador no puede recibir alertas mientras está cerrado.",
+"The NAS is missing a component for this (python3-cryptography) - update Cynthology.": "Al NAS le falta un componente para esto (python3-cryptography): actualice Cynthology.",
+"Notifications are blocked for this site - allow them in the browser's site settings.": "Las notificaciones están bloqueadas para este sitio: permítalas en la configuración del sitio del navegador.",
+"Couldn't turn alerts on": "No se pudieron activar las alertas"
 });

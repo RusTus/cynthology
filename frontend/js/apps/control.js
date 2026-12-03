@@ -1263,6 +1263,7 @@ async function pushServices(reload) {
       }, "primary"]]);
   };
   return h("div", { style: "margin-top:22px" },
+    await appDevices(),
     h("h3", { class: "pc-group" }, "Phone notifications"),
     h("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" }, "Get alerts on your phone or in a chat as well: drive failures, degraded pools, full volumes, failed backups, power events."),
     channels.length ? h("table", {}, channels.map((c) => h("tr", {},
@@ -1276,6 +1277,79 @@ async function pushServices(reload) {
       : h("p", { class: "muted" }, "No phone notifications yet."),
     h("button", { class: "btn", onclick: () => edit(null) }, "+ Add service"),
     await digestBox());
+}
+
+// The app on this phone / computer: install it, and get alerts by Web Push while it's closed (backend webpush.py, sw.js)
+async function appDevices() {
+  const box = h("div", { style: "margin-bottom:22px" });
+  const levelName = { info: t("Everything"), warning: t("Warnings and critical"), critical: t("Critical only") };
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const can = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const guess = () => {
+    const dev = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (ios && /Macintosh/.test(ua)) ? "iPad" : /Android/.test(ua) ? "Android"
+      : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : t("This device");
+    const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+    return br ? `${dev} · ${br}` : dev;
+  };
+  const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  let myId = "";
+  try { myId = localStorage.getItem("cyn-push-id") || ""; } catch {}
+  const draw = async () => {
+    const d = await API.get("/api/push");
+    let mine = null;
+    if (can) {
+      try { const reg = await navigator.serviceWorker.getRegistration("/"); mine = reg && (await reg.pushManager.getSubscription()); } catch {}
+    }
+    const here = mine && d.devices.some((x) => x.id === myId);
+    let why = "";
+    if (!window.isSecureContext) why = t("Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).");
+    else if (ios && !standalone) why = t("On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.");
+    else if (!can) why = t("This browser can't receive alerts while closed.");
+    else if (!d.public_key) why = t("The NAS is missing a component for this (python3-cryptography) - update Cynthology.");
+    box.replaceChildren(
+      h("h3", { class: "pc-group" }, t("The app on your phone and computer")),
+      h("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
+        t("Install this web interface as an app and get the NAS's alerts as notifications - no other app or service needed. Messages are encrypted for each device.")),
+      h("div", { class: "toolbar", style: "margin:0 0 10px;flex-wrap:wrap" },
+        window.cynInstall ? h("button", { class: "btn", onclick: async () => { window.cynInstall.prompt(); await window.cynInstall.userChoice; window.cynInstall = null; draw(); } }, "⬇ " + t("Install the app")) : null,
+        why ? h("div", { class: "note warn", style: "margin:0" }, why)
+          : here ? h("span", { class: "pill ok" }, "✓ " + t("Alerts are on for this device"))
+          : h("button", { class: "btn primary", onclick: on }, "🔔 " + t("Get alerts on this device"))),
+      d.devices.length ? h("table", {}, d.devices.map((x) => h("tr", {},
+        h("td", {}, h("b", {}, x.name), x.id === myId && here ? h("span", { class: "pill info", style: "margin-left:6px" }, t("this device")) : null,
+          h("div", { class: "muted" }, `${x.service} · ${t("since")} ${new Date(x.created * 1000).toLocaleDateString()}`)),
+        h("td", {}, h("select", { onchange: (e) => act(() => API.put(`/api/push/${x.id}`, { min_level: e.target.value }), "Saved") },
+          Object.entries(levelName).map(([k, l]) => h("option", { value: k, selected: x.min_level === k }, l)))),
+        h("td", { style: "white-space:nowrap" },
+          h("button", { class: "btn", onclick: () => act(() => API.post(`/api/push/${x.id}/test`), "Test notification sent") }, t("Test")),
+          h("button", { class: "btn", onclick: async () => {
+            await act(() => API.del(`/api/push/${x.id}`), "Removed");
+            if (x.id === myId && mine) { try { await mine.unsubscribe(); } catch {} }
+            draw();
+          } }, t("Remove")))))) : null);
+  };
+  async function on() {
+    try {
+      if ((await Notification.requestPermission()) !== "granted") return toast(t("Notifications are blocked for this site - allow them in the browser's site settings."));
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const { public_key } = await API.get("/api/push");
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();                      // (a fresh one, bound to this NAS's key)
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(public_key) });
+      const j = sub.toJSON();
+      const r = await act(() => API.post("/api/push", { endpoint: j.endpoint, keys: j.keys, name: guess(), min_level: "warning" }), "Alerts are on for this device");
+      if (!r) return;
+      myId = r.id;
+      try { localStorage.setItem("cyn-push-id", r.id); } catch {}
+      await API.post(`/api/push/${r.id}/test`).catch(() => {});
+      draw();
+    } catch (e) { toast(t("Couldn't turn alerts on") + ": " + e.message); }
+  }
+  await draw();
+  return box;
 }
 
 // Status report: a daily/weekly summary by email (backend digest.py)

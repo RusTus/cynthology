@@ -277,3 +277,11 @@ function idleLogout(minutes) {
     }
   }, 30000);
 }
+
+// The app: installable (manifest + service worker) and alerts while closed (sw.js, webpush.py). Only on the secure
+// address - browsers refuse a service worker on http:// or with a certificate they don't trust (then: no harm).
+window.cynInstall = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.cynInstall = e; });
+if (window.isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+}

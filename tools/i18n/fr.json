@@ -2973,5 +2973,17 @@
 "You can undo it afterwards.": "Vous pourrez l'annuler ensuite.",
 "A one-off job - it changes no settings.": "Une tâche ponctuelle - elle ne modifie aucun réglage.",
 "Suggested": "Suggestion",
-"suggested by the Assistant": "suggéré par l'Assistant"
+"suggested by the Assistant": "suggéré par l'Assistant",
+"This device": "Cet appareil",
+"The app on your phone and computer": "L'app sur votre téléphone et votre ordinateur",
+"Install this web interface as an app and get the NAS's alerts as notifications - no other app or service needed. Messages are encrypted for each device.": "Installez cette interface web comme une app et recevez les alertes du NAS en notifications - aucune autre app ni service nécessaire. Les messages sont chiffrés pour chaque appareil.",
+"Install the app": "Installer l'app",
+"Alerts are on for this device": "Les alertes sont activées pour cet appareil",
+"Get alerts on this device": "Recevoir les alertes sur cet appareil",
+"Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).": "Les alertes sur cet appareil exigent l'adresse sécurisée (https://) - ouvrez le NAS en https avec un certificat auquel cet appareil fait confiance (Let's Encrypt dans Panneau de configuration > Sécurité, ou votre nom Tailscale).",
+"On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.": "Sur iPhone et iPad, ajoutez d'abord le NAS à l'écran d'accueil (Partager > Sur l'écran d'accueil), puis ouvrez-le depuis là et activez les alertes.",
+"This browser can't receive alerts while closed.": "Ce navigateur ne peut pas recevoir d'alertes une fois fermé.",
+"The NAS is missing a component for this (python3-cryptography) - update Cynthology.": "Il manque un composant au NAS pour cela (python3-cryptography) - mettez Cynthology à jour.",
+"Notifications are blocked for this site - allow them in the browser's site settings.": "Les notifications sont bloquées pour ce site - autorisez-les dans les paramètres du site du navigateur.",
+"Couldn't turn alerts on": "Impossible d'activer les alertes"
 }

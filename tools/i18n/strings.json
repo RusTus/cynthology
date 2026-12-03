@@ -2973,5 +2973,17 @@
 "You can undo it afterwards.",
 "A one-off job - it changes no settings.",
 "Suggested",
-"suggested by the Assistant"
+"suggested by the Assistant",
+"This device",
+"The app on your phone and computer",
+"Install this web interface as an app and get the NAS's alerts as notifications - no other app or service needed. Messages are encrypted for each device.",
+"Install the app",
+"Alerts are on for this device",
+"Get alerts on this device",
+"Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).",
+"On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.",
+"This browser can't receive alerts while closed.",
+"The NAS is missing a component for this (python3-cryptography) - update Cynthology.",
+"Notifications are blocked for this site - allow them in the browser's site settings.",
+"Couldn't turn alerts on"
 ]
