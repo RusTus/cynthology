@@ -65,3 +65,63 @@ def test_one_failing_share_doesnt_stop_the_rest(tmp_path, monkeypatch):
     monkeypatch.setattr(notify, "notify", lambda *a, **k: sent.append(a))
     assert snapshots.run_due() == ["b"]
     assert sent and "a: no space" in sent[0][2]
+
+
+def test_smart_retention_over_a_year():
+    """Hourly snapshots for 400 days, pruned every hour as the timer does."""
+    H, D = 3600, 86400
+    start = 1_700_000_000
+    kept: list[float] = []
+    for i in range(400 * 24):
+        now = start + i * H
+        kept = sorted(snapshots.smart_keep(kept + [now], now))
+    now = start + (400 * 24 - 1) * H
+    ages = [now - t for t in kept]
+    assert len(kept) <= 24 + 31 + 13 + 14                    # (bounded: about 80, not 9600)
+    assert sum(a < D for a in ages) >= 24                   # every hour of the last day
+    assert len({int(t // D) for t in kept if D <= now - t <= 30 * D}) >= 29     # one a day for a month
+    assert 330 * D <= max(ages) <= 366 * D                  # and back about a year
+    assert all(a <= 366 * D for a in ages)                  # (older than a year: gone)
+
+
+def test_smart_retention_is_stable():
+    """A snapshot kept for a day/week/month stays kept as long as its tier lasts (no churn)."""
+    H = 3600
+    start = 1_700_000_000
+    kept: list[float] = []
+    history = {}
+    for i in range(120 * 24):
+        now = start + i * H
+        before = set(kept)
+        kept = sorted(snapshots.smart_keep(kept + [now], now))
+        for t in before - set(kept):
+            history[t] = now - t
+    assert all(age > 86400 for age in history.values())     # (nothing younger than a day is ever pruned)
+
+
+def test_prune_smart_and_locked(tmp_path, monkeypatch):
+    names = [f"@GMT-2026.{m:02d}.{d:02d}-01.00.00" for m in (9, 10, 11) for d in range(1, 29)]
+    share = make(tmp_path, monkeypatch, keep=0, existing=names)
+    share["snap_retention"] = "smart"
+    monkeypatch.setattr(snapshots, "lock_until", lambda s, n: 9e9 if n == "@GMT-2026.09.02-01.00.00" else None)
+    now = datetime.datetime(2026, 11, 28, 12, tzinfo=UTC).timestamp()
+    gone = snapshots.prune(share, now)
+    left = snapshots.list_snaps(share)
+    assert gone > 0 and "@GMT-2026.09.02-01.00.00" in left and names[-1] in left
+    assert all(n in left for n in names if snapshots.snap_time(n).timestamp() > now - 30 * 86400)   # (dailies of the last month)
+
+
+def test_enable_all(tmp_path, monkeypatch):
+    from cynthology import protection
+    shares = [{"name": n, "path": str(tmp_path / n)} for n in ("docs", "downloads", "already")]
+    shares[2]["snap_schedule"] = "daily"
+    for s in shares:
+        os.makedirs(s["path"])
+    monkeypatch.setattr(snapshots.shares_mod, "load", lambda: shares)
+    monkeypatch.setattr(snapshots.shares_mod, "write_configs", lambda items: None)
+    monkeypatch.setattr(snapshots, "supported", lambda s: True)
+    monkeypatch.setattr(protection, "exempt", lambda: {"downloads": {}})
+    assert snapshots.enable(snapshots.EnableAll())["enabled"] == ["docs"]
+    assert shares[0]["snap_schedule"] == "hourly" and shares[0]["snap_retention"] == "smart"
+    assert shares[2]["snap_schedule"] == "daily"                                          # (left as chosen)
+    assert snapshots.enable(snapshots.EnableAll(shares=["downloads"]))["enabled"] == ["downloads"]   # (asked for by name)

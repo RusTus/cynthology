@@ -3125,5 +3125,12 @@
 "Check the copy": "Kopie prüfen",
 "Check": "Prüfen",
 "checking now - you can close this window": "wird geprüft - Sie können dieses Fenster schließen",
-"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Jede Datei wird auf beiden NAS gelesen und der Inhalt verglichen - nicht nur Namen und Größen. Auf keiner Seite wird etwas geändert. Das dauert etwa so lange, wie alle Daten einmal zu lesen; Sie können dieses Fenster schließen und erhalten eine Benachrichtigung, wenn es fertig ist."
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Jede Datei wird auf beiden NAS gelesen und der Inhalt verglichen - nicht nur Namen und Größen. Auf keiner Seite wird etwas geändert. Das dauert etwa so lange, wie alle Daten einmal zu lesen; Sie können dieses Fenster schließen und erhalten eine Benachrichtigung, wenn es fertig ist.",
+"Smart: every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year": "Intelligent: jeder Snapshot der letzten 24 Stunden, einer pro Tag für 30 Tage, einer pro Woche für 12 Wochen, einer pro Monat für ein Jahr",
+"Smart (up to a year)": "Intelligent (bis zu einem Jahr)",
+"The newest…": "Die neuesten…",
+"Hourly snapshots with smart retention turned on for": "Stündliche Snapshots mit intelligenter Aufbewahrung eingeschaltet für",
+"Nothing to turn on": "Nichts einzuschalten",
+"shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "freigegebene Ordner erstellen keine Snapshots. Stündliche Snapshots mit intelligenter Aufbewahrung behalten jede Stunde des letzten Tages, einen Tag für einen Monat, eine Woche für 12 Wochen und einen Monat für ein Jahr - ein Fehler oder Ransomware lässt sich in Sekunden rückgängig machen.",
+"Turn on for all of them": "Für alle einschalten"
 }

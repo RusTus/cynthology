@@ -3125,5 +3125,12 @@
 "Check the copy",
 "Check",
 "checking now - you can close this window",
-"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done."
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.",
+"Smart: every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year",
+"Smart (up to a year)",
+"The newest…",
+"Hourly snapshots with smart retention turned on for",
+"Nothing to turn on",
+"shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.",
+"Turn on for all of them"
 ]

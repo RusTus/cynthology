@@ -26,14 +26,19 @@ function snapshotsLocal(pane) {
           h("tr", {}, h("th", {}, "Shared folder"), h("th", {}, "Schedule"), h("th", {}, "Keep"), h("th", { title: "Each new snapshot can't be deleted - by anyone - for this many days. Protects against ransomware and mistakes." }, "Lock (days)"), h("th", {}, "Snapshots"), h("th", {}, "Latest"), h("th", {})),
           rows.map((r) => {
             if (!r.supported) return h("tr", {}, h("td", {}, h("b", {}, r.share)), h("td", { colspan: 6, class: "muted" }, "Not on a Btrfs volume - snapshots unavailable"));
-            const pol = { schedule: r.schedule, keep: r.keep, lock_days: r.lock_days || 0 };
+            const pol = { schedule: r.schedule, keep: r.keep, lock_days: r.lock_days || 0, retention: r.retention || "count" };
             const save = () => act(() => API.put(`/api/snapshots/${r.share}`, pol), "Snapshot schedule saved");
             return h("tr", {},
               h("td", {}, h("b", {}, r.share)),
               h("td", {}, h("select", { onchange: (e) => { pol.schedule = e.target.value; save(); } },
                 ["off", "hourly", "daily", "weekly"].map((v) => h("option", { value: v, selected: v === r.schedule }, v[0].toUpperCase() + v.slice(1))))),
-              h("td", {}, h("input", { type: "number", min: 0, max: 1000, value: r.keep, style: "width:80px", title: "0 = keep all",
-                onchange: (e) => { pol.keep = +e.target.value; save().then(render); } })),
+              h("td", {}, h("div", { style: "display:flex;gap:6px;align-items:center" },
+                h("select", { title: t("Smart: every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year"),
+                  onchange: (e) => { pol.retention = e.target.value; save().then(render); } },
+                  h("option", { value: "smart", selected: pol.retention === "smart" }, t("Smart (up to a year)")),
+                  h("option", { value: "count", selected: pol.retention !== "smart" }, t("The newest…"))),
+                pol.retention === "smart" ? null : h("input", { type: "number", min: 0, max: 1000, value: r.keep, style: "width:70px", title: t("0 = keep all"),
+                  onchange: (e) => { pol.keep = +e.target.value; save().then(render); } }))),
               h("td", {}, h("input", { type: "number", min: 0, max: 3650, value: pol.lock_days, style: "width:80px", title: "0 = not locked",
                 onchange: (e) => {
                   const v = +e.target.value;

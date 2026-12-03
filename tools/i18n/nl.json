@@ -3125,5 +3125,12 @@
 "Check the copy": "Kopie controleren",
 "Check": "Controleren",
 "checking now - you can close this window": "wordt gecontroleerd - u kunt dit venster sluiten",
-"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Elk bestand wordt op beide NAS'en gelezen en de inhoud vergeleken - niet alleen namen en groottes. Aan geen van beide kanten wordt iets gewijzigd. Dit duurt ongeveer zo lang als alle gegevens één keer lezen; u kunt dit venster sluiten en krijgt een melding als het klaar is."
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Elk bestand wordt op beide NAS'en gelezen en de inhoud vergeleken - niet alleen namen en groottes. Aan geen van beide kanten wordt iets gewijzigd. Dit duurt ongeveer zo lang als alle gegevens één keer lezen; u kunt dit venster sluiten en krijgt een melding als het klaar is.",
+"Smart: every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year": "Slim: elke snapshot van de laatste 24 uur, één per dag gedurende 30 dagen, één per week gedurende 12 weken, één per maand gedurende een jaar",
+"Smart (up to a year)": "Slim (tot een jaar)",
+"The newest…": "De nieuwste…",
+"Hourly snapshots with smart retention turned on for": "Snapshots per uur met slimme bewaring ingeschakeld voor",
+"Nothing to turn on": "Niets in te schakelen",
+"shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "gedeelde mappen maken geen snapshots. Snapshots per uur met slimme bewaring houden elk uur van de laatste dag, een dag voor een maand, een week voor 12 weken en een maand voor een jaar - een vergissing of ransomware is in seconden ongedaan te maken.",
+"Turn on for all of them": "Voor allemaal inschakelen"
 }

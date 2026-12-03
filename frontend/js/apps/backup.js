@@ -299,7 +299,12 @@ async function protectionView(pane, back, fix = {}) {
       }, "primary"]]);
     reason.focus();
   };
-  fix = { ...fix, exempt: exemptDialog,
+  const enableSnaps = async (shares) => {
+    const r = await act(() => API.post("/api/snapshots/-/enable", { shares }));
+    if (r) toast(r.enabled.length ? `${t_("Hourly snapshots with smart retention turned on for")} ${r.enabled.join(", ")}` : t_("Nothing to turn on"));
+    reload();
+  };
+  fix = { ...fix, exempt: exemptDialog, snapshots: (share) => enableSnaps([share]),
     unexempt: async (share) => { await act(() => API.put(`/api/protection/${encodeURIComponent(share)}/exempt`, { exempt: false }), t_("Saved")); reload(); } };
   const count = (lv) => rows.filter((r) => r.level === lv).length;
   const snapCell = (s) => !s.supported ? h("span", { class: "muted" }, t_("not possible (encrypted or ext4)"))
@@ -315,6 +320,9 @@ async function protectionView(pane, back, fix = {}) {
     h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: back }, "← " + t_("Back")), h("h2", { style: "margin:0" }, t_("Protection overview"))),
     h("div", { class: "prot-sum" }, ["exposed", "partial", "good"].map((lv) =>
       h("div", { class: "prot-tile " + LV[lv][0] }, h("div", { class: "prot-n" }, String(count(lv))), h("div", {}, t_(LV[lv][1]))))),
+    rows.filter((r) => (r.fixes || []).includes("snapshots")).length > 1 ? h("div", { class: "note", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px" },
+      h("span", { style: "flex:1;min-width:240px" }, `${rows.filter((r) => (r.fixes || []).includes("snapshots")).length} ${t_("shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.")}`),
+      h("button", { class: "btn primary", onclick: () => enableSnaps(rows.filter((r) => (r.fixes || []).includes("snapshots")).map((r) => r.share)) }, t_("Turn on for all of them"))) : null,
     count("copy") || count("skipped") ? h("div", { class: "muted", style: "font-size:12px;margin:-6px 0 12px" },
       `${t_("Not counted")}: ${count("copy")} ${t_("holding backups")}, ${count("skipped")} ${t_("marked as not needing a backup")}`) : null,
     rows.length ? h("table", { class: "table prot" },

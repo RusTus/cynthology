@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3059 entries.
+// Generated from the English UI strings (see i18n.js). 3066 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3058,5 +3058,12 @@ i18nAdd("es", {
 "Check the copy": "Comprobar la copia",
 "Check": "Comprobar",
 "checking now - you can close this window": "comprobando - puede cerrar esta ventana",
-"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Cada archivo se lee en ambos NAS y se compara su contenido - no solo nombres y tamaños. No se cambia nada en ningún lado. Tarda aproximadamente lo que leer todos los datos una vez; puede cerrar esta ventana y recibirá una notificación al terminar."
+"Every file is read on both NAS boxes and the contents compared - not just names and sizes. Nothing is changed on either side. This takes about as long as reading all the data once; you can close this window meanwhile and you get a notification when it's done.": "Cada archivo se lee en ambos NAS y se compara su contenido - no solo nombres y tamaños. No se cambia nada en ningún lado. Tarda aproximadamente lo que leer todos los datos una vez; puede cerrar esta ventana y recibirá una notificación al terminar.",
+"Smart: every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year": "Inteligente: cada instantánea de las últimas 24 horas, una al día durante 30 días, una a la semana durante 12 semanas, una al mes durante un año",
+"Smart (up to a year)": "Inteligente (hasta un año)",
+"The newest…": "Los más recientes…",
+"Hourly snapshots with smart retention turned on for": "Instantáneas cada hora con retención inteligente activadas para",
+"Nothing to turn on": "Nada que activar",
+"shared folders take no snapshots. Hourly snapshots with smart retention keep every hour of the last day, a day for a month, a week for 12 weeks and a month for a year - a mistake or ransomware can be undone in seconds.": "carpetas compartidas no toman instantáneas. Las instantáneas cada hora con retención inteligente conservan cada hora del último día, un día durante un mes, una semana durante 12 semanas y un mes durante un año - un error o un ransomware se deshace en segundos.",
+"Turn on for all of them": "Activar para todas"
 });

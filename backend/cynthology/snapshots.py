@@ -188,13 +188,48 @@ def delete(share: dict, name: str) -> None:
             pass
 
 
-def prune(share: dict) -> int:
-    keep = int(share.get("snap_keep") or 0)
+# Smart retention (like Time Machine): every snapshot of the last day, then one per day for a month, one per
+# week for 12 weeks and one per month for a year. The oldest snapshot in each period is the one kept, so a
+# snapshot that is kept stays kept as it ages (it doesn't get swapped for a newer one of the same period).
+SMART_TIERS = [(86400, 0), (30 * 86400, 86400), (84 * 86400, 7 * 86400), (365 * 86400, 30 * 86400)]
+SMART_LABEL = "every snapshot of the last 24 hours, one a day for 30 days, one a week for 12 weeks, one a month for a year"
+
+
+def smart_keep(times: list[float], now: float) -> set[float]:
+    """Which of these snapshot times (epoch seconds) smart retention keeps (pure; unit tested)."""
+    keep: set[float] = set()
+    if not times:
+        return keep
+    keep.add(max(times))                                # (the newest always stays)
+    seen: dict[tuple[int, int], float] = {}
+    for t in sorted(times):
+        age = now - t
+        for i, (window, bucket) in enumerate(SMART_TIERS):
+            if age <= window:
+                if bucket == 0:
+                    keep.add(t)
+                else:
+                    k = (i, int(t // bucket))
+                    if k not in seen:                    # (oldest of its period)
+                        seen[k] = t
+                        keep.add(t)
+                break
+    return keep
+
+
+def prune(share: dict, now: float | None = None) -> int:
     snaps = list_snaps(share)
-    if keep <= 0 or len(snaps) <= keep:
-        return 0
+    if share.get("snap_retention") == "smart":
+        times = {n: snap_time(n).timestamp() for n in snaps}
+        kept = smart_keep(list(times.values()), now or time.time())
+        drop = [n for n in snaps if times[n] not in kept]
+    else:
+        keep = int(share.get("snap_keep") or 0)
+        if keep <= 0 or len(snaps) <= keep:
+            return 0
+        drop = snaps[:-keep]
     gone = 0
-    for name in snaps[:-keep]:
+    for name in drop:
         if lock_until(share, name):        # (locked ones stay until their lock runs out)
             continue
         delete(share, name)
@@ -216,7 +251,7 @@ def run_due(now: datetime.datetime | None = None) -> list[str]:
             if not snaps or now - snap_time(snaps[-1]) >= datetime.timedelta(hours=hours, minutes=-5):
                 take(s)
                 done.append(s["name"])
-            prune(s)
+            prune(s, now.timestamp())
         except Exception as e:  # noqa: BLE001
             failed.append(f"{s['name']}: {getattr(e, 'detail', None) or e}")
     if failed:
@@ -245,6 +280,7 @@ def overview(user=Depends(current_user)):
         snaps = list_snaps(s) if os.path.isdir(s["path"]) else []
         out.append({"share": s["name"], "supported": supported(s), "schedule": s.get("snap_schedule") or "off",
                     "keep": s.get("snap_keep") or 0, "lock_days": s.get("snap_lock_days") or 0,
+                    "retention": s.get("snap_retention") or "count",
                     "count": len(snaps), "latest": snaps[-1] if snaps else None})
     return out
 
@@ -252,6 +288,7 @@ def overview(user=Depends(current_user)):
 class Policy(BaseModel):
     schedule: str = "off"
     keep: int = 0
+    retention: str = "count"       # count: the newest `keep`; smart: see SMART_TIERS
     lock_days: int = 0             # immutable for this many days after each snapshot (0 = off)
 
 
@@ -267,10 +304,46 @@ def set_policy(share: str, body: Policy, _=Depends(require_admin)):
         raise HTTPException(404, "no such shared folder")
     if not 0 <= body.lock_days <= 3650:
         raise HTTPException(400, "lock between 0 (off) and 3650 days")
+    if body.retention not in ("count", "smart"):
+        raise HTTPException(400, "retention must be count or smart")
     s["snap_schedule"], s["snap_keep"], s["snap_lock_days"] = body.schedule, body.keep, body.lock_days
+    s["snap_retention"] = body.retention
     shares_mod.write_configs(items)
     prune(s)
     return {"ok": True}
+
+
+class EnableAll(BaseModel):
+    shares: list[str] | None = None     # (None: every folder without snapshots, except "no backup needed" ones)
+
+
+@router.post("/-/enable")          # (a path no shared folder name can take)
+def enable(body: EnableAll, _=Depends(require_admin)):
+    """Hourly snapshots with smart retention, in one go (Protection overview's "Turn on snapshots")."""
+    try:
+        from .protection import exempt
+        skip = set(exempt())
+    except Exception:  # noqa: BLE001
+        skip = set()
+    items = shares_mod.load()
+    done = []
+    for s in items:
+        if s.get("usb") or (s.get("snap_schedule") or "off") != "off":
+            continue
+        if body.shares is not None and s["name"] not in body.shares:
+            continue
+        if body.shares is None and s["name"] in skip:
+            continue
+        try:
+            if not supported(s):
+                continue
+        except Exception:  # noqa: BLE001
+            continue
+        s["snap_schedule"], s["snap_retention"] = "hourly", "smart"
+        done.append(s["name"])
+    if done:
+        shares_mod.write_configs(items)
+    return {"enabled": done}
 
 
 @router.get("/{share}")
