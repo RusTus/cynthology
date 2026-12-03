@@ -598,3 +598,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .sx-ghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sx-ghead label, .sx-gfile label { display: flex; gap: 8px; align-items: center; }
 .sx-gfile { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding-left: 22px; }
+
+/* Buddy backup */
+.bd-how ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.bd-cards { grid-template-columns: 1fr; margin-top: 12px; }
+.bd-cards table { width: 100%; } .bd-cards .btn { white-space: nowrap; }
+.bd-use { min-width: 150px; } .bd-use .bar { margin-bottom: 3px; }
+.bar.over > div { background: var(--warn); }
+.bd-shares { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.bd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bd-split { justify-content: space-between; } .bd-end { justify-content: flex-end; flex-wrap: nowrap; }
+.bd-split h2 { margin: 0 0 10px; }

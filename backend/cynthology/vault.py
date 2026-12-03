@@ -88,14 +88,119 @@ def data_dir(cfg: dict) -> str | None:
     return os.path.join(pool["mount"], "@vault") if pool else None
 
 
-def fingerprint(pem_path: str = TLS_CERT) -> str:
-    """SHA-256 of the certificate, shown on both NAS boxes so you can compare them."""
+def fingerprint(pem_path: str | None = None) -> str:
+    """SHA-256 of the certificate, shown on both NAS boxes so you can compare them (default: what senders pin)."""
+    pem_path = pem_path or anchor()
     try:
         der = ssl.PEM_cert_to_DER_cert(open(pem_path).read())
     except (OSError, ValueError):
         return ""
     h = hashlib.sha256(der).hexdigest().upper()
     return ":".join(h[i:i + 2] for i in range(0, len(h), 2))
+
+
+# ---------- the vault's own certificate ----------
+# The NAS's web certificate is made once, for the addresses it had then - a Tailscale address or DDNS name added
+# later isn't in it, and restic checks the name even for a pinned certificate. So the vault has its own small
+# certificate authority (made once, kept for 20 years) and a server certificate from it that is re-issued
+# whenever the NAS's addresses change. Sending NAS boxes (and buddies) pin the authority, not the server
+# certificate, so re-issuing never breaks their backups.
+OWN_TLS = os.path.join(STATE_DIR, "vault-tls")
+
+
+def names() -> list[str]:
+    """Every name and address the vault may be reached at (sorted; pure apart from reading them)."""
+    import socket
+    from .tls import local_ips
+    out = {socket.gethostname(), socket.gethostname() + ".local", "localhost", *local_ips()}
+    try:
+        from . import remote
+        if remote.installed() and not DEV:
+            me = remote.ts_status().get("Self") or {}
+            out |= {(me.get("DNSName") or "").rstrip(".")} | set(me.get("TailscaleIPs") or [])
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import ddns
+        out |= {e["hostname"] for e in ddns.load() if isinstance(e, dict) and e.get("hostname")}
+    except Exception:  # noqa: BLE001
+        pass
+    return sorted(n for n in out if n)
+
+
+def _san(ns: list[str]) -> str:
+    import ipaddress
+    parts = []
+    for n in ns:
+        try:
+            ipaddress.ip_address(n)
+            parts.append(f"IP:{n}")
+        except ValueError:
+            parts.append(f"DNS:{n}")
+    return ",".join(parts)
+
+
+def ensure_own_cert(ns: list[str] | None = None, now: float | None = None) -> bool:
+    """Make the authority if there is none; (re-)issue the server certificate when the names changed or it
+    runs out within 60 days. Returns True if a new server certificate was written."""
+    import tempfile
+    import time
+    ns = sorted(ns if ns is not None else names())
+    os.makedirs(OWN_TLS, mode=0o700, exist_ok=True)
+    ca, cakey = os.path.join(OWN_TLS, "ca.pem"), os.path.join(OWN_TLS, "ca.key")
+    crt, key, meta = os.path.join(OWN_TLS, "cert.pem"), os.path.join(OWN_TLS, "key.pem"), os.path.join(OWN_TLS, "names.json")
+    if not (os.path.exists(ca) and os.path.exists(cakey)):
+        import socket
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "7300", "-keyout", cakey, "-out", ca,
+                        "-subj", f"/CN={socket.gethostname()} Backup Vault authority/O=Cynthology",
+                        "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
+                        "-addext", "keyUsage=critical,keyCertSign,cRLSign"], check=True, capture_output=True)
+        os.chmod(cakey, 0o600)
+    try:
+        old = json.load(open(meta))
+    except (OSError, ValueError):
+        old = {}
+    if old.get("names") == ns and old.get("until", 0) > (now or time.time()) + 60 * 86400 and os.path.exists(crt):
+        return False
+    with tempfile.TemporaryDirectory() as d:
+        k, csr, leaf, ext = (os.path.join(d, n) for n in ("k.pem", "c.csr", "c.pem", "ext.cnf"))
+        with open(ext, "w") as f:
+            f.write(f"subjectAltName={_san(ns)}\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n"
+                    "keyUsage=critical,digitalSignature\n")
+        subprocess.run(["openssl", "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-keyout", k, "-out", csr, "-subj", f"/CN={ns[0] if ns else 'vault'}"], check=True, capture_output=True)
+        subprocess.run(["openssl", "x509", "-req", "-in", csr, "-CA", ca, "-CAkey", cakey, "-CAcreateserial",
+                        "-days", "825", "-out", leaf, "-extfile", ext], check=True, capture_output=True)
+        chain = open(leaf).read() + open(ca).read()           # (the authority goes along: senders pin it)
+        for path, data, mode in ((crt, chain, 0o644), (key, open(k).read(), 0o600)):
+            fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+            with os.fdopen(fd, "w") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+    write_json(meta, {"names": ns, "until": int((now or time.time()) + 825 * 86400)})
+    return True
+
+
+def own_cert(cfg: dict) -> bool:
+    """Vaults set up before it had its own certificate keep the NAS's until switched (their senders pinned it)."""
+    if "own_cert" in cfg:
+        return bool(cfg["own_cert"])
+    return not any(not a.startswith("buddy-") for a in accounts())
+
+
+def anchor(cfg: dict | None = None) -> str:
+    """The certificate senders pin: the vault's own authority, or (older vaults) the NAS certificate."""
+    return os.path.join(OWN_TLS, "ca.pem") if own_cert(cfg if cfg is not None else load()) else TLS_CERT
+
+
+def refresh_cert() -> None:
+    """Called by the health check: new addresses (Tailscale came up, a DDNS name) -> new server certificate."""
+    cfg = load()
+    if not cfg.get("enabled") or not own_cert(cfg):
+        return
+    if ensure_own_cert() and not DEV:
+        run(["systemctl", "restart", UNIT], check=False)
 
 
 def render_env(cfg: dict, path: str) -> str:
@@ -146,13 +251,20 @@ def apply(cfg: dict) -> None:
     _root_dirs()
     if not os.path.exists(HTPASSWD):
         _write_htpasswd({})
+    cfg["own_cert"] = own_cert(cfg)
+    if cfg["own_cert"]:
+        ensure_own_cert()
+        src_crt, src_key = os.path.join(OWN_TLS, "cert.pem"), os.path.join(OWN_TLS, "key.pem")
+    else:
+        src_crt, src_key = TLS_CERT, TLS_KEY
     write_atomic(ENV_FILE, render_env(cfg, path))
     os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
     with open(DROPIN, "w") as f:
         f.write("# Managed by Cynthology (Control Panel > File Services > Backup Vault)\n[Service]\n"
                 f"EnvironmentFile={ENV_FILE}\n"
                 # the NAS certificate, copied for the service account each start (so renewals apply)
-                f"ExecStartPre=+/usr/bin/install -o {SVC_USER} -m 0600 {TLS_CERT} {TLS_KEY} {DIR}/tls/\n"
+                f"ExecStartPre=+/usr/bin/install -o {SVC_USER} -m 0600 {src_crt} {DIR}/tls/cert.pem\n"
+                f"ExecStartPre=+/usr/bin/install -o {SVC_USER} -m 0600 {src_key} {DIR}/tls/key.pem\n"
                 f"ReadWritePaths={path}\n")
     run(["systemctl", "daemon-reload"])
     run(["systemctl", "enable", UNIT], check=False)
@@ -190,7 +302,7 @@ class Account(BaseModel):
 def get_vault(_=Depends(require_admin)):
     cfg = load()
     active = not DEV and subprocess.run(["systemctl", "is-active", "--quiet", UNIT]).returncode == 0
-    return {**cfg, "running": active, "accounts": sorted(accounts()), "sizes": repo_sizes(cfg),
+    return {**cfg, "own_cert": own_cert(cfg), "running": active, "accounts": sorted(accounts()), "sizes": repo_sizes(cfg),
             "fingerprint": fingerprint(), "path": data_dir(cfg)}
 
 
@@ -223,3 +335,14 @@ def put_account(body: Account, _=Depends(require_admin)):
     if not DEV and load()["enabled"]:
         run(["systemctl", "reload-or-restart", UNIT], check=False)
     return {"ok": True}
+
+
+@router.post("/own-cert")
+def use_own_cert(_=Depends(require_admin)):
+    """Older vaults used the NAS certificate. Switching gives the vault its own (needed for buddy backup and for
+    senders reaching it over Tailscale); NAS boxes already sending here are asked once to trust the new one."""
+    cfg = {**load(), "own_cert": True}
+    if cfg.get("enabled"):
+        apply(cfg)
+    save(cfg)
+    return {"ok": True, "fingerprint": fingerprint()}

@@ -190,6 +190,19 @@ def vault_pin_path(host: str, port: int) -> str:
     return os.path.join(DIR, "vault-certs", f"{re.sub(r'[^A-Za-z0-9.-]', '_', host)}-{int(port)}.pem")
 
 
+def server_chain(host: str, port: int) -> list[str]:
+    """The certificates a server sends (PEM, its own first), read without trusting them yet."""
+    import ssl
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((host, port), timeout=10) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
+        chain = tls.get_unverified_chain() or []
+        out = [ssl.DER_cert_to_PEM_cert(c.public_bytes(ssl._ssl.ENCODING_DER) if hasattr(c, "public_bytes") else c)
+               for c in chain]
+        return out or [ssl.DER_cert_to_PEM_cert(tls.getpeercert(binary_form=True))]
+
+
 def vault_certificate(host: str, port: int, trust_new: bool = False) -> dict:
     """Check the vault's certificate. A publicly trusted one (Let's Encrypt) needs nothing; a
     self-signed one is pinned the first time (trust on first use) and must match afterwards."""
@@ -206,7 +219,7 @@ def vault_certificate(host: str, port: int, trust_new: bool = False) -> dict:
     except OSError as e:
         raise HTTPException(400, f"can't reach {host}:{port} - is the Backup Vault on there and the port open? ({e})")
     from .vault import fingerprint
-    pem = ssl.get_server_certificate((host, port), timeout=10)
+    pem = server_chain(host, port)[-1]       # (a vault with its own authority sends it last: pin that)
     pin = vault_pin_path(host, port)
     os.makedirs(os.path.dirname(pin), mode=0o700, exist_ok=True)
     tmp = pin + ".seen"
@@ -551,8 +564,11 @@ def update(tid: str, body: Task, _=Depends(require_admin)):
     if not t:
         raise HTTPException(404, "no such backup task")
     secret = t["dest"].get("secret_key", "")
+    buddy = t["dest"].get("buddy")
     t.update(body.model_dump(exclude={"password", "dest", "trust_new"}))
     t["dest"] = body.dest.model_dump()
+    if buddy and body.dest.type == "vault":          # (buddy backup: keep who it's with)
+        t["dest"]["buddy"] = buddy
     t["dest"]["secret_key"] = body.dest.secret_key if body.dest.secret_key is not None else secret
     save_tasks(tasks)
     return _public(t)

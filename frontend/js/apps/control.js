@@ -668,6 +668,8 @@ async function vaultCard(reload) {
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.append_only, onchange: (e) => (f.append_only = e.target.checked) }),
       "Append-only: senders can add backups but never delete them (recommended)"),
     h("div", { class: "muted", style: "font-size:12px" }, "To free space: switch append-only off for a day - the sending NAS then removes old versions by its own rules on its next run - then switch it back on."),
+    v.enabled && !v.own_cert ? h("div", { class: "note" }, t("The vault uses this NAS's web certificate, which doesn't cover addresses added later (like Tailscale). Giving it its own certificate fixes that; NAS boxes already sending here then ask once to trust the new one."), " ",
+      h("button", { class: "btn small", onclick: async () => { await act(() => API.post("/api/vault/own-cert"), "Done"); reload(); } }, t("Give the vault its own certificate"))) : null,
     v.fingerprint ? h("div", { class: "muted", style: "font-size:12px" }, t("Certificate fingerprint (compare it on the sending NAS):"), h("div", { class: "mono", style: "font-size:11px;word-break:break-all" }, v.fingerprint)) : null,
     h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/vault", f), "Backup Vault saved"); reload(); } }, "Apply")),
     h("h4", { style: "margin:10px 0 4px" }, "Accounts"),

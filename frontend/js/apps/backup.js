@@ -19,7 +19,8 @@ WM.register("backup", {
       const tasks = await API.get("/api/backup");
       const running = tasks.some((t) => t.status.state === "running" || t.status.check?.state === "running" || t.status.drill?.state === "running");
       pane.replaceChildren(h("h2", {}, "Backup"),
-        h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => editor() }, "+ Create backup task")),
+        h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => editor() }, "+ Create backup task"),
+          h("button", { class: "btn", onclick: () => { clearTimeout(timer); buddyView(pane, list); } }, "🤝 " + t_("Buddy backup"))),
         tasks.length ? h("div", { class: "cards", style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr))" }, tasks.map(card))
           : h("div", { class: "note" }, "No backup tasks yet. A NAS with RAID still needs a backup: RAID protects against a failed drive, ",
             "not against deletion, ransomware, fire or theft. Create a task to back up to a USB drive, another NAS or the cloud."));
@@ -35,6 +36,7 @@ WM.register("backup", {
         h("div", {}, h("b", {}, t.name), " ", h("span", { class: "pill " + pill }, label)),
         h("div", { class: "muted" }, `${t.sources.map(srcName).join(", ")} → ${DEST_LABEL[t.dest.type]}`),
         h("div", { class: "muted mono" }, destText(t.dest)),
+        t.dest.buddy ? h("div", { class: "muted" }, "🤝 " + t_("Buddy backup to") + " ", h("b", { translate: "no" }, t.dest.buddy.name)) : null,
         s.state === "running" && s.progress ? h("div", {}, h("div", { class: "bar" }, h("div", { style: `width:${s.progress.percent}%` })),
           h("div", { class: "muted" }, `${s.progress.percent}% · ${s.progress.files} files · ${fmtBytes(s.progress.bytes)} of ${fmtBytes(s.progress.total_bytes)}`)) : null,
         s.error ? h("div", { class: "err" }, s.error) : null,

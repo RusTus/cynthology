@@ -107,6 +107,10 @@ def collect() -> dict[str, dict]:
     try:
         from . import forecast                   # (volumes filling up, drives getting worse)
         issues.update(forecast.health_issues())
+        from . import buddy                      # (buddy backup: over the promised space, or gone quiet)
+        issues.update(buddy.health_issues())
+        from . import vault                      # (new addresses: re-issue the vault's server certificate)
+        vault.refresh_cert()
     except Exception:
         pass
     try:
