@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2975 entries.
+// Generated from the English UI strings (see i18n.js). 2985 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -2974,5 +2974,15 @@ i18nAdd("fr", {
 "Add an off-site backup": "Ajouter une sauvegarde hors site",
 "See the backup": "Voir la sauvegarde",
 "Turn on snapshots": "Activer les instantanés",
-"Off-site backup of": "Sauvegarde hors site de"
+"Off-site backup of": "Sauvegarde hors site de",
+"Last copy failed": "La dernière copie a échoué",
+"Not copied yet": "Pas encore copiée",
+"Copies on the storage pools": "Copies sur les groupes de stockage",
+"Enter the password of the automatic copies first": "Saisissez d'abord le mot de passe des copies automatiques",
+"Password of the copies": "Mot de passe des copies",
+"Automatic copies on the storage pools": "Copies automatiques sur les groupes de stockage",
+"Copy the configuration to the storage pools every night": "Copier la configuration sur les groupes de stockage chaque nuit",
+"Make a copy now": "Faire une copie maintenant",
+"Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Chaque nuit, une copie chiffrée de cette configuration - utilisateurs, dossiers partagés, autorisations et tâches de sauvegarde avec leurs mots de passe - est écrite sur chaque groupe de stockage (dans @cynthology/config, hors des dossiers partagés ; les 14 plus récentes sont conservées). Si le disque système tombe en panne : réinstallez, importez les groupes et restaurez ici.",
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Notez le mot de passe et conservez-le loin du NAS - sans lui, les copies ne peuvent pas être ouvertes. Les clés des dossiers chiffrés ne sont jamais incluses."
 });

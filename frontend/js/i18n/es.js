@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3022 entries.
+// Generated from the English UI strings (see i18n.js). 3032 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3021,5 +3021,15 @@ i18nAdd("es", {
 "Add an off-site backup": "Añadir una copia fuera de las instalaciones",
 "See the backup": "Ver la copia de seguridad",
 "Turn on snapshots": "Activar instantáneas",
-"Off-site backup of": "Copia externa de"
+"Off-site backup of": "Copia externa de",
+"Last copy failed": "La última copia falló",
+"Not copied yet": "Aún no copiada",
+"Copies on the storage pools": "Copias en los grupos de almacenamiento",
+"Enter the password of the automatic copies first": "Introduzca primero la contraseña de las copias automáticas",
+"Password of the copies": "Contraseña de las copias",
+"Automatic copies on the storage pools": "Copias automáticas en los grupos de almacenamiento",
+"Copy the configuration to the storage pools every night": "Copiar la configuración a los grupos de almacenamiento cada noche",
+"Make a copy now": "Hacer una copia ahora",
+"Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Cada noche se escribe una copia cifrada de esta configuración - usuarios, carpetas compartidas, permisos y las tareas de copia de seguridad con sus contraseñas - en cada grupo de almacenamiento (en @cynthology/config, fuera de las carpetas compartidas; se conservan las 14 más recientes). Si falla la unidad del sistema: reinstale, importe los grupos y restaure desde aquí.",
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Anote la contraseña y guárdela lejos del NAS - sin ella no se pueden abrir las copias. Las claves de las carpetas cifradas nunca se incluyen."
 });

@@ -2295,7 +2295,7 @@ def pool_users(pool: dict) -> list[str]:
     return out
 
 
-POOL_SCRATCH = {"lost+found", ".cynthology-work"}
+POOL_SCRATCH = {"lost+found", ".cynthology-work", "@cynthology"}   # (@cynthology: copies of the settings, also kept on other pools)
 POOL_DATA = {"@vms": "virtual machines", "@mail": "the mail server's mailboxes", "@cyn-dav": "calendars and contacts",
              "@docker": "Docker's data (Container Manager)", "@vault": "the Backup Vault's data"}
 
@@ -2357,6 +2357,11 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["scrub-due"]:
         print("scrubs started for pools:", scrub_due())
+        try:
+            from . import configbackup               # (tonight's settings copy onto every pool)
+            print("configuration copies:", ", ".join(configbackup.run_auto()) or "off")
+        except Exception as e:  # noqa: BLE001
+            print("configuration copy failed:", e)
         try:
             print("drive self-tests started:", ", ".join(smart_due()) or "none due")
         except Exception as e:  # noqa: BLE001     (a self-test problem mustn't hide the scrubs' result)

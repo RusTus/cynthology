@@ -17,6 +17,7 @@ import io
 import json
 import os
 import pwd
+import re
 import socket
 import subprocess
 import tarfile
@@ -37,7 +38,7 @@ FORMAT = 1
 # settings files (relative to the state folder) per category; directories are copied whole
 SETTINGS_FILES = ["notify.json", "ddns.json", "fileservices.json", "vpn.json", "ups.json", "webstation.json",
                   "firewall.json", "settings.json", "package-sources.json", "usb.json", "tasks/tasks.json",
-                  "backup", "repl", "vault", "gitserver.json", "m365/tenant.json", "vmware/config.json", "pbs/config.json"]
+                  "backup", "repl", "vault", "gitserver.json", "m365/tenant.json", "vmware/config.json", "pbs/config.json", "config-auto.json"]
 SHARE_FILES = ["sharelinks.json", "sharelinks.key"]
 TLS_DIR = "/etc/cynthology/tls"
 KEY_DIR = "/etc/cynthology/keys"
@@ -463,3 +464,142 @@ def apply(body: Apply, _=Depends(require_admin)):
     except Exception:
         pass
     return {"report": report}
+
+
+# ---------- automatic copies on the storage pools ----------
+# Every night (cynthology-scrub.timer, the daily maintenance run) an encrypted configuration backup is written to
+# each storage pool, in /volumeN/@cynthology/config (outside every shared folder). When the system disk dies, a
+# reinstall imports the pools and finds these copies - with users, shared folders, permissions and the backup tasks
+# with their passwords. The password is kept on this NAS (root only) so it can make the copies; it never leaves.
+# Keys of encrypted folders are never included: they would sit on the same pool as those folders.
+
+AUTO = os.path.join(STATE_DIR, "config-auto.json")
+AUTO_DIR = "@cynthology/config"
+AUTO_KEEP = 14
+AUTO_RE = re.compile(r"^/volume\d+/@cynthology/config/[A-Za-z0-9._-]+\.cyncfg\Z")
+
+
+def auto_conf() -> dict:
+    try:
+        with open(AUTO) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _pool_mounts() -> list[str]:
+    from . import storage
+    out = []
+    for p in storage.load_pools():
+        m = p.get("mount") or ""
+        if DEV or os.path.ismount(m):
+            out.append(m)
+    return out
+
+
+def run_auto(now: float | None = None, mounts: list[str] | None = None) -> list[str]:
+    """Write tonight's copy to every pool; keep the newest AUTO_KEEP there. Returns where it was written."""
+    c = auto_conf()
+    if not c.get("enabled") or not c.get("password"):
+        return []
+    now = now or time.time()
+    written, errors = [], []
+    try:
+        data = build(c["password"])
+    except Exception as e:  # noqa: BLE001
+        errors.append(f"building it: {e}")
+        data = b""
+    name = f"cynthology-{socket.gethostname()}-{time.strftime('%Y-%m-%d', time.localtime(now))}.cyncfg"
+    for m in (mounts if mounts is not None else _pool_mounts()) if data else []:
+        d = os.path.join(m, AUTO_DIR)
+        try:
+            os.makedirs(d, mode=0o700, exist_ok=True)
+            _write_secret(os.path.join(d, name), data)
+            old = sorted((f for f in os.listdir(d) if f.endswith(".cyncfg")), key=lambda f: os.path.getmtime(os.path.join(d, f)))
+            for f in old[:-AUTO_KEEP]:
+                os.remove(os.path.join(d, f))
+            written.append(os.path.join(d, name))
+        except OSError as e:
+            errors.append(f"{m}: {e}")
+    c.update(last=int(now), last_written=written, last_error="; ".join(errors))
+    _write_secret(AUTO, json.dumps(c).encode())
+    if errors or not written:
+        try:
+            from .notify import notify
+            notify("warning", "Automatic configuration backup failed",
+                   ("; ".join(errors) or "no storage pool to write it to") + ". Control Panel > Update & Restore.", event="config")
+        except Exception:  # noqa: BLE001
+            pass
+    return written
+
+
+def found_copies(mounts: list[str] | None = None) -> list[dict]:
+    """Copies on the pools - this NAS's own, or an earlier installation's after a reinstall."""
+    out = []
+    for m in (mounts if mounts is not None else _pool_mounts()):
+        d = os.path.join(m, AUTO_DIR)
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for f in names:
+            p = os.path.join(d, f)
+            if f.endswith(".cyncfg") and os.path.isfile(p) and not os.path.islink(p):
+                st = os.stat(p)
+                out.append({"path": p, "pool": m, "name": f, "time": int(st.st_mtime), "size": st.st_size})
+    return sorted(out, key=lambda x: -x["time"])
+
+
+class AutoConf(BaseModel):
+    enabled: bool
+    password: str | None = None       # (None: keep the one set before)
+
+
+@router.get("/auto")
+def get_auto(_=Depends(require_admin)):
+    c = auto_conf()
+    return {"enabled": bool(c.get("enabled")), "has_password": bool(c.get("password")), "last": c.get("last"),
+            "last_written": c.get("last_written") or [], "last_error": c.get("last_error") or "", "copies": found_copies()}
+
+
+@router.put("/auto")
+def put_auto(body: AutoConf, _=Depends(require_admin)):
+    c = auto_conf()
+    if body.password is not None:
+        if len(body.password) < 8:
+            raise HTTPException(400, "choose a password of at least 8 characters")
+        c["password"] = body.password
+    if body.enabled and not c.get("password"):
+        raise HTTPException(400, "set a password first - the copies are encrypted with it")
+    c["enabled"] = body.enabled
+    _write_secret(AUTO, json.dumps(c).encode())
+    written = run_auto() if body.enabled else []
+    return {"ok": True, "written": written}
+
+
+@router.post("/auto/run")
+def run_auto_now(_=Depends(require_admin)):
+    if not auto_conf().get("enabled"):
+        raise HTTPException(400, "automatic copies are switched off")
+    return {"written": run_auto(), "error": auto_conf().get("last_error") or ""}
+
+
+class FromPool(BaseModel):
+    path: str
+
+
+@router.post("/restore/from-pool")
+def restore_from_pool(body: FromPool, _=Depends(require_admin)):
+    """Use an automatic copy found on a pool for the restore (then inspect / apply as with an uploaded file)."""
+    p = os.path.realpath(body.path)
+    if not AUTO_RE.match(p) and not DEV:
+        raise HTTPException(400, "not an automatic configuration copy")
+    try:
+        with open(p, "rb") as f:
+            data = f.read(50_000_001)
+    except OSError:
+        raise HTTPException(404, "that copy is gone")
+    if not data.startswith(b"CYNCFG1\n"):
+        raise HTTPException(400, "not a Cynthology configuration file")
+    _write_secret(UPLOAD, data)
+    return {"ok": True}

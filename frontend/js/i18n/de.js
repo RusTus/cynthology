@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2986 entries.
+// Generated from the English UI strings (see i18n.js). 2996 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2985,5 +2985,15 @@ i18nAdd("de", {
 "Add an off-site backup": "Externe Sicherung hinzufügen",
 "See the backup": "Sicherung ansehen",
 "Turn on snapshots": "Snapshots einschalten",
-"Off-site backup of": "Externe Sicherung von"
+"Off-site backup of": "Externe Sicherung von",
+"Last copy failed": "Letzte Kopie fehlgeschlagen",
+"Not copied yet": "Noch nicht kopiert",
+"Copies on the storage pools": "Kopien auf den Speicherpools",
+"Enter the password of the automatic copies first": "Geben Sie zuerst das Passwort der automatischen Kopien ein",
+"Password of the copies": "Passwort der Kopien",
+"Automatic copies on the storage pools": "Automatische Kopien auf den Speicherpools",
+"Copy the configuration to the storage pools every night": "Die Konfiguration jede Nacht auf die Speicherpools kopieren",
+"Make a copy now": "Jetzt eine Kopie erstellen",
+"Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.": "Jede Nacht wird eine verschlüsselte Kopie dieser Konfiguration - Benutzer, freigegebene Ordner, Berechtigungen und die Sicherungsaufgaben mit ihren Passwörtern - auf jeden Speicherpool geschrieben (in @cynthology/config, außerhalb der freigegebenen Ordner; die neuesten 14 werden behalten). Fällt das Systemlaufwerk aus: neu installieren, die Pools importieren und hier wiederherstellen.",
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.": "Schreiben Sie das Passwort auf und bewahren Sie es getrennt vom NAS auf - ohne es lassen sich die Kopien nicht öffnen. Schlüssel verschlüsselter Ordner sind nie enthalten."
 });

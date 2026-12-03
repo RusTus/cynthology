@@ -241,6 +241,19 @@ def data() -> list[dict]:
                       "Automatic self-tests.", {"app": "storage"}))
     except Exception:  # noqa: BLE001
         pass
+    try:
+        from . import configbackup
+        ac = configbackup.auto_conf()
+        failed = ac.get("enabled") and ac.get("last_error")
+        out.append(_c("config-copies", "Data protection", "Settings are copied to the storage pools",
+                      "warning" if failed else "ok" if ac.get("enabled") else "info",
+                      f"The last automatic copy failed: {ac.get('last_error')}" if failed else
+                      "Every night an encrypted copy of the configuration goes to each storage pool." if ac.get("enabled") else
+                      "If the system drive fails, users, shared folders, permissions and backup tasks have to be set up "
+                      "again by hand. Control Panel → Update & Restore → Configuration Backup → Automatic copies keeps an encrypted copy on "
+                      "every storage pool.", {"cp": "update"}))
+    except Exception:  # noqa: BLE001
+        pass
     snapshotable = [s for s in shares_mod.load() if not s.get("usb") and not s.get("encrypted")]
     scheduled = [s for s in snapshotable if (s.get("snap_schedule") or "off") != "off"]
     out.append(_c("snapshots", "Data protection", "Snapshots on a schedule",

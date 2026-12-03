@@ -3088,5 +3088,15 @@
 "Add an off-site backup",
 "See the backup",
 "Turn on snapshots",
-"Off-site backup of"
+"Off-site backup of",
+"Last copy failed",
+"Not copied yet",
+"Copies on the storage pools",
+"Enter the password of the automatic copies first",
+"Password of the copies",
+"Automatic copies on the storage pools",
+"Copy the configuration to the storage pools every night",
+"Make a copy now",
+"Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.",
+"Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included."
 ]

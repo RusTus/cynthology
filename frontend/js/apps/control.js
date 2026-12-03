@@ -1768,6 +1768,9 @@ function configBackupCard() {
     if (!file.files[0]) return toast(t("Choose the .cyncfg file first"));
     const res = await fetch("/api/config/restore/upload", { method: "POST", headers: { Authorization: `Bearer ${API.token}` }, body: file.files[0] });
     if (!res.ok) return toast("Error: " + ((await res.json().catch(() => ({}))).detail || res.statusText));
+    return showRestore(restorePw);
+  };
+  const showRestore = async (restorePw) => {
     const d = await act(() => API.post("/api/config/restore/inspect", { password: restorePw.value }));
     const pick = new Set(Object.keys(d.categories));
     const stateTxt = { new: "will be created", exists: "already here - left as it is", ready: "will be restored", missing: "folder not found - import its pool first" };
@@ -1787,7 +1790,52 @@ function configBackupCard() {
         out.replaceChildren(h("div", { class: "card", style: "max-width:720px;margin-top:10px" }, h("b", {}, "Restored"),
           h("ul", {}, r.report.map((x) => h("li", { translate: "no" }, x)))));
       } }, "Restore"))));
+    out.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  // automatic copies on the storage pools, and the copies found there (after a reinstall: an earlier installation's)
+  const autoCard = h("div", { class: "card", style: "max-width:720px;margin-top:10px" }, h("span", { class: "muted" }, t("Loading…")));
+  const loadAuto = async () => {
+    const a = await API.get("/api/config/auto").catch(() => null);
+    if (!a) return autoCard.remove();
+    const on = h("input", { type: "checkbox", checked: a.enabled });
+    const apw = pw(), apw2 = pw();
+    const save = async () => {
+      if (apw.value || !a.has_password) {
+        if (apw.value.length < 8) return toast(t("Choose a password of at least 8 characters"));
+        if (apw.value !== apw2.value) return toast(t("The passwords don't match"));
+      }
+      await act(() => API.put("/api/config/auto", { enabled: on.checked, password: apw.value || null }), t("Saved"));
+      loadAuto();
+    };
+    const when = (ts) => new Date(ts * 1000).toLocaleString();
+    const status = !a.enabled ? h("span", { class: "pill" }, t("Off"))
+      : a.last_error ? h("span", { class: "pill warn" }, t("Last copy failed"))
+      : a.last ? h("span", { class: "pill ok" }, t("Copied") + " " + when(a.last)) : h("span", { class: "pill" }, t("Not copied yet"));
+    const copyPw = pw();
+    const copies = a.copies.length ? h("div", { style: "display:grid;gap:6px;margin-top:6px" },
+      h("b", {}, t("Copies on the storage pools")),
+      h("table", { class: "table" }, a.copies.slice(0, 30).map((c) => h("tr", {},
+        h("td", { translate: "no" }, c.name), h("td", { class: "muted", translate: "no" }, c.pool), h("td", { class: "muted" }, when(c.time)),
+        h("td", {}, h("button", { class: "btn small", onclick: async () => {
+          if (!copyPw.value) { copyPw.focus(); return toast(t("Enter the password of the automatic copies first")); }
+          await act(() => API.post("/api/config/restore/from-pool", { path: c.path }));
+          showRestore(copyPw);
+        } }, t("Restore…")))))),
+      h("label", { style: "display:grid;gap:4px;max-width:260px" }, t("Password of the copies"), copyPw)) : null;
+    autoCard.replaceChildren(
+      h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("b", {}, t("Automatic copies on the storage pools")), status),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Every night an encrypted copy of this configuration - users, shared folders, permissions, and the backup tasks with their passwords - is written to every storage pool (in @cynthology/config, outside the shared folders; the newest 14 are kept). If the system drive fails, reinstall, import the pools, and restore from here.")),
+      a.last_error ? h("div", { class: "muted", style: "font-size:12px;color:var(--warn)" }, a.last_error) : null,
+      h("label", { class: "check" }, on, t("Copy the configuration to the storage pools every night")),
+      h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
+        h("label", { style: "display:grid;gap:4px" }, a.has_password ? t("New password (leave empty to keep it)") : t("Password"), apw),
+        h("label", { style: "display:grid;gap:4px" }, t("Repeat password"), apw2)),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Write the password down and keep it away from the NAS - without it the copies can't be opened. Keys of encrypted folders are never included.")),
+      h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: save }, t("Save")),
+        a.enabled ? h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/config/auto/run"), t("Copied")); loadAuto(); } }, t("Make a copy now")) : null),
+      copies);
+  };
+  loadAuto();
   return h("div", {},
     h("h3", { class: "section-title", style: "max-width:720px" }, "Configuration backup"),
     h("div", { class: "card", style: "max-width:720px" },
@@ -1795,6 +1843,7 @@ function configBackupCard() {
       h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, h("label", { style: "display:grid;gap:4px" }, "Password", exportPw), h("label", { style: "display:grid;gap:4px" }, "Repeat password", exportPw2)),
       h("label", { class: "check", style: "margin-top:6px" }, withKeys, t("Include the keys of encrypted folders that unlock at start-up (then this file and its password open those folders)")),
       h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => doExport() }, "Download configuration backup"))),
+    autoCard,
     h("div", { class: "card", style: "max-width:720px;margin-top:10px" },
       h("b", {}, "Restore a configuration"),
       h("div", { class: "muted", style: "font-size:12px" }, "After a reinstall: first import your storage pools (Storage Manager), then restore - shared folders come back where their folders exist."),
