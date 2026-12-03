@@ -2963,5 +2963,15 @@
 "Buddy backup set up": "Sauvegarde entre amis configurée",
 "today": "aujourd'hui",
 "yesterday": "hier",
-"days ago": "jours"
+"days ago": "jours",
+"Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open and look at the NAS's state. I can suggest a few safe changes - they only happen when you click Confirm, and can be undone.": "Les réponses viennent d'un modèle qui tourne sur ce NAS - rien n'est envoyé sur Internet. Je peux rechercher et lire les fichiers que vous pouvez ouvrir et consulter l'état du NAS. Je peux suggérer quelques modifications sûres - elles n'ont lieu que si vous cliquez sur Confirmer, et peuvent être annulées.",
+"Is my data protected well enough?": "Mes données sont-elles assez protégées ?",
+"Undo": "Annuler",
+"Not done": "Non effectué",
+"Confirm": "Confirmer",
+"No thanks": "Non merci",
+"You can undo it afterwards.": "Vous pourrez l'annuler ensuite.",
+"A one-off job - it changes no settings.": "Une tâche ponctuelle - elle ne modifie aucun réglage.",
+"Suggested": "Suggestion",
+"suggested by the Assistant": "suggéré par l'Assistant"
 }

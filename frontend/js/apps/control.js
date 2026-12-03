@@ -1759,7 +1759,7 @@ async function cpHistory(p) {
         h("span", { class: "hist-dot" }),
         h("span", { class: "hist-what" },
           h("span", { class: "hist-areas" }, e.areas.map((a) => h("span", { class: "pill" + (e.via === "undo" ? " info" : "") }, t(a)))),
-          e.note ? h("span", { class: "muted" }, " " + e.note) : null),
+          e.note ? h("span", { class: "muted" }, " " + (e.note === "suggested by the Assistant" ? "✨ " : "") + t(e.note)) : null),
         h("span", { class: "hist-who", translate: "no" }, e.user === "system" ? h("i", { class: "muted" }, t("system")) : e.user),
         h("span", { class: "hist-chev" }, "›")),
       detail);

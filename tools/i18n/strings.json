@@ -2963,5 +2963,15 @@
 "Buddy backup set up",
 "today",
 "yesterday",
-"days ago"
+"days ago",
+"Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open and look at the NAS's state. I can suggest a few safe changes - they only happen when you click Confirm, and can be undone.",
+"Is my data protected well enough?",
+"Undo",
+"Not done",
+"Confirm",
+"No thanks",
+"You can undo it afterwards.",
+"A one-off job - it changes no settings.",
+"Suggested",
+"suggested by the Assistant"
 ]

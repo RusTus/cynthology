@@ -368,7 +368,7 @@ def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: li
 
 # ---------- recording around requests (main.py) ----------
 
-SKIP = ("/api/auth/", "/api/files", "/api/dav", "/api/assistant/chat", "/api/settings-history/", "/api/ncsync",
+SKIP = ("/api/auth/", "/api/files", "/api/dav", "/api/assistant/chat", "/api/assistant/actions/", "/api/assistant/undo/", "/api/settings-history/", "/api/ncsync",
         "/api/photos/upload", "/api/pcbackup/agent", "/api/office/internal/")
 
 
@@ -386,7 +386,8 @@ def who(request: Request) -> str:
 def after_request(request: Request, status: int) -> None:
     try:
         if status < 400:
-            record(who(request), f"{request.method} {request.url.path}")
+            from .assistactions import note_for
+            record(who(request), f"{request.method} {request.url.path}", note_for(request.headers))
     except Exception:  # noqa: BLE001  (history must never break a settings change)
         pass
 

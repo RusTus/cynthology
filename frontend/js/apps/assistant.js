@@ -27,16 +27,53 @@ WM.register("assistant", {
     const TOOL = { search_files: "searched your files", read_file: "read", list_folder: "looked in", nas_status: "checked the NAS" };
     const draw = () => {
       log.replaceChildren(...(msgs.length ? msgs.map((m) => h("div", { class: "asst-msg " + m.role },
-        m.role === "assistant" && m.used?.length ? h("div", { class: "asst-used" }, m.used.map((u) => h("span", { class: "pill" + (u.ok ? "" : " warn") },
+        m.role === "assistant" && m.used?.some((u) => u.tool !== "propose_action") ? h("div", { class: "asst-used" }, m.used.filter((u) => u.tool !== "propose_action").map((u) => h("span", { class: "pill" + (u.ok ? "" : " warn") },
           `${t(TOOL[u.tool] || u.tool)}${u.args.path ? ": " + u.args.path : u.args.query ? ": " + u.args.query : ""}`))) : null,
-        m.role === "assistant" ? fmt(m.content) : h("div", { class: "asst-text" }, m.content)))
+        m.role === "assistant" ? fmt(m.content) : h("div", { class: "asst-text" }, m.content),
+        ...(m.proposals || []).map(card)))
         : [h("div", { class: "asst-empty" }, h("div", { style: "font-size:34px" }, "✨"), h("b", {}, t("Ask me about your NAS and your files")),
-            h("div", { class: "muted", style: "font-size:13px;max-width:460px" }, t("Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open, and look at the NAS's state; I can't change or delete anything.")),
+            h("div", { class: "muted", style: "font-size:13px;max-width:460px" }, st.admin
+              ? t("Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open and look at the NAS's state. I can suggest a few safe changes - they only happen when you click Confirm, and can be undone.")
+              : t("Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open, and look at the NAS's state; I can't change or delete anything.")),
             h("div", { style: "display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px" },
-              [t("Is my storage healthy?"), t("Find my most recent tax documents"), t("What's in my Documents folder?"), t("Summarize the newest PDF in Documents")]
+              [t("Is my storage healthy?"), st.admin ? t("Is my data protected well enough?") : t("Find my most recent tax documents"), t("What's in my Documents folder?"), t("Summarize the newest PDF in Documents")]
                 .map((q) => h("button", { class: "btn", onclick: () => { input.value = q; send(); } }, q))))]));
       log.scrollTop = log.scrollHeight;
     };
+    // a suggested change: what changes, from what to what; happens only on Confirm (assistactions.py)
+    function card(p) {
+      const foot = h("div", { class: "asst-act-foot" });
+      const paint = () => {
+        if (p.state === "done") {
+          foot.replaceChildren(h("span", { class: "pill ok" }, "✓ " + t("Done")),
+            p.undoId ? h("button", { class: "btn small", onclick: async () => {
+              await act(() => API.post(`/api/assistant/undo/${p.undoId}`, {}), t("Undone"));
+              p.state = "undone"; save(); paint();
+            } }, "↶ " + t("Undo")) : null);
+        } else if (p.state === "undone") foot.replaceChildren(h("span", { class: "pill" }, t("Undone")));
+        else if (p.state === "dismissed") foot.replaceChildren(h("span", { class: "muted" }, t("Not done")));
+        else if (p.state === "error") foot.replaceChildren(h("span", { class: "pill warn" }, "⚠ " + p.error));
+        else foot.replaceChildren(
+          h("button", { class: "btn primary small", onclick: async (e) => {
+            e.target.disabled = true;
+            try {
+              const r = await API.post(`/api/assistant/actions/${p.id}`, {});
+              p.state = "done"; p.undoId = r.undo;
+            } catch (err) { p.state = "error"; p.error = err.message; }
+            save(); paint();
+          } }, t("Confirm")),
+          h("button", { class: "btn small", onclick: () => { p.state = "dismissed"; save(); paint(); } }, t("No thanks")),
+          h("span", { class: "muted", style: "font-size:12px" }, p.undo ? t("You can undo it afterwards.") : t("A one-off job - it changes no settings.")));
+      };
+      paint();
+      return h("div", { class: "asst-act" },
+        h("div", {}, h("b", {}, "✨ " + t("Suggested") + ": " + p.title)),
+        p.why ? h("div", { class: "muted", style: "font-size:13px" }, p.why) : null,
+        h("table", {}, p.changes.map((c) => h("tr", {}, h("td", { class: "muted" }, c.what),
+          h("td", {}, c.from ? [h("s", { class: "muted" }, c.from), " → "] : null, h("b", {}, c.to))))),
+        foot);
+    }
+
     let busy = false;
     async function send() {
       const text = input.value.trim();
@@ -47,7 +84,7 @@ WM.register("assistant", {
       log.append(wait); log.scrollTop = log.scrollHeight;
       try {
         const r = await API.post("/api/assistant/chat", { messages: msgs.map(({ role, content }) => ({ role, content })) });
-        msgs.push({ role: "assistant", content: r.reply || t("(no answer)"), used: r.used || [] });
+        msgs.push({ role: "assistant", content: r.reply || (r.proposals?.length ? "" : t("(no answer)")), used: r.used || [], proposals: r.proposals || [] });
       } catch (e) { msgs.push({ role: "assistant", content: `⚠ ${e.message}`, used: [] }); }
       save(); busy = false; sendBtn.disabled = false; draw(); input.focus();
     }

@@ -3,8 +3,10 @@ installed with the "Open WebUI + Ollama" app, listening on 127.0.0.1:11434 only)
 
 The model never touches the system itself: it can only ask for read-only tools, each run here as the signed-in
 user - search the files they may open, read one of them, list a folder, see the NAS's state (admins see health,
-storage and drives; others see what they need). It can't change settings, delete, or run commands. The chat itself
-lives in the browser; the NAS keeps no transcript.
+storage and drives; others see what they need). It can't change settings, delete, or run commands. For
+administrators it can also *propose* one of a few safe changes (assistactions.py): shown as a card, carried out
+only when they click Confirm, recorded in Settings History and undoable. The chat itself lives in the browser;
+the NAS keeps no transcript.
 """
 import json
 import os
@@ -13,10 +15,10 @@ import time
 import urllib.error
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import settings
+from . import assistactions, settings
 from .auth import current_user, require_admin
 from .util import DEV
 
@@ -183,8 +185,12 @@ def system_prompt(user: dict) -> str:
             f"You are talking with {user['user']}, {who} of this NAS. Today is {time.strftime('%A %Y-%m-%d')}.\n"
             "Answer from facts: use the tools to look things up - files with search_files / list_folder / read_file, "
             "the NAS itself with nas_status - rather than guessing. Mention the paths of files you used. "
-            "If something isn't found, say so. You can only read: you can't change settings, move or delete files, "
-            "or run anything - say what the user could do instead (e.g. which Control Panel page). "
+            "If something isn't found, say so. You can't change settings, move or delete files, or run anything yourself"
+            + (". You may suggest ONE fitting change with propose_action when it would really help (e.g. a pool without "
+               "snapshots, a backup that failed): the user sees a Confirm button - never say you did it, say you've "
+               "suggested it. Only suggest what the facts you looked up support. For anything else"
+               if user.get("admin") else "") +
+            " - say what the user could do instead (e.g. which Control Panel page). "
             "Be brief and plain. Answer in the language the user writes in.")
 
 
@@ -237,17 +243,18 @@ def chat(body: Chat, user=Depends(current_user)):
     if not model:
         raise HTTPException(409, "no AI model is installed yet - install 'Open WebUI + Ollama' in Package Center > Apps")
     msgs = [{"role": "system", "content": system_prompt(user)}] + [m.model_dump() for m in body.messages[-20:]]
-    used = []
+    used, proposals = [], []
+    tools = TOOLS + ([assistactions.TOOL] if user.get("admin") else [])
     for _ in range(MAX_STEPS):
         try:
-            r = _ollama("/api/chat", {"model": model, "messages": msgs, "tools": TOOLS, "stream": False,
+            r = _ollama("/api/chat", {"model": model, "messages": msgs, "tools": tools, "stream": False,
                                       "options": {"num_ctx": 16384, "temperature": 0.3}}, timeout=900)
         except (urllib.error.URLError, OSError, TimeoutError) as e:
             raise HTTPException(502, f"the AI model didn't answer: {getattr(e, 'reason', e)}")
         m = r.get("message") or {}
         calls = m.get("tool_calls") or []
         if not calls:
-            return {"reply": (m.get("content") or "").strip(), "model": model, "used": used}
+            return {"reply": (m.get("content") or "").strip(), "model": model, "used": used, "proposals": proposals}
         msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
         for call in calls[:4]:
             fn = call.get("function") or {}
@@ -257,8 +264,62 @@ def chat(body: Chat, user=Depends(current_user)):
                     args = json.loads(args)
                 except ValueError:
                     args = {}
-            result = run_tool(user, fn.get("name", ""), args if isinstance(args, dict) else {})
+            args = args if isinstance(args, dict) else {}
+            if fn.get("name") == "propose_action":
+                result = _propose(user, args, proposals)
+            else:
+                result = run_tool(user, fn.get("name", ""), args)
             used.append({"tool": fn.get("name", ""), "args": {k: str(v)[:100] for k, v in (args or {}).items()} if isinstance(args, dict) else {},
                          "ok": "error" not in result})
             msgs.append({"role": "tool", "content": json.dumps(result, default=str)[:20_000], "tool_name": fn.get("name", "")})
-    return {"reply": "I looked several things up but couldn't finish - please ask a narrower question.", "model": model, "used": used}
+    return {"reply": "I looked several things up but couldn't finish - please ask a narrower question.", "model": model, "used": used,
+            "proposals": proposals}
+
+
+def _propose(user: dict, args: dict, proposals: list) -> dict:
+    if len(proposals) >= 3:
+        return {"error": "three suggestions is enough for one answer"}
+    if any(p["action"] == args.get("action") and p.get("params") == args.get("params") for p in proposals):
+        return {"error": "already suggested"}
+    try:
+        p = assistactions.propose(user, str(args.get("action", "")), args.get("params") or {}, str(args.get("why", "")))
+    except HTTPException as e:
+        return {"error": e.detail}
+    proposals.append({**p, "params": args.get("params") or {}})
+    return {"suggested": p["title"], "note": "shown to the user with a Confirm button - nothing has happened yet"}
+
+
+@router.post("/actions/{pid}")
+async def confirm_action(pid: str, request: Request, user=Depends(require_admin)):
+    """The administrator clicked Confirm: re-check the suggestion against the NAS as it is now, then carry it out
+    as their own request(s) through the normal API."""
+    from starlette.concurrency import run_in_threadpool
+    from . import settingshistory
+    p = assistactions.take(pid, user)
+    preview, reqs = await run_in_threadpool(assistactions.plan, p)
+    start = time.time()
+    await _send(request, reqs)
+    entry = next((e for e in reversed(await run_in_threadpool(settingshistory.entries))
+                  if e.get("time", 0) >= int(start) - 1 and e.get("user") == user["user"] and e.get("note")), None)
+    undo = assistactions.remember(user, preview["title"], preview.get("inverse"),
+                                  entry["id"] if entry and preview.get("undo") else None) if preview.get("undo") else None
+    return {"ok": True, "title": preview["title"], "undo": undo, "history": entry["id"] if entry else None}
+
+
+@router.post("/undo/{uid}")
+async def undo_action(uid: str, request: Request, user=Depends(require_admin)):
+    """Undo a confirmed suggestion: put the earlier setting back (or undo its Settings History entry)."""
+    d = assistactions.take_done(uid, user)
+    if d["inverse"]:
+        await _send(request, d["inverse"])
+        return {"ok": True}
+    return await _send(request, [("POST", f"/api/settings-history/{d['history']}/undo", {})])
+
+
+async def _send(request: Request, reqs: list) -> dict:
+    res = {}
+    for method, path, body in reqs:
+        status, res = await assistactions.call(request.app, method, path, body, request.headers.get("authorization", ""))
+        if status >= 400:
+            raise HTTPException(status if status < 500 else 502, res.get("detail") or f"{path}: error {status}")
+    return res

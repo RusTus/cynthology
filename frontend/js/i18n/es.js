@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2898 entries.
+// Generated from the English UI strings (see i18n.js). 2908 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2897,5 +2897,15 @@ i18nAdd("es", {
 "Buddy backup set up": "Copia con un amigo configurada",
 "today": "hoy",
 "yesterday": "ayer",
-"days ago": "días"
+"days ago": "días",
+"Answers come from a model running on this NAS - nothing is sent to the internet. I can search and read the files you may open and look at the NAS's state. I can suggest a few safe changes - they only happen when you click Confirm, and can be undone.": "Las respuestas vienen de un modelo que se ejecuta en este NAS: no se envía nada a internet. Puedo buscar y leer los archivos que usted puede abrir y ver el estado del NAS. Puedo sugerir algunos cambios seguros: solo se aplican si hace clic en Confirmar, y se pueden deshacer.",
+"Is my data protected well enough?": "¿Están mis datos bien protegidos?",
+"Undo": "Deshacer",
+"Not done": "No realizado",
+"Confirm": "Confirmar",
+"No thanks": "No, gracias",
+"You can undo it afterwards.": "Podrá deshacerlo después.",
+"A one-off job - it changes no settings.": "Una tarea puntual: no cambia ningún ajuste.",
+"Suggested": "Sugerencia",
+"suggested by the Assistant": "sugerido por el Asistente"
 });
