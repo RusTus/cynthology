@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2959 entries.
+// Generated from the English UI strings (see i18n.js). 2968 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2958,5 +2958,14 @@ i18nAdd("nl", {
 "Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Elke kopie staat op dezelfde plek als de NAS (een USB-schijf of map hier): een brand of diefstal neemt beide mee.",
 "No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Geen geplande snapshots: een vergissing of ransomware kan alleen vanuit de back-up worden hersteld.",
 "Two-way Cloud Sync is not a backup: deletions are copied too.": "Tweerichtings Cloud Sync is geen back-up: verwijderingen worden ook gekopieerd.",
-"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Beschermd: snapshots om vergissingen snel terug te draaien, en een recente kopie buiten deze NAS. RAID is geen back-up: het helpt niet tegen verwijderen, ransomware, brand of diefstal."
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Beschermd: snapshots om vergissingen snel terug te draaien, en een recente kopie buiten deze NAS. RAID is geen back-up: het helpt niet tegen verwijderen, ransomware, brand of diefstal.",
+"not backed up": "zonder back-up",
+"with gaps": "met hiaten",
+"All protected": "Alles beschermd",
+"shared folders fully protected": "gedeelde mappen volledig beschermd",
+"Back it up": "Back-up maken",
+"Add an off-site backup": "Externe back-up toevoegen",
+"See the backup": "Back-up bekijken",
+"Turn on snapshots": "Snapshots inschakelen",
+"Off-site backup of": "Externe back-up van"
 });

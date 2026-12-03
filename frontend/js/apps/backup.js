@@ -21,7 +21,7 @@ WM.register("backup", {
       pane.replaceChildren(h("h2", {}, "Backup"),
         h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => editor() }, "+ Create backup task"),
           h("button", { class: "btn", onclick: () => { clearTimeout(timer); buddyView(pane, list); } }, "🤝 " + t_("Buddy backup")),
-          h("button", { class: "btn", onclick: () => { clearTimeout(timer); protectionView(pane, list); } }, "🛡 " + t_("Protection overview"))),
+          h("button", { class: "btn", onclick: () => { clearTimeout(timer); showProtection(); } }, "🛡 " + t_("Protection overview"))),
         tasks.length ? h("div", { class: "cards", style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr))" }, tasks.map(card))
           : h("div", { class: "note" }, "No backup tasks yet. A NAS with RAID still needs a backup: RAID protects against a failed drive, ",
             "not against deletion, ransomware, fire or theft. Create a task to back up to a USB drive, another NAS or the cloud."));
@@ -256,8 +256,19 @@ WM.register("backup", {
       if (versions.length) draw();
     }
 
-    win.navigate = (a) => { if (a?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); };
-    if (arg?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); else list();
+    // the protection overview's Fix buttons: a new task for one shared folder (off-site: no USB as default)
+    function showProtection() {
+      clearTimeout(timer);
+      protectionView(pane, list, {
+        backup: (share) => editor(null, { name: `${t_("Backup of")} ${share}`, sources: [share] }),
+        offsite: (share) => editor(null, { name: `${t_("Off-site backup of")} ${share}`, sources: [share],
+          dest: { type: "vault", path: "", uuid: "", host: "", port: 22, user: "", endpoint: "", bucket: "", region: "", access_key: "", secret_key: "", url: "" } }),
+        overdue: () => list(),
+        snapshots: () => WM.open("snapshots"),
+      });
+    }
+    win.navigate = (a) => { if (a?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); else if (a === "protection") showProtection(); };
+    if (arg?.vmwareCopy) editor(null, { ...VMWARE_COPY, name: t_(VMWARE_COPY.name) }); else if (arg === "protection") showProtection(); else list();
   },
 });
 
@@ -268,7 +279,7 @@ function srcName(s) { return s === "@vmware" ? t_("VMware backups") : s; }
 function t_(s) { return typeof t === "function" ? t(s) : s; }
 
 // Protection overview: per shared folder, what would save its data, and what is missing.
-async function protectionView(pane, back) {
+async function protectionView(pane, back, fix = {}) {
   const rows = await API.get("/api/protection");
   const ago = (ts) => {
     if (!ts) return t_("never");
@@ -296,7 +307,10 @@ async function protectionView(pane, back) {
         h("td", {}, h("b", { translate: "no" }, r.share), r.encrypted ? " 🔐" : ""),
         h("td", {}, snapCell(r.snapshots)), h("td", {}, backupCell(r)), h("td", {}, otherCell(r)),
         h("td", {}, h("span", { class: "pill " + LV[r.level][0] }, t_(LV[r.level][1])),
-          r.reasons.map((x) => h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, t_(x)))))))) :
+          r.reasons.map((x) => h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, t_(x))),
+          (r.fixes || []).length ? h("div", { class: "toolbar", style: "margin:6px 0 0;gap:6px;flex-wrap:wrap" }, r.fixes.map((k) =>
+            h("button", { class: "btn" + (k === "backup" ? " primary" : ""), style: "padding:3px 10px;font-size:12px", onclick: () => fix[k]?.(r.share) },
+              t_({ backup: "Back it up", offsite: "Add an off-site backup", overdue: "See the backup", snapshots: "Turn on snapshots" }[k])))) : null))))) :
       h("div", { class: "note" }, t_("No shared folders yet.")),
     h("div", { class: "muted", style: "font-size:12px;margin-top:10px" },
       t_("Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.")));

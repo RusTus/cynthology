@@ -3079,5 +3079,14 @@
 "Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.",
 "No scheduled snapshots: a mistake or ransomware can only be undone from the backup.",
 "Two-way Cloud Sync is not a backup: deletions are copied too.",
-"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft."
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.",
+"not backed up",
+"with gaps",
+"All protected",
+"shared folders fully protected",
+"Back it up",
+"Add an off-site backup",
+"See the backup",
+"Turn on snapshots",
+"Off-site backup of"
 ]

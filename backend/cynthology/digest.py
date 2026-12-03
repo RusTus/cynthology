@@ -95,6 +95,21 @@ def build(since: int) -> tuple[str, str, str]:
             lines.append("  (no backup tasks - a NAS with RAID still needs a backup)")
         return n
 
+    def protection():
+        from . import protection as prot
+        rows = prot.overview()
+        n = 0
+        for r in rows:
+            if r["level"] == "good":
+                continue
+            n += 1
+            lines.append(f"  {'✗' if r['level'] == 'exposed' else '!'} {r['share']}: " + " ".join(r["reasons"]))
+        if rows and not n:
+            lines.append(f"  ✓ All {len(rows)} shared folders have snapshots and a recent copy away from this NAS.")
+        elif n:
+            lines.append("  (Backup > Protection overview shows what to do)")
+        return n
+
     def cloudsync():
         from . import cloudsync as cs
         n = 0
@@ -140,6 +155,7 @@ def build(since: int) -> tuple[str, str, str]:
     section("Storage pools", pools)
     section("Drives", drives)
     section("Backups", backups)
+    section("Data protection", protection)
     section("Cloud Sync", cloudsync)
     section("Antivirus", antivirus)
     section("Updates", updates)

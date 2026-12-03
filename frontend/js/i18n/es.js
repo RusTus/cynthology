@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3013 entries.
+// Generated from the English UI strings (see i18n.js). 3022 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3012,5 +3012,14 @@ i18nAdd("es", {
 "Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Todas las copias están en el mismo lugar que el NAS (una unidad USB o una carpeta aquí): un incendio o un robo se lleva ambas.",
 "No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Sin instantáneas programadas: un error o un ransomware solo se puede deshacer desde la copia de seguridad.",
 "Two-way Cloud Sync is not a backup: deletions are copied too.": "La sincronización en la nube bidireccional no es una copia de seguridad: también se copian las eliminaciones.",
-"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Protegido: instantáneas para deshacer errores rápidamente y una copia reciente fuera de este NAS. RAID no es una copia de seguridad: no protege contra borrados, ransomware, incendios ni robos."
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Protegido: instantáneas para deshacer errores rápidamente y una copia reciente fuera de este NAS. RAID no es una copia de seguridad: no protege contra borrados, ransomware, incendios ni robos.",
+"not backed up": "sin copia de seguridad",
+"with gaps": "con carencias",
+"All protected": "Todo protegido",
+"shared folders fully protected": "carpetas compartidas totalmente protegidas",
+"Back it up": "Hacer copia de seguridad",
+"Add an off-site backup": "Añadir una copia fuera de las instalaciones",
+"See the backup": "Ver la copia de seguridad",
+"Turn on snapshots": "Activar instantáneas",
+"Off-site backup of": "Copia externa de"
 });

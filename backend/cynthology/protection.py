@@ -60,6 +60,21 @@ def assess(share: dict, snaps: dict, backups: list[dict], replicas: list[dict], 
     return ("good" if not reasons else "partial"), reasons
 
 
+def fixes(level: str, reasons: list[str], snaps: dict) -> list[str]:
+    """What the page offers to do about it: backup (a new task for this folder), offsite (a new task to
+    somewhere else), snapshots (switch them on), overdue (open the backup tasks)."""
+    out = []
+    if level == "exposed":
+        out.append("backup")
+    if any("same place" in r for r in reasons):
+        out.append("offsite")
+    if any("overdue" in r for r in reasons):
+        out.append("overdue")
+    if snaps.get("supported") and snaps.get("schedule", "off") == "off":
+        out.append("snapshots")
+    return out
+
+
 def overview() -> list[dict]:
     from . import backup, cloudsync, repl, snapshots
     from . import shares as shares_mod
@@ -89,7 +104,7 @@ def overview() -> list[dict]:
         b, r, c = by_backup.get(s["name"], []), rep.get(s["name"], []), cs.get(s["name"], [])
         level, reasons = assess(s, snaps, b, r, c)
         out.append({"share": s["name"], "encrypted": bool(s.get("encrypted")), "recycle_bin": bool(s.get("recycle_bin", True)),
-                    "snapshots": snaps, "backups": b, "replicas": r, "cloud": c, "level": level, "reasons": reasons})
+                    "snapshots": snaps, "backups": b, "replicas": r, "cloud": c, "level": level, "reasons": reasons, "fixes": fixes(level, reasons, snaps)})
     order = {"exposed": 0, "partial": 1, "good": 2}
     return sorted(out, key=lambda x: (order[x["level"]], x["share"].lower()))
 

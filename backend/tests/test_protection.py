@@ -42,3 +42,19 @@ def test_backup_rows_overdue():
 def test_overview_runs_in_dev():
     out = protection.overview()
     assert all({"share", "level", "reasons", "snapshots", "backups"} <= set(x) for x in out)
+
+
+def test_fixes():
+    assert protection.fixes("exposed", ["No backup"], {"supported": True, "schedule": "off"}) == ["backup", "snapshots"]
+    lvl, why = protection.assess({}, SNAPS, [b(offsite=False, overdue=True), b(offsite=False)], [], [])
+    assert protection.fixes(lvl, why, SNAPS) == ["offsite", "overdue"]
+    assert protection.fixes("good", [], {"supported": False}) == []
+
+
+def test_digest_lists_unprotected_folders(monkeypatch):
+    from cynthology import digest
+    monkeypatch.setattr(protection, "overview", lambda: [
+        {"share": "scans", "level": "exposed", "reasons": ["No backup: this data exists only on this NAS."]},
+        {"share": "photos", "level": "good", "reasons": []}])
+    _, body, _ = digest.build(0)
+    assert "Data protection" in body and "✗ scans: No backup" in body and "photos" not in body.split("Data protection")[1].split("\n\n")[0]

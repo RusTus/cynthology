@@ -190,6 +190,24 @@ function openControl(section) {
   setTimeout(() => document.querySelector(`.cp-item[data-k="${section}"]`)?.click(), 50);
 }
 
+const PROTECTION = { checked: 0, rows: null };
+
+// Data protection at a glance: shared folders without a backup, or with gaps (Backup > Protection overview).
+function protectionWidget() {
+  const rows = PROTECTION.rows;
+  if (!rows || !rows.length) return null;
+  const bad = rows.filter((r) => r.level === "exposed"), gaps = rows.filter((r) => r.level === "partial");
+  const open = (e) => { e.preventDefault(); WM.open("backup", "protection"); };
+  const cls = bad.length ? "bad" : gaps.length ? "warn" : "ok";
+  return h("div", { class: "widget" }, h("h4", {}, t("Data protection")),
+    h("a", { href: "#", class: "w-health " + cls, style: "text-decoration:none;color:inherit", onclick: open },
+      h("div", { class: "w-health-icon" }, bad.length || gaps.length ? "!" : "✓"),
+      h("div", {}, h("div", { class: "w-health-title" }, bad.length ? `${bad.length} ${t("not backed up")}` : gaps.length ? `${gaps.length} ${t("with gaps")}` : t("All protected")),
+        h("div", { class: "muted", style: "font-size:12px" }, `${rows.length - bad.length - gaps.length} ${t("of")} ${rows.length} ${t("shared folders fully protected")}`))),
+    ...[...bad, ...gaps].slice(0, 3).map((r) => h("div", { class: "w-issue", title: r.reasons.map((x) => t(x)).join("\n") },
+      (r.level === "exposed" ? "⛔ " : "⚠️ ") + r.share + " - " + t(r.reasons[0] || ""))));
+}
+
 async function widgets() {
   const [info, stats, pools, health] = await Promise.all([API.get("/api/system/info"), API.get("/api/system/stats"), API.get("/api/storage/pools"), API.get("/api/health")]);
   if (info.hostname) document.title = `${info.hostname} - Cynthology`;      // (like DSM: the NAS's name in the browser tab)
@@ -204,6 +222,10 @@ async function widgets() {
   if (Date.now() - UPDATE_INFO.checked > 3600e3) {     // check hourly (the server caches GitHub too)
     UPDATE_INFO.checked = Date.now();
     API.get("/api/update").then((u) => { UPDATE_INFO.available = !!u.update_available; UPDATE_INFO.version = u.latest?.version; }).catch(() => {});
+  }
+  if (Date.now() - PROTECTION.checked > 300e3) {        // (every 5 minutes; administrators only - others get 403)
+    PROTECTION.checked = Date.now();
+    API.get("/api/protection").then((r) => { PROTECTION.rows = r; }).catch(() => { PROTECTION.rows = null; });
   }
   const meter = (label, pct) => h("div", { class: "w-meter" }, h("span", {}, label), h("div", { class: "bar" }, h("div", { style: `width:${pct}%` })), h("span", {}, `${pct.toFixed(0)}%`));
   const spark = h("canvas", { class: "w-spark", width: 248, height: 54 });
@@ -234,6 +256,7 @@ async function widgets() {
     h("div", { class: "widget" }, h("h4", {}, "Resource Monitor"), meter("CPU", stats.cpu), meter("RAM", stats.mem.percent),
       h("div", { class: "w-kv" }, h("span", { style: "color:#3b82f6" }, `↑ ${fmtBytes(NET_HIST.tx.at(-1) || 0)}/s`), h("span", { style: "color:#0ea5b7" }, `↓ ${fmtBytes(NET_HIST.rx.at(-1) || 0)}/s`)),
       spark),
+    protectionWidget(),
     h("div", { class: "widget" }, h("h4", {}, "Storage"),
       pools.length ? pools.map((p) => meter(p.label, p.total ? (100 * p.used) / p.total : 0))
         : h("div", { class: "muted", style: "font-size:12px" }, "No storage pools yet")));

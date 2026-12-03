@@ -3079,5 +3079,14 @@
 "Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Toutes les copies sont au même endroit que le NAS (un disque USB ou un dossier ici) : un incendie ou un vol emporte les deux.",
 "No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Aucun instantané planifié : une erreur ou un rançongiciel ne peut être annulé qu'à partir de la sauvegarde.",
 "Two-way Cloud Sync is not a backup: deletions are copied too.": "La synchronisation cloud bidirectionnelle n'est pas une sauvegarde : les suppressions sont aussi copiées.",
-"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Protégé : des instantanés pour annuler rapidement les erreurs, et une copie récente hors de ce NAS. Le RAID n'est pas une sauvegarde : il ne protège ni contre la suppression, ni contre les rançongiciels, l'incendie ou le vol."
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Protégé : des instantanés pour annuler rapidement les erreurs, et une copie récente hors de ce NAS. Le RAID n'est pas une sauvegarde : il ne protège ni contre la suppression, ni contre les rançongiciels, l'incendie ou le vol.",
+"not backed up": "non sauvegardé(s)",
+"with gaps": "avec des lacunes",
+"All protected": "Tout est protégé",
+"shared folders fully protected": "dossiers partagés entièrement protégés",
+"Back it up": "Le sauvegarder",
+"Add an off-site backup": "Ajouter une sauvegarde hors site",
+"See the backup": "Voir la sauvegarde",
+"Turn on snapshots": "Activer les instantanés",
+"Off-site backup of": "Sauvegarde hors site de"
 }

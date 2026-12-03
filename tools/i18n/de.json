@@ -3079,5 +3079,14 @@
 "Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Jede Kopie ist am selben Ort wie das NAS (ein USB-Laufwerk oder Ordner hier): Ein Brand oder Diebstahl trifft beide.",
 "No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Keine geplanten Snapshots: Ein Fehler oder Ransomware lässt sich nur aus der Sicherung rückgängig machen.",
 "Two-way Cloud Sync is not a backup: deletions are copied too.": "Zwei-Wege-Cloud-Sync ist keine Sicherung: Löschungen werden mitkopiert.",
-"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Geschützt: Snapshots, um Fehler schnell rückgängig zu machen, und eine aktuelle Kopie außerhalb dieses NAS. RAID ist keine Sicherung: Es hilft nicht gegen Löschen, Ransomware, Brand oder Diebstahl."
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Geschützt: Snapshots, um Fehler schnell rückgängig zu machen, und eine aktuelle Kopie außerhalb dieses NAS. RAID ist keine Sicherung: Es hilft nicht gegen Löschen, Ransomware, Brand oder Diebstahl.",
+"not backed up": "nicht gesichert",
+"with gaps": "mit Lücken",
+"All protected": "Alles geschützt",
+"shared folders fully protected": "freigegebenen Ordnern vollständig geschützt",
+"Back it up": "Sichern",
+"Add an off-site backup": "Externe Sicherung hinzufügen",
+"See the backup": "Sicherung ansehen",
+"Turn on snapshots": "Snapshots einschalten",
+"Off-site backup of": "Externe Sicherung von"
 }
