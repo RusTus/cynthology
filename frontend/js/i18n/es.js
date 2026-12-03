@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2997 entries.
+// Generated from the English UI strings (see i18n.js). 3013 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2996,5 +2996,21 @@ i18nAdd("es", {
 "Drives test themselves regularly": "Las unidades se prueban con regularidad",
 "Automatic self-tests: a short test every week and a long one every month": "Autopruebas automáticas: una prueba corta cada semana y una larga cada mes",
 "The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "La unidad se prueba en segundo plano y sigue disponible. Una unidad que no supera una prueba genera una alerta.",
-"Every drive runs a short self-test each week and a long one each month.": "Cada unidad ejecuta una autoprueba corta cada semana y una larga cada mes."
+"Every drive runs a short self-test each week and a long one each month.": "Cada unidad ejecuta una autoprueba corta cada semana y una larga cada mes.",
+"Protection overview": "Resumen de protección",
+"Gaps": "Carencias",
+"Not backed up": "Sin copia de seguridad",
+"Other copies": "Otras copias",
+"off-site": "fuera de las instalaciones",
+"on-site": "en las instalaciones",
+"overdue": "atrasada",
+"latest": "último",
+"two-way sync - not a backup": "sincronización bidireccional - no es una copia de seguridad",
+"not possible (encrypted or ext4)": "no es posible (cifrado o ext4)",
+"No backup: this data exists only on this NAS.": "Sin copia de seguridad: estos datos solo existen en este NAS.",
+"Every backup of it is failing or overdue.": "Todas sus copias de seguridad fallan o están atrasadas.",
+"Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Todas las copias están en el mismo lugar que el NAS (una unidad USB o una carpeta aquí): un incendio o un robo se lleva ambas.",
+"No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Sin instantáneas programadas: un error o un ransomware solo se puede deshacer desde la copia de seguridad.",
+"Two-way Cloud Sync is not a backup: deletions are copied too.": "La sincronización en la nube bidireccional no es una copia de seguridad: también se copian las eliminaciones.",
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Protegido: instantáneas para deshacer errores rápidamente y una copia reciente fuera de este NAS. RAID no es una copia de seguridad: no protege contra borrados, ransomware, incendios ni robos."
 });

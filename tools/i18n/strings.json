@@ -3063,5 +3063,21 @@
 "Drives test themselves regularly",
 "Automatic self-tests: a short test every week and a long one every month",
 "The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.",
-"Every drive runs a short self-test each week and a long one each month."
+"Every drive runs a short self-test each week and a long one each month.",
+"Protection overview",
+"Gaps",
+"Not backed up",
+"Other copies",
+"off-site",
+"on-site",
+"overdue",
+"latest",
+"two-way sync - not a backup",
+"not possible (encrypted or ext4)",
+"No backup: this data exists only on this NAS.",
+"Every backup of it is failing or overdue.",
+"Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.",
+"No scheduled snapshots: a mistake or ransomware can only be undone from the backup.",
+"Two-way Cloud Sync is not a backup: deletions are copied too.",
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft."
 ]

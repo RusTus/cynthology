@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2943 entries.
+// Generated from the English UI strings (see i18n.js). 2959 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -2942,5 +2942,21 @@ i18nAdd("nl", {
 "Drives test themselves regularly": "Schijven testen zichzelf regelmatig",
 "Automatic self-tests: a short test every week and a long one every month": "Automatische zelftests: elke week een korte en elke maand een lange test",
 "The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "De schijf test zichzelf op de achtergrond en blijft bruikbaar. Een schijf die een test niet doorstaat geeft een melding.",
-"Every drive runs a short self-test each week and a long one each month.": "Elke schijf voert elke week een korte en elke maand een lange zelftest uit."
+"Every drive runs a short self-test each week and a long one each month.": "Elke schijf voert elke week een korte en elke maand een lange zelftest uit.",
+"Protection overview": "Beschermingsoverzicht",
+"Gaps": "Hiaten",
+"Not backed up": "Geen back-up",
+"Other copies": "Andere kopieën",
+"off-site": "extern",
+"on-site": "ter plaatse",
+"overdue": "achterstallig",
+"latest": "laatste",
+"two-way sync - not a backup": "tweerichtingssynchronisatie - geen back-up",
+"not possible (encrypted or ext4)": "niet mogelijk (versleuteld of ext4)",
+"No backup: this data exists only on this NAS.": "Geen back-up: deze gegevens staan alleen op deze NAS.",
+"Every backup of it is failing or overdue.": "Elke back-up ervan mislukt of is achterstallig.",
+"Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Elke kopie staat op dezelfde plek als de NAS (een USB-schijf of map hier): een brand of diefstal neemt beide mee.",
+"No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Geen geplande snapshots: een vergissing of ransomware kan alleen vanuit de back-up worden hersteld.",
+"Two-way Cloud Sync is not a backup: deletions are copied too.": "Tweerichtings Cloud Sync is geen back-up: verwijderingen worden ook gekopieerd.",
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Beschermd: snapshots om vergissingen snel terug te draaien, en een recente kopie buiten deze NAS. RAID is geen back-up: het helpt niet tegen verwijderen, ransomware, brand of diefstal."
 });

@@ -20,7 +20,8 @@ WM.register("backup", {
       const running = tasks.some((t) => t.status.state === "running" || t.status.check?.state === "running" || t.status.drill?.state === "running");
       pane.replaceChildren(h("h2", {}, "Backup"),
         h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => editor() }, "+ Create backup task"),
-          h("button", { class: "btn", onclick: () => { clearTimeout(timer); buddyView(pane, list); } }, "🤝 " + t_("Buddy backup"))),
+          h("button", { class: "btn", onclick: () => { clearTimeout(timer); buddyView(pane, list); } }, "🤝 " + t_("Buddy backup")),
+          h("button", { class: "btn", onclick: () => { clearTimeout(timer); protectionView(pane, list); } }, "🛡 " + t_("Protection overview"))),
         tasks.length ? h("div", { class: "cards", style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr))" }, tasks.map(card))
           : h("div", { class: "note" }, "No backup tasks yet. A NAS with RAID still needs a backup: RAID protects against a failed drive, ",
             "not against deletion, ransomware, fire or theft. Create a task to back up to a USB drive, another NAS or the cloud."));
@@ -265,3 +266,38 @@ const VMWARE_COPY = { name: "VMware offsite copy", sources: ["@vmware"], retenti
 function srcName(s) { return s === "@vmware" ? t_("VMware backups") : s; }
 
 function t_(s) { return typeof t === "function" ? t(s) : s; }
+
+// Protection overview: per shared folder, what would save its data, and what is missing.
+async function protectionView(pane, back) {
+  const rows = await API.get("/api/protection");
+  const ago = (ts) => {
+    if (!ts) return t_("never");
+    const d = (Date.now() / 1000 - ts) / 86400;
+    return d < 1 ? t_("today") : d < 2 ? t_("yesterday") : `${Math.floor(d)} ${t_("days ago")}`;
+  };
+  const LV = { good: ["ok", "Protected"], partial: ["warn", "Gaps"], exposed: ["bad", "Not backed up"] };
+  const count = (lv) => rows.filter((r) => r.level === lv).length;
+  const snapCell = (s) => !s.supported ? h("span", { class: "muted" }, t_("not possible (encrypted or ext4)"))
+    : s.schedule === "off" ? h("span", { class: "pill warn" }, t_("off"))
+    : h("span", {}, `${t_(s.schedule)} · ${s.count} · ${t_("latest")} ${ago(s.latest)}` + (s.lock_days ? ` · 🔒 ${s.lock_days} ${t_("days")}` : ""));
+  const backupCell = (r) => !r.backups.length ? h("span", { class: "muted" }, "—")
+    : h("div", {}, r.backups.map((b) => h("div", {}, h("span", { class: "pill " + (b.overdue ? "bad" : "ok") }, b.overdue ? t_("overdue") : "✓"), " ",
+        h("b", { translate: "no" }, b.name), h("span", { class: "muted" }, ` · ${b.offsite ? t_("off-site") : t_("on-site")} · ${ago(b.last_success)}`))));
+  const otherCell = (r) => (r.replicas.length || r.cloud.length) ? h("div", {},
+    r.replicas.map((x) => h("div", {}, (x.state === "success" ? "✓ " : "✗ ") + x.name)),
+    r.cloud.map((c) => h("div", { class: "muted" }, `☁ ${c.name} (${c.direction === "both" ? t_("two-way sync - not a backup") : t_(c.direction)})`))) : h("span", { class: "muted" }, "—");
+  pane.replaceChildren(
+    h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: back }, "← " + t_("Back")), h("h2", { style: "margin:0" }, t_("Protection overview"))),
+    h("div", { class: "prot-sum" }, ["exposed", "partial", "good"].map((lv) =>
+      h("div", { class: "prot-tile " + LV[lv][0] }, h("div", { class: "prot-n" }, String(count(lv))), h("div", {}, t_(LV[lv][1]))))),
+    rows.length ? h("table", { class: "table prot" },
+      h("thead", {}, h("tr", {}, [t_("Shared folder"), t_("Snapshots"), t_("Backups"), t_("Other copies"), t_("Status")].map((x) => h("th", {}, x)))),
+      h("tbody", {}, rows.map((r) => h("tr", {},
+        h("td", {}, h("b", { translate: "no" }, r.share), r.encrypted ? " 🔐" : ""),
+        h("td", {}, snapCell(r.snapshots)), h("td", {}, backupCell(r)), h("td", {}, otherCell(r)),
+        h("td", {}, h("span", { class: "pill " + LV[r.level][0] }, t_(LV[r.level][1])),
+          r.reasons.map((x) => h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, t_(x)))))))) :
+      h("div", { class: "note" }, t_("No shared folders yet.")),
+    h("div", { class: "muted", style: "font-size:12px;margin-top:10px" },
+      t_("Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.")));
+}

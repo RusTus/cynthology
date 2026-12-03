@@ -625,3 +625,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 :root[data-theme="dark"] .pill.ok { background: #16352a; color: #5fd08f; }
 :root[data-theme="dark"] .pill.warn { background: #3b2e14; color: #f0b44c; }
 :root[data-theme="dark"] .pill.bad { background: #3d1c1e; color: #f07a7a; }
+/* Backup > Protection overview */
+.prot-sum { display: flex; gap: 12px; margin: 12px 0 16px; }
+.prot-tile { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--panel-2); }
+.prot-tile .prot-n { font-size: 26px; font-weight: 700; }
+.prot-tile.ok .prot-n { color: var(--ok); } .prot-tile.warn .prot-n { color: var(--warn); } .prot-tile.bad .prot-n { color: var(--bad); }
+table.prot td { vertical-align: top; }

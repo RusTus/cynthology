@@ -3063,5 +3063,21 @@
 "Drives test themselves regularly": "Laufwerke testen sich regelmäßig selbst",
 "Automatic self-tests: a short test every week and a long one every month": "Automatische Selbsttests: jede Woche ein kurzer und jeden Monat ein langer Test",
 "The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.": "Das Laufwerk testet sich im Hintergrund und bleibt nutzbar. Ein Laufwerk, das einen Test nicht besteht, löst eine Warnung aus.",
-"Every drive runs a short self-test each week and a long one each month.": "Jedes Laufwerk führt jede Woche einen kurzen und jeden Monat einen langen Selbsttest aus."
+"Every drive runs a short self-test each week and a long one each month.": "Jedes Laufwerk führt jede Woche einen kurzen und jeden Monat einen langen Selbsttest aus.",
+"Protection overview": "Schutzübersicht",
+"Gaps": "Lücken",
+"Not backed up": "Nicht gesichert",
+"Other copies": "Weitere Kopien",
+"off-site": "außer Haus",
+"on-site": "vor Ort",
+"overdue": "überfällig",
+"latest": "zuletzt",
+"two-way sync - not a backup": "Zwei-Wege-Synchronisierung - keine Sicherung",
+"not possible (encrypted or ext4)": "nicht möglich (verschlüsselt oder ext4)",
+"No backup: this data exists only on this NAS.": "Keine Sicherung: Diese Daten gibt es nur auf diesem NAS.",
+"Every backup of it is failing or overdue.": "Jede Sicherung davon schlägt fehl oder ist überfällig.",
+"Every copy is in the same place as the NAS (a USB drive or folder here): a fire or theft takes both.": "Jede Kopie ist am selben Ort wie das NAS (ein USB-Laufwerk oder Ordner hier): Ein Brand oder Diebstahl trifft beide.",
+"No scheduled snapshots: a mistake or ransomware can only be undone from the backup.": "Keine geplanten Snapshots: Ein Fehler oder Ransomware lässt sich nur aus der Sicherung rückgängig machen.",
+"Two-way Cloud Sync is not a backup: deletions are copied too.": "Zwei-Wege-Cloud-Sync ist keine Sicherung: Löschungen werden mitkopiert.",
+"Protected: snapshots to undo mistakes quickly, and a recent copy away from this NAS. RAID is not a backup: it doesn't help against deleting, ransomware, fire or theft.": "Geschützt: Snapshots, um Fehler schnell rückgängig zu machen, und eine aktuelle Kopie außerhalb dieses NAS. RAID ist keine Sicherung: Es hilft nicht gegen Löschen, Ransomware, Brand oder Diebstahl."
 }
