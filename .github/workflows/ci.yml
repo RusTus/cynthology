@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pytest fastapi psutil httpx qrcode "fido2==1.2.*" "radicale==3.5.3"
-      - run: sudo apt-get install -y -q qemu-utils
+      - run: (sudo apt-get update -q || true) && sudo apt-get install -y -q qemu-utils
       - name: VMware's simulator (vcsim) and the Debian 13 VMware library, for the VMware Backup tests
         run: |
           set -e
