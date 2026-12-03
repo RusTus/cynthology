@@ -175,7 +175,8 @@ def status(cfg: dict | None = None) -> dict:
             "model": " ".join(x for x in (v.get("device.mfr") or v.get("ups.mfr"), v.get("device.model") or v.get("ups.model")) if x),
             "serial": v.get("device.serial") or v.get("ups.serial"),
             "charge": num("battery.charge"), "runtime": num("battery.runtime"), "load": num("ups.load"),
-            "input_voltage": num("input.voltage"), "output_voltage": num("output.voltage")}
+            "input_voltage": num("input.voltage"), "output_voltage": num("output.voltage"),
+            "realpower": num("ups.realpower"), "realpower_nominal": num("ups.realpower.nominal"), "power_nominal": num("ups.power.nominal")}
 
 
 def health_issues() -> dict[str, dict]:

@@ -15,7 +15,7 @@ const CP_SECTIONS = {
   portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, app addresses and ports, your domain name, HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
-  hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures", render: (p) => cpHardware(p) },
+  hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures, fans, energy use", render: (p) => cpHardware(p) },
   usb: { label: "External Devices", group: "System", icon: "cp_usb", desc: "USB drives", render: (p) => cpUsb(p) },
   indexing: { label: "Indexing Service", group: "System", icon: "search", desc: "Search and Photos indexes: folders, re-index, when they run", render: (p) => cpIndexing(p) },
   tasks: { label: "Task Scheduler", group: "System", icon: "cp_tasks", desc: "Scripts, drive tests and clean-ups on a schedule", render: (p) => cpTasks(p) },
@@ -790,7 +790,7 @@ async function cpHardware(p, tab = "general") {
       sensors.map(([k, v]) => h("tr", {}, h("td", { translate: "no" }, k), h("td", {}, h("span", { class: "pill " + (v >= 85 ? "bad" : v >= 70 ? "warn" : "ok") }, `${v.toFixed(0)} °C`)))),
       fans.map(([k, v]) => h("tr", {}, h("td", { translate: "no" }, k), h("td", {}, `${v} RPM`))))
       : h("div", { class: "muted" }, "This machine doesn't report temperatures or fans (common in virtual machines)."),
-    h("div", { class: "muted", style: "font-size:12px" }, "Drive temperatures are in Storage Manager → Drives. Fan speeds follow the BIOS settings."));
+    h("div", { class: "muted", style: "font-size:12px" }, "Drive temperatures are in Storage Manager → Drives."));
 
   const VEND = { intel: "Intel", amd: "AMD", nvidia: "NVIDIA", other: "" };
   const nv = d.nvidia;
@@ -833,8 +833,8 @@ async function cpHardware(p, tab = "general") {
       : h("div", { class: "muted", style: "font-size:12px" }, t("Arrives with the next Cynthology update.")));
   const recovery = card(h("b", {}, t("Power recovery")),
     h("div", { class: "muted", style: "font-size:12px" }, t("Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \"Restore on AC power loss\" (or \"AC back\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.")));
-  const fanCtl = card(h("b", {}, t("Fan speed")),
-    h("div", { class: "muted", style: "font-size:12px" }, t("Fans follow the mainboard's own curve (BIOS). Quiet / cool / full-speed modes from here are planned: server boards through IPMI, others through their fan controller - always switched on by you, never probed automatically.")));
+  const fanCtl = h("div");
+  fanBox(fanCtl, card);
   const apply = (k) => h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/hardware", f), t("Hardware settings saved")); reload(k); } }, t("Apply")));
   const upsBox = () => { const x = h("div"); cpUps(x); return x; };
   const tabs = {
@@ -842,6 +842,7 @@ async function cpHardware(p, tab = "general") {
     power: [t("Power Schedule"), () => [pw, apply("power")]],
     hibernation: [t("Drive Hibernation"), () => [hib, apply("hibernation")]],
     ups: ["UPS", () => [upsBox()]],
+    energy: [t("Energy"), () => { const x = h("div"); energyBox(x, card, () => show("hibernation")); return [x]; }],
   };
   const head = h("div", { class: "vmm-tabs" }), body = h("div");
   const show = (k) => {
@@ -1277,6 +1278,62 @@ async function pushServices(reload) {
       : h("p", { class: "muted" }, "No phone notifications yet."),
     h("button", { class: "btn", onclick: () => edit(null) }, "+ Add service"),
     await digestBox());
+}
+
+// Fan control (backend fans.py): find the fan headers (only when asked), then BIOS / Quiet / Cool / Full speed
+async function fanBox(box, card) {
+  let d;
+  try { d = await API.get("/api/hardware/fans"); } catch (e) { return box.replaceChildren(); }
+  const NAME = { bios: t("BIOS"), quiet: t("Quiet"), cool: t("Cool"), full: t("Full speed") };
+  const DESC = { bios: t("The mainboard decides, as before."), quiet: t("Slow while the drives stay below 40 °C; speeds up from there."),
+    cool: t("Keeps the drives cooler, at the cost of some noise."), full: t("Every fan at 100 %.") };
+  const ctl = d.headers.filter((x) => x.controls?.length);
+  const st = d.state || {};
+  const pct = (hid) => st.headers?.[hid]?.pct;
+  const redraw = () => fanBox(box, card);
+  const chart = (mode) => {                             // (the curve, drives and processor, as a small picture)
+    if (mode === "bios" || mode === "full") return null;
+    const W = 260, H = 90, x = (t) => ((t - 20) / 75) * W, y = (p) => H - (p / 100) * H;
+    const line = (pts) => [[20, pts[0][1]], ...pts, [95, pts[pts.length - 1][1]]].map(([a, b], i) => `${i ? "L" : "M"}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join(" ");
+    const svg = `<svg viewBox="-40 -8 ${W + 48} ${H + 26}" width="${W + 48}" height="${H + 24}" role="img">
+      <g stroke="var(--line)" stroke-width="1">${[0, 50, 100].map((p) => `<line x1="0" x2="${W}" y1="${y(p)}" y2="${y(p)}"/>`).join("")}</g>
+      <g fill="var(--muted)" font-size="10">${[0, 50, 100].map((p) => `<text x="-6" y="${y(p) + 3}" text-anchor="end">${p}%</text>`).join("")}
+      ${[30, 50, 70, 90].map((c) => `<text x="${x(c)}" y="${H + 14}" text-anchor="middle">${c}°</text>`).join("")}</g>
+      <path d="${line(d.presets[mode].drive)}" fill="none" stroke="#38bdd0" stroke-width="2"/>
+      <path d="${line(d.presets[mode].cpu)}" fill="none" stroke="#f0a35e" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
+    const el = h("div", { class: "fan-chart" });
+    el.innerHTML = svg;
+    return h("div", { style: "display:flex;gap:14px;align-items:center;flex-wrap:wrap" }, el,
+      h("div", { class: "muted", style: "font-size:12px;display:grid;gap:4px" },
+        h("span", {}, h("b", { style: "color:#38bdd0" }, "━ "), t("by the hottest hard drive")),
+        h("span", {}, h("b", { style: "color:#f0a35e" }, "┅ "), t("by the processor")),
+        h("span", {}, t("The faster of the two wins.")),
+        h("span", {}, `${t("Always full speed at")} ${d.emergency.drive} °C (${t("drives")}) / ${d.emergency.cpu} °C (${t("processor")})`)));
+  };
+  const probing = d.probe.running;
+  box.replaceChildren(card(h("b", {}, t("Fan speed")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Let the NAS set the fans from the drives' and processor's temperature - quiet when idle. Nothing changes until you switch it on here; BIOS gives the fans back to the mainboard.")),
+    !d.headers.length ? h("div", { class: "note" }, t("This machine doesn't offer fan control to the system (no fan headers found). Many mainboards only allow it in the BIOS; server boards with IPMI aren't supported yet."))
+    : probing ? h("div", { class: "note" }, `${t("Testing the fans")}… ${d.probe.done} / ${d.probe.total} - ${t("they'll speed up and slow down for a minute.")}`)
+    : !d.probed ? h("div", { style: "display:grid;gap:8px" },
+        h("div", {}, `${d.headers.length} ${t("fan header(s) found.")} ` + t("First find out which fans they control: each is run at full speed and at 40 % for a few seconds, then put back.")),
+        h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/hardware/fans/probe"), "Testing the fans"); poll(); } }, "🔍 " + t("Find my fans"))))
+    : h("div", { style: "display:grid;gap:10px" },
+        ctl.length ? h("table", {}, ctl.map((x) => h("tr", {},
+          h("td", {}, h("b", { translate: "no" }, x.label || x.id), h("div", { class: "muted mono", style: "font-size:11px" }, x.id)),
+          h("td", {}, x.controls.map((f) => h("span", { class: "pill", style: "margin-right:4px" }, `${d.fans[f] ?? "?"} RPM`))),
+          h("td", { class: "muted" }, pct(x.id) != null ? `${pct(x.id)} %` : ""),
+          h("td", { class: "muted", style: "font-size:12px" }, `${t("min.")} ${x.min_user || x.min_pct} %`))))
+          : h("div", { class: "note warn" }, t("None of the fan headers changed a fan's speed - this mainboard keeps fan control to itself. Look in the BIOS for a quieter fan profile.")),
+        ctl.length ? h("div", {}, h("div", { class: "seg" }, d.modes.map((m) => h("button", { class: d.mode === m ? "on" : "", title: DESC[m],
+          onclick: async () => { await act(() => API.put("/api/hardware/fans", { mode: m }), NAME[m]); redraw(); } }, NAME[m])))) : null,
+        ctl.length ? h("div", { class: "muted", style: "font-size:12px" }, DESC[d.mode]) : null,
+        st.why && d.mode !== "bios" ? h("div", { style: "font-size:13px" }, `${t("Now")}: ${st.want} % · ${st.why}`) : null,
+        ctl.length ? chart(d.mode) : null,
+        h("div", {}, h("button", { class: "btn small", disabled: d.mode !== "bios", title: d.mode !== "bios" ? t("Switch to BIOS first") : "",
+          onclick: async () => { await act(() => API.post("/api/hardware/fans/probe"), "Testing the fans"); poll(); } }, t("Test the fans again"))))));
+  function poll() { setTimeout(async () => { if (!box.isConnected) return; await redraw(); const x = await API.get("/api/hardware/fans"); if (x.probe.running) poll(); }, 2000); }
+  if (probing) poll();
 }
 
 // The app on this phone / computer: install it, and get alerts by Web Push while it's closed (backend webpush.py, sw.js)
@@ -2894,3 +2951,54 @@ async function cpSnmp(p) {
       h("div", { class: "muted", style: "font-size:12px" }, t("If the firewall is on, allow the SNMP service (UDP 161) from your monitoring server."))));
 }
 
+
+async function energyBox(box, card, toHib) {
+  let d;
+  try { d = await API.get("/api/energy"); } catch (e) { return box.replaceChildren(card(h("div", { class: "muted" }, t("Energy figures are not available.")))); }
+  const s = { ...d.settings };
+  const cur = s.currency, money = (v, dp = 2) => (/^[A-Za-z]/.test(cur) ? `${v.toFixed(dp)} ${cur}` : `${cur}${v.toFixed(dp)}`);
+  const SRC = { ups: t("measured by the UPS"), estimate: t("estimated") };
+  const tile = (big, small) => h("div", { class: "en-tile" }, h("div", { class: "en-big" }, big), h("div", { class: "muted" }, small));
+  const days = d.days.slice(-30);
+  const bars = () => {
+    if (!days.length) return h("div", { class: "muted" }, t("The first day's figures appear tomorrow."));
+    const W = 560, H = 110, max = Math.max(...days.map((x) => x.kwh), 0.01), bw = W / days.length;
+    const top = Math.ceil(max * 10) / 10, y = (v) => H - (v / top) * H;
+    const svg = `<svg viewBox="-58 -8 ${W + 64} ${H + 26}" width="${W + 64}" height="${H + 24}" role="img">
+      <g stroke="var(--line)">${[0, top / 2, top].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>
+      <g fill="var(--muted)" font-size="10">${[0, top / 2, top].map((v) => `<text x="-6" y="${y(v) + 3}" text-anchor="end">${+v.toFixed(2)} kWh</text>`).join("")}
+      ${days.map((x, i) => (i % 7 === days.length % 7 || i === days.length - 1) ? `<text x="${(i + 0.5) * bw}" y="${H + 14}" text-anchor="middle">${new Date(x.day + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}</text>` : "").join("")}</g>
+      ${days.map((x, i) => `<rect x="${i * bw + 1.5}" y="${y(x.kwh)}" width="${Math.max(1, bw - 3)}" height="${H - y(x.kwh)}" rx="2" fill="#38bdd0" opacity="${x.complete ? 1 : 0.45}"><title>${x.day}: ${x.kwh.toFixed(2)} kWh${x.complete ? "" : " (" + t("so far") + ")"}</title></rect>`).join("")}</svg>`;
+    const el = h("div", { class: "fan-chart" });
+    el.innerHTML = svg;
+    return el;
+  };
+  const now = d.now ? `${Math.round(d.now.watts)} W` : "–";
+  const sleepy = d.drives.filter((x) => x.asleep_pct != null);
+  const drives = card(h("b", {}, t("Drive sleep, last 7 days")),
+    sleepy.length ? h("table", {}, h("tr", {}, h("th", {}, t("Drive")), h("th", {}, t("Asleep")), h("th", {}, t("Spin-ups")), h("th", {}, t("Saved"))),
+      sleepy.map((x) => h("tr", {}, h("td", { translate: "no" }, h("b", {}, x.name)),
+        h("td", {}, h("div", { class: "en-meter", title: `${x.asleep_pct} %` }, h("i", { style: `width:${x.asleep_pct}%` })), ` ${x.asleep_pct} %`),
+        h("td", {}, `${x.spinups}`, x.spinups / 7 > 24 ? h("span", { class: "pill warn", style: "margin-left:6px", title: t("Waking up this often wears the drive more than it saves. Try a longer sleep time, or find what keeps waking it.") }, t("often")) : null),
+        h("td", {}, `${x.saved_kwh} kWh`)))) :
+      h("div", { class: "muted" }, t("No hard drives to report on yet.")),
+    !d.hibernate_minutes && sleepy.length ? h("div", { class: "note" }, t("Drive hibernation is off, so the hard drives never sleep. Each idle drive left spinning uses about 40 kWh a year."), " ",
+      h("a", { href: "#", onclick: (e) => { e.preventDefault(); toHib(); } }, t("Turn on drive hibernation"))) : null);
+  const form = card(h("b", {}, t("Settings")),
+    h("div", { style: "display:flex;gap:12px;flex-wrap:wrap;align-items:end" },
+      h("label", { style: "display:grid;gap:4px" }, t("Price per kWh"), h("input", { type: "number", step: "0.01", min: 0, max: 10, value: s.price, style: "width:100px", oninput: (e) => (s.price = +e.target.value) })),
+      h("label", { style: "display:grid;gap:4px" }, t("Currency"), h("input", { value: s.currency, maxlength: 4, style: "width:70px", oninput: (e) => (s.currency = e.target.value) })),
+      h("label", { style: "display:grid;gap:4px" }, t("Base power (board, memory, fans)"), h("span", {}, h("input", { type: "number", min: 0, max: 500, value: s.base_watts, style: "width:80px", oninput: (e) => (s.base_watts = +e.target.value) }), " W"))),
+    d.ups_available ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.source === "ups", onchange: (e) => (s.source = e.target.checked ? "ups" : "estimate") }),
+      t("The NAS is the only thing plugged into the UPS: use the UPS's reading")) : null,
+    h("div", { class: "muted", style: "font-size:12px" }, t("Without a UPS reading, the figure is an estimate: the processor's own energy counter where it has one, plus each hard drive by whether it is spinning (about 5.5 W) or asleep (about 0.8 W), plus the base. A plug-in power meter tells you the real base once: adjust it until the two agree.")),
+    h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async () => { await act(() => API.put("/api/energy", s), t("Energy settings saved")); energyBox(box, card, toHib); } }, t("Apply"))));
+  box.replaceChildren(
+    card(h("div", { class: "en-tiles" },
+        tile(now, `${t("now")}, ${d.now ? SRC[d.now.source] : t("first reading within a minute")}`),
+        tile(`${d.kwh_day.toFixed(2)} kWh`, t("a day, on average")),
+        tile(money(d.cost_month), `${t("a month")} (${d.kwh_month} kWh)`),
+        tile(money(d.cost_year, 0), t("a year"))),
+      h("b", {}, t("Energy per day")), bars()),
+    drives, form);
+}

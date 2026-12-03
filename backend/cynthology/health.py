@@ -114,6 +114,11 @@ def collect() -> dict[str, dict]:
     except Exception:
         pass
     try:
+        from . import fans                       # (fan control switched on: running, and every fan turning)
+        issues.update(fans.health_issues())
+    except Exception:
+        pass
+    try:
         from . import crashcheck                 # (crashes that point at the hardware - usually memory)
         issues.update(crashcheck.issues())
     except Exception:

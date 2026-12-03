@@ -1,0 +1,17 @@
+[Unit]
+Description=Cynthology fan control (Hardware & Power > Fans; only when switched on there)
+After=multi-user.target
+
+[Service]
+Type=simple
+Environment=CYN_STATE=/var/lib/cynthology
+WorkingDirectory=/opt/cynthology/backend
+ExecStart=/usr/bin/python3 -m cynthology.fans run
+# (whatever happened - stopped, crashed - the BIOS gets the fans back)
+ExecStopPost=/usr/bin/python3 -m cynthology.fans restore
+Restart=on-failure
+RestartSec=10
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

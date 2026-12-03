@@ -613,3 +613,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .bd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .bd-split { justify-content: space-between; } .bd-end { justify-content: flex-end; flex-wrap: nowrap; }
 .bd-split h2 { margin: 0 0 10px; }
+
+.fan-chart svg { display: block; max-width: 100%; height: auto; }
+.en-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.en-tile { background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.en-big { font-size: 22px; font-weight: 600; }
+.en-meter { display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: var(--line); vertical-align: middle; overflow: hidden; }
+.en-meter i { display: block; height: 100%; background: #38bdd0; }
