@@ -388,7 +388,15 @@ def script(name: str, request: Request, host: str = "", _=Depends(require_admin)
     agent = agent_info() or fetch_agent()
     from . import settings, tls
     cert = ""
-    if not DEV:
+    if not DEV and vault.own_cert(vault.load()):
+        # the vault has its own authority: the computer trusts that (it outlives every re-issued server
+        # certificate); the server certificate must name the address the computer uses
+        vault.refresh_cert()
+        if host.strip("[]") not in vault.names():
+            raise HTTPException(400, f"the Backup Vault's certificate isn't valid for '{host}' - open Active Backup "
+                                     f"using one of {', '.join(n for n in vault.names() if n != 'localhost')}")
+        cert = open(vault.anchor()).read()
+    elif not DEV:
         info = tls.cert_info()
         if info.get("kind") == "self-signed":
             # the computer trusts exactly this certificate (--cacert): it must name the address the computer uses
