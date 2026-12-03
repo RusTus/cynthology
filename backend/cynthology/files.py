@@ -55,8 +55,9 @@ def access(user: dict, share: dict) -> str | None:
     return None
 
 
-def resolve(user: dict, path: str, write: bool = False) -> tuple[dict, str]:
-    """'<share>/<rel>' -> (share, absolute path inside the share). Raises 403/404."""
+def resolve(user: dict, path: str, write: bool = False, entry: bool = False) -> tuple[dict, str]:
+    """'<share>/<rel>' -> (share, absolute path inside the share). Raises 403/404.
+    entry: the item itself, never what it links to (deleting, renaming or moving a link acts on the link)."""
     parts = [p for p in path.strip("/").split("/") if p]
     if not parts:
         raise HTTPException(400, "path must start with a shared folder")
@@ -78,7 +79,10 @@ def resolve(user: dict, path: str, write: bool = False) -> tuple[dict, str]:
     if not mode or (write and mode != "rw"):
         raise HTTPException(403, "you don't have permission for this folder")
     root = os.path.realpath(share["path"])
-    full = os.path.realpath(os.path.join(root, *parts[1:]))
+    if entry and len(parts) > 1:
+        full = os.path.join(os.path.realpath(os.path.join(root, *parts[1:-1])), parts[-1])
+    else:
+        full = os.path.realpath(os.path.join(root, *parts[1:]))
     if full != root and not full.startswith(root + os.sep):
         raise HTTPException(403, "path leaves the shared folder")
     if write and (full + os.sep).startswith(os.path.join(root, ".snapshots") + os.sep):
@@ -222,7 +226,7 @@ class Rename(BaseModel):
 
 @router.post("/rename")
 def rename(body: Rename, user=Depends(FILES_USER)):
-    share, full = resolve(user, body.path, write=True)
+    share, full = resolve(user, body.path, write=True, entry=True)
     if full == os.path.realpath(share["path"]):
         raise HTTPException(400, "rename shared folders in Control Panel")
     new = _check_name(body.new_name)
@@ -244,7 +248,7 @@ class Paths(BaseModel):
 def delete(body: Paths, user=Depends(FILES_USER)):
     """Moves to the share's #recycle (keeping the folder structure) when its recycle bin is on."""
     for p in body.paths:
-        share, full = resolve(user, p, write=True)
+        share, full = resolve(user, p, write=True, entry=True)
         root = os.path.realpath(share["path"])
         if full == root:
             raise HTTPException(400, "delete shared folders in Control Panel")
@@ -253,25 +257,32 @@ def delete(body: Paths, user=Depends(FILES_USER)):
         try:
             if safepath.lstat_at(pfd, name) is None:
                 raise HTTPException(404, f"{name} doesn't exist")
-            if share.get("recycle_bin") and not rel.startswith("#recycle"):
-                # (into #recycle keeping the folder structure; every folder made without following links)
-                rfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-                try:
-                    bfd = safepath.makedirs_at(rfd, "#recycle/" + os.path.dirname(rel))
-                finally:
-                    os.close(rfd)
-                try:
-                    dest = name
-                    if safepath.lstat_at(bfd, dest) is not None:
-                        dest += time.strftime(" (%Y-%m-%d %H.%M.%S)")
-                    safepath.move_at(pfd, name, bfd, dest)
-                finally:
-                    os.close(bfd)
-            else:
-                safepath.remove_at(pfd, name)
+            discard_at(share, pfd, name, rel)
         finally:
             os.close(pfd)
     return {"ok": True}
+
+
+def discard_at(share: dict, pfd: int, name: str, rel: str) -> None:
+    """Entry `name` of the open folder pfd goes to the share's recycle bin (as #recycle/<rel>, keeping the folder
+    structure) when the bin is on, else it is removed."""
+    root = os.path.realpath(share["path"])
+    if share.get("recycle_bin") and not rel.startswith("#recycle"):
+        # (every folder made without following links)
+        rfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            bfd = safepath.makedirs_at(rfd, "#recycle/" + os.path.dirname(rel))
+        finally:
+            os.close(rfd)
+        try:
+            dest = os.path.basename(rel)
+            if safepath.lstat_at(bfd, dest) is not None:
+                dest += time.strftime(" (%Y-%m-%d %H.%M.%S)")
+            safepath.move_at(pfd, name, bfd, dest)
+        finally:
+            os.close(bfd)
+    else:
+        safepath.remove_at(pfd, name)
 
 
 class Transfer(BaseModel):
@@ -287,7 +298,7 @@ def transfer(body: Transfer, user=Depends(FILES_USER)):
     if not os.path.isdir(dest):
         raise HTTPException(400, "destination is not a folder")
     for p in body.paths:
-        sshare, src = resolve(user, p, write=body.move)
+        sshare, src = resolve(user, p, write=body.move, entry=True)
         if os.path.realpath(src) == os.path.realpath(sshare["path"]) or os.path.realpath(src) == os.path.realpath(dshare["path"]):
             raise HTTPException(400, "a whole shared folder can't be copied or moved - open it and select its contents")
         target = os.path.join(dest, os.path.basename(src))

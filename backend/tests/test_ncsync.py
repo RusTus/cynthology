@@ -109,6 +109,44 @@ def test_put_mtime_and_chunked_upload(env):
                      headers={**H, "Destination": "http://testserver/etc/passwd"}).status_code == 400
 
 
+def test_stale_client_cannot_overwrite_newer_version(env):
+    import time
+    c, docs = env
+    H = basic("alice", ncsync.new_app_password("alice", "test"))
+    url = "/remote.php/dav/files/alice/docs/plan.txt"
+    tag = c.put(url, content=b"v1", headers=H).headers["ETag"]
+    time.sleep(0.01)
+    (docs / "plan.txt").write_bytes(b"v2 edited over SMB")                       # (changed meanwhile)
+    r = c.put(url, content=b"v1 + phone edits", headers={**H, "If-Match": tag})
+    assert r.status_code == 412 and (docs / "plan.txt").read_bytes() == b"v2 edited over SMB"
+    fresh = c.request("PROPFIND", url, headers={**H, "Depth": "0"}).text
+    now = fresh.split("<d:getetag>")[1].split("</d:getetag>")[0].replace("&quot;", "\"")
+    assert c.put(url, content=b"v3", headers={**H, "If-Match": now}).status_code == 204
+    assert c.put(url, content=b"x", headers={**H, "If-None-Match": "*"}).status_code == 412
+    assert (docs / "plan.txt").read_bytes() == b"v3"
+
+
+def test_overwriting_move_keeps_the_old_one_until_done(env, monkeypatch):
+    from cynthology import safepath
+    c, docs = env
+    H = basic("alice", ncsync.new_app_password("alice", "test"))
+    (docs / "a.txt").write_bytes(b"new")
+    (docs / "b.txt").write_bytes(b"old but precious")
+    to_b = {**H, "Destination": "http://testserver/remote.php/dav/files/alice/docs/b.txt", "Overwrite": "T"}
+
+    def broken(*a, **k):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as m:
+        m.setattr(safepath, "move_at", broken)
+        with pytest.raises(OSError):
+            c.request("MOVE", "/remote.php/dav/files/alice/docs/a.txt", headers=to_b)
+    assert (docs / "b.txt").read_bytes() == b"old but precious" and (docs / "a.txt").exists()
+    assert not [n for n in os.listdir(docs) if n.endswith(".replaced")]          # (nothing half-done left over)
+    assert c.request("MOVE", "/remote.php/dav/files/alice/docs/a.txt", headers=to_b).status_code == 204
+    assert (docs / "b.txt").read_bytes() == b"new" and not (docs / "a.txt").exists()
+    assert not [n for n in os.listdir(docs) if n.endswith(".replaced")]
+
+
 def test_password_rules(env, monkeypatch):
     c, _ = env
     assert c.request("PROPFIND", "/remote.php/dav/files/alice/", headers=basic("alice", "wrong")).status_code == 401
@@ -136,3 +174,17 @@ def test_expired_flow_is_unavailable_on_all_flow_endpoints(env):
     assert c.get(f"/index.php/login/v2/info/{login}").status_code == 404
     assert c.post("/index.php/login/v2/poll", data={"token": poll}).status_code == 404
     assert poll not in ncsync.FLOWS
+
+
+def test_locked_folder_stays_listed(env, monkeypatch):
+    from cynthology import shares
+    c, docs = env
+    H = basic("alice", ncsync.new_app_password("alice", "test"))
+    base = shares.load()[0]
+    monkeypatch.setattr(shares, "load", lambda: [{**base, "encrypted": True}])
+    monkeypatch.setattr(shares, "unlocked", lambda s: False)
+    ncsync._gen_cache.clear()
+    ncsync._tree.clear()
+    r = c.request("PROPFIND", "/remote.php/dav/files/alice/", headers={**H, "Depth": "1"})
+    assert r.status_code == 207 and "/docs/" in r.text                 # (not gone: the apps keep their copies)
+    assert c.request("PROPFIND", "/remote.php/dav/files/alice/docs/", headers={**H, "Depth": "1"}).status_code == 423

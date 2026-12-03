@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2978 entries.
+// Generated from the English UI strings (see i18n.js). 2979 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2977,5 +2977,6 @@ i18nAdd("es", {
 "released - the space comes back once the older snapshots of this folder are gone": "liberado - el espacio vuelve cuando desaparezcan las instantáneas anteriores de esta carpeta",
 "This shared folder has": "Esta carpeta compartida tiene",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "instantánea(s). Aún contienen las copias originales, así que deduplicar o eliminar copias solo devuelve el espacio cuando las instantáneas tomadas antes hayan caducado o se hayan eliminado.",
-"could be freed (after the snapshots expire)": "podrían liberarse (cuando caduquen las instantáneas)"
+"could be freed (after the snapshots expire)": "podrían liberarse (cuando caduquen las instantáneas)",
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Las descargas en espejo necesitan su propia carpeta dentro de la carpeta compartida. Lo que eliminen o reemplacen aquí va a la papelera de la carpeta compartida."
 });

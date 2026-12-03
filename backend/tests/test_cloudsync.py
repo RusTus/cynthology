@@ -77,6 +77,15 @@ def test_tasks_and_commands(c):
     t2 = c.post("/api/cloudsync/tasks", json={**base, "direction": "download"}).json()
     cmd = cloudsync.command(t2)
     assert cmd[0] == "copy" and cmd[1] == f"c{cid}:Backups/NAS"
+    t4 = c.post("/api/cloudsync/tasks", json={**base, "direction": "download", "mirror": True}).json()
+    cmd = cloudsync.command(t4)                 # (what a mirroring download deletes here goes to the recycle bin)
+    bd = cmd[cmd.index("--backup-dir") + 1]
+    assert cmd[0] == "sync" and cmd[2].endswith("/docs/sub") and "/docs/#recycle/Cloud Sync " in bd
+    r = c.post("/api/cloudsync/tasks", json={**base, "local_path": "", "direction": "download", "mirror": True})
+    assert r.status_code == 400                 # (never mirrored into the shared folder's top level)
+    old = {**t4, "local_path": ""}              # (a task saved that way before: only copies now)
+    assert cloudsync.command(old)[0] == "copy"
+    c.delete(f"/api/cloudsync/tasks/{t4['id']}")
     t3 = c.post("/api/cloudsync/tasks", json={**base, "direction": "both"}).json()
     assert cloudsync.command(t3, resync=True)[:1] == ["bisync"] and "--resync" in cloudsync.command(t3, resync=True)
     assert c.delete(f"/api/cloudsync/connections/{cid}").status_code == 409        # still in use

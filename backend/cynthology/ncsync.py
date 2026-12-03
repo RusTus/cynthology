@@ -456,7 +456,7 @@ def propfind(user: dict, path: str, depth: str, base: str) -> Response:
     href = lambda p, d: base + urllib.parse.quote(p, safe="/") + ("/" if d and p else "")       # noqa: E731
     if not path:
         # (container data - live databases - must never be synced to laptops)
-        names = [n for n in webdav._shares_for(user) if n != "docker"]
+        names = [n for n in webdav._shares_for(user, locked=True) if n != "docker"]
         tops = []
         for n in names:
             try:
@@ -464,7 +464,13 @@ def propfind(user: dict, path: str, depth: str, base: str) -> Response:
                 st = os.stat(root)
                 etag, size = dir_info(root, root)
                 tops.append((n, st, etag, size, mode))
-            except (HTTPException, OSError):
+            except HTTPException as e:
+                # locked (encrypted) or being converted: still listed, as it is not gone - left out, the apps
+                # would delete their copies of it. Inside it answers "locked" until it is back.
+                if e.status_code == 423:
+                    tops.append((n, os.stat(STATE_DIR if os.path.isdir(STATE_DIR) else "/"),
+                                 "unavailable" + hashlib.sha1(n.encode()).hexdigest()[:9], 0, "r"))
+            except OSError:
                 continue
         st0 = os.stat(STATE_DIR if os.path.isdir(STATE_DIR) else "/")
         root_etag = hashlib.sha1("|".join(f"{n}:{e}" for n, _, e, _, _ in tops).encode()).hexdigest()[:20]
@@ -662,6 +668,8 @@ def _assemble(user: dict, d: str, dest: str, request: Request, tid: str) -> Resp
                 with open(os.path.join(d, c), "rb") as f:          # (d: root-only staging, see _staging_base)
                     shutil.copyfileobj(f, out, 4 << 20)
         files._own_at(fd, tmp, user)
+        if not webdav.precondition_ok(request.headers, safepath.lstat_at(fd, name)):
+            return Response("the file was changed since you last fetched it", status_code=412)
         os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
     finally:
         if safepath.lstat_at(fd, tmp) is not None:

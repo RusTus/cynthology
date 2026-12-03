@@ -88,7 +88,9 @@ WM.register("cloudsync", {
         h("label", {}, h("input", { type: "radio", name: "csdir", checked: dir === k, onchange: () => { dir = k; drawDir(); } }),
           h("div", {}, h("b", {}, l), h("div", { class: "muted", style: "font-size:12px" }, d)))),
         dir !== "both" ? h("label", { class: "check", style: "border:0" }, mirror,
-          t_("Mirror: also delete files that were deleted on the source")) : null);
+          t_("Mirror: also delete files that were deleted on the source")) : null,
+        dir === "download" ? h("div", { class: "muted", style: "font-size:12px;margin:-4px 0 6px 26px" },
+          t_("Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.")) : null);
       drawDir();
       const browseBtn = h("button", { class: "btn", onclick: () => pickRemote(conn.value, rpath) }, "Browse…");
       const err = h("div", { class: "err" });

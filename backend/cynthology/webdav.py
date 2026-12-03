@@ -148,9 +148,10 @@ def _href(path: str, is_dir: bool) -> str:
     return h + "/" if is_dir and not h.endswith("/") else h
 
 
-def _shares_for(user: dict) -> list[str]:
+def _shares_for(user: dict, locked: bool = False) -> list[str]:
+    """The shared folders this user can open (locked encrypted ones too if asked)."""
     out = [s["name"] for s in shares_mod.load()
-           if not s.get("homes") and files.access(user, s) and not (s.get("encrypted") and not shares_mod.unlocked(s))]
+           if not s.get("homes") and files.access(user, s) and (locked or not (s.get("encrypted") and not shares_mod.unlocked(s)))]
     home = shares_mod.home_path(user["user"])
     if home and os.path.isdir(home):
         out.append("home")
@@ -163,6 +164,24 @@ def _err(e: HTTPException) -> Response:
 
 def _etag(st: os.stat_result) -> str:
     return f'"{st.st_ino:x}-{st.st_mtime_ns:x}-{st.st_size:x}"'
+
+
+def precondition_ok(headers, st: os.stat_result | None) -> bool:
+    """If-Match / If-None-Match on a write: a client that saw an older version must not replace a newer one
+    (edited meanwhile over SMB or on another device) without knowing it."""
+    inm = (headers.get("if-none-match") or "").strip()
+    if inm == "*" and st is not None:
+        return False
+    im = (headers.get("if-match") or "").strip()
+    if not im:
+        return True
+    if st is None:
+        return False
+    if im == "*":
+        return True
+    from .ncsync import _file_etag
+    mine = {_etag(st).strip('"'), _file_etag(st)}
+    return any(t.strip().removeprefix("W/").strip('"') in mine for t in im.split(","))
 
 
 def _prop_response(href: str, st: os.stat_result | None, name: str, is_dir: bool, quota: tuple[int, int] | None = None) -> str:
@@ -286,11 +305,15 @@ async def put(user: dict, path: str, request: Request) -> Response:
         if st and stat.S_ISDIR(st.st_mode):
             return Response("a folder has this name", status_code=405)
         existed = st is not None
+        if not precondition_ok(request.headers, st):
+            return Response("the file was changed since you last fetched it", status_code=412)
         ffd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o664, dir_fd=fd)
         with os.fdopen(ffd, "wb") as f:
             async for chunk in request.stream():
                 f.write(chunk)
         files._own_at(fd, tmp, user)
+        if not precondition_ok(request.headers, safepath.lstat_at(fd, name)):     # (changed while uploading)
+            return Response("the file was changed since you last fetched it", status_code=412)
         os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
         etag = _etag(os.stat(name, dir_fd=fd, follow_symlinks=False))
     finally:
@@ -303,7 +326,7 @@ async def put(user: dict, path: str, request: Request) -> Response:
 def delete(user: dict, path: str) -> Response:
     if "/" not in path:
         raise HTTPException(403, "shared folders are deleted in Control Panel")
-    _, full = files.resolve(user, path, write=True)
+    _, full = files.resolve(user, path, write=True, entry=True)
     if not os.path.lexists(full):
         return Response(status_code=404)
     files.delete(files.Paths(paths=[path]), user)          # (to the recycle bin when it is on)
@@ -334,7 +357,7 @@ def copy_move(user: dict, path: str, request: Request, move: bool, dpath: str | 
     overwrite = request.headers.get("overwrite", "T").upper() != "F"
     if "/" not in path or not dpath:
         raise HTTPException(403, "shared folders can't be copied or moved")
-    sshare, src = files.resolve(user, path, write=move)
+    sshare, src = files.resolve(user, path, write=move, entry=True)
     if not os.path.lexists(src):
         return Response(status_code=404)
     dshare, folder, name = _parent_for_write(user, dpath)
@@ -344,21 +367,34 @@ def copy_move(user: dict, path: str, request: Request, move: bool, dpath: str | 
     if os.path.isdir(src) and (target + os.sep).startswith(src + os.sep):
         raise HTTPException(409, "can't copy or move a folder into itself")
     existed = os.path.lexists(target)
-    if existed:
-        if not overwrite:
-            return Response(status_code=412)
-        files.delete(files.Paths(paths=[dpath]), user)     # the replaced item goes to the recycle bin
+    if existed and not overwrite:
+        return Response(status_code=412)
     dfd = safepath.open_dir(dshare["path"], folder)
+    aside = None
     try:
-        sfd, sname = safepath.open_parent(sshare["path"], src)
+        if existed:                # (set aside first: it is only let go of once the new one is in its place)
+            aside = f".{name[:64]}.{uuid.uuid4().hex[:8]}.replaced"
+            os.rename(name, aside, src_dir_fd=dfd, dst_dir_fd=dfd)
         try:
-            if move:
-                safepath.move_at(sfd, sname, dfd, name)
-            else:
-                safepath.copy_at(sfd, sname, dfd, name, owner=files._owner_ids(user))
-        finally:
-            os.close(sfd)
+            sfd, sname = safepath.open_parent(sshare["path"], src)
+            try:
+                if move:
+                    safepath.move_at(sfd, sname, dfd, name)
+                else:
+                    safepath.copy_at(sfd, sname, dfd, name, owner=files._owner_ids(user))
+            finally:
+                os.close(sfd)
+        except BaseException:
+            if aside:
+                if not move:
+                    safepath.remove_at(dfd, name)          # (a half-made copy)
+                if safepath.lstat_at(dfd, name) is None:
+                    os.rename(aside, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+            raise
         files._own_at(dfd, name, user)
+        if aside:                  # the replaced item goes to the recycle bin (under its own name)
+            rel = os.path.relpath(os.path.join(folder, name), os.path.realpath(dshare["path"]))
+            files.discard_at(dshare, dfd, aside, rel)
     finally:
         os.close(dfd)
     return Response(status_code=204 if existed else 201)

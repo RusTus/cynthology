@@ -261,6 +261,14 @@ def run_encrypt(name: str, passfile: str) -> None:
         diff = _differences(src, tmp["path"])
         if diff:
             raise RuntimeError(f"the copy differs from the original ({len(diff)}: {diff[0][:120]}) - the original was kept")
+        if src != s["path"]:
+            # the network shares were off, but SFTP, Cloud Sync, downloads or containers may have written to the
+            # folder since the snapshot the copy was made from: switching now would lose that
+            since = _differences(s["path"], src)
+            if since:
+                raise RuntimeError(f"files changed in the folder while it was being copied ({len(since)}: "
+                                   f"{since[0][:120]}) - the original was kept. Stop what writes to it (SFTP, "
+                                   "Cloud Sync, Download Station, containers) and start again")
         _set(name, phase="switching")             # (from here on there is no cancelling)
         _forget_unencrypted_traces(name, s["path"])
         sh.lock(tmp)
@@ -442,6 +450,11 @@ def encrypt(name: str, body: Encrypt, _=Depends(require_admin)):
     _busy_check(name, s)
     if s.get("encrypted"):
         raise HTTPException(409, "this folder is already encrypted")
+    from .snapshots import nested_subvolumes
+    inner = [] if DEV else nested_subvolumes(s)
+    if s.get("homes") or inner:
+        raise HTTPException(400, "this folder holds " + ("the users' home folders" if s.get("homes") else
+                            "other subvolumes (" + ", ".join(inner[:3]) + ")") + ", which the copy can't take along")
     sh.check_password(body.password)
     from .snapshots import locked_snaps
     if not DEV and locked_snaps(s):

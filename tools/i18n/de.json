@@ -3044,5 +3044,6 @@
 "released - the space comes back once the older snapshots of this folder are gone": "freigegeben - der Platz kommt zurück, sobald die älteren Snapshots dieses Ordners weg sind",
 "This shared folder has": "Dieser freigegebene Ordner hat",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "Snapshot(s). Sie enthalten noch die ursprünglichen Kopien - Deduplizieren oder Löschen von Kopien gibt den Platz erst frei, wenn die vorher erstellten Snapshots abgelaufen oder gelöscht sind.",
-"could be freed (after the snapshots expire)": "könnten frei werden (nach Ablauf der Snapshots)"
+"could be freed (after the snapshots expire)": "könnten frei werden (nach Ablauf der Snapshots)",
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelnde Downloads brauchen einen eigenen Ordner im freigegebenen Ordner. Was sie hier löschen oder ersetzen, kommt in den Papierkorb des freigegebenen Ordners."
 }

@@ -227,7 +227,7 @@ class _Scan:
         self.ages[bucket] += size
         if age >= OLD_YEARS:
             (heapq.heappush if len(self.old_top) < TOP else heapq.heappushpop)(self.old_top, item)
-        if st.st_size >= MIN_DUP:
+        if st.st_size >= MIN_DUP and not rel.startswith("#recycle/"):   # (the bin's copy is never "the one to keep")
             self.cands.add(st.st_size, rel, st.st_dev, st.st_ino)
         return size
 

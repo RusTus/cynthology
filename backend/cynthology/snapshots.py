@@ -424,6 +424,15 @@ def restore(share: str, name: str, body: Restore, _=Depends(require_admin)):
                         raise HTTPException(404, f"{rel} is not in this snapshot")
                 finally:
                     os.close(sfd)
+                if body.to == "original":
+                    try:
+                        live = os.lstat(os.path.join(s["path"], *parts))
+                        if stat.S_ISDIR(live.st_mode) and live.st_dev != os.stat(s["path"]).st_dev:
+                            raise HTTPException(400, f"{rel} is a subvolume of its own (like a user's home), which this "
+                                                     "snapshot only holds as an empty folder - restore what's inside it "
+                                                     "from its own snapshots, or restore to a new folder")
+                    except FileNotFoundError:
+                        pass
                 items.append((rel, parts))
             for rel, parts in items:
                 pfd = safepath.makedirs_at(dest, "/".join(parts[:-1]), 0o2775)
@@ -455,12 +464,36 @@ def restore(share: str, name: str, body: Restore, _=Depends(require_admin)):
     return {"ok": True, "restored": restored, "target": os.path.join(s["path"], target) if target else s["path"]}
 
 
+def nested_subvolumes(s: dict) -> list[str]:
+    """Subvolumes inside the shared folder (user homes, buddy accounts, ...). A snapshot holds only an empty
+    folder where each of them is, so putting the whole folder back to one would replace them with nothing."""
+    out = []
+    for ln in read_only(["btrfs", "subvolume", "list", "-o", s["path"]]).splitlines():
+        path = ln.split(" path ", 1)[-1].strip() if " path " in ln else ""
+        if path and f"/{SNAPDIR}/" not in f"/{path}" and not path.startswith(f"{SNAPDIR}/"):
+            out.append(path)
+    try:
+        dev = os.stat(s["path"]).st_dev
+        for e in os.scandir(s["path"]):
+            if e.name not in (SNAPDIR, "#recycle") and e.is_dir(follow_symlinks=False) and e.stat(follow_symlinks=False).st_dev != dev:
+                out.append(e.name)
+    except OSError:
+        pass
+    return sorted(set(out))
+
+
 @router.post("/{share}/{name}/revert")
 def revert(share: str, name: str, _=Depends(require_admin)):
     """Put the whole shared folder back to a snapshot. A safety snapshot of the current state is taken first.
     The snapshot's contents are copied (instantly, shared blocks) into a new hidden folder through open folders
     - never through links users might have planted - then swapped in for the current top-level items."""
     s = _share(share)
+    inner = nested_subvolumes(s)
+    if s.get("homes") or inner:
+        raise HTTPException(400, "this shared folder holds " + ("the users' home folders" if s.get("homes") else
+                            "other subvolumes (" + ", ".join(inner[:3]) + ("…" if len(inner) > 3 else "") + ")") +
+                            ", which its snapshots don't include - putting the whole folder back would empty them. "
+                            "Restore the files or folders you need instead.")
     with snap_dir(s, name) as root:
         safety = take(s)
         top = _top_fd(s)

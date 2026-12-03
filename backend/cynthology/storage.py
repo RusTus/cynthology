@@ -2166,7 +2166,36 @@ def pool_users(pool: dict) -> list[str]:
             out.append("Docker's data (Container Manager)")
     except (OSError, ValueError):
         pass
+    # anything else kept on the pool outside shared folders (virtual machines, mailboxes, calendars, ...)
+    shared = {os.path.realpath(s.get("cipher") or s["path"]) for s in shares_mod.load()}
+    try:
+        names = sorted(os.listdir(pool["mount"]))
+    except OSError:
+        names = []
+    for name in names:
+        p = os.path.join(pool["mount"], name)
+        if name in POOL_SCRATCH or os.path.realpath(p) in shared or not _has_files(p):
+            continue
+        out.append(POOL_DATA.get(name, f"the folder {name}") + f" ({name})" * (name in POOL_DATA))
     return out
+
+
+POOL_SCRATCH = {"lost+found", ".cynthology-work"}
+POOL_DATA = {"@vms": "virtual machines", "@mail": "the mail server's mailboxes", "@cyn-dav": "calendars and contacts",
+             "@docker": "Docker's data (Container Manager)", "@vault": "the Backup Vault's data"}
+
+
+def _has_files(path: str) -> bool:
+    """True if anything but empty folders is below path (never following links)."""
+    if os.path.islink(path) or not os.path.isdir(path):
+        return True                                   # (a file or link of its own at the pool's top)
+    try:
+        for _, _, names in os.walk(path):
+            if names:
+                return True
+    except OSError:
+        return True
+    return False
 
 
 @router.delete("/pools/{pool_id}")

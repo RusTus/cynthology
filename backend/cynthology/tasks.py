@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import subprocess
 import time
 
@@ -193,6 +194,49 @@ def do_smart(t: dict) -> tuple[int, str]:
     return rc, "\n".join(out)
 
 
+def empty_bin(bin_: str, days: int, now: float | None = None) -> int:
+    """Remove what has been in the recycle bin for at least `days` days. How long an item has been there is
+    told by its change time (moving it in sets it) - never its modified time, which is how old the content
+    is: a 2019 photo deleted today stays its full time. Everything inside a folder that went in recently
+    stays with it. Works through open folders, never through links."""
+    cutoff = (now or time.time()) - days * 86400
+    removed = 0
+    fresh: set[str] = set()
+    old_dirs: list[str] = []
+    for top, dirs, names, dfd in os.fwalk(bin_, follow_symlinks=False):
+        if top != bin_:
+            old_dirs.append(top)
+        keep = []
+        for d in dirs:
+            try:
+                st = os.stat(d, dir_fd=dfd, follow_symlinks=False)
+            except OSError:
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                names.append(d)                       # (a link to a folder is removed like a file)
+                continue
+            if days and st.st_ctime > cutoff:
+                fresh.add(os.path.join(top, d))       # (recently binned: all of it stays)
+            else:
+                keep.append(d)
+        dirs[:] = keep
+        for name in names:
+            try:
+                st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+                if not days or st.st_ctime <= cutoff:
+                    os.unlink(name, dir_fd=dfd)
+                    removed += 1
+            except OSError:
+                pass
+    for d in reversed(old_dirs):                    # (deepest first; only folders left empty)
+        try:
+            os.rmdir(d)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
 def do_recycle(t: dict) -> tuple[int, str]:
     from . import shares as shares_mod
     days = max(0, int(t.get("older_than_days") or 0))
@@ -203,12 +247,8 @@ def do_recycle(t: dict) -> tuple[int, str]:
         bin_ = os.path.join(s["path"], "#recycle")
         if not os.path.isdir(bin_):
             continue
-        age = ["-mtime", f"+{days - 1}"] if days else []      # +29 = at least 30 full days old
-        code, text = _sh(["find", bin_, "-mindepth", "1", *age, "-delete", "-print"])
-        n = len([ln for ln in text.splitlines() if ln.startswith(bin_)])
-        subprocess.run(["find", bin_, "-mindepth", "1", "-type", "d", "-empty", "-delete"], capture_output=True)
+        n = empty_bin(bin_, days)
         out.append(f"{s['name']}: removed {n} item(s)")
-        rc |= code
     return rc, "\n".join(out) or "no recycle bins"
 
 

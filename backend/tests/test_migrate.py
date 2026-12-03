@@ -1,5 +1,8 @@
 """Migration Assistant: reading what the old NAS has, DSM permissions, the rsync command, progress."""
 import os
+import shutil
+
+import pytest  # noqa: E402
 
 os.environ["CYN_DEV"] = "1"
 
@@ -81,3 +84,27 @@ def test_source_checks():
         with pytest.raises(HTTPException):
             migrate._check_source(s)
     migrate._check_source(migrate.Source(host="192.168.1.20", user="admin", password="x"))
+
+
+@pytest.mark.skipif(not shutil.which("rsync"), reason="needs rsync")
+def test_copying_again_never_loses_what_changed_here(tmp_path):
+    import subprocess
+    import time as t
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    (old / "report.odt").write_bytes(b"v1 on the old NAS")
+    (old / "gone-there.txt").write_bytes(b"deleted on the old NAS later")
+    cmd = migrate.rsync_cmd({"host": "h", "port": 22, "user": "u"}, str(old), str(new), delete=True, stamp="S")
+    i = cmd.index("-e", 3)
+    local = cmd[2:i] + cmd[i + 2:-2] + [str(old) + "/", str(new) + "/"]     # (the same options, run locally)
+    subprocess.run(local, check=True, capture_output=True)
+    t.sleep(1.1)
+    (new / "report.odt").write_bytes(b"v2 edited here after the switch")       # (newer here)
+    (new / "made-here.txt").write_bytes(b"new work")
+    os.remove(old / "gone-there.txt")
+    subprocess.run(local, check=True, capture_output=True)
+    assert (new / "report.odt").read_bytes() == b"v2 edited here after the switch"
+    bin_ = new / "#recycle" / "Replaced by migration S"
+    assert (bin_ / "made-here.txt").read_bytes() == b"new work"                 # (deleted by --delete: kept aside)
+    assert (bin_ / "gone-there.txt").exists()

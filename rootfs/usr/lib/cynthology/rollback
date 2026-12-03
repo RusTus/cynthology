@@ -49,7 +49,28 @@ restore)
   from=$(sed -n 's/.*"from": "\([^"]*\)".*/\1/p' "$p/meta.json")
   echo "==> Rolling back to Cynthology $from"
   systemctl stop cynthology-ui 2>/dev/null || true
+  # what protects or finds data is kept as it is now: snapshot locks set since (immutable snapshots must stay
+  # locked) and shared folders created since (their files are on the pools either way)
+  keep=$(mktemp -d)
+  for f in snapshot-locks.json shares.json; do [ -f "$STATE/$f" ] && cp -a "$STATE/$f" "$keep/$f"; done
   tar xzf "$p/state.tar.gz" -C "$STATE"
+  [ -f "$keep/snapshot-locks.json" ] && cp -a "$keep/snapshot-locks.json" "$STATE/snapshot-locks.json"
+  [ -f "$keep/shares.json" ] && python3 - "$keep/shares.json" "$STATE/shares.json" <<'PY' || echo "(could not merge shared folders created since)"
+import json, os, sys
+now, path = sys.argv[1], sys.argv[2]
+try:
+    old = json.load(open(path))
+except (OSError, ValueError):
+    old = []
+known = {s.get("name") for s in old}
+added = [s for s in json.load(open(now)) if s.get("name") not in known]
+if added:
+    with open(path + ".new", "w") as f:
+        json.dump(old + added, f, indent=2)
+    os.replace(path + ".new", path)
+    print("==> Kept shared folders created since: " + ", ".join(s["name"] for s in added))
+PY
+  rm -rf "$keep"
   if [ -f "$p/src.tar.gz" ]; then
     w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
     tar xzf "$p/src.tar.gz" -C "$w"

@@ -414,10 +414,31 @@ class Task(BaseModel):
     enabled: bool = True
 
 
+def _share_root(t: dict) -> str:
+    share = next((s for s in shares_mod.load() if s["name"] == t["share"]), None)
+    if not share:
+        raise HTTPException(400, f"shared folder '{t['share']}' doesn't exist")
+    return os.path.realpath(share["path"])
+
+
+def bin_dir(t: dict, stamp: str | None = None) -> str:
+    """Where a mirroring download puts what it deletes or replaces here: the shared folder's recycle bin."""
+    stamp = stamp or time.strftime("%Y-%m-%d %H.%M.%S")
+    return os.path.join(_share_root(t), "#recycle", f"Cloud Sync {t['id']} {stamp}")
+
+
+def mirror_down(t: dict) -> bool:
+    """A one-way download that also deletes. Never into the shared folder's top level (its recycle bin would be
+    inside what is mirrored): such a task only copies."""
+    return t["direction"] == "download" and bool(t.get("mirror")) and bool(t.get("local_path", "").strip("/"))
+
+
 def local_dir(t: dict) -> str:
     share = next((s for s in shares_mod.load() if s["name"] == t["share"]), None)
     if not share:
         raise HTTPException(400, f"shared folder '{t['share']}' doesn't exist")
+    if share.get("converting"):
+        raise HTTPException(423, f"shared folder '{t['share']}' is being encrypted or decrypted - it's back when that's done")
     if share.get("encrypted") and not shares_mod.unlocked(share):
         raise HTTPException(400, f"shared folder '{t['share']}' is locked (encrypted)")
     root = os.path.realpath(share["path"])
@@ -441,6 +462,9 @@ def _validate(body: Task) -> dict:
     d = {"name": one_line(body.name, 80) or "Cloud sync", "connection": body.connection, "share": body.share,
          "local_path": lp, "remote_path": _remote_path(body.remote_path), "direction": body.direction,
          "mirror": body.mirror, "every": body.every, "bwlimit": body.bwlimit, "enabled": body.enabled}
+    if d["direction"] == "download" and d["mirror"] and not lp:
+        raise HTTPException(400, "a download that also deletes needs its own folder inside the shared folder - "
+                                 "choose one (what it deletes goes to the recycle bin)")
     local_dir(d)
     return d
 
@@ -555,9 +579,11 @@ def command(t: dict, resync: bool = False) -> list[str]:
         if resync:
             cmd.append("--resync")
         return cmd + common
-    verb = "sync" if t.get("mirror") else "copy"
-    src, dst = (local, remote) if t["direction"] == "upload" else (remote, local)
-    return [verb, src, dst, "--create-empty-src-dirs"] + common
+    if t["direction"] == "upload":
+        return ["sync" if t.get("mirror") else "copy", local, remote, "--create-empty-src-dirs"] + common
+    if mirror_down(t):           # (what it deletes or replaces here goes to the recycle bin, never away)
+        return ["sync", remote, local, "--create-empty-src-dirs", "--backup-dir", bin_dir(t)] + common
+    return ["copy", remote, local, "--create-empty-src-dirs"] + common
 
 
 def sandbox(t: dict) -> list[str]:
@@ -568,6 +594,9 @@ def sandbox(t: dict) -> list[str]:
     work = os.path.join(DIR, f"bisync-{t['id']}")
     os.makedirs(work, mode=0o700, exist_ok=True)
     rw = [local_dir(t), work, _log_file(t["id"])]      # (its own copy of rclone.conf is in work)
+    if mirror_down(t):
+        os.makedirs(os.path.join(_share_root(t), "#recycle"), exist_ok=True)
+        rw.append(os.path.join(_share_root(t), "#recycle"))
     return ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec",
             "--property=ProtectSystem=strict", "--property=ProtectHome=tmpfs", "--property=PrivateTmp=yes",
             "--property=NoNewPrivileges=yes", "--property=Nice=10", "--property=IOSchedulingClass=idle",

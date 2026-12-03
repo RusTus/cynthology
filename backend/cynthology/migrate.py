@@ -496,12 +496,16 @@ def reset(_=Depends(require_admin)):
 
 # ---------- the copy (runs as cynthology-migrate) ----------
 
-def rsync_cmd(src: dict, frm: str, to: str, delete: bool) -> list[str]:
-    """The rsync command line for one folder (pure; unit tested)."""
+def rsync_cmd(src: dict, frm: str, to: str, delete: bool, stamp: str | None = None) -> list[str]:
+    """The rsync command line for one folder (pure; unit tested). Copying again after people have started
+    working here must not cost them anything: a file changed here since (newer) is left alone, and whatever
+    a copy replaces or deletes goes to the folder's #recycle/Replaced by migration <time>/ instead of away."""
     ssh_cmd = " ".join(shlex.quote(a) for a in _ssh_base(src["port"]))
+    stamp = stamp or time.strftime("%Y-%m-%d %H.%M.%S")
     cmd = ["sshpass", "-e", "rsync", "-rlptgoH", "--protect-args", "--info=progress2", "--partial", "--no-inc-recursive",
-           "--chmod=ug-s", "--timeout=300", "-e", ssh_cmd]
-    cmd += [f"--exclude={e}" for e in EXCLUDE]
+           "--chmod=ug-s", "--timeout=300", "--update", "--backup", f"--backup-dir=#recycle/Replaced by migration {stamp}",
+           "-e", ssh_cmd]
+    cmd += [f"--exclude={e}" for e in EXCLUDE + [".snapshots"]]
     if delete:
         cmd += ["--delete"]
     cmd += ["--", f"{src['user']}@{src['host']}:{frm.rstrip('/')}/", to.rstrip("/") + "/"]
@@ -568,6 +572,14 @@ def run_jobs() -> None:
                 j.update(status="done", percent=100)
                 continue
             os.makedirs(j["to"], exist_ok=True)
+            if j["kind"] == "share" and os.listdir(j["to"]):       # (copying again: a snapshot of how it is first)
+                rec = next((x for x in shares_mod.load() if x["name"] == j.get("share")), None)
+                try:
+                    from . import snapshots
+                    if rec and snapshots.supported(rec):
+                        log.write(f"    snapshot before copying: {snapshots.take(rec)}\n")
+                except Exception as e:  # noqa: BLE001
+                    log.write(f"    (no snapshot before copying: {getattr(e, 'detail', e)})\n")
             p = subprocess.Popen(rsync_cmd(s["source"], j["from"], j["to"], job["delete"]), stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, env=env)
             last_save = 0.0

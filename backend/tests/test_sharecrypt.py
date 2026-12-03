@@ -50,3 +50,12 @@ def test_encrypted_thumbnails_not_cached(tmp_path, monkeypatch):
     assert preview.in_encrypted_share(str(enc / "a" / "b.jpg"))
     assert not preview.in_encrypted_share(str(plain / "b.jpg"))
     assert not preview.in_encrypted_share(str(tmp_path / "secret2"))       # (a similar name is another folder)
+
+
+def test_homes_never_converted(monkeypatch):
+    from fastapi import HTTPException
+    monkeypatch.setattr(sc, "_share", lambda name: {"name": "homes", "path": "/volume1/homes", "homes": True})
+    monkeypatch.setattr(sc, "_busy_check", lambda name, s: None)
+    with pytest.raises(HTTPException) as e:
+        sc.encrypt("homes", sc.Encrypt(password="a-long-enough-password-1"))
+    assert e.value.status_code == 400 and "home" in e.value.detail

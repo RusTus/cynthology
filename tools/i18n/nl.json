@@ -3044,5 +3044,6 @@
 "released - the space comes back once the older snapshots of this folder are gone": "vrijgegeven - de ruimte komt terug zodra de oudere snapshots van deze map weg zijn",
 "This shared folder has": "Deze gedeelde map heeft",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "snapshot(s). Die bevatten nog de oorspronkelijke kopieën, dus ontdubbelen of kopieën verwijderen geeft de ruimte pas terug als de eerder gemaakte snapshots verlopen of verwijderd zijn.",
-"could be freed (after the snapshots expire)": "kunnen vrijkomen (na het verlopen van de snapshots)"
+"could be freed (after the snapshots expire)": "kunnen vrijkomen (na het verlopen van de snapshots)",
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelende downloads hebben een eigen map in de gedeelde map nodig. Wat ze hier verwijderen of vervangen, gaat naar de prullenbak van de gedeelde map."
 }
