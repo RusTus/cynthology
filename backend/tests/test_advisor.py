@@ -23,3 +23,19 @@ def test_scan_shape_and_daily_only_reports_new(tmp_path, monkeypatch):
     json.dump(old, open(advisor.CACHE, "w"))
     advisor.daily()
     assert len(sent) == 1 and "1 new" in sent[0][1]
+
+
+def test_data_protection_gaps(monkeypatch):
+    from cynthology import backup, settings, shares, storage
+    monkeypatch.setattr(shares, "load", lambda: [{"name": "photos", "path": "/volume1/photos"},
+                                                 {"name": "docs", "path": "/volume1/docs"},
+                                                 {"name": "usbdisk", "path": "/volumeUSB1/usbshare", "usb": True}])
+    monkeypatch.setattr(backup, "load_tasks", lambda: [{"id": "t1", "name": "Nightly", "sources": ["photos"]}])
+    monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "success", "finished": 9e12})
+    monkeypatch.setattr(storage, "load_pools", lambda: [{"id": 1, "fs": "btrfs", "mount": "/volume1"}])
+    monkeypatch.setattr(settings, "get", lambda k, d=None: None)
+    c = {x["id"]: x for x in advisor.data()}
+    assert c["backup-all"]["status"] == "warning" and "docs" in c["backup-all"]["detail"] and "usbdisk" not in c["backup-all"]["detail"]
+    assert c["scrub"]["status"] == "warning"
+    monkeypatch.setattr(settings, "get", lambda k, d=None: "monthly" if k == "scrub_schedule" else None)
+    assert {x["id"]: x for x in advisor.data()}["scrub"]["status"] == "ok"

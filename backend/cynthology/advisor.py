@@ -209,6 +209,25 @@ def data() -> list[dict]:
         out.append(_c("backup", "Data protection", "Your data is backed up", "warning" if bad else "ok",
                       f"These backups failed or haven't run for over a week: {', '.join(bad)}." if bad else
                       f"{len(tasks)} backup task(s), all recent.", {"app": "backup"}))
+    if tasks:                                    # (a backup that leaves shared folders out)
+        covered = {src for t in tasks for src in t.get("sources", [])}
+        missing = [s["name"] for s in shares_mod.load() if not s.get("usb") and s["name"] not in covered]
+        out.append(_c("backup-all", "Data protection", "Every shared folder is in a backup", "warning" if missing else "ok",
+                      f"Not in any backup task: {', '.join(missing)}. Add them to a backup task, or ignore this if their "
+                      "data can be lost." if missing else "Every shared folder is in at least one backup task.",
+                      {"app": "backup"}))
+    try:
+        from . import settings, storage
+        btrfs = [p for p in storage.load_pools() if p.get("fs", "btrfs") == "btrfs"]
+        sched = settings.get("scrub_schedule") or "off"
+        if btrfs:
+            out.append(_c("scrub", "Data protection", "Data scrubbing runs regularly", "ok" if sched != "off" else "warning",
+                          f"Scrubbing runs {sched}: silent corruption is found and repaired from the RAID copy." if sched != "off" else
+                          "Data scrubbing is off. Btrfs only notices damaged data when it reads it - files nobody opens can "
+                          "rot unnoticed until the copy needed to repair them is gone too. Turn on a monthly scrub "
+                          "(Storage Manager → the pool → Data scrubbing).", {"app": "storage"}))
+    except Exception:  # noqa: BLE001
+        pass
     snapshotable = [s for s in shares_mod.load() if not s.get("usb") and not s.get("encrypted")]
     scheduled = [s for s in snapshotable if (s.get("snap_schedule") or "off") != "off"]
     out.append(_c("snapshots", "Data protection", "Snapshots on a schedule",

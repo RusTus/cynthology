@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2990 entries.
+// Generated from the English UI strings (see i18n.js). 2993 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -2989,5 +2989,8 @@ i18nAdd("es", {
 "Kernel messages in the last 24 hours": "Mensajes del kernel de las últimas 24 horas",
 "Mark as seen": "Marcar como visto",
 "Marked as seen": "Marcado como visto",
-"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs cuenta cada error de lectura, escritura y suma de verificación por disco durante toda la vida del grupo. Los errores nuevos generan una alerta; «Marcar como visto» toma las cifras de hoy como punto de partida."
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs cuenta cada error de lectura, escritura y suma de verificación por disco durante toda la vida del grupo. Los errores nuevos generan una alerta; «Marcar como visto» toma las cifras de hoy como punto de partida.",
+"Every shared folder is in a backup": "Cada carpeta compartida está en una copia de seguridad",
+"Every shared folder is in at least one backup task.": "Cada carpeta compartida está en al menos una tarea de copia de seguridad.",
+"Data scrubbing runs regularly": "La limpieza de datos se ejecuta con regularidad"
 });

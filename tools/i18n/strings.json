@@ -3056,5 +3056,8 @@
 "Kernel messages in the last 24 hours",
 "Mark as seen",
 "Marked as seen",
-"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point."
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.",
+"Every shared folder is in a backup",
+"Every shared folder is in at least one backup task.",
+"Data scrubbing runs regularly"
 ]
