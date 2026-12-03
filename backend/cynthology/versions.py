@@ -14,14 +14,12 @@ import os
 import re
 import secrets
 import shutil
-import subprocess
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from . import safepath
-from . import files, shares as shares_mod, snapshots
-from .auth import current_user
+from . import files, snapshots
 
 router = APIRouter(prefix="/api/versions", tags=["versions"])
 

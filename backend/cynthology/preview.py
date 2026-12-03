@@ -20,11 +20,10 @@ import threading
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import files, safepath
-from .auth import current_user
 from .privileges import require_app
 from .util import DEV, STATE_DIR
 

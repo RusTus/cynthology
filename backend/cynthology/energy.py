@@ -11,7 +11,6 @@ One sample a minute into <state>/energy.db: minutes for 31 days, a line per day 
 awake and how often it spun up) for 400 days.
 """
 import datetime
-import glob
 import json
 import os
 import sqlite3

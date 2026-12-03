@@ -17,7 +17,7 @@ import psutil
 from fastapi import APIRouter, Depends, HTTPException
 
 from .auth import current_user
-from .util import DEV, STATE_DIR
+from .util import STATE_DIR
 
 router = APIRouter(prefix="/api/system/history", tags=["metrics"])
 DB = os.path.join(STATE_DIR, "metrics.db")

@@ -570,7 +570,7 @@ def unit_text(kind: str) -> str:
 
 
 def refresh_units() -> str:
-    return (f"[Unit]\nDescription=Cynthology VPN client: refresh container addresses\n\n[Service]\nType=oneshot\n"
+    return ("[Unit]\nDescription=Cynthology VPN client: refresh container addresses\n\n[Service]\nType=oneshot\n"
             "Environment=CYN_STATE=/var/lib/cynthology\nWorkingDirectory=/opt/cynthology/backend\n"
             "ExecStart=/usr/bin/python3 -m cynthology.vpnclient refresh\n")
 

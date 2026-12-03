@@ -59,7 +59,7 @@ def details(_=Depends(require_admin)):
     """Everything the Info Center shows (admins only: it includes addresses and versions)."""
     import os
     import re
-    from . import settings, storage, update
+    from . import settings, update
     from .util import DEV
     s = settings.get_all()
     # general

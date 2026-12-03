@@ -34,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
-from .auth import current_user, require_admin
+from .auth import require_admin
 from .privileges import allowed, require_app
 from .util import DEV, run, STATE_DIR, write_json
 
@@ -249,10 +249,10 @@ def _ok_props(resp: ET.Element) -> dict:
 
 
 def _mkcol(user: str, path: str, kind: str, name: str, color: str = "") -> None:
-    rt = f"<D:collection/><C:calendar/>" if kind == "calendar" else "<D:collection/><CR:addressbook/>"
+    rt = "<D:collection/><C:calendar/>" if kind == "calendar" else "<D:collection/><CR:addressbook/>"
     extra = ""
     if kind == "calendar":
-        extra = (f"<C:supported-calendar-component-set><C:comp name=\"VEVENT\"/></C:supported-calendar-component-set>"
+        extra = ("<C:supported-calendar-component-set><C:comp name=\"VEVENT\"/></C:supported-calendar-component-set>"
                  + (f"<A:calendar-color>{escape(color)}</A:calendar-color>" if color else ""))
     body = (f'<?xml version="1.0"?><D:mkcol xmlns:D="DAV:" xmlns:C="{CAL_NS}" xmlns:CR="{CARD_NS}" xmlns:A="{ICAL_NS}">'
             f"<D:set><D:prop><D:resourcetype>{rt}</D:resourcetype><D:displayname>{escape(name)}</D:displayname>{extra}"

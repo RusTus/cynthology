@@ -20,7 +20,6 @@ from pydantic import BaseModel, Field
 
 from . import assistactions, settings
 from .auth import current_user, require_admin
-from .util import DEV
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 OLLAMA = os.environ.get("CYN_OLLAMA", "http://127.0.0.1:11434")

@@ -20,7 +20,7 @@ import threading
 import time
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from . import files, safepath
@@ -99,7 +99,7 @@ def render_conf(c: dict, secret: str) -> str:
         f"listen-port={int(c['bt_port'])}", f"dht-listen-port={int(c['bt_port'])}",
         "enable-dht=true", "bt-enable-lpd=true", "follow-torrent=mem", "bt-save-metadata=false",
         "max-connection-per-server=4", "split=4", "min-split-size=4M",
-        f"save-session=/var/lib/cyn-download/aria2.session", "save-session-interval=30",
+        "save-session=/var/lib/cyn-download/aria2.session", "save-session-interval=30",
         "input-file=/var/lib/cyn-download/aria2.session", "force-save=false",
         "check-certificate=true", "summary-interval=0", "console-log-level=warn", ""])
 
@@ -446,10 +446,6 @@ def remove(gid: str, delete_files: bool = False, user=Depends(DL_USER)):
     """Remove a task. delete_files: also what it downloaded so far (an unfinished download's files are
     useless; a finished one's stay unless asked)."""
     meta = _mine(user, gid)
-    try:
-        d = rpc("aria2.tellStatus", gid, KEYS)
-    except HTTPException:
-        d = {}
     for m in ("aria2.forceRemove", "aria2.removeDownloadResult"):
         try:
             rpc(m, gid)

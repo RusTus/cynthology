@@ -12,7 +12,7 @@ import os
 import socket
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 
 
 def _ratio(v) -> float:

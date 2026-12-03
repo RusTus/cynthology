@@ -16,7 +16,7 @@ import threading
 import time
 
 import fido2.features
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from . import auth

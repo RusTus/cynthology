@@ -410,7 +410,7 @@ def _attach(st: dict) -> None:
         except ValueError:
             part["size"] = 0
         if not part["error"] and p["fs"] not in ("", "swap", "lvm"):
-            where = os.path.join(MNT, ident, str(n))
+            where = os.path.join(MNT, st["id"], str(n))
             try:
                 _mount(p["dev"], p["fs"], where)
                 part["mount"] = where

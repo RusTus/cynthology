@@ -17,7 +17,6 @@ import io
 import json
 import os
 import pwd
-import shutil
 import socket
 import subprocess
 import tarfile

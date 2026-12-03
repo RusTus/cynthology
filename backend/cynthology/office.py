@@ -18,7 +18,6 @@ import ipaddress
 import json
 import os
 import secrets
-import shutil
 import subprocess
 import time
 import urllib.parse

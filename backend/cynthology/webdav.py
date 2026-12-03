@@ -17,7 +17,6 @@ import json
 import mimetypes
 import os
 import re
-import shutil
 import stat
 import threading
 import time
@@ -32,11 +31,11 @@ from fastapi import HTTPException
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import FileResponse, Response
+from starlette.responses import Response
 from starlette.routing import Route
 
 from . import files, safepath, shares as shares_mod
-from .util import DEV, STATE_DIR
+from .util import STATE_DIR
 
 REALM = "Cynthology"
 METHODS = ["OPTIONS", "GET", "HEAD", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "PROPFIND", "PROPPATCH", "LOCK", "UNLOCK"]

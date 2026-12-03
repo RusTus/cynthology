@@ -7,7 +7,6 @@ Every path is "<share>/<relative path>". Access is checked against the share's r
 import grp
 import os
 import pwd
-import shutil
 import stat
 import time
 import urllib.parse
@@ -18,7 +17,6 @@ from pydantic import BaseModel
 
 from . import safepath
 from . import shares as shares_mod
-from .auth import current_user
 from .privileges import require_app
 from .util import DEV
 

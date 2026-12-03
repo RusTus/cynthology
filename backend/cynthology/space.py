@@ -436,10 +436,10 @@ def do_scan(names: list[str]) -> None:
     os.makedirs(DIR, exist_ok=True)
     todo = [s for s in _shares() if s["name"] in names] if names else _shares()
     for i, s in enumerate(todo):
-        def progress(p, s=s, i=i):
-            _write(STATUS, {"state": "running", "share": s["name"], "n": i + 1, "of": len(todo), **p,
-                                "started": started})
         started = int(time.time())
+
+        def progress(p, s=s, i=i, started=started):
+            _write(STATUS, {"state": "running", "share": s["name"], "n": i + 1, "of": len(todo), **p, "started": started})
         progress({"phase": "scanning", "files": 0, "bytes": 0})
         try:
             res = scan_folder(s["path"], progress)

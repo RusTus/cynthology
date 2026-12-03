@@ -18,7 +18,6 @@ boot once the storage pools are mounted (see systemd drop-in).
 import json
 import os
 import re
-import secrets
 import socket
 import subprocess
 import time

@@ -223,7 +223,6 @@ def _status(**kw) -> None:
 
 
 def bring_back(tid: str, snap: str, uuid: str, ver: str, log=print) -> dict:
-    from . import vmware
     if not re.fullmatch(r"[0-9a-f]{8,64}|latest", snap) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", uuid) or not re.fullmatch(r"\d{8}-\d{6}", ver):
         raise RuntimeError("bad request")
     t = _task(tid)

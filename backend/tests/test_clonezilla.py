@@ -106,3 +106,19 @@ def test_rebuild_round_trip(tmp_path, monkeypatch):
         finally:
             subprocess.run(["umount", mnt])
             subprocess.run(["losetup", "-d", lo])
+
+
+def test_attach_mounts_each_file_system(monkeypatch):
+    """_attach on a real NAS (system calls faked): a file system on the image is mounted under MNT/<id>/<n>."""
+    import cynthology.vmbrowse as vb
+    calls, mounted = [], []
+    monkeypatch.setattr(vb, "_host_vgs", lambda: set())
+    monkeypatch.setattr(vb, "_udev_rule", lambda: None)
+    monkeypatch.setattr(vb, "_save", lambda st: None)
+    monkeypatch.setattr(vb, "_sh", lambda cmd, check=True: (calls.append(cmd), "/dev/loop97\n" if cmd[0] == "losetup" else "4096\n")[1])
+    monkeypatch.setattr(vb, "_blkid", lambda dev: {"TYPE": "ext4", "LABEL": "root"})
+    monkeypatch.setattr(vb, "_mount", lambda dev, fs, where: mounted.append((dev, fs, where)))
+    st = {"id": "abc", "image": "/x.img", "vgs": [], "parts": []}
+    vb._attach(st)
+    assert mounted == [("/dev/loop97", "ext4", f"{vb.MNT}/abc/1")]
+    assert st["parts"][0]["mount"] == f"{vb.MNT}/abc/1" and st["parts"][0]["size"] == 4096 and not st["parts"][0]["error"]
