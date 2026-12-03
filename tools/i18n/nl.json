@@ -3045,5 +3045,16 @@
 "This shared folder has": "Deze gedeelde map heeft",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "snapshot(s). Die bevatten nog de oorspronkelijke kopieën, dus ontdubbelen of kopieën verwijderen geeft de ruimte pas terug als de eerder gemaakte snapshots verlopen of verwijderd zijn.",
 "could be freed (after the snapshots expire)": "kunnen vrijkomen (na het verlopen van de snapshots)",
-"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelende downloads hebben een eigen map in de gedeelde map nodig. Wat ze hier verwijderen of vervangen, gaat naar de prullenbak van de gedeelde map."
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelende downloads hebben een eigen map in de gedeelde map nodig. Wat ze hier verwijderen of vervangen, gaat naar de prullenbak van de gedeelde map.",
+"Disk errors": "Schijffouten",
+"Write errors": "Schrijffouten",
+"Read errors": "Leesfouten",
+"Flush errors": "Flush-fouten",
+"Checksum errors": "Controlesomfouten",
+"Lost writes": "Verloren schrijfacties",
+"No error counters yet.": "Nog geen foutentellers.",
+"Kernel messages in the last 24 hours": "Kernelmeldingen van de afgelopen 24 uur",
+"Mark as seen": "Markeren als gezien",
+"Marked as seen": "Gemarkeerd als gezien",
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs telt elke lees-, schrijf- en controlesomfout per schijf gedurende de hele levensduur van de pool. Nieuwe fouten geven een melding; Markeren als gezien neemt de cijfers van vandaag als beginpunt."
 }

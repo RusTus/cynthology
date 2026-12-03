@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 2943 entries.
+// Generated from the English UI strings (see i18n.js). 2954 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -2942,5 +2942,16 @@ i18nAdd("de", {
 "This shared folder has": "Dieser freigegebene Ordner hat",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "Snapshot(s). Sie enthalten noch die ursprünglichen Kopien - Deduplizieren oder Löschen von Kopien gibt den Platz erst frei, wenn die vorher erstellten Snapshots abgelaufen oder gelöscht sind.",
 "could be freed (after the snapshots expire)": "könnten frei werden (nach Ablauf der Snapshots)",
-"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelnde Downloads brauchen einen eigenen Ordner im freigegebenen Ordner. Was sie hier löschen oder ersetzen, kommt in den Papierkorb des freigegebenen Ordners."
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Spiegelnde Downloads brauchen einen eigenen Ordner im freigegebenen Ordner. Was sie hier löschen oder ersetzen, kommt in den Papierkorb des freigegebenen Ordners.",
+"Disk errors": "Datenträgerfehler",
+"Write errors": "Schreibfehler",
+"Read errors": "Lesefehler",
+"Flush errors": "Flush-Fehler",
+"Checksum errors": "Prüfsummenfehler",
+"Lost writes": "Verlorene Schreibvorgänge",
+"No error counters yet.": "Noch keine Fehlerzähler.",
+"Kernel messages in the last 24 hours": "Kernel-Meldungen der letzten 24 Stunden",
+"Mark as seen": "Als gesehen markieren",
+"Marked as seen": "Als gesehen markiert",
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs zählt jeden Lese-, Schreib- und Prüfsummenfehler pro Laufwerk über die gesamte Lebensdauer des Pools. Neue Fehler lösen eine Warnung aus; „Als gesehen markieren“ nimmt die heutigen Zahlen als Ausgangspunkt."
 });

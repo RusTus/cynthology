@@ -621,3 +621,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .en-big { font-size: 22px; font-weight: 600; }
 .en-meter { display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: var(--line); vertical-align: middle; overflow: hidden; }
 .en-meter i { display: block; height: 100%; background: #38bdd0; }
+/* dark theme: status pills (the light tints glare on dark panels) */
+:root[data-theme="dark"] .pill.ok { background: #16352a; color: #5fd08f; }
+:root[data-theme="dark"] .pill.warn { background: #3b2e14; color: #f0b44c; }
+:root[data-theme="dark"] .pill.bad { background: #3d1c1e; color: #f07a7a; }

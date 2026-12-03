@@ -1,0 +1,73 @@
+"""Disk errors that don't announce themselves: Btrfs counters, scrub results, kernel I/O errors."""
+import os
+
+os.environ["CYN_DEV"] = "1"
+
+from cynthology import diskerrors, storage  # noqa: E402
+
+STATS = """[/dev/md2].write_io_errs    0
+[/dev/md2].read_io_errs     3
+[/dev/md2].flush_io_errs    0
+[/dev/md2].corruption_errs  0
+[/dev/md2].generation_errs  0
+[/dev/md3].write_io_errs    0
+[/dev/md3].read_io_errs     0
+[/dev/md3].flush_io_errs    0
+[/dev/md3].corruption_errs  2
+[/dev/md3].generation_errs  0
+"""
+POOL = {"id": 1, "label": "Volume 1", "mount": "/volume1", "fs": "btrfs"}
+
+
+def test_counters_alert_only_when_they_rise():
+    st = diskerrors.parse_stats(STATS)
+    assert st["/dev/md2"]["read_io_errs"] == 3 and st["/dev/md3"]["corruption_errs"] == 2
+    i = diskerrors.pool_issues(POOL, st, {})["pool-1-fs-errors"]
+    assert i["level"] == "critical" and "md3: 2 checksum errors" in i["detail"]
+    assert diskerrors.pool_issues(POOL, st, {"1": st}) == {}                    # (marked as seen)
+    seen_some = {"1": {"/dev/md2": {"read_io_errs": 3}}}
+    assert diskerrors.pool_issues(POOL, {"/dev/md2": {"read_io_errs": 5}}, seen_some)["pool-1-fs-errors"]["level"] == "warning"
+
+
+def test_scrub_results():
+    assert diskerrors.scrub_issues(POOL, {"state": "finished", "errors": "no errors found"}) == {}
+    assert diskerrors.scrub_issues(POOL, {"state": "running", "uncorrectable": 4}) == {}
+    w = diskerrors.scrub_issues(POOL, {"state": "finished", "errors": "csum=5", "corrected": 5, "uncorrectable": 0})
+    assert w["pool-1-scrub-errors"]["level"] == "warning"
+    c = diskerrors.scrub_issues(POOL, {"state": "finished", "errors": "csum=5", "corrected": 3, "uncorrectable": 2})
+    assert c["pool-1-scrub-errors"]["level"] == "critical"
+
+
+def test_scrub_status_parses_counts(monkeypatch):
+    out = """UUID:             1234
+Scrub started:    Tue Dec  1 02:00:01 2026
+Status:           finished
+Duration:         3:12:05
+Total to scrub:   3.20TiB
+Rate:             290.12MiB/s
+Error summary:    csum=5
+  Corrected:      3
+  Uncorrectable:  2
+  Unverified:     0
+"""
+    monkeypatch.setattr(storage, "DEV", False)
+    monkeypatch.setattr(storage, "read_only", lambda cmd: out)
+    s = storage.scrub_status(POOL)
+    assert s["state"] == "finished" and s["corrected"] == 3 and s["uncorrectable"] == 2
+
+
+def test_kernel_errors_kept_for_a_day(tmp_path, monkeypatch):
+    monkeypatch.setattr(diskerrors, "KERNEL", str(tmp_path / "k.json"))
+    now = 1_800_000_000.0
+    log = [(now - 60, "kernel: blk_update_request: I/O error, dev sdc, sector 123 op 0x0:(READ)"),
+           (now - 50, "kernel: ata3.00: failed command: READ FPDMA QUEUED"),
+           (now - 40, "kernel: usb 1-2: new high-speed USB device")]
+    i = diskerrors.kernel_issues(now, journal=lambda since: log)["kernel-io-errors"]
+    assert "sdc (1)" in i["detail"] and "ata3.00 (1)" in i["detail"]
+    assert "2 error(s)" in diskerrors.kernel_issues(now + 600, journal=lambda since: log)["kernel-io-errors"]["detail"]  # (no doubles)
+    assert diskerrors.kernel_issues(now + 25 * 3600, journal=lambda since: []) == {}
+
+
+def test_md_disk_failure_names_the_drive():
+    h = diskerrors.parse_kernel([(1.0, "md/raid1:md2: Disk failure on sdb3, disabling device.")])
+    assert h[0]["dev"] == "sdb3"

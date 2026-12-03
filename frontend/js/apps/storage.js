@@ -189,6 +189,30 @@ function fcSpark(d) {
   return h("div", { style: "display:flex;gap:8px;align-items:center" }, svg, h("span", { class: "muted", style: "font-size:11px" }, `${ys[0]} → ${ys[ys.length - 1]}`));
 }
 
+// Btrfs's error counters per device, and recent kernel I/O errors. "Mark as seen" keeps a baseline (the counters stay).
+const ERR_LABEL = { write_io_errs: "Write errors", read_io_errs: "Read errors", flush_io_errs: "Flush errors",
+  corruption_errs: "Checksum errors", generation_errs: "Lost writes" };
+function errorsSection(e, id, reload) {
+  const devs = Object.entries(e.devices || {});
+  const anyNew = Object.keys(e.new || {}).length > 0 || (e.kernel || []).length > 0;
+  return [
+    h("h3", { class: "section-title" }, "Disk errors"),
+    devs.length ? h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, h("th", {}, t("Device")), Object.values(ERR_LABEL).map((l) => h("th", {}, t(l))))),
+      h("tbody", {}, devs.map(([dev, c]) => h("tr", {}, h("td", { class: "mono" }, dev.replace("/dev/", "")),
+        Object.keys(ERR_LABEL).map((k) => {
+          const up = (e.new?.[dev] || {})[k];
+          return h("td", {}, up ? h("span", { class: "pill " + (["read_io_errs", "flush_io_errs"].includes(k) ? "warn" : "bad") },
+            `${c[k] || 0} (+${up})`) : String(c[k] || 0));
+        }))))) : h("div", { class: "muted" }, t("No error counters yet.")),
+    (e.kernel || []).length ? [h("div", { style: "margin-top:8px" }, h("b", {}, t("Kernel messages in the last 24 hours"))),
+      h("pre", { class: "mono", style: "white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto;background:var(--panel-2);padding:10px;border-radius:8px" }, e.kernel.map((k) => `${new Date(k.t * 1000).toLocaleString()}  ${k.line}`).join("\n"))] : null,
+    h("div", { class: "toolbar", style: "margin:6px 0" },
+      h("button", { class: "btn", disabled: !anyNew, onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/errors/seen`), "Marked as seen"); reload(); } }, t("Mark as seen"))),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.")),
+  ];
+}
+
 // One storage pool: summary, info, data scrubbing, drives.
 async function poolDetail(p, id, go) {
   const [pools, disks] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks")]);
@@ -196,6 +220,7 @@ async function poolDetail(p, id, go) {
   if (!x) return p.append(h("p", { class: "muted" }, "This storage pool no longer exists."));
   const scrub = await API.get(`/api/storage/pools/${id}/scrub`).catch(() => ({ supported: false }));
   const parity = await API.get(`/api/storage/pools/${id}/parity`).catch(() => ({ supported: false }));
+  const errs = await API.get(`/api/storage/pools/${id}/errors`).catch(() => ({ supported: false }));
   const raidSpeed = (await API.get("/api/storage/raid-sync-speed").catch(() => ({ speed: "low" }))).speed;
   // unused space on bigger drives (after replacing drives): offer to put it to work
   const expandBanner = h("div");
@@ -258,6 +283,7 @@ async function poolDetail(p, id, go) {
         [["off", "Off"], ["monthly", "Every month (recommended)"], ["quarterly", "Every 3 months"]].map(([v, l]) => h("option", { value: v, selected: scrub.schedule === v }, l)))) : null,
       scrub.supported ? row("", h("button", { class: "btn", disabled: scrub.state === "running", onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/scrub`), "Data scrubbing started"); reload(); } }, "Run now")) : null),
     h("div", { class: "muted", style: "font-size:12px" }, "Scrubbing reads all data and repairs silent corruption from the RAID redundancy."),
+    errs.supported ? errorsSection(errs, id, reload) : null,
     parity.supported ? [
       h("h3", { class: "section-title" }, "RAID consistency check"),
       h("table", { class: "kv" }, parity.arrays.map((a) => row(h("span", { translate: "no" }, `${a.md} (${a.level})`),

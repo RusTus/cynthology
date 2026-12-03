@@ -108,7 +108,7 @@ def collect() -> dict[str, dict]:
                     "detail": f"Only {storage_fmt(p['total'] - p['used'])} left on {p['label']}. When it is full, saving "
                               "fails, snapshots and backups stop, and Btrfs may switch to read-only. Free up space now."}
     for d in storage.list_disks():
-        if d.get("system") or not d.get("in_use"):
+        if not d.get("system") and not d.get("in_use"):     # (the system drive counts too: it holds the OS)
             continue
         try:
             s = storage.smart(d["name"], let_sleep=True)     # (never wake a hibernating drive)
@@ -126,26 +126,27 @@ def collect() -> dict[str, dict]:
                 fdb.close()
         except Exception:  # noqa: BLE001
             pass
+        dn = f"System drive {d['name']}" if d.get("system") else f"Drive {d['name']}"
         if s.get("supported") and s.get("passed") is False:
             issues[f"disk-{d.get('serial') or d['name']}-smart"] = {
-                "level": "critical", "title": f"Drive {d['name']} is failing (SMART)",
+                "level": "critical", "title": f"{dn} is failing (SMART)",
                 "detail": f"{d['model']} (serial {d.get('serial')}) reports a SMART failure. Back up and replace it soon."}
         elif s.get("supported") and s.get("last_test") and s["last_test"].get("passed") is False:
             issues[f"disk-{d.get('serial') or d['name']}-selftest"] = {
-                "level": "critical", "title": f"Drive {d['name']} failed its self-test",
+                "level": "critical", "title": f"{dn} failed its self-test",
                 "detail": f"{d['model']} (serial {d.get('serial')}): {s['last_test'].get('type')} self-test: "
                           f"{s['last_test'].get('result')}. Back up and replace it soon."}
         temp, nvme = s.get("temperature"), d["name"].startswith("nvme")
         warn_t, crit_t = (70, 80) if nvme else (55, 63)          # (hard drives age fast above ~55 C)
         if isinstance(temp, (int, float)) and temp >= warn_t:
             issues[f"disk-{d.get('serial') or d['name']}-hot"] = {
-                "level": "critical" if temp >= crit_t else "warning", "title": f"Drive {d['name']} is running hot ({temp} °C)",
+                "level": "critical" if temp >= crit_t else "warning", "title": f"{dn} is running hot ({temp} °C)",
                 "detail": f"{d['model']} (serial {d.get('serial')}) is at {temp} °C. Check the fans, the air flow and the "
                           "room temperature: heat shortens a drive's life and can cause errors."}
         if s.get("supported") and (s.get("reallocated") or 0) > 0 and f"disk-{d.get('serial') or d['name']}-smart" not in issues \
                 and f"disk-{d.get('serial') or d['name']}-selftest" not in issues:
             issues[f"disk-{d.get('serial') or d['name']}-realloc"] = {
-                "level": "warning", "title": f"Drive {d['name']} has reallocated sectors",
+                "level": "warning", "title": f"{dn} has reallocated sectors",
                 "detail": f"{d['model']} (serial {d.get('serial')}): {s['reallocated']} reallocated sectors. Keep an eye on it."}
     try:
         from . import ups
@@ -188,6 +189,11 @@ def collect() -> dict[str, dict]:
     except Exception:
         pass
     issues.update(failed_services())
+    try:
+        from . import diskerrors                 # (Btrfs error counters, scrub results, kernel I/O errors)
+        issues.update(diskerrors.health_issues())
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from .notify import _outbox
         waiting = _outbox()

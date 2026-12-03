@@ -3045,5 +3045,16 @@
 "This shared folder has",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.",
 "could be freed (after the snapshots expire)",
-"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin."
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.",
+"Disk errors",
+"Write errors",
+"Read errors",
+"Flush errors",
+"Checksum errors",
+"Lost writes",
+"No error counters yet.",
+"Kernel messages in the last 24 hours",
+"Mark as seen",
+"Marked as seen",
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point."
 ]

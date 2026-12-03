@@ -764,6 +764,8 @@ def scrub_status(pool: dict) -> dict:
             info["duration"] = v
         elif k == "error summary":
             info["errors"] = v
+        elif k in ("corrected", "uncorrectable") and v.split()[:1] and v.split()[0].isdigit():
+            info[k] = int(v.split()[0])
         elif k == "total to scrub":
             info["total"] = v
         elif k == "rate":

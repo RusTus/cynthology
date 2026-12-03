@@ -3045,5 +3045,16 @@
 "This shared folder has": "Esta carpeta compartida tiene",
 "snapshot(s). They still hold the original copies, so deduplicating or deleting copies only gives the space back once the snapshots taken before it have expired or been deleted.": "instantánea(s). Aún contienen las copias originales, así que deduplicar o eliminar copias solo devuelve el espacio cuando las instantáneas tomadas antes hayan caducado o se hayan eliminado.",
 "could be freed (after the snapshots expire)": "podrían liberarse (cuando caduquen las instantáneas)",
-"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Las descargas en espejo necesitan su propia carpeta dentro de la carpeta compartida. Lo que eliminen o reemplacen aquí va a la papelera de la carpeta compartida."
+"Downloads that mirror need their own folder inside the shared folder. Files they delete or replace here go to the shared folder's recycle bin.": "Las descargas en espejo necesitan su propia carpeta dentro de la carpeta compartida. Lo que eliminen o reemplacen aquí va a la papelera de la carpeta compartida.",
+"Disk errors": "Errores de disco",
+"Write errors": "Errores de escritura",
+"Read errors": "Errores de lectura",
+"Flush errors": "Errores de vaciado",
+"Checksum errors": "Errores de suma de verificación",
+"Lost writes": "Escrituras perdidas",
+"No error counters yet.": "Aún no hay contadores de errores.",
+"Kernel messages in the last 24 hours": "Mensajes del kernel de las últimas 24 horas",
+"Mark as seen": "Marcar como visto",
+"Marked as seen": "Marcado como visto",
+"Btrfs counts every read, write and checksum error per drive for the life of the pool. New errors raise an alert; Mark as seen keeps today's numbers as the starting point.": "Btrfs cuenta cada error de lectura, escritura y suma de verificación por disco durante toda la vida del grupo. Los errores nuevos generan una alerta; «Marcar como visto» toma las cifras de hoy como punto de partida."
 }
