@@ -72,3 +72,22 @@ def test_s3_repo_string():
     repo, env = backup.repo_and_env(t)
     assert repo == "s3:https://s3.eu.wasabisys.com/b/nas"
     assert env["AWS_ACCESS_KEY_ID"] == "A" and env["AWS_SECRET_ACCESS_KEY"] == "S"
+
+
+def test_gap_days():
+    assert backup._gap_days(list(range(7))) == 1 and backup._gap_days([0]) == 7 and backup._gap_days([0, 3]) == 4
+
+
+def test_stale_backup_alerts(monkeypatch):
+    now = MON_0300.timestamp()
+    t = {**task(), "name": "Photos to USB"}
+    monkeypatch.setattr(backup, "load_tasks", lambda: [t])
+    monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "success", "succeeded": now - 2 * 86400})
+    assert backup.health_issues(now) == {}                              # (daily: 2 days late is still fine)
+    monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "failed", "error": "repository locked",
+                                                              "succeeded": now - 4 * 86400})
+    i = backup.health_issues(now)["backup-t1-stale"]
+    assert i["level"] == "warning" and "4 days" in i["title"] and "repository locked" in i["detail"]
+    monkeypatch.setattr(backup, "read_status", lambda tid: {"state": "running", "succeeded": now - 9 * 86400})
+    i = backup.health_issues(now)["backup-t1-stale"]
+    assert i["level"] == "critical" and "stuck" in i["detail"]

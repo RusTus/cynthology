@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth import require_admin
-from .util import DEV, STATE_DIR
+from .util import DEV, STATE_DIR, write_json
 
 router = APIRouter(prefix="/api/notify", tags=["notify"])
 CFG = os.path.join(STATE_DIR, "notify.json")
@@ -125,8 +125,9 @@ def send(ch: dict, level: str, title: str, detail: str) -> None:
     _post(url, body, hdr)
 
 
-def push(level: str, title: str, detail: str) -> None:
-    """Send to every enabled service whose minimum level this alert reaches (in parallel)."""
+def push(level: str, title: str, detail: str) -> tuple[int, int]:
+    """Send to every enabled service whose minimum level this alert reaches (in parallel).
+    Returns (delivered, failed)."""
     chans = [c for c in load() if c.get("enabled", True) and LEVELS.get(level, 1) >= LEVELS.get(c.get("min_level", "warning"), 1)]
     errors = []
 
@@ -138,17 +139,85 @@ def push(level: str, title: str, detail: str) -> None:
     threads = [threading.Thread(target=one, args=(c,)) for c in chans]
     for th in threads:
         th.start()
+    devices = 0
     try:
         from . import webpush                    # (devices with the app: Control Panel > Notifications > This device)
+        devices = len([d for d in webpush.load() if LEVELS.get(level, 1) >= LEVELS.get(d.get("min_level", "warning"), 1)])
         errors += [({"type": "push", "name": e.split(":")[0]}, e) for e in webpush.send_all(level, title, detail)]
     except Exception as e:  # noqa: BLE001
         errors.append(({"type": "push", "name": "app"}, str(e)))
     for th in threads:
         th.join(15)
     if errors:
+        _safe_log([{"level": "warning", "title": f"Could not send a notification to {TYPES.get(c['type'], 'the app' if c['type'] == 'push' else c['type'])} ({c.get('name') or c['type']})",
+                    "detail": err, "event": "notify", "time": int(time.time())} for c, err in errors])
+    return max(0, len(chans) + devices - len(errors)), len(errors)
+
+
+def _safe_log(entries: list[dict]) -> None:
+    """The alert log on the system disk - when that is full, the alert must still go out."""
+    try:
         from . import health
-        health._log([{"level": "warning", "title": f"Could not send a notification to {TYPES.get(c['type'], 'the app' if c['type'] == 'push' else c['type'])} ({c.get('name') or c['type']})",
-                      "detail": err, "event": "notify", "time": int(time.time())} for c, err in errors])
+        health._log(entries)
+    except Exception as e:  # noqa: BLE001
+        print("alert log:", e)
+
+
+OUTBOX = os.path.join(STATE_DIR, "alerts-unsent.json")
+OUTBOX_MAX = 50
+
+
+def _outbox() -> list[dict]:
+    try:
+        with open(OUTBOX) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def retry_unsent() -> bool:
+    """Alerts nobody could be told about (mail down, no internet): sent again, together, once a channel works.
+    Called on every health check. True if nothing is left waiting."""
+    waiting = _outbox()
+    if not waiting:
+        return True
+    order = {"info": 0, "warning": 1, "critical": 2}
+    worst = max((w["level"] for w in waiting), key=lambda lv: order.get(lv, 1))
+    title = f"{len(waiting)} alert(s) that could not be sent earlier" if len(waiting) > 1 else waiting[0]["title"]
+    body = "\n\n".join(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(w['time']))}  {w['title']}\n{w.get('detail', '')}"
+                       for w in waiting)
+    if _deliver(worst, title, body) is False:
+        return False
+    try:
+        os.remove(OUTBOX)
+    except OSError:
+        pass
+    return True
+
+
+def _deliver(level: str, title: str, detail: str) -> bool | None:
+    """Email + every push service. True: someone got it; False: every way failed; None: no way is set up."""
+    from . import health
+    cfg = health.load_smtp()
+    try:
+        from .account import alert_recipients      # (administrators who opted in under Personal)
+        extra = alert_recipients()
+    except Exception:
+        extra = []
+    to = recipients(cfg, extra)
+    tried = ok = 0
+    if cfg.get("enabled") and cfg.get("host") and to and LEVELS.get(level, 1) >= LEVELS.get(cfg.get("min_level", "info"), 0):
+        tried += 1
+        try:
+            health.send_mail(title, detail, {**cfg, "to": to})
+            ok += 1
+        except Exception as e:
+            _safe_log([{"level": "warning", "title": "Could not send notification email", "detail": str(e),
+                        "event": "mail", "time": int(time.time())}])
+    delivered, failed = push(level, title, detail)
+    tried += delivered + failed
+    ok += delivered
+    return None if not tried else ok > 0
 
 
 def recipients(cfg: dict, extra: list[str] | None = None) -> str:
@@ -164,24 +233,16 @@ def recipients(cfg: dict, extra: list[str] | None = None) -> str:
 
 def notify(level: str, title: str, detail: str = "", event: str = "alert", log: bool = True) -> None:
     """Every alert: log it, email it, push it. Never raises."""
-    from . import health
     try:
         if log:
-            health._log([{"level": level, "title": title, "detail": detail, "event": event, "time": int(time.time())}])
-        cfg = health.load_smtp()
-        try:
-            from .account import alert_recipients      # (administrators who opted in under Personal)
-            extra = alert_recipients()
-        except Exception:
-            extra = []
-        to = recipients(cfg, extra)
-        if cfg.get("enabled") and cfg.get("host") and to and LEVELS.get(level, 1) >= LEVELS.get(cfg.get("min_level", "info"), 0):
+            _safe_log([{"level": level, "title": title, "detail": detail, "event": event, "time": int(time.time())}])
+        if _deliver(level, title, detail) is False and level != "info":
+            # nobody could be told: kept, and sent again once mail or a push service works (retry_unsent)
             try:
-                health.send_mail(title, detail, {**cfg, "to": to})
-            except Exception as e:
-                health._log([{"level": "warning", "title": "Could not send notification email", "detail": str(e),
-                              "event": "mail", "time": int(time.time())}])
-        push(level, title, detail)
+                waiting = (_outbox() + [{"level": level, "title": title, "detail": detail, "time": int(time.time())}])
+                write_json(OUTBOX, waiting[-OUTBOX_MAX:])
+            except Exception as e:  # noqa: BLE001
+                print("alert outbox:", e)
     except Exception as e:  # (alerts must never break what raised them)
         print("notify failed:", e)
 

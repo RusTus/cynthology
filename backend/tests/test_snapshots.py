@@ -51,3 +51,17 @@ def test_keep_zero_keeps_all(tmp_path, monkeypatch):
 def test_ignores_foreign_dirs(tmp_path, monkeypatch):
     share = make(tmp_path, monkeypatch, existing=["@GMT-2026.11.01-01.00.00", "manual-backup"])
     assert snapshots.list_snaps(share) == ["@GMT-2026.11.01-01.00.00"]
+
+
+def test_one_failing_share_doesnt_stop_the_rest(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    shares = [{"name": "a", "path": str(a), "snap_schedule": "daily"}, {"name": "b", "path": str(b), "snap_schedule": "daily"}]
+    monkeypatch.setattr(snapshots.shares_mod, "load", lambda: shares)
+    real, sent = snapshots.take, []
+    monkeypatch.setattr(snapshots, "take", lambda s: (_ for _ in ()).throw(OSError("no space")) if s["name"] == "a" else real(s))
+    from cynthology import notify
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: sent.append(a))
+    assert snapshots.run_due() == ["b"]
+    assert sent and "a: no space" in sent[0][2]

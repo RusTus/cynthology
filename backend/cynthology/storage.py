@@ -489,6 +489,7 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
         opts = "defaults,noatime"
     step(5)
     run(["mkdir", "-p", mount])
+    guard_mountpoint(mount)
     uuid = run(["blkid", "-s", "UUID", "-o", "value", lv]).strip()
     run(["sh", "-c", f"echo 'UUID={uuid} {mount} {body.fs} {opts},nofail 0 0' >> /etc/fstab"])
     run(["systemctl", "daemon-reload"], check=False)
@@ -1455,6 +1456,7 @@ def import_other(vid: str, body: TakeOver, _=Depends(require_admin)):
         # (from another machine: no setuid programs, no device files)
         opts = "defaults,noatime,nosuid,nodev,space_cache=v2" if v["fs"] == "btrfs" else "defaults,noatime,nosuid,nodev"
         run(["mkdir", "-p", mount])
+        guard_mountpoint(mount)
         _fstab_set(uuid, mount, f"UUID={uuid} {mount} {v['fs']} {opts},nofail 0 0")
         run(["systemctl", "daemon-reload"], check=False)
         run(["mount", mount])
@@ -1534,6 +1536,7 @@ def import_pool(vg: str, _=Depends(require_admin)):
         uuid = run(["blkid", "-s", "UUID", "-o", "value", lv]).strip()
         opts = "defaults,noatime,compress=zstd:3,space_cache=v2" if f["fs"] == "btrfs" else "defaults,noatime"
         run(["mkdir", "-p", mount])
+        guard_mountpoint(mount)
         _fstab_set(uuid, mount, f"UUID={uuid} {mount} {f['fs']} {opts},nofail 0 0")
         run(["systemctl", "daemon-reload"], check=False)
         run(["mount", mount])
@@ -2143,6 +2146,31 @@ class RemovePool(BaseModel):
     confirm: str            # the pool's name, typed by the user
 
 
+def guard_mountpoint(mount: str) -> str:
+    """The folder a pool is mounted on (on the system disk) is made immutable, so that while the pool is not
+    mounted nothing - a login creating a home folder, a sync, a backup - can write there and fill the system disk
+    with files that then vanish under the pool once it is back. When the pool is mounted, the folder underneath
+    is reached through a bind mount of / in a private mount namespace (the pool itself is never touched).
+    Returns "guarded", "not-empty" (files are already hidden there - left alone, and reported) or "" (dev/error)."""
+    if DEV or not re.fullmatch(r"/volume\d+", mount or ""):
+        return ""
+    os.makedirs(mount, exist_ok=True)
+    script = ('set -e; t=$(mktemp -d /run/cyn-under.XXXXXX); mount --bind / "$t"; d="$t$1"; '
+              'if [ -n "$(ls -A "$d")" ]; then r=not-empty; else chattr +i "$d"; r=guarded; fi; '
+              'umount "$t"; rmdir "$t"; echo "$r"')
+    try:
+        r = subprocess.run(["unshare", "--mount", "--propagation", "private", "sh", "-c", script, "sh", mount],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def unguard_mountpoint(mount: str) -> None:
+    if not DEV and not os.path.ismount(mount):
+        subprocess.run(["chattr", "-i", mount], capture_output=True)
+
+
 def pool_users(pool: dict) -> list[str]:
     """What still lives on a pool (removing it would destroy these)."""
     mount = pool["mount"].rstrip("/") + "/"
@@ -2228,6 +2256,7 @@ def remove_pool(pool_id: int, body: RemovePool, _=Depends(require_admin)):
             run(["mdadm", "--stop", a["md"]], check=False)
         for d in disks:
             _scrub_disk(f"/dev/{d}")
+        unguard_mountpoint(pool["mount"])
         try:
             os.rmdir(pool["mount"])
         except OSError:

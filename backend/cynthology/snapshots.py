@@ -205,17 +205,26 @@ def prune(share: dict) -> int:
 def run_due(now: datetime.datetime | None = None) -> list[str]:
     """Take snapshots that are due and prune. Called hourly by cynthology-snapshots.timer."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    done = []
+    done, failed = [], []
     for s in shares_mod.load():
         hours = INTERVAL_H.get(s.get("snap_schedule") or "off")
         if not hours or not os.path.isdir(s["path"]) or not supported(s):
             continue
-        snaps = list_snaps(s)
-        # 5 minutes of slack so an hourly timer doesn't skip a beat
-        if not snaps or now - snap_time(snaps[-1]) >= datetime.timedelta(hours=hours, minutes=-5):
-            take(s)
-            done.append(s["name"])
-        prune(s)
+        try:                                    # (one share failing mustn't stop the others' snapshots)
+            snaps = list_snaps(s)
+            # 5 minutes of slack so an hourly timer doesn't skip a beat
+            if not snaps or now - snap_time(snaps[-1]) >= datetime.timedelta(hours=hours, minutes=-5):
+                take(s)
+                done.append(s["name"])
+            prune(s)
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{s['name']}: {getattr(e, 'detail', None) or e}")
+    if failed:
+        try:
+            from .notify import notify
+            notify("warning", "Scheduled snapshots failed", "Could not take or clean up snapshots of " + "; ".join(failed))
+        except Exception:  # noqa: BLE001
+            pass
     return done
 
 

@@ -338,11 +338,31 @@ def do_scan(only: list[str] | None) -> None:
     state = "infected" if hits else ("warnings" if r.returncode == 2 else "ok")
     _write(STATUS, {**_read(STATUS, {}), "state": state, "finished": int(time.time()), "found": len(hits),
                     "errors": _errors()})
+    fatal = _fatal_error(LOG) if r.returncode >= 2 and not hits else ""
+    if fatal:
+        from .notify import notify                # (no virus database, engine failed: nothing was checked)
+        notify("warning", "Antivirus scan didn't run",
+               f"The scan stopped before checking files: {fatal}. Check Antivirus in the main menu.", event="antivirus")
     if hits:
         from .notify import notify
         names = "\n".join(f"{p}  ({s})" for p, s in hits[:20])
         notify("critical", f"Antivirus found {len(hits)} infected file(s)",
                (("Moved to quarantine" if c["action"] == "quarantine" else "Reported only (not moved)") + ":\n" + names), event="antivirus")
+
+
+FATAL_RE = re.compile(r"(LibClamAV Error: cl_load|No supported database files|Can't initialize|"
+                      r"cli_loaddb|Can't allocate memory|Database initialization error)", re.I)
+
+
+def _fatal_error(log: str) -> str:
+    """The engine-level error of a scan that couldn't start (unreadable single files don't count)."""
+    try:
+        for ln in open(log, errors="replace"):
+            if FATAL_RE.search(ln):
+                return ln.strip()[:300]
+    except OSError:
+        pass
+    return ""
 
 
 def _errors() -> int:

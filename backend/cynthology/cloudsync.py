@@ -634,6 +634,8 @@ def do_run(tid: str) -> None:
             resync_next = False
     except HTTPException as e:
         ok, counts, err, resync_next = False, {}, str(e.detail), False
+    except Exception as e:  # noqa: BLE001     (disk full, rclone missing...: never leave it "running")
+        ok, counts, err, resync_next = False, {}, f"{type(e).__name__}: {e}", False
     write_status(tid, state="ok" if ok else "failed", finished=int(time.time()), error=err, **counts,
                  **({"resynced": True} if ok and resync else {}), **({"resynced": False} if resync_next else {}))
     if not ok:

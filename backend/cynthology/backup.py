@@ -348,7 +348,7 @@ def _do_backup(t: dict, tid: str) -> None:
                 write_status(tid, vault_refused_at=int(time.time()))
             elif r.returncode != 0:
                 raise RuntimeError("cleaning up old versions failed: " + (_tail_error(tid) or _err(r)))
-        write_status(tid, state="warning" if rc == 3 else "success", finished=int(time.time()), progress=None,
+        write_status(tid, state="warning" if rc == 3 else "success", finished=int(time.time()), succeeded=int(time.time()), progress=None,
                      error="some files could not be read (see log)" if rc == 3 else None, note=note,
                      summary={"files_new": summary.get("files_new"), "files_changed": summary.get("files_changed"),
                               "data_added": summary.get("data_added"), "total_files": summary.get("total_files_processed"),
@@ -440,7 +440,8 @@ def next_run(t: dict, now: datetime.datetime | None = None) -> datetime.datetime
 
 
 def due(now: datetime.datetime | None = None) -> list[str]:
-    """Task ids whose scheduled time passed since their last start (checked every 5 minutes)."""
+    """Task ids whose scheduled time passed since their last start (checked every 5 minutes). A run missed by
+    more than 12 hours (NAS off) waits for the next slot - health_issues() says so if that goes on too long."""
     now = now or datetime.datetime.now()
     out = []
     for t in load_tasks():
@@ -454,6 +455,40 @@ def due(now: datetime.datetime | None = None) -> list[str]:
         last = read_status(t["id"]).get("started") or 0
         if last < today.timestamp():
             out.append(t["id"])
+    return out
+
+
+def _gap_days(days: list[int]) -> int:
+    """The longest wait between two scheduled days (1 for daily, 7 for weekly)."""
+    ds = sorted(set(days))
+    if not ds:
+        return 7
+    return max(((ds[(i + 1) % len(ds)] - d) % 7) or 7 for i, d in enumerate(ds))
+
+
+def health_issues(now: float | None = None) -> dict:
+    """A scheduled backup that hasn't succeeded for longer than its schedule allows - whatever the reason
+    (failing, hanging, its timer stopped, the NAS asleep at the time): said once, until it succeeds again."""
+    now = now or time.time()
+    out = {}
+    for t in load_tasks():
+        sch = t.get("schedule") or {}
+        if not sch.get("enabled"):
+            continue
+        st = read_status(t["id"])
+        since = st.get("succeeded") or (st.get("finished") if st.get("state") in ("success", "warning") else 0) \
+            or t.get("created") or 0
+        if not since:
+            continue
+        allowed = (_gap_days(sch.get("days", [])) + 2) * 86400
+        if now - since > allowed:
+            days = int((now - since) // 86400)
+            out[f"backup-{t['id']}-stale"] = {
+                "level": "critical" if now - since > 2 * allowed else "warning",
+                "title": f"Backup '{t['name']}' hasn't succeeded for {days} days",
+                "detail": ("Its last attempt failed: " + st["error"] + ". " if st.get("state") == "failed" and st.get("error") else
+                           "It is still running - it may be stuck. " if st.get("state") == "running" else "") +
+                          "Open Backup to see its log and run it by hand."}
     return out
 
 
@@ -867,8 +902,11 @@ if __name__ == "__main__":
         drill.run(sys.argv[2])
     elif action == "due":
         for tid in due():
-            start(tid, "run")
-            print("started", tid)
+            try:                         # (one task still running or broken must not stop the others)
+                start(tid, "run")
+                print("started", tid)
+            except Exception as e:  # noqa: BLE001
+                print("backup", tid, getattr(e, "detail", e))
         from . import drill
         for tid in drill.due():
             try:

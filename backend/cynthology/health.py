@@ -30,17 +30,58 @@ FULL_PCT = 90
 # ---------- checks ----------
 
 ASLEEP: set[str] = set()      # drives that were spun down during the last collect()
+UNAVAILABLE: set[tuple[int, str]] = set()     # (pool id, volume name) not mounted during the last collect()
+FULL_CRIT_PCT = 97
+
+
+def _mount_options(mount: str, table: str = "/proc/mounts") -> list[str]:
+    """The options of what is mounted on `mount` now (the last line for it is the one in use)."""
+    opts: list[str] = []
+    try:
+        with open(table) as f:
+            for ln in f:
+                parts = ln.split()
+                if len(parts) > 3 and parts[1] == mount:
+                    opts = parts[3].split(",")
+    except OSError:
+        pass
+    return opts
 
 
 def collect() -> dict[str, dict]:
     """key -> {level: 'critical'|'warning', title, detail}. Keys are stable so changes can be detected."""
     issues = {}
     ASLEEP.clear()
+    UNAVAILABLE.clear()
     if not DEV and os.path.exists("/usr/lib/cynthology/md-tune"):   # (a rebuild that just started gets its minimum speed)
         for md in os.listdir("/sys/block"):
             if md.startswith("md"):
                 subprocess.run(["/usr/lib/cynthology/md-tune", md], capture_output=True)
     for p in storage.pools():
+        if storage.guard_mountpoint(p["mount"]) == "not-empty":
+            issues[f"pool-{p['id']}-hidden-files"] = {
+                "level": "warning", "title": f"Files are hidden under {p['label']}",
+                "detail": f"Something saved files into {p['mount']} on the system disk while {p['label']} was not "
+                          "mounted; they are hidden underneath it now and use space on the system disk. Ask for help "
+                          "moving them onto the pool (they can be reached by unmounting it briefly)."}
+        if p["status"] == "not available":
+            UNAVAILABLE.add((p["id"], os.path.basename(p["mount"].rstrip("/"))))
+            issues[f"pool-{p['id']}-unavailable"] = {
+                "level": "critical", "title": f"{p['label']} is not available",
+                "detail": f"{p['label']} ({p['mount']}) did not start or is not mounted - its shared folders, backups "
+                          "and apps can't reach their data. Nothing on it has been changed. Open Storage Manager; if "
+                          "drives are missing, check their cables and power, then restart the NAS."}
+            continue
+        if p["status"] == "SSD cache degraded":
+            issues[f"pool-{p['id']}-cache-degraded"] = {
+                "level": "warning", "title": f"The SSD cache of {p['label']} is degraded",
+                "detail": f"An SSD of {p['label']}'s cache has failed or is missing. Replace it in Storage Manager."}
+        if not DEV and "ro" in _mount_options(p["mount"]):
+            issues[f"pool-{p['id']}-readonly"] = {
+                "level": "critical", "title": f"{p['label']} has become read-only",
+                "detail": f"The file system on {p['label']} switched itself to read-only, which it does after a serious "
+                          "error (a failing drive, or no room left for its own records). Nothing can be saved there. "
+                          "Look at Storage Manager and Log Center, and don't restart before you have a backup."}
         if p["status"] == "degraded":
             issues[f"pool-{p['id']}-degraded"] = {
                 "level": "critical", "title": f"{p['label']} is degraded",
@@ -61,6 +102,11 @@ def collect() -> dict[str, dict]:
             issues[f"pool-{p['id']}-full"] = {
                 "level": "warning", "title": f"{p['label']} is {pct}% full",
                 "detail": f"Only {storage_fmt(p['total'] - p['used'])} left on {p['label']}."}
+            if pct >= FULL_CRIT_PCT:
+                issues[f"pool-{p['id']}-almost-full"] = {
+                    "level": "critical", "title": f"{p['label']} is almost full ({pct}%)",
+                    "detail": f"Only {storage_fmt(p['total'] - p['used'])} left on {p['label']}. When it is full, saving "
+                              "fails, snapshots and backups stop, and Btrfs may switch to read-only. Free up space now."}
     for d in storage.list_disks():
         if d.get("system") or not d.get("in_use"):
             continue
@@ -89,7 +135,15 @@ def collect() -> dict[str, dict]:
                 "level": "critical", "title": f"Drive {d['name']} failed its self-test",
                 "detail": f"{d['model']} (serial {d.get('serial')}): {s['last_test'].get('type')} self-test: "
                           f"{s['last_test'].get('result')}. Back up and replace it soon."}
-        elif s.get("supported") and (s.get("reallocated") or 0) > 0:
+        temp, nvme = s.get("temperature"), d["name"].startswith("nvme")
+        warn_t, crit_t = (70, 80) if nvme else (55, 63)          # (hard drives age fast above ~55 C)
+        if isinstance(temp, (int, float)) and temp >= warn_t:
+            issues[f"disk-{d.get('serial') or d['name']}-hot"] = {
+                "level": "critical" if temp >= crit_t else "warning", "title": f"Drive {d['name']} is running hot ({temp} °C)",
+                "detail": f"{d['model']} (serial {d.get('serial')}) is at {temp} °C. Check the fans, the air flow and the "
+                          "room temperature: heat shortens a drive's life and can cause errors."}
+        if s.get("supported") and (s.get("reallocated") or 0) > 0 and f"disk-{d.get('serial') or d['name']}-smart" not in issues \
+                and f"disk-{d.get('serial') or d['name']}-selftest" not in issues:
             issues[f"disk-{d.get('serial') or d['name']}-realloc"] = {
                 "level": "warning", "title": f"Drive {d['name']} has reallocated sectors",
                 "detail": f"{d['model']} (serial {d.get('serial')}): {s['reallocated']} reallocated sectors. Keep an eye on it."}
@@ -104,6 +158,11 @@ def collect() -> dict[str, dict]:
     except Exception:
         pass
     issues.update(system_disk_issues())
+    try:
+        from . import backup                     # (scheduled backups that haven't succeeded for too long)
+        issues.update(backup.health_issues())
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from . import forecast                   # (volumes filling up, drives getting worse)
         issues.update(forecast.health_issues())
@@ -128,7 +187,22 @@ def collect() -> dict[str, dict]:
         issues.update(netfallback.health_issues())
     except Exception:
         pass
-    c = tls.cert_info()
+    issues.update(failed_services())
+    try:
+        from .notify import _outbox
+        waiting = _outbox()
+        if waiting:
+            issues["alerts-unsent"] = {
+                "level": "warning", "title": "Alerts can't be sent",
+                "detail": f"{len(waiting)} alert(s) since {time.strftime('%Y-%m-%d %H:%M', time.localtime(waiting[0]['time']))} "
+                          "reached nobody - email and push failed (see Log Center). They are sent as soon as one works. "
+                          "Check Control Panel > Notifications."}
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        c = tls.cert_info()
+    except Exception:  # noqa: BLE001
+        c = {}
     if c.get("present") and c.get("kind") == "uploaded" and c.get("days_left", 999) < 14:
         issues["cert-expiry"] = {"level": "warning", "title": "HTTPS certificate expires soon",
                                  "detail": f"The certificate expires on {c['expires']}. Upload a renewed one in Control Panel → Security."}
@@ -137,6 +211,35 @@ def collect() -> dict[str, dict]:
 
 SYS_WARN_PCT, SYS_WARN_BYTES = 10, 2 << 30          # warn below 10% or 2 GB free on the boot disk,
 SYS_CRIT_PCT, SYS_CRIT_BYTES = 3, 512 << 20         # critical below 3% or 512 MB (services start failing)
+
+
+WATCHED_UNITS = ("cynthology*", "smbd.service", "nmbd.service", "nfs-server.service", "docker.service",
+                 "ssh.service", "avahi-daemon.service")
+
+
+def failed_services(out: str | None = None) -> dict:
+    """Services that crashed or whose last scheduled run failed (a backup or scrub timer job, file sharing...)."""
+    if out is None:
+        if DEV:
+            return {}
+        try:
+            out = subprocess.run(["systemctl", "list-units", "--failed", "--plain", "--no-legend", "--no-pager",
+                                  *WATCHED_UNITS], capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            return {}
+    issues = {}
+    for line in out.splitlines():
+        unit = line.split()[0] if line.split() else ""
+        if not unit or unit.startswith("●"):
+            unit = line.split()[1] if len(line.split()) > 1 else ""
+        if not unit:
+            continue
+        name = unit.rsplit(".", 1)[0]
+        issues[f"service-{name}-failed"] = {
+            "level": "warning", "title": f"Service {name} failed",
+            "detail": f"The system service {unit} stopped with an error. Log Center and 'journalctl -u {unit}' show why; "
+                      "restarting the NAS or the related app usually brings it back."}
+    return issues
 
 
 def _docker_on_system_disk() -> bool:
@@ -249,12 +352,23 @@ def run_check() -> list[dict]:
         if k not in now and any(k.startswith(f"disk-{s}-") for s in ASLEEP):
             now[k] = v               # asleep: not checked this time - keep what we knew
             continue
+        if k not in now and any(k.startswith((f"pool-{i}-", f"forecast-{n}-")) for i, n in UNAVAILABLE):
+            now[k] = v               # pool not there: its fullness etc. are unknown, not resolved
+            continue
         if k not in now:
             changes.append({**v, "key": k, "event": "resolved", "level": "info",
                             "title": f"Resolved: {v['title']}", "time": int(time.time())})
-    write_json(STATE_FILE, now)
+    from . import notify as notify_mod
+    notify_mod.retry_unsent()                 # (alerts that couldn't be sent before: now, if a channel works)
+    try:
+        write_json(STATE_FILE, now)
+    except OSError as e:                      # (system disk full: the alerts must still go out)
+        print("health state:", e)
     if changes:
-        _log(changes)
+        try:
+            _log(changes)
+        except OSError as e:
+            print("alert log:", e)
         order = {"info": 0, "warning": 1, "critical": 2}
         worst = max((c["level"] for c in changes), key=lambda lv: order.get(lv, 1))
         subject = changes[0]["title"] if len(changes) == 1 else f"{len(changes)} health changes ({worst})"
