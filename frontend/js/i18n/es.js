@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3079 entries.
+// Generated from the English UI strings (see i18n.js). 3098 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3078,5 +3078,24 @@ i18nAdd("es", {
 "links left out": "enlaces omitidos",
 "Couldn't extract": "No se pudo extraer",
 "this archive is protected by a password": "este archivo está protegido con contraseña",
-"this archive is protected by a password - the password is wrong": "este archivo está protegido con contraseña - la contraseña es incorrecta"
+"this archive is protected by a password - the password is wrong": "este archivo está protegido con contraseña - la contraseña es incorrecta",
+"Compress to": "Comprimir en",
+"Compress…": "Comprimir…",
+"Compress": "Comprimir",
+"Compressing": "Comprimiendo",
+"Repeat the password": "Repita la contraseña",
+"Without the password nobody can open the archive - not even an administrator. Keep it somewhere safe.": "Sin la contraseña nadie puede abrir el archivo, ni siquiera un administrador. Guárdela en un lugar seguro.",
+".zip - opens on every computer": ".zip: se abre en cualquier ordenador",
+".7z - smaller, needs 7-Zip on Windows": ".7z: más pequeño, necesita 7-Zip en Windows",
+".tar.gz - for Linux and Mac": ".tar.gz: para Linux y Mac",
+"Save in": "Guardar en",
+"Save the archive in": "Guardar el archivo en",
+"Gathering the files…": "Reuniendo los archivos…",
+"Saving the archive…": "Guardando el archivo…",
+"Couldn't compress": "No se pudo comprimir",
+"a .tar.gz can't have a password - choose .zip or .7z": "Un .tar.gz no puede tener contraseña: elija .zip o .7z",
+"choose items that are in the same folder": "Elija elementos de la misma carpeta",
+"choose items inside a shared folder": "Elija elementos dentro de una carpeta compartida",
+"wait for your other extractions or compressions to finish": "Espere a que terminen sus otras extracciones o compresiones",
+"stopped": "detenido"
 });

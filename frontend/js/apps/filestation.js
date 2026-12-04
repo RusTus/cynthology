@@ -277,6 +277,9 @@ WM.register("files", {
           [`${t("Extract to")} “${archiveStem(one.name)}/”`, () => extract(one, true), !rw()],
           [t("Extract here"), () => extract(one, false), !rw()],
           [t("Extract to…"), () => extract(one, true, true), false]] : []),
+        ...(n && !st.search ? [null,
+          [`${t("Compress to")} “${zipName(sel)}”`, () => compress(sel, { format: "zip" }), !rw()],
+          [t("Compress…"), () => compressDialog(sel), false]] : []),
         null,
         ["Copy to…", () => transferTo(false), !n],
         ["Move to…", () => transferTo(true), !n || !canWrite],
@@ -336,6 +339,66 @@ WM.register("files", {
           return;
         }
         timer = setTimeout(poll, 800);
+      };
+      poll();
+    }
+
+    // ---------- compress (backend archive.py: copied privately first, then 7-Zip / tarfile) ----------
+    function zipName(sel, ext = "zip") {
+      const base = sel.length === 1 ? (sel[0].dir ? sel[0].name : sel[0].name.replace(/\.[^.]+$/, "") || sel[0].name)
+        : (st.path.split("/").filter(Boolean).pop() || "archive");
+      return `${base.replace(/^\.+/, "") || "archive"}.${ext}`;
+    }
+    function compressDialog(sel) {
+      const f = { format: "zip", name: zipName(sel).replace(/\.zip$/, ""), password: "", dest: undefined };
+      const pw = h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (f.password = e.target.value) });
+      const pw2 = h("input", { type: "password", autocomplete: "new-password" });
+      const pwRow = h("div", { style: "display:grid;gap:8px" },
+        h("label", {}, t("Password (optional)"), pw), h("label", {}, t("Repeat the password"), pw2),
+        h("div", { class: "muted", style: "font-size:12px" }, t("Without the password nobody can open the archive - not even an administrator. Keep it somewhere safe.")));
+      const where = h("span", { translate: "no" }, st.path);
+      const body = h("div", { class: "form" },
+        h("label", {}, t("Name"), h("input", { type: "text", value: f.name, oninput: (e) => (f.name = e.target.value) })),
+        h("label", {}, t("Format"), h("select", { onchange: (e) => { f.format = e.target.value; pwRow.style.display = f.format === "tar.gz" ? "none" : ""; } },
+          [["zip", t(".zip - opens on every computer")], ["7z", t(".7z - smaller, needs 7-Zip on Windows")], ["tar.gz", t(".tar.gz - for Linux and Mac")]]
+            .map(([v, l]) => h("option", { value: v }, l)))),
+        pwRow,
+        h("label", {}, t("Save in"), h("div", { style: "display:flex;gap:8px;align-items:center" }, where,
+          h("button", { class: "btn", type: "button", onclick: async () => {
+            const d = await pickFolder("Save the archive in", st.path);
+            if (d) { f.dest = d; where.textContent = d; }
+          } }, t("Change…")))));
+      const close = modal(`${t("Compress")} ${sel.length === 1 ? sel[0].name : sel.length + " " + t("items")}`, body, [["Cancel", null, ""], [t("Compress"), () => {
+        if (f.format !== "tar.gz" && f.password !== pw2.value) return toast(t("The passwords don't match"));
+        close();
+        compress(sel, { ...f, password: f.format === "tar.gz" ? "" : f.password });
+      }, "primary"]]);
+    }
+    async function compress(sel, opts) {
+      let r;
+      try { r = await API.post("/api/files/compress", { paths: sel.map(itemPath), ...opts }); }
+      catch (e) { return toast("Error: " + (e.message || e)); }
+      const bar = h("div", { style: "height:100%;width:0%;background:var(--accent);transition:width .3s" });
+      const line = h("div", { class: "muted", style: "font-size:12px" }, t("Gathering the files…"));
+      let closed = false;
+      const close = modal(`${t("Compressing")} ${sel.length === 1 ? sel[0].name : sel.length + " " + t("items")}`,
+        h("div", { style: "display:grid;gap:8px;min-width:320px" },
+          h("div", { style: "height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden" }, bar), line),
+        [[t("Stop"), async () => { await API.post(`/api/files/compress/${r.id}/stop`).catch(() => {}); }, ""],
+         [t("Run in the background"), () => { closed = true; close(); }, "primary"]]);
+      const poll = async () => {
+        let j;
+        try { j = await API.get(`/api/files/compress/${r.id}`); } catch { return; }
+        bar.style.width = (j.percent || 0) + "%";
+        line.textContent = j.state === "preparing" ? t("Gathering the files…") : j.state === "copying" ? t("Saving the archive…")
+          : `${j.percent || 0}%` + (j.total ? ` · ${fmtBytes(j.total)} · ${j.files} ${t("items")}` : "");
+        if (j.state === "done" || j.state === "failed") {
+          if (!closed) close();
+          if (j.state === "done") { toast(`${t("Created")} ${j.name} (${fmtBytes(j.size)})`); go(st.path, true); }
+          else toast(`${t("Couldn't compress")}: ${t(j.error || "")}`);
+          return;
+        }
+        setTimeout(poll, 800);
       };
       poll();
     }

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3024 entries.
+// Generated from the English UI strings (see i18n.js). 3043 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3023,5 +3023,24 @@ i18nAdd("nl", {
 "links left out": "koppelingen weggelaten",
 "Couldn't extract": "Kan niet uitpakken:",
 "this archive is protected by a password": "dit archief is met een wachtwoord beveiligd",
-"this archive is protected by a password - the password is wrong": "dit archief is met een wachtwoord beveiligd - het wachtwoord is onjuist"
+"this archive is protected by a password - the password is wrong": "dit archief is met een wachtwoord beveiligd - het wachtwoord is onjuist",
+"Compress to": "Comprimeren naar",
+"Compress…": "Comprimeren…",
+"Compress": "Comprimeren",
+"Compressing": "Comprimeren:",
+"Repeat the password": "Herhaal het wachtwoord",
+"Without the password nobody can open the archive - not even an administrator. Keep it somewhere safe.": "Zonder het wachtwoord kan niemand het archief openen, ook geen beheerder. Bewaar het op een veilige plek.",
+".zip - opens on every computer": ".zip – opent op elke computer",
+".7z - smaller, needs 7-Zip on Windows": ".7z – kleiner, vereist 7-Zip op Windows",
+".tar.gz - for Linux and Mac": ".tar.gz – voor Linux en Mac",
+"Save in": "Opslaan in",
+"Save the archive in": "Archief opslaan in",
+"Gathering the files…": "Bestanden worden verzameld…",
+"Saving the archive…": "Archief wordt opgeslagen…",
+"Couldn't compress": "Comprimeren mislukt",
+"a .tar.gz can't have a password - choose .zip or .7z": "Een .tar.gz kan geen wachtwoord hebben – kies .zip of .7z",
+"choose items that are in the same folder": "Kies items uit dezelfde map",
+"choose items inside a shared folder": "Kies items binnen een gedeelde map",
+"wait for your other extractions or compressions to finish": "Wacht tot uw andere uitpak- of comprimeertaken klaar zijn",
+"stopped": "gestopt"
 });

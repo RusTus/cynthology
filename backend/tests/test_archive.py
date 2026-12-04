@@ -143,3 +143,85 @@ def test_iso(share, tmp_path):
     j = run({"path": "docs/Flight School DVD1.iso"})
     assert j["state"] == "done", j
     assert (share / "Flight School DVD1" / "VIDEO_TS" / "VTS_01_1.VOB").read_bytes() == (src / "VIDEO_TS" / "VTS_01_1.VOB").read_bytes()
+
+
+# ---------- compressing ----------
+
+def crun(body: dict) -> dict:
+    jid = archive.compress(archive.Compress(**body), user=USER)["id"]
+    for _ in range(400):
+        j = archive.cstatus(jid, user=USER)
+        if j["state"] in ("done", "failed"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("compressing didn't finish")
+
+
+def test_archive_names():
+    assert archive.archive_name("Holiday", "zip") == "Holiday.zip"
+    assert archive.archive_name("x.7z", "7z") == "x.7z"
+    assert archive.archive_name("../../etc/passwd", "zip") == "_.._etc_passwd.zip"
+    assert archive.archive_name("  ", "tar.gz") == "archive.tar.gz" and archive.archive_name(".hidden", "zip") == "hidden.zip"
+
+
+@need7z
+def test_zip_folder_skips_links_and_hidden_and_never_overwrites(share, tmp_path):
+    (tmp_path / "secret").write_text("root only")
+    d = share / "Trip"
+    (d / "day1").mkdir(parents=True)
+    (d / "day1" / "a.txt").write_text("hello")
+    (d / "empty").mkdir()
+    (d / ".DS_Store").write_text("x")
+    (d / "@eaDir").mkdir()
+    os.symlink(tmp_path / "secret", d / "leak")
+    os.symlink(tmp_path, d / "leakdir")
+    j = crun({"paths": ["docs/Trip"]})
+    assert j["state"] == "done" and j["name"] == "Trip.zip", j
+    names = zipfile.ZipFile(share / "Trip.zip").namelist()
+    assert "Trip/day1/a.txt" in names and any(n.rstrip("/") == "Trip/empty" for n in names)
+    assert not [n for n in names if "leak" in n or "DS_Store" in n or "@eaDir" in n], names
+    assert zipfile.ZipFile(share / "Trip.zip").read("Trip/day1/a.txt") == b"hello"
+    j = crun({"paths": ["docs/Trip"]})
+    assert j["name"] == "Trip (2).zip" and (share / "Trip.zip").exists()
+    assert not os.listdir(archive._work_base(str(share)))          # (the work folder is cleaned up)
+
+
+@need7z
+def test_7z_with_password_several_items_and_odd_names(share):
+    for n in ("@list", "-rf", "a*", "ab"):
+        (share / n).write_text(n)
+    j = crun({"paths": ["docs/@list", "docs/-rf", "docs/a*"], "format": "7z", "password": "pw", "name": "odd"})
+    assert j["state"] == "done" and j["name"] == "odd.7z", j
+    r = subprocess.run(["7z", "l", "-ba", "-slt", "-pwrong", str(share / "odd.7z")], capture_output=True, text=True)
+    assert r.returncode != 0                                       # (names are encrypted too)
+    r = subprocess.run(["7z", "l", "-ba", "-slt", "-ppw", str(share / "odd.7z")], capture_output=True, text=True)
+    paths = sorted(ln[7:] for ln in r.stdout.splitlines() if ln.startswith("Path = "))
+    assert paths == ["-rf", "@list", "a*"], paths
+
+
+def test_tar_gz_and_checks(share):
+    (share / "f.txt").write_text("data")
+    (share / "sub").mkdir()
+    (share / "sub" / "g.txt").write_text("more")
+    j = crun({"paths": ["docs/f.txt", "docs/sub"], "format": "tar.gz", "name": "both"})
+    assert j["state"] == "done", j
+    with tarfile.open(share / "both.tar.gz") as tf:
+        assert sorted(tf.getnames()) == ["f.txt", "sub", "sub/g.txt"]
+        assert all(m.uid == 0 and not m.uname for m in tf.getmembers())
+    with pytest.raises(HTTPException) as e:
+        archive.compress(archive.Compress(paths=["docs/f.txt"], format="tar.gz", password="x"), user=USER)
+    assert e.value.status_code == 400
+    with pytest.raises(HTTPException) as e:
+        archive.compress(archive.Compress(paths=["docs/f.txt"], format="rar"), user=USER)
+    assert e.value.status_code == 400
+    with pytest.raises(HTTPException) as e:
+        archive.compress(archive.Compress(paths=["docs/f.txt"], dest="ro"), user=USER)
+    assert e.value.status_code == 403
+    with pytest.raises(HTTPException) as e:
+        archive.compress(archive.Compress(paths=["docs"]), user=USER)
+    assert e.value.status_code == 400
+    j = crun({"paths": ["docs/f.txt"]})
+    assert j["name"] == "f.zip"
+    jid = archive.compress(archive.Compress(paths=["docs/f.txt"]), user=USER)["id"]
+    with pytest.raises(HTTPException):
+        archive.cstatus(jid, user={"user": "bob", "admin": False})

@@ -1,4 +1,5 @@
-"""File Station: extract archives (ZIP, 7z, ISO, RAR*, tar, tar.gz/.bz2/.xz) into a shared folder.
+"""File Station: extract archives (ZIP, 7z, ISO, RAR*, tar, tar.gz/.bz2/.xz) into a shared folder, and
+compress files and folders into a .zip, .7z or .tar.gz.
 
 How it stays safe:
   - the archive is opened once, without following links, and the user must be allowed to read it; 7-Zip and
@@ -10,6 +11,11 @@ How it stays safe:
   - links, devices and pipes from the archive are dropped, setuid/setgid bits never survive; the result is
     copied into the destination as the signed-in user's (on Btrfs the copy shares the blocks: no second copy)
   - nothing existing is overwritten: names that are taken get " (2)", " (3)"...
+
+Compressing works the other way round: the chosen items are first copied (on Btrfs: sharing the blocks, so
+instantly and without using space) into the root-only work folder, walking open folders without following links
+and leaving out links, devices and hidden items - 7-Zip then only ever sees that private copy, never the shared
+folder a user could be changing underneath it. The archive is copied into the destination under a free name.
 
 * RAR needs Debian's non-free 7zip-rar; without it RAR archives report that they can't be opened.
 """
@@ -267,6 +273,13 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
             shutil.rmtree(stage, ignore_errors=True)
 
 
+ACTIVE = ("checking", "extracting", "copying", "preparing", "compressing")
+
+
+def _active(user: dict) -> list[dict]:
+    return [j for j in JOBS.values() if j["user"] == user["user"] and j["state"] in ACTIVE]
+
+
 class Extract(BaseModel):
     path: str                                  # the archive
     dest: str | None = None                    # folder to extract into (default: the archive's folder)
@@ -286,9 +299,9 @@ def start(body: Extract, user=Depends(FILES_USER)):
     if not os.path.isdir(dest):
         raise HTTPException(400, "the destination is not a folder")
     with _LOCK:
-        mine = [j for j in JOBS.values() if j["user"] == user["user"] and j["state"] in ("checking", "extracting", "copying")]
+        mine = _active(user)
         if len(mine) >= MAX_JOBS_PER_USER:
-            raise HTTPException(429, "wait for your other extractions to finish")
+            raise HTTPException(429, "wait for your other extractions or compressions to finish")
     pfd, name = safepath.open_parent(share["path"], full)
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=pfd)
@@ -333,3 +346,283 @@ def stop(jid: str, user=Depends(FILES_USER)):
     if p:
         p.terminate()
     return {"ok": True}
+
+
+# ---------- compressing ----------
+
+crouter = APIRouter(prefix="/api/files/compress", tags=["files"])
+FORMATS = ("zip", "7z", "tar.gz")
+MAX_ITEMS = 1000
+
+
+def archive_name(name: str, fmt: str) -> str:
+    """A safe file name for the new archive (pure; unit tested)."""
+    n = re.sub(r"[/\\\x00-\x1f]", "_", (name or "").strip())[:200].strip()
+    if n.lower().endswith("." + fmt):
+        n = n[: -len(fmt) - 1]
+    n = n.lstrip(".").strip() or "archive"
+    return f"{n}.{fmt}"
+
+
+def _fstype(path: str) -> str:
+    best, typ = "", ""
+    try:
+        with open("/proc/self/mounts") as f:
+            for ln in f:
+                parts = ln.split()
+                if len(parts) < 3:
+                    continue
+                m = parts[1].replace("\\040", " ")
+                if (path == m or path.startswith(m.rstrip("/") + "/")) and len(m) > len(best):
+                    best, typ = m, parts[2]
+    except OSError:
+        pass
+    return typ
+
+
+def _measure(pfd: int, name: str) -> tuple[int, int]:
+    """(bytes, items) of what _stage_copy would copy."""
+    st = safepath.lstat_at(pfd, name)
+    if st is None:
+        return 0, 0
+    if stat.S_ISREG(st.st_mode):
+        return st.st_size, 1
+    if not stat.S_ISDIR(st.st_mode):
+        return 0, 0
+    total, count = 0, 1
+    top = os.open(name, safepath.DIR_FLAGS, dir_fd=pfd)
+    try:
+        for _dp, dirs, fnames, dfd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+            dirs[:] = [d for d in dirs if not _hidden(d)]
+            count += len(dirs)
+            for f in fnames:
+                if _hidden(f):
+                    continue
+                fst = safepath.lstat_at(dfd, f)
+                if fst and stat.S_ISREG(fst.st_mode):
+                    total += fst.st_size
+                    count += 1
+    finally:
+        os.close(top)
+    return total, count
+
+
+def _hidden(n: str) -> bool:
+    return n.startswith(".") or n in ("#recycle", "@eaDir")
+
+
+def _stage_copy(job: dict, sfd: int, name: str, dfd: int) -> None:
+    """Copy one item into the work folder: files and folders only (no links, devices, hidden items), every
+    folder opened relative to its parent without following links."""
+    if job.get("cancel"):
+        raise HTTPException(499, "stopped")
+    st = safepath.lstat_at(sfd, name)
+    if st is None:
+        return
+    if stat.S_ISREG(st.st_mode):
+        safepath._copy_file(sfd, name, dfd, name, st)
+        job["done"] = job.get("done", 0) + st.st_size
+        if job.get("total"):
+            job["percent"] = min(20, int(job["done"] * 20 / job["total"]))
+    elif stat.S_ISDIR(st.st_mode):
+        os.mkdir(name, 0o700, dir_fd=dfd)
+        s2 = os.open(name, safepath.DIR_FLAGS, dir_fd=sfd)
+        try:
+            d2 = os.open(name, safepath.DIR_FLAGS, dir_fd=dfd)
+            try:
+                for n in sorted(os.listdir(s2)):
+                    if not _hidden(n):
+                        _stage_copy(job, s2, n, d2)
+                os.utime(d2, ns=(st.st_atime_ns, st.st_mtime_ns))
+            finally:
+                os.close(d2)
+        finally:
+            os.close(s2)
+
+
+def _run_7z_add(job: dict, fmt: str, src: str, out: str, names: list[str], password: str) -> None:
+    cmd = [_seven(), "a", f"-t{fmt}", "-bsp1", "-bso0", "-bb0", "-mx=5", "-spd"]       # (-spd + "./": names are never wildcards or @lists)
+    if fmt == "zip":
+        cmd += ["-mcu=on"]
+    if password:
+        cmd += ["-p" + password] + (["-mem=AES256"] if fmt == "zip" else ["-mhe=on"])
+    cmd += ["--", out] + ["./" + n for n in names]
+    p = subprocess.Popen(cmd, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    job["proc"] = p
+    buf = b""
+    while True:
+        c = p.stdout.read(256)
+        if not c:
+            break
+        buf = (buf + c)[-512:]
+        m = PCT.findall(buf.decode("ascii", "replace"))
+        if m:
+            job["percent"] = max(job.get("percent", 0), min(99, 20 + int(m[-1]) * 79 // 100))
+    err = p.stderr.read().decode("utf-8", "replace")
+    p.wait()
+    if job.get("cancel"):
+        raise HTTPException(499, "stopped")
+    if p.returncode != 0:
+        raise HTTPException(500, (err.strip().splitlines() or [f"7-Zip exit {p.returncode}"])[-1][:300])
+
+
+def _tar_gz(job: dict, src: str, out: str, names: list[str]) -> None:
+    def info(path: str, arc: str) -> tarfile.TarInfo:
+        ti = tarfile.TarInfo(arc)
+        st = os.lstat(path)
+        ti.mtime = int(st.st_mtime)
+        ti.uid = ti.gid = 0
+        ti.uname = ti.gname = ""
+        if stat.S_ISDIR(st.st_mode):
+            ti.type, ti.mode = tarfile.DIRTYPE, 0o755
+        else:
+            ti.size, ti.mode = st.st_size, 0o644 | (0o111 if st.st_mode & 0o100 else 0)
+        return ti
+    total, done = job.get("total") or 0, 0
+
+    def add(rel: str, f=None):
+        nonlocal done
+        if job.get("cancel"):
+            raise HTTPException(499, "stopped")
+        full = os.path.join(src, rel)
+        if f is None:
+            tf.addfile(info(full, rel))
+            return
+        with open(full, "rb") as fh:
+            tf.addfile(info(full, rel), fh)
+        done += os.path.getsize(full)
+        if total:
+            job["percent"] = min(99, 20 + done * 79 // total)
+
+    with tarfile.open(out, "w:gz", compresslevel=6, format=tarfile.PAX_FORMAT) as tf:
+        for top in names:
+            if os.path.isfile(os.path.join(src, top)):
+                add(top, True)
+                continue
+            for dp, dirs, fnames in os.walk(os.path.join(src, top)):
+                dirs.sort()
+                rel = os.path.relpath(dp, src)
+                add(rel)
+                for n in sorted(fnames):
+                    add(os.path.join(rel, n), True)
+
+
+def _cwork(job: dict, user: dict, sroot: str, parent: str, names: list[str], dest: str, droot: str,
+           fname: str, fmt: str, password: str) -> None:
+    stage = None
+    try:
+        pfd = safepath.open_dir(sroot, parent)
+        try:
+            total = count = 0
+            for n in names:
+                b, c = _measure(pfd, n)
+                total, count = total + b, count + c
+            job.update(total=total, files=count)
+            base = _work_base(os.path.realpath(parent))
+            need = total * (1 if _fstype(base) == "btrfs" else 2) + MARGIN   # (the archive is at most about as big)
+            if need > _free(base):
+                raise HTTPException(507, f"not enough free space: this needs up to {total / 1e9:.1f} GB while compressing")
+            stage = os.path.join(base, secrets.token_hex(8))
+            os.mkdir(stage, 0o700)
+            os.mkdir(os.path.join(stage, "in"), 0o700)
+            os.mkdir(os.path.join(stage, "out"), 0o700)
+            ifd = os.open(os.path.join(stage, "in"), safepath.DIR_FLAGS)
+            try:
+                for n in names:
+                    _stage_copy(job, pfd, n, ifd)
+            finally:
+                os.close(ifd)
+        finally:
+            os.close(pfd)
+        job.update(state="compressing", percent=max(job.get("percent", 0), 20))
+        out = os.path.join(stage, "out", "archive." + fmt)
+        if fmt == "tar.gz":
+            _tar_gz(job, os.path.join(stage, "in"), out, names)
+        else:
+            if not _seven():
+                raise HTTPException(500, "7-Zip isn't installed (apt install 7zip)")
+            _run_7z_add(job, fmt, os.path.join(stage, "in"), out, names, password)
+        size = os.path.getsize(out)
+        job["state"] = "copying"
+        dfd = safepath.open_dir(droot, dest)
+        try:
+            if os.statvfs(dest).f_fsid != os.statvfs(stage).f_fsid and size + MARGIN > _free(dest):
+                raise HTTPException(507, f"not enough free space in the destination for the {size / 1e9:.1f} GB archive")
+            target = _unique(dfd, fname)
+            ofd = os.open(os.path.join(stage, "out"), safepath.DIR_FLAGS)
+            try:
+                try:
+                    safepath.copy_at(ofd, "archive." + fmt, dfd, target, owner=_owner_ids(user))
+                except BaseException:
+                    try:
+                        safepath.remove_at(dfd, target)     # (never leave half an archive behind)
+                    except OSError:
+                        pass
+                    raise
+            finally:
+                os.close(ofd)
+        finally:
+            os.close(dfd)
+        job.update(state="done", percent=100, name=target, size=size, finished=int(time.time()))
+    except HTTPException as e:
+        job.update(state="failed", error=str(e.detail), code=e.status_code, finished=int(time.time()))
+    except Exception as e:  # noqa: BLE001
+        job.update(state="failed", error=str(e)[:300], finished=int(time.time()))
+    finally:
+        job.pop("proc", None)
+        if stage:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
+class Compress(BaseModel):
+    paths: list[str] = Field(..., min_length=1, max_length=MAX_ITEMS)   # items in one folder
+    dest: str | None = None                    # where the archive goes (default: that folder)
+    name: str = Field("", max_length=255)      # without extension (default: the item's or the folder's name)
+    format: str = "zip"
+    password: str = Field("", max_length=512)
+
+
+@crouter.post("")
+def compress(body: Compress, user=Depends(FILES_USER)):
+    if body.format not in FORMATS:
+        raise HTTPException(400, "format must be zip, 7z or tar.gz")
+    if body.password and body.format == "tar.gz":
+        raise HTTPException(400, "a .tar.gz can't have a password - choose .zip or .7z")
+    found = [resolve(user, p, entry=True) for p in body.paths]
+    parents = {os.path.dirname(f) for _, f in found}
+    roots = {os.path.realpath(sh["path"]) for sh, _ in found}
+    if len(parents) != 1 or len(roots) != 1:
+        raise HTTPException(400, "choose items that are in the same folder")
+    parent, sroot = parents.pop(), roots.pop()
+    names = sorted({os.path.basename(f) for _, f in found})
+    if any(n in ("", ".", "..") for n in names) or parent == os.path.dirname(sroot):
+        raise HTTPException(400, "choose items inside a shared folder")
+    first = body.paths[0].rstrip("/")
+    dest_path = body.dest if body.dest is not None else first.rsplit("/", 1)[0]
+    dshare, dest = resolve(user, dest_path, write=True)
+    droot = os.path.realpath(dshare["path"])
+    if not os.path.isdir(dest):
+        raise HTTPException(400, "the destination is not a folder")
+    default = (os.path.splitext(names[0])[0] or names[0] if os.path.isfile(os.path.join(parent, names[0])) else names[0]) if len(names) == 1 \
+        else (os.path.basename(parent) or "archive")
+    fname = archive_name(body.name or default, body.format)
+    with _LOCK:
+        if len(_active(user)) >= MAX_JOBS_PER_USER:
+            raise HTTPException(429, "wait for your other extractions or compressions to finish")
+        jid = secrets.token_hex(8)
+        job = {"id": jid, "user": user["user"], "kind": "compress", "name": fname, "state": "preparing", "percent": 0,
+               "started": int(time.time())}
+        JOBS[jid] = job
+    threading.Thread(target=_cwork, args=(job, user, sroot, parent, names, dest, droot, fname, body.format, body.password),
+                     daemon=True).start()
+    return {"id": jid}
+
+
+@crouter.get("/{jid}")
+def cstatus(jid: str, user=Depends(FILES_USER)):
+    return status(jid, user)
+
+
+@crouter.post("/{jid}/stop")
+def cstop(jid: str, user=Depends(FILES_USER)):
+    return stop(jid, user)
