@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3098 entries.
+// Generated from the English UI strings (see i18n.js). 3115 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3097,5 +3097,22 @@ i18nAdd("es", {
 "choose items that are in the same folder": "Elija elementos de la misma carpeta",
 "choose items inside a shared folder": "Elija elementos dentro de una carpeta compartida",
 "wait for your other extractions or compressions to finish": "Espere a que terminen sus otras extracciones o compresiones",
-"stopped": "detenido"
+"stopped": "detenido",
+"Some items are already there": "Algunos elementos ya existen",
+"item already exists in": "elemento ya existe en",
+"items already exist in": "elementos ya existen en",
+"Nothing is ever overwritten. Keep both adds a number to the new copy's name.": "Nunca se sobrescribe nada. «Conservar ambos» añade un número al nombre de la nueva copia.",
+"Skip those": "Omitir esos",
+"Keep both": "Conservar ambos",
+"Counting the files…": "Contando los archivos…",
+"item": "elemento",
+"skipped": "omitidos",
+"Couldn't move": "No se pudo mover",
+"Couldn't copy": "No se pudo copiar",
+"items were done before that": "elementos ya estaban hechos antes",
+"Background tasks": "Tareas en segundo plano",
+"Nothing running.": "No hay nada en curso.",
+"wait for your other copies or moves to finish": "Espere a que terminen sus otras copias o movimientos",
+"conflict must be ask, skip or rename": "conflict debe ser ask, skip o rename",
+"no such job": "No existe esa tarea"
 });

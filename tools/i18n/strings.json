@@ -3164,5 +3164,22 @@
 "choose items that are in the same folder",
 "choose items inside a shared folder",
 "wait for your other extractions or compressions to finish",
-"stopped"
+"stopped",
+"Some items are already there",
+"item already exists in",
+"items already exist in",
+"Nothing is ever overwritten. Keep both adds a number to the new copy's name.",
+"Skip those",
+"Keep both",
+"Counting the files…",
+"item",
+"skipped",
+"Couldn't move",
+"Couldn't copy",
+"items were done before that",
+"Background tasks",
+"Nothing running.",
+"wait for your other copies or moves to finish",
+"conflict must be ask, skip or rename",
+"no such job"
 ]

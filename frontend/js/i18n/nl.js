@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3043 entries.
+// Generated from the English UI strings (see i18n.js). 3059 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3042,5 +3042,21 @@ i18nAdd("nl", {
 "choose items that are in the same folder": "Kies items uit dezelfde map",
 "choose items inside a shared folder": "Kies items binnen een gedeelde map",
 "wait for your other extractions or compressions to finish": "Wacht tot uw andere uitpak- of comprimeertaken klaar zijn",
-"stopped": "gestopt"
+"stopped": "gestopt",
+"Some items are already there": "Sommige items bestaan al",
+"item already exists in": "item bestaat al in",
+"items already exist in": "items bestaan al in",
+"Nothing is ever overwritten. Keep both adds a number to the new copy's name.": "Er wordt nooit iets overschreven. 'Beide behouden' voegt een nummer toe aan de naam van de nieuwe kopie.",
+"Skip those": "Deze overslaan",
+"Keep both": "Beide behouden",
+"Counting the files…": "Bestanden worden geteld…",
+"skipped": "overgeslagen",
+"Couldn't move": "Verplaatsen mislukt",
+"Couldn't copy": "Kopiëren mislukt",
+"items were done before that": "items waren daarvoor al klaar",
+"Background tasks": "Achtergrondtaken",
+"Nothing running.": "Er loopt niets.",
+"wait for your other copies or moves to finish": "Wacht tot uw andere kopieer- of verplaatstaken klaar zijn",
+"conflict must be ask, skip or rename": "conflict moet ask, skip of rename zijn",
+"no such job": "Deze taak bestaat niet"
 });

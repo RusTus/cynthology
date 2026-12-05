@@ -3164,5 +3164,22 @@
 "choose items that are in the same folder": "Choisissez des éléments du même dossier",
 "choose items inside a shared folder": "Choisissez des éléments dans un dossier partagé",
 "wait for your other extractions or compressions to finish": "Attendez la fin de vos autres extractions ou compressions",
-"stopped": "arrêté"
+"stopped": "arrêté",
+"Some items are already there": "Certains éléments existent déjà",
+"item already exists in": "élément existe déjà dans",
+"items already exist in": "éléments existent déjà dans",
+"Nothing is ever overwritten. Keep both adds a number to the new copy's name.": "Rien n'est jamais écrasé. « Conserver les deux » ajoute un numéro au nom de la nouvelle copie.",
+"Skip those": "Ignorer ceux-ci",
+"Keep both": "Conserver les deux",
+"Counting the files…": "Comptage des fichiers…",
+"item": "élément",
+"skipped": "ignorés",
+"Couldn't move": "Impossible de déplacer",
+"Couldn't copy": "Impossible de copier",
+"items were done before that": "éléments étaient déjà terminés avant",
+"Background tasks": "Tâches en arrière-plan",
+"Nothing running.": "Rien en cours.",
+"wait for your other copies or moves to finish": "Attendez la fin de vos autres copies ou déplacements",
+"conflict must be ask, skip or rename": "conflict doit valoir ask, skip ou rename",
+"no such job": "Tâche introuvable"
 }

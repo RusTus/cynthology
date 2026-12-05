@@ -133,7 +133,7 @@ def remove_at(dfd: int, name: str) -> None:
         os.unlink(name, dir_fd=dfd)
 
 
-def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result) -> None:
+def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result, progress=None) -> None:
     src = os.open(sname, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=sfd)
     try:
         dst = os.open(dname, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
@@ -149,6 +149,8 @@ def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result) -
                 if n == 0:
                     break
                 left -= n
+                if progress:
+                    progress(n)              # (may raise to stop: the caller removes the half-made copy)
             os.fchmod(dst, stat.S_IMODE(st.st_mode) & 0o777)          # (never setuid/setgid copies)
             os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
         finally:
@@ -168,9 +170,12 @@ def listdir_now(fd: int) -> list[str]:
         os.close(f)
 
 
-def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] | None = None) -> None:
+def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] | None = None, progress=None) -> None:
     """cp -a of one entry from one open folder into another; links are copied as links, never followed.
-    The copy belongs to owner (uid, gid) when given, else keeps the original owner."""
+    The copy belongs to owner (uid, gid) when given, else keeps the original owner.
+    progress(bytes) is called as file data is copied (and once with 0 per item); it may raise to stop."""
+    if progress:
+        progress(0)
     st = lstat_at(sfd, sname)
     if st is None:
         raise HTTPException(404, f"{sname} no longer exists")
@@ -178,7 +183,7 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
     if stat.S_ISLNK(st.st_mode):
         os.symlink(os.readlink(sname, dir_fd=sfd), dname, dir_fd=dfd)
     elif stat.S_ISREG(st.st_mode):
-        _copy_file(sfd, sname, dfd, dname, st)
+        _copy_file(sfd, sname, dfd, dname, st, progress)
     elif stat.S_ISDIR(st.st_mode):
         os.mkdir(dname, 0o700, dir_fd=dfd)
         s2 = os.open(sname, DIR_FLAGS, dir_fd=sfd)
@@ -186,7 +191,7 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
             d2 = os.open(dname, DIR_FLAGS, dir_fd=dfd)
             try:
                 for n in os.listdir(s2):
-                    copy_at(s2, n, d2, n, owner)
+                    copy_at(s2, n, d2, n, owner, progress)
                 os.fchmod(d2, stat.S_IMODE(st.st_mode) & 0o2777)
                 os.utime(d2, ns=(st.st_atime_ns, st.st_mtime_ns))
             finally:
@@ -201,8 +206,38 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
         pass
 
 
-def move_at(sfd: int, sname: str, dfd: int, dname: str) -> None:
-    """mv: a rename when both are on the same file system (subvolume), else copy + delete."""
+def same_tree(sfd: int, sname: str, dfd: int, dname: str) -> str | None:
+    """None when dname holds everything copy_at copies from sname (files of the same size, links, folders),
+    else what is missing or different. Checked before a move deletes its source."""
+    st, dt = lstat_at(sfd, sname), lstat_at(dfd, dname)
+    if st is None:
+        return f"{sname} disappeared"
+    kind = stat.S_IFMT(st.st_mode)
+    if kind not in (stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK):
+        return None                                   # (devices, sockets, fifos aren't copied)
+    if dt is None or stat.S_IFMT(dt.st_mode) != kind:
+        return f"{dname} is missing in the copy"
+    if kind == stat.S_IFREG and dt.st_size != st.st_size:
+        return f"{dname} has {dt.st_size} bytes in the copy instead of {st.st_size}"
+    if kind == stat.S_IFDIR:
+        s2 = os.open(sname, DIR_FLAGS, dir_fd=sfd)
+        try:
+            d2 = os.open(dname, DIR_FLAGS, dir_fd=dfd)
+            try:
+                for n in listdir_now(s2):
+                    bad = same_tree(s2, n, d2, n)
+                    if bad:
+                        return f"{dname}/{bad}"
+            finally:
+                os.close(d2)
+        finally:
+            os.close(s2)
+    return None
+
+
+def move_at(sfd: int, sname: str, dfd: int, dname: str, progress=None) -> None:
+    """mv: a rename when both are on the same file system (subvolume), else copy, check the copy, delete.
+    The source is only deleted once the copy holds every file with the same size."""
     if lstat_at(sfd, sname) is None:
         raise HTTPException(404, f"{sname} no longer exists")
     if lstat_at(dfd, dname) is not None:
@@ -213,7 +248,10 @@ def move_at(sfd: int, sname: str, dfd: int, dname: str) -> None:
         if e.errno != errno.EXDEV:
             raise
         try:
-            copy_at(sfd, sname, dfd, dname)
+            copy_at(sfd, sname, dfd, dname, **({"progress": progress} if progress else {}))
+            bad = same_tree(sfd, sname, dfd, dname)
+            if bad:
+                raise HTTPException(500, f"the copy didn't come out complete ({bad}) - nothing was deleted, the original is still there")
         except BaseException:
             try:
                 remove_at(dfd, dname)                # (a half-made copy never takes the name; the source stays)

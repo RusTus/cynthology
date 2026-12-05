@@ -273,11 +273,13 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
             shutil.rmtree(stage, ignore_errors=True)
 
 
-ACTIVE = ("checking", "extracting", "copying", "preparing", "compressing")
+ACTIVE = ("checking", "extracting", "copying", "preparing", "compressing", "moving")
 
 
-def _active(user: dict) -> list[dict]:
-    return [j for j in JOBS.values() if j["user"] == user["user"] and j["state"] in ACTIVE]
+def _active(user: dict, transfers: bool = False) -> list[dict]:
+    """The user's running jobs: extractions and compressions, or with transfers=True also copies and moves."""
+    return [j for j in JOBS.values() if j["user"] == user["user"] and j["state"] in ACTIVE
+            and (transfers or j.get("kind") != "transfer")]
 
 
 class Extract(BaseModel):
@@ -314,7 +316,7 @@ def start(body: Extract, user=Depends(FILES_USER)):
         raise HTTPException(400, "not a file")
     os.set_inheritable(fd, True)
     jid = secrets.token_hex(8)
-    job = {"id": jid, "user": user["user"], "name": name, "state": "extracting", "percent": 0, "started": int(time.time())}
+    job = {"id": jid, "user": user["user"], "kind": "extract", "name": name, "state": "extracting", "percent": 0, "started": int(time.time())}
     with _LOCK:
         for k_ in [k_ for k_, j in JOBS.items() if j.get("finished") and time.time() - j["finished"] > 3600]:
             JOBS.pop(k_, None)
@@ -332,7 +334,7 @@ def _public(j: dict) -> dict:
 def status(jid: str, user=Depends(FILES_USER)):
     j = JOBS.get(jid)
     if not j or j["user"] != user["user"]:
-        raise HTTPException(404, "no such extraction")
+        raise HTTPException(404, "no such job")
     return _public(j)
 
 
@@ -340,7 +342,7 @@ def status(jid: str, user=Depends(FILES_USER)):
 def stop(jid: str, user=Depends(FILES_USER)):
     j = JOBS.get(jid)
     if not j or j["user"] != user["user"]:
-        raise HTTPException(404, "no such extraction")
+        raise HTTPException(404, "no such job")
     j["cancel"] = True
     p = j.get("proc")
     if p:

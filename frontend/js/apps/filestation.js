@@ -22,11 +22,13 @@ WM.register("files", {
     const top = h("div", { class: "fs-top" }, treeBtn, bBack, bFwd, navBtn("⟳", "Refresh", () => (st.search ? runSearch(st.search.q) : go(st.path, true))), pathbar, searchBox);
     const menuBtn = (label, items) => h("button", { class: "btn fs-menu-btn", onclick: (e) => { e.stopPropagation(); popup(e.currentTarget, items()); } }, label, h("span", { class: "fs-caret" }, "▾"));
     const viewBtn = h("button", { class: "btn fs-nav", title: "List / icons", onclick: () => { st.view = st.view === "list" ? "grid" : "list"; try { localStorage.setItem("cyn-fs-view", st.view); } catch {} render(); } });
+    const tasksBtn = h("button", { class: "btn", style: "display:none", onclick: () => tasksDialog() });
     const cmd = h("div", { class: "fs-cmd" },
       menuBtn("Create", () => [["New folder", newFolder, !rw()]]),
       menuBtn("Upload", () => [["Upload files…", () => fileInput.click(), !rw()], ["Upload a folder…", () => folderInput.click(), !rw()]]),
       menuBtn("Action", actionItems),
       h("button", { class: "btn", onclick: () => sharedLinks() }, "Shared links"),
+      tasksBtn,
       h("span", { style: "flex:1" }), viewBtn,
       menuBtn("Settings", () => [[(st.hidden ? "✓ " : "") + "Show hidden files", () => { st.hidden = !st.hidden; go(st.path, true); }],
                                  ["Office documents…", () => OFFICE.setupDialog(), !isAdmin]]));
@@ -89,6 +91,7 @@ WM.register("files", {
     }
     async function loadShares() {
       const shares = await API.get("/api/files/shares");
+      kickJobs();
       nodes.clear();
       tree.replaceChildren(...(shares.length ? shares.map((s) => treeNode(s.name, s.name, 0, s.access === "ro" ? h("span", { class: "muted fs-ro" }, "read-only") : null))
         : [h("p", { class: "muted", style: "padding:8px" }, "No shared folders yet. Create one in Control Panel → Shared Folder.")]));
@@ -314,6 +317,7 @@ WM.register("files", {
       let r;
       try { r = await API.post("/api/files/extract", { path: itemPath(item), dest, folder, password }); }
       catch (e) { return toast("Error: " + (e.message || e)); }
+      kickJobs();
       const bar = h("div", { style: "height:100%;width:0%;background:var(--accent);transition:width .3s" });
       const line = h("div", { class: "muted", style: "font-size:12px" }, t("Checking the archive…"));
       let closed = false, timer = null;
@@ -378,6 +382,7 @@ WM.register("files", {
       let r;
       try { r = await API.post("/api/files/compress", { paths: sel.map(itemPath), ...opts }); }
       catch (e) { return toast("Error: " + (e.message || e)); }
+      kickJobs();
       const bar = h("div", { style: "height:100%;width:0%;background:var(--accent);transition:width .3s" });
       const line = h("div", { class: "muted", style: "font-size:12px" }, t("Gathering the files…"));
       let closed = false;
@@ -459,18 +464,110 @@ WM.register("files", {
     }
     function clip(move) { st.clip = { paths: selected().map(itemPath), move }; render(); }
     async function paste() {
-      await act(() => API.post("/api/files/transfer", { paths: st.clip.paths, dest: st.path, move: st.clip.move }), st.clip.move ? "Moved" : "Copied");
-      if (st.clip.move) st.clip = null;
-      refreshTreeAt(st.path);
-      go(st.path, true);
+      const c = st.clip;
+      if (c.move) st.clip = null;
+      runTransfer(c.paths, st.path, c.move);
     }
     async function transferTo(move) {
       const paths = selected().map(itemPath);
       const dest = await pickFolder(move ? "Move to" : "Copy to", st.search ? st.search.base : st.path);
       if (!dest) return;
-      await act(() => API.post("/api/files/transfer", { paths, dest, move }), `${move ? "Moved" : "Copied"} to ${dest}`);
-      refreshTreeAt(dest);
-      st.search ? runSearch(st.search.q) : go(st.path, true);
+      runTransfer(paths, dest, move);
+    }
+
+    // ---------- copy / move as background jobs (backend fileops.py) ----------
+    async function runTransfer(paths, dest, move, conflict = "ask") {
+      let r;
+      try { r = await API.post("/api/files/jobs/transfer", { paths, dest, move, conflict }); }
+      catch (e) { return toast("Error: " + (e.message || e)); }
+      if (r.conflicts) {
+        const shown = r.conflicts.slice(0, 8);
+        const close = modal(t("Some items are already there"), h("div", {},
+          h("p", {}, `${r.count} ${t(r.count === 1 ? "item already exists in" : "items already exist in")} `, h("b", { translate: "no" }, dest), ":"),
+          h("ul", { style: "margin:6px 0 0 18px;max-height:180px;overflow:auto" }, shown.map((n) => h("li", { translate: "no" }, n)),
+            r.count > shown.length ? h("li", { class: "muted" }, `… ${t("and")} ${r.count - shown.length} ${t("more")}`) : null),
+          h("p", { class: "muted", style: "font-size:12px;margin-top:10px" }, t("Nothing is ever overwritten. Keep both adds a number to the new copy's name."))),
+          [["Cancel", null, ""],
+           [t("Skip those"), () => { close(); runTransfer(paths, dest, move, "skip"); }, ""],
+           [t("Keep both"), () => { close(); runTransfer(paths, dest, move, "rename"); }, "primary"]]);
+        return;
+      }
+      kickJobs();
+      const verb = move ? t("Moving") : t("Copying");
+      const bar = h("div", { style: "height:100%;width:0%;background:var(--accent);transition:width .3s" });
+      const line = h("div", { class: "muted", style: "font-size:12px" }, t("Counting the files…"));
+      let close = null, closed = false;
+      const show = setTimeout(() => {
+        close = modal(`${verb} ${paths.length === 1 ? paths[0].split("/").pop() : paths.length + " " + t("items")} → ${dest}`,
+          h("div", { style: "display:grid;gap:8px;min-width:320px" },
+            h("div", { style: "height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden" }, bar), line),
+          [[t("Stop"), async () => { await API.post(`/api/files/jobs/${r.id}/stop`).catch(() => {}); }, ""],
+           [t("Run in the background"), () => { closed = true; close(); }, "primary"]]);
+      }, 700);
+      const poll = async () => {
+        let j;
+        try { j = await API.get(`/api/files/jobs/${r.id}`); } catch { return setTimeout(poll, 2000); }
+        bar.style.width = (j.percent || 0) + "%";
+        line.textContent = jobLine(j);
+        if (j.state === "done" || j.state === "failed") {
+          clearTimeout(show);
+          if (close && !closed) close();
+          if (j.state === "done") {
+            toast(`${move ? t("Moved") : t("Copied")} ${j.copied_count} ${t(j.copied_count === 1 ? "item" : "items")} → ${dest}` +
+              (j.skipped?.length ? ` · ${j.skipped.length} ${t("skipped")}` : ""));
+          } else if (j.code !== 499) toast(`${move ? t("Couldn't move") : t("Couldn't copy")}: ${t(j.error || "")}` +
+              (j.copied_count ? ` (${j.copied_count} ${t("items were done before that")})` : ""));
+          else toast(t("Stopped") + (j.copied_count ? ` - ${j.copied_count} ${t("items were done before that")}` : ""));
+          refreshTreeAt(dest);
+          st.search ? runSearch(st.search.q) : go(st.path, true);
+          return;
+        }
+        setTimeout(poll, 700);
+      };
+      poll();
+    }
+    function jobLine(j) {
+      if (j.state === "preparing") return j.kind === "compress" ? t("Gathering the files…") : t("Counting the files…");
+      if (j.state === "done") return t("Done");
+      if (j.state === "failed") return j.code === 499 ? t("Stopped") : t(j.error || "Failed");
+      if (j.kind === "transfer" && j.total)
+        return `${j.percent || 0}% · ${fmtBytes(j.done || 0)} / ${fmtBytes(j.total)}` + (j.current ? ` · ${j.current}` : "");
+      return `${j.percent || 0}%` + (j.total ? ` · ${fmtBytes(j.total)}` : "") + (j.files ? ` · ${j.files} ${t("items")}` : "");
+    }
+    const ACTIVE = ["checking", "extracting", "copying", "preparing", "compressing", "moving"];
+    let jobsTimer = null, jobsList = [];
+    async function kickJobs() {
+      clearTimeout(jobsTimer);
+      try { jobsList = await API.get("/api/files/jobs"); } catch { jobsList = []; }
+      const running = jobsList.filter((j) => ACTIVE.includes(j.state)).length;
+      tasksBtn.style.display = jobsList.length ? "" : "none";
+      tasksBtn.textContent = running ? `${t("Background tasks")} (${running})` : t("Background tasks");
+      tasksBtn.classList.toggle("primary", !!running);
+      if (running && body.isConnected) jobsTimer = setTimeout(kickJobs, 1500);
+    }
+    function tasksDialog() {
+      const box = h("div", { style: "display:grid;gap:12px;min-width:360px;max-height:60vh;overflow:auto" });
+      const what = (j) => (j.state === "done"
+        ? { transfer: j.move ? t("Moved") : t("Copied"), extract: t("Extracted"), compress: t("Created") }
+        : { transfer: j.move ? t("Moving") : t("Copying"), extract: t("Extracting"), compress: t("Compressing") })[j.kind] || "";
+      const draw = () => {
+        box.replaceChildren(...(jobsList.length ? jobsList.map((j) => {
+          const on = ACTIVE.includes(j.state);
+          return h("div", { style: "display:grid;gap:4px" },
+            h("div", { style: "display:flex;gap:8px;align-items:center" },
+              h("b", { style: "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, `${what(j)} `, h("span", { translate: "no" }, j.name || ""),
+                j.dest ? h("span", { class: "muted", translate: "no" }, ` → ${j.dest}`) : null),
+              on ? h("button", { class: "btn", onclick: async () => { await API.post(`/api/files/jobs/${j.id}/stop`).catch(() => {}); kickJobs(); } }, t("Stop"))
+                : h("span", { class: "pill " + (j.state === "done" ? "ok" : j.code === 499 ? "" : "bad") }, t(j.state === "done" ? "done" : j.code === 499 ? "stopped" : "failed"))),
+            h("div", { style: "height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden" },
+              h("div", { style: `height:100%;width:${j.state === "done" ? 100 : j.percent || 0}%;background:${j.state === "failed" ? "var(--bad, #d55)" : "var(--accent)"}` })),
+            h("div", { class: "muted", style: "font-size:12px" }, jobLine(j)));
+        }) : [h("p", { class: "muted" }, t("Nothing running."))]));
+      };
+      draw();
+      modal(t("Background tasks"), box);
+      const tick = async () => { if (!box.isConnected) return; await kickJobs(); draw(); setTimeout(tick, 1000); };
+      setTimeout(tick, 1000);
     }
     function refreshTreeAt(path) {
       const n = nodes.get(path); if (!n) return;
