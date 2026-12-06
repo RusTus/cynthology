@@ -3004,7 +3004,9 @@ async function cpSnmp(p) {
 
 async function cpWall(p) {
   const s = await API.get("/api/wall");
-  const f = { ...s, jellyfin_key: null };
+  const f = { ...s, jellyfin_key: null, camera_ids: [...(s.camera_ids || [])], photo_albums: [...(s.photo_albums || [])] };
+  const cams = await API.get("/api/surveillance").then((r) => r.cameras || []).catch(() => []);
+  const albums = await API.get("/api/photos/albums").catch(() => []);
   const err = h("div", { class: "err" });
   const host = location.hostname.includes(":") ? `[${location.hostname}]` : location.hostname;
   const link = s.path ? `http://${host}:${s.port}${s.path}` : "";
@@ -3035,13 +3037,39 @@ async function cpWall(p) {
         h("label", { style: "flex:1;min-width:220px" }, t("Never show stills for these Jellyfin users (comma-separated)"),
           h("input", { value: (f.frames_hide_users || []).join(", "), oninput: (e) => (f.frames_hide_users = e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }))),
       h("div", { class: "muted", style: "font-size:12px;margin-left:24px" }, t("With a rating limit, titles without a rating get no still. These limits don't affect poster art.")),
+      chk("recent", t("Show what was recently added to Jellyfin")),
+      chk("graphs", t("Show the last 24 hours as small graphs under CPU, memory, temperature and network")),
+      h("h3", { style: "margin:14px 0 4px" }, t("Cameras")),
+      chk("cameras", t("Show the Surveillance cameras (a new picture every 5 seconds)")),
+      cams.length ? h("div", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-left:24px" }, h("span", { class: "muted" }, t("Which (none ticked: all):")),
+        ...cams.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.camera_ids.includes(c.id),
+          onchange: (e) => (f.camera_ids = e.target.checked ? [...f.camera_ids, c.id] : f.camera_ids.filter((x) => x !== c.id)) }), c.name)))
+        : h("div", { class: "muted", style: "font-size:12px;margin-left:24px" }, t("No cameras set up in Surveillance.")),
+      h("h3", { style: "margin:14px 0 4px" }, t("Photo frame")),
+      chk("photo_frame", t("While nothing is playing, show photos (a new one every 20 seconds)")),
+      h("div", { style: "margin-left:24px" },
+        albums.length ? h("div", { style: "display:flex;gap:14px;flex-wrap:wrap" }, h("span", { class: "muted" }, t("From your albums:")),
+          ...albums.map((a) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.photo_albums.includes(a.id),
+            onchange: (e) => (f.photo_albums = (e.target.checked ? [...f.photo_albums, a.id] : f.photo_albums.filter((x) => x !== a.id))
+              .filter((x) => albums.some((b) => b.id === x))) }), `${a.name} (${a.count})`)))
+          : h("div", { class: "muted", style: "font-size:12px" }, t("Make an album in Photos to choose it here.")),
+        chk("on_this_day", t("And “on this day” in earlier years, from the shared photo folders (never anyone's personal Photos)")),
+        s.photo_owner && (s.photo_albums || []).length ? h("div", { class: "muted", style: "font-size:12px" }, t("Albums chosen by:") + " " + s.photo_owner) : null),
+      h("h3", { style: "margin:14px 0 4px" }, t("Alerts and night")),
+      chk("takeover", t("When something serious happens (a drive or volume problem, a failed backup, a power cut, the ransomware shield), fill the whole screen for a minute, then keep a red banner until it's fixed")),
+      chk("dim", t("Dim the screen at night")),
+      h("div", { style: "display:flex;gap:12px;margin-left:24px" },
+        h("label", {}, t("From"), h("input", { type: "time", value: f.dim_from, oninput: (e) => (f.dim_from = e.target.value) })),
+        h("label", {}, t("To"), h("input", { type: "time", value: f.dim_to, oninput: (e) => (f.dim_to = e.target.value) }))),
       err,
       h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async (e) => {
         err.textContent = ""; e.target.disabled = true;
         try {
           await API.put("/api/wall", { enabled: f.enabled, port: f.port, lan_only: f.lan_only, show_users: f.show_users, title: f.title,
             jellyfin_url: f.jellyfin_url, jellyfin_key: f.jellyfin_key, posters: f.posters, frames: f.frames,
-            frames_max_rating: f.frames_max_rating || "", frames_hide_users: f.frames_hide_users || [] });
+            frames_max_rating: f.frames_max_rating || "", frames_hide_users: f.frames_hide_users || [],
+            recent: f.recent, graphs: f.graphs, cameras: f.cameras, camera_ids: f.camera_ids, photo_frame: f.photo_frame,
+            photo_albums: f.photo_albums, on_this_day: f.on_this_day, takeover: f.takeover, dim: f.dim, dim_from: f.dim_from, dim_to: f.dim_to });
           toast(t("Saved")); p.replaceChildren(); cpWall(p);
         } catch (x) { err.textContent = x.message; e.target.disabled = false; }
       } }, t("Save"))),

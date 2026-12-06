@@ -41,13 +41,13 @@ def test_local_network_only():
 
 
 def test_link_needed_and_settings(conf):
-    r = wall.put_wall(wall.Wall(enabled=True, port=18090, title="FAGIN", jellyfin_key="secret-key"), _=None)
+    r = wall.put_wall(wall.Wall(enabled=True, port=18090, title="FAGIN", jellyfin_key="secret-key"), user=None)
     assert r["path"].startswith("/?k=") and r["has_jellyfin_key"] and "jellyfin_key" not in r and "token" not in r
     assert oct(os.stat(conf / "wall.json").st_mode & 0o777) == "0o600"
     k = r["path"][4:]
     c = TestClient(wall.wall_app)                       # (the test client's address is "testclient": not local)
     assert c.get("/data", params={"k": k}).status_code == 403
-    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), _=None)
+    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), user=None)
     assert wall.load()["jellyfin_key"] == "secret-key"   # (kept when not sent)
     assert c.get("/data", params={"k": "nope"}).status_code == 404
     assert c.get("/data").status_code == 404
@@ -61,14 +61,14 @@ def test_link_needed_and_settings(conf):
     old = k
     k = wall.new_link(_=None)["path"][4:]
     assert k != old and c.get("/data", params={"k": old}).status_code == 404
-    wall.put_wall(wall.Wall(enabled=False, lan_only=False), _=None)
+    wall.put_wall(wall.Wall(enabled=False, lan_only=False), user=None)
     assert c.get("/data", params={"k": k}).status_code == 404
 
 
 def test_bad_settings(conf):
     for bad in ({"jellyfin_url": "file:///etc/passwd"}, {"jellyfin_url": "javascript:x"}):
         with pytest.raises(HTTPException):
-            wall.put_wall(wall.Wall(**bad), _=None)
+            wall.put_wall(wall.Wall(**bad), user=None)
     with pytest.raises(Exception):
         wall.Wall(port=80)
 
@@ -81,7 +81,7 @@ def test_port_in_use(conf):
     s.listen(1)
     try:
         with pytest.raises(HTTPException):
-            wall.put_wall(wall.Wall(enabled=True, port=s.getsockname()[1]), _=None)
+            wall.put_wall(wall.Wall(enabled=True, port=s.getsockname()[1]), user=None)
     finally:
         s.close()
 
@@ -175,13 +175,13 @@ def test_posters_and_stills_only_for_whats_playing(conf):
     poster_slot = out[0]["poster"][4:]
     assert wall._slots[poster_slot] == {"kind": "poster", "item": "show1"}               # (an episode shows its series' poster)
     assert wall.add_media(wall.parse_jellyfin(s, False), {**cfg, "frames": False, "posters": False})[0].keys().isdisjoint({"poster", "frame"})
-    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), _=None)
+    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), user=None)
     k = wall.load()["token"]
     c = TestClient(wall.wall_app)
     j = c.get("/data", params={"k": k}).json()                        # (DEV sample: one movie, posters on by default)
     assert j["jellyfin"][0]["poster"] and "frame" not in j["jellyfin"][0]
     r = c.get("/" + j["jellyfin"][0]["poster"], params={"k": k})
-    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     assert c.get("/" + j["jellyfin"][0]["poster"], params={"k": "nope"}).status_code == 404
     assert c.get("/art/" + "0" * 20, params={"k": k}).status_code == 404               # (nothing playing under that name)
     assert c.get("/art/..%2Fwall.json", params={"k": k}).status_code == 404
@@ -222,3 +222,47 @@ def test_still_taken_at_the_viewers_position(tmp_path):
         assert r.returncode == 0 and r.stdout[:4] == b"RIFF", r.stderr
         outs.append(r.stdout)
     assert outs[0] != outs[1]                                          # (a different moment, a different picture)
+
+
+def test_recently_added_one_per_series():
+    items = [{"Id": "e1", "SeriesId": "s1", "SeriesName": "Show", "Type": "Episode"},
+             {"Id": "e2", "SeriesId": "s1", "SeriesName": "Show", "Type": "Episode"},
+             {"Id": "m1", "Name": "Film", "Type": "Movie", "ProductionYear": 2025},
+             {"Id": "m2", "Name": "", "Type": "Movie"}]
+    out = wall.parse_recent(items)
+    assert [(x["title"], x["sub"], x["_poster"]) for x in out] == [("Show", "new episode", "s1"), ("Film", "2025", "m1")]
+
+
+def test_cameras_photos_recent_and_screen_settings(conf):
+    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False, cameras=True, photo_frame=True, dim=True,
+                            dim_from="22:30", dim_to="06:45"), user={"user": "admin", "admin": True})
+    k = wall.load()["token"]
+    c = TestClient(wall.wall_app)
+    j = c.get("/data", params={"k": k}).json()
+    assert [x["name"] for x in j["cameras"]] == ["Front door", "Garage"] and j["photos"] and j["recent"]
+    assert j["screen"] == {"takeover": True, "dim": True, "dim_from": "22:30", "dim_to": "06:45"}
+    assert set(j["graphs"]) == {"cpu", "mem", "temp", "rx", "tx"} and j["power"]["watts"]
+    assert j["volumes"][0]["full_in_days"] == 163
+    for url in (j["cameras"][0]["pic"], j["photos"][0]["pic"], j["recent"][0]["poster"]):
+        r = c.get("/" + url, params={"k": k})
+        assert r.status_code == 200 and r.headers["content-type"].startswith("image/"), url
+    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), user={"user": "admin", "admin": True})
+    assert c.get("/" + j["cameras"][0]["pic"], params={"k": k}).status_code == 404   # (switched off: gone at once)
+    j = c.get("/data", params={"k": k}).json()
+    assert j["cameras"] == [] and j["photos"] == []                              # (both off by default)
+    with pytest.raises(Exception):
+        wall.Wall(dim_from="25:00")
+
+
+def test_albums_are_the_saving_admins_own(conf, monkeypatch):
+    from cynthology import photos
+    monkeypatch.setattr(photos, "albums", lambda user: [{"id": 7}] if user["user"] == "ann" else [{"id": 9}])
+    ann, ben = {"user": "ann", "admin": True}, {"user": "ben", "admin": True}
+    wall.put_wall(wall.Wall(photo_frame=True, photo_albums=[7]), user=ann)
+    assert wall.load()["photo_owner"] == "ann"
+    wall.put_wall(wall.Wall(photo_frame=True, photo_albums=[7], title="x"), user=ben)    # (albums unchanged: still ann's)
+    assert wall.load()["photo_owner"] == "ann"
+    with pytest.raises(HTTPException):
+        wall.put_wall(wall.Wall(photo_frame=True, photo_albums=[7, 9]), user=ben)         # (ann's album isn't ben's to pick)
+    wall.put_wall(wall.Wall(photo_frame=True, photo_albums=[9]), user=ben)
+    assert wall.load()["photo_owner"] == "ben"

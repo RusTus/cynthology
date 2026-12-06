@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3114 entries.
+// Generated from the English UI strings (see i18n.js). 3129 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3113,5 +3113,20 @@ i18nAdd("fr", {
 "Up to PG / TV-PG": "Jusqu'à PG / TV-PG",
 "G / TV-G only": "G / TV-G uniquement",
 "Never show stills for these Jellyfin users (comma-separated)": "Jamais d'images pour ces utilisateurs Jellyfin (séparés par des virgules)",
-"With a rating limit, titles without a rating get no still. These limits don't affect poster art.": "Avec une limite, les titres sans classification n'ont pas d'image. Ces limites ne concernent pas les affiches."
+"With a rating limit, titles without a rating get no still. These limits don't affect poster art.": "Avec une limite, les titres sans classification n'ont pas d'image. Ces limites ne concernent pas les affiches.",
+"Show what was recently added to Jellyfin": "Afficher les ajouts récents dans Jellyfin",
+"Show the last 24 hours as small graphs under CPU, memory, temperature and network": "Afficher les 24 dernières heures en petits graphiques sous processeur, mémoire, température et réseau",
+"Cameras": "Caméras",
+"Show the Surveillance cameras (a new picture every 5 seconds)": "Afficher les caméras de Surveillance (une nouvelle image toutes les 5 secondes)",
+"Which (none ticked: all):": "Lesquelles (aucune cochée : toutes) :",
+"No cameras set up in Surveillance.": "Aucune caméra configurée dans Surveillance.",
+"Photo frame": "Cadre photo",
+"While nothing is playing, show photos (a new one every 20 seconds)": "Quand rien n'est en lecture, afficher des photos (une nouvelle toutes les 20 secondes)",
+"From your albums:": "Depuis vos albums :",
+"Make an album in Photos to choose it here.": "Créez un album dans Photos pour le choisir ici.",
+"And “on this day” in earlier years, from the shared photo folders (never anyone's personal Photos)": "Et « ce jour-là » les années précédentes, depuis les dossiers photo partagés (jamais les photos personnelles de quiconque)",
+"Albums chosen by:": "Albums choisis par :",
+"Alerts and night": "Alertes et nuit",
+"When something serious happens (a drive or volume problem, a failed backup, a power cut, the ransomware shield), fill the whole screen for a minute, then keep a red banner until it's fixed": "Quand quelque chose de grave arrive (problème de disque ou de volume, sauvegarde échouée, coupure de courant, bouclier anti-rançongiciel), remplir tout l'écran pendant une minute, puis garder un bandeau rouge jusqu'à la résolution",
+"Dim the screen at night": "Assombrir l'écran la nuit"
 });

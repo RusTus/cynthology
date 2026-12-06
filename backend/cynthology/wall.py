@@ -34,7 +34,9 @@ router = APIRouter(prefix="/api/wall", tags=["wall"])
 CONF = os.path.join(STATE_DIR, "wall.json")
 DEFAULTS = {"enabled": False, "port": 8090, "token": "", "lan_only": True, "show_users": False, "title": "",
             "jellyfin_url": "http://127.0.0.1:8096", "jellyfin_key": "",
-            "posters": True, "frames": False, "frames_max_rating": "", "frames_hide_users": []}
+            "posters": True, "frames": False, "frames_max_rating": "", "frames_hide_users": [],
+            "recent": True, "cameras": False, "camera_ids": [], "photo_frame": False, "photo_albums": [], "photo_owner": "",
+            "on_this_day": True, "takeover": True, "dim": False, "dim_from": "23:00", "dim_to": "07:00", "graphs": True}
 PAGE = os.path.abspath(os.path.join(os.environ.get("CYN_WEB", os.path.join(os.path.dirname(__file__), "..", "..", "frontend")), "wall.html"))
 _lock = threading.Lock()
 _server = None
@@ -203,11 +205,16 @@ def _slot(kind: str, ident: str) -> str:
     return hmac.new(_KEY, f"{kind}:{ident}".encode(), "sha256").hexdigest()[:20]
 
 
-def add_media(items: list[dict] | None, cfg: dict) -> list[dict] | None:
-    """Give each playing title its poster / still address, and drop the internal fields."""
+def add_media(items: list[dict] | None, cfg: dict, slots: dict | None = None) -> list[dict] | None:
+    """Give each playing title its poster / still address, and drop the internal fields.
+    slots: collect the pictures here (the snapshot commits them all at once); None: commit now."""
+    commit = slots is None
+    slots = {} if slots is None else slots
     if items is None:
+        if commit:
+            _commit(slots)
         return None
-    slots, out = {}, []
+    out = []
     now = time.time()
     for it in items:
         pub = {k: v for k, v in it.items() if not k.startswith("_")}
@@ -220,12 +227,18 @@ def add_media(items: list[dict] | None, cfg: dict) -> list[dict] | None:
             slots[sl] = {"kind": "frame", "item": it["_id"], "pos": it.get("_pos") or 0, "path": it.get("_path", "")}
             pub["frame"] = f"art/{sl}?b={int(now // FRAME_EVERY)}"
         out.append(pub)
+    if commit:
+        _commit(slots)
+    return out
+
+
+def _commit(slots: dict) -> None:
+    """The pictures the page may ask for now; anything else is forgotten."""
     with _img_lock:
         _slots.clear()
         _slots.update(slots)
-        for key in [k for k in _imgs if k.split("@")[0] not in slots]:     # (not playing any more: forget it)
+        for key in [k for k in _imgs if k.split("@")[0] not in slots]:     # (not showing any more: forget it)
             _imgs.pop(key, None)
-    return out
 
 
 def _jf_get(cfg: dict, path: str, limit: int) -> tuple[bytes, str]:
@@ -241,7 +254,7 @@ def _jf_get(cfg: dict, path: str, limit: int) -> tuple[bytes, str]:
 
 def _poster(cfg: dict, item: str) -> tuple[bytes, str]:
     if DEV:
-        return _dev_picture(200, 300, "#2b4a6f"), "image/webp"
+        return _dev_picture(200, 300, "#2b4a6f"), "image/png"
     body, ctype = _jf_get(cfg, f"/Items/{urllib.parse.quote(item, safe='')}/Images/Primary?maxWidth=300&quality=85", 3_000_000)
     if ctype.split(";")[0].strip() not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
         raise ValueError("not a picture")
@@ -271,7 +284,7 @@ def _host_path(container_path: str) -> str | None:
 
 def _frame(cfg: dict, sl: dict) -> tuple[bytes, str]:
     if DEV:
-        return _dev_picture(320, 180, "#3a2f1f"), "image/webp"
+        return _dev_picture(320, 180, "#3a2f1f"), "image/png"
     path = sl.get("path")
     if not path:        # (older Jellyfin: ask for the file's path)
         body, _ = _jf_get(cfg, f"/Items?ids={urllib.parse.quote(sl['item'], safe='')}&fields=Path", 1_000_000)
@@ -306,16 +319,15 @@ def _frame(cfg: dict, sl: dict) -> tuple[bytes, str]:
 
 
 def _dev_picture(w: int, h: int, color: str) -> bytes:
-    import io
-    from PIL import Image, ImageDraw
-    img = Image.new("RGB", (w, h), color)
-    d = ImageDraw.Draw(img)
-    light = tuple(min(255, c + 25) for c in img.getpixel((0, 0)))
-    for i in range(0, w + h, 24):
-        d.line([(i, 0), (i - h, h)], fill=light, width=6)
-    out = io.BytesIO()
-    img.save(out, "WEBP", quality=80)
-    return out.getvalue()
+    """A plain striped PNG (development mode only; no Pillow needed)."""
+    import struct
+    import zlib
+    rgb = bytes(int(color[k:k + 2], 16) for k in (1, 3, 5))
+    light = bytes(min(255, c + 25) for c in rgb)
+    rows = b"".join(b"\0" + b"".join(light if (x + y) % 24 < 6 else rgb for x in range(w)) for y in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
 
 
 def media(cfg: dict, slot: str) -> tuple[bytes, str]:
@@ -324,13 +336,21 @@ def media(cfg: dict, slot: str) -> tuple[bytes, str]:
         sl = _slots.get(slot)
     if not sl:
         raise HTTPException(404, "not playing")
-    key = slot + ("@" + str(int(time.time() // FRAME_EVERY)) if sl["kind"] == "frame" else "")
+    every = {"frame": FRAME_EVERY, "camera": CAMERA_EVERY}.get(sl["kind"])
+    key = slot + ("@" + str(int(time.time() // every)) if every else "")
     with _img_lock:
         hit = _imgs.get(key)
     if hit:
         return hit[1], hit[2]
     try:
-        data, ctype = _poster(cfg, sl["item"]) if sl["kind"] == "poster" else _frame(cfg, sl)
+        if sl["kind"] == "poster":
+            data, ctype = _poster(cfg, sl["item"])
+        elif sl["kind"] == "frame":
+            data, ctype = _frame(cfg, sl)
+        elif sl["kind"] == "camera":
+            data, ctype = _camera(sl["item"])
+        else:
+            data, ctype = _photo(sl["item"], sl.get("owner", ""))
     except Exception:  # noqa: BLE001 - no picture: the page just leaves it out
         raise HTTPException(404, "no picture")
     with _img_lock:
@@ -339,6 +359,181 @@ def media(cfg: dict, slot: str) -> tuple[bytes, str]:
                 _imgs.pop(k, None)
             _imgs[key] = (time.time(), data, ctype)
     return data, ctype
+
+
+# ---------- cameras, photo frame, recently added ----------
+
+CAMERA_EVERY = 5
+_slow: dict[str, tuple[float, object]] = {}            # name -> (when, value): figures that change slowly
+
+
+def _cached(name: str, ttl: float, fn, default=None):
+    hit = _slow.get(name)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    v = _safe(fn, default)
+    _slow[name] = (time.time(), v)
+    return v
+
+
+def _camera(cid: str) -> tuple[bytes, str]:
+    if DEV:
+        return _dev_picture(640, 360, "#1c2430"), "image/png"
+    from . import surveillance
+    data = surveillance.read_live(cid)
+    if not data:
+        raise ValueError("no picture")
+    return data, "image/jpeg"
+
+
+def cameras(cfg: dict, slots: dict) -> list[dict]:
+    if not cfg.get("cameras"):
+        return []
+    if DEV:
+        cams = [{"id": "devcam01", "name": "Front door"}, {"id": "devcam02", "name": "Garage"}]
+    else:
+        from . import surveillance
+        cams = surveillance.wall_cameras(cfg.get("camera_ids") or [])
+    out = []
+    b = int(time.time() // CAMERA_EVERY)
+    for c in cams[:4]:
+        sl = _slot("camera", c["id"])
+        slots[sl] = {"kind": "camera", "item": c["id"]}
+        out.append({"name": c["name"], "pic": f"art/{sl}?b={b}"})
+    return out
+
+
+def _photo(iid: int, owner: str) -> tuple[bytes, str]:
+    if DEV:
+        return _dev_picture(480, 320, ["#4b3b2a", "#2a4b3b", "#3b2a4b"][iid % 3]), "image/png"
+    from . import photos
+    return photos.wall_thumb(iid, owner), "image/webp"
+
+
+def photo_frame(cfg: dict, slots: dict) -> list[dict]:
+    """A changing set of up to 30 pictures (the page shows one at a time while nothing is playing)."""
+    if not cfg.get("photo_frame"):
+        return []
+    if DEV:
+        items = [(1, "2019-12-06 10:00:00"), (2, "2021-12-06 15:30:00"), (3, "2023-07-14 09:12:00")]
+    else:
+        from . import photos
+        items = _cached("photos", 600, lambda: photos.wall_items([int(a) for a in cfg.get("photo_albums") or []],
+                                                                 cfg.get("photo_owner", ""), cfg.get("on_this_day", True)), [])
+    if not items:
+        return []
+    import random
+    rnd = random.Random(int(time.time() // 3600))          # (a different selection every hour, the same for every screen)
+    pick = rnd.sample(items, min(30, len(items)))
+    out = []
+    today = time.strftime("%m-%d")
+    for iid, taken in pick:
+        sl = _slot("photo", str(iid))
+        slots[sl] = {"kind": "photo", "item": iid, "owner": cfg.get("photo_owner", "")}
+        year = (taken or "")[:4]
+        when = f"{int(time.strftime('%Y')) - int(year)} years ago today" if year.isdigit() and (taken or "")[5:10] == today and year < time.strftime("%Y") else (taken or "")[:10]
+        out.append({"pic": f"art/{sl}", "when": when.replace("1 years", "1 year")})
+    return out
+
+
+def parse_recent(items: list, limit: int = 8) -> list[dict]:
+    """Jellyfin's newest items -> one entry per film or series (pure; unit tested)."""
+    out, seen = [], set()
+    for it in items or []:
+        if it.get("Type") == "Episode":
+            key, title, poster = "s:" + str(it.get("SeriesId") or it.get("SeriesName")), it.get("SeriesName") or "", it.get("SeriesId") or it.get("Id")
+            sub = "new episode"
+        else:
+            key, title, poster = "i:" + str(it.get("Id")), it.get("Name") or "", it.get("Id")
+            sub = str(it.get("ProductionYear") or "")
+        if not title or key in seen:
+            continue
+        seen.add(key)
+        out.append({"title": title, "sub": sub, "_poster": str(poster or "")})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _recent_from_jellyfin(cfg: dict) -> list[dict]:
+    if DEV:
+        return parse_recent([{"Id": "r1", "Name": "Night Train", "Type": "Movie", "ProductionYear": 2025},
+                             {"Id": "e1", "SeriesId": "s1", "SeriesName": "Harbour Lights", "Type": "Episode"},
+                             {"Id": "e2", "SeriesId": "s1", "SeriesName": "Harbour Lights", "Type": "Episode"},
+                             {"Id": "r2", "Name": "The Quiet Field", "Type": "Movie", "ProductionYear": 2024},
+                             {"Id": "r3", "Name": "Paper Boats", "Type": "Movie", "ProductionYear": 2023}])
+    if not cfg.get("jellyfin_key"):
+        return []
+    body, _ = _jf_get(cfg, "/Items?SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Episode&Recursive=true"
+                           "&Limit=40&Fields=ProductionYear&EnableImages=false", 2_000_000)
+    return parse_recent(json.loads(body).get("Items") or [])
+
+
+def recent(cfg: dict, slots: dict) -> list[dict]:
+    if not cfg.get("recent"):
+        return []
+    out = []
+    for it in _cached("recent", 600, lambda: _recent_from_jellyfin(cfg), []) or []:
+        pub = {k: v for k, v in it.items() if not k.startswith("_")}
+        if it.get("_poster"):
+            sl = _slot("poster", it["_poster"])
+            slots[sl] = {"kind": "poster", "item": it["_poster"]}
+            pub["poster"] = f"art/{sl}"
+        out.append(pub)
+    return out
+
+
+# ---------- graphs, power, outlook ----------
+
+def _graphs() -> dict:
+    """The last 24 hours, about 48 points per figure (for the tiles' small graphs)."""
+    from . import metrics
+    if DEV:
+        import math
+        return {f: [round(30 + 20 * math.sin(i / 6 + n), 1) for i in range(48)] for n, f in enumerate(("cpu", "mem", "temp", "rx", "tx"))}
+    db = metrics.connect()
+    try:
+        q = metrics.query(db, "24h", int(time.time()))
+    finally:
+        db.close()
+    out = {}
+    for f in ("cpu", "mem", "temp", "rx", "tx"):
+        pts = q.get(f) or []
+        step = max(1, len(pts) // 48)
+        out[f] = [None if not any(x is not None for x in pts[i:i + step]) else
+                  round(sum(x for x in pts[i:i + step] if x is not None) / sum(x is not None for x in pts[i:i + step]), 2)
+                  for i in range(0, len(pts), step)][-48:]
+    return out
+
+
+def _power() -> dict | None:
+    from . import energy, ups
+    out = {}
+    if DEV:
+        out = {"watts": 46.2, "cost_month": 9.84, "currency": "$"}
+    else:
+        cfg = energy.load()
+        with energy._lock:
+            db = energy.connect()
+            try:
+                sm = energy.summary(db, cfg, time.time())
+            finally:
+                db.close()
+        if sm.get("now") and time.time() - (sm["now"].get("time") or 0) < 600:
+            out = {"watts": sm["now"]["watts"], "cost_month": sm["cost_month"] if cfg.get("price") else None, "currency": cfg.get("currency", "$")}
+    u = ups.status() if not DEV else {"enabled": True, "connected": True, "charge": 100, "runtime": 2400, "on_battery": False, "status": "On mains power"}
+    if u.get("enabled"):
+        out["ups"] = {"connected": bool(u.get("connected")), "charge": u.get("charge"), "runtime": u.get("runtime"),
+                      "on_battery": bool(u.get("on_battery")), "low": bool(u.get("low_battery")), "status": u.get("status", "")}
+    return out or None
+
+
+def _outlook() -> dict:
+    """Volume name -> days until full (only volumes that are filling up)."""
+    from . import forecast
+    if DEV:
+        return {"Volume 1": 163, "Volume 2": None}
+    return {v["name"]: v.get("days_left") for v in forecast.volume_forecasts()}
 
 
 def _downloads() -> list[dict]:
@@ -409,10 +604,20 @@ def snapshot(cfg: dict) -> dict:
     conns = _safe(lambda: connections.current(), {"devices": [], "counts": {}, "flags": []})
     devices = [{"device": d["device"], "protocols": d["protocols"], "new": d["new"], "outside": d["outside"],
                 **({"users": d["users"]} if cfg["show_users"] else {})} for d in conns["devices"]]
+    slots: dict = {}
+    vols = _safe(_volumes, [])
+    days_left = _cached("outlook", 600, _outlook, {}) or {}
+    for x in vols:
+        x["full_in_days"] = days_left.get(x["name"])
     v = {"name": cfg.get("title") or socket.gethostname(), "time": int(time.time()), "health": _safe(_health, {"status": "unknown", "issues": []}),
-         "load": _safe(_load_now, {}), "volumes": _safe(_volumes, []), "jellyfin": _safe(lambda: add_media(_jellyfin(cfg), cfg)),
+         "load": _safe(_load_now, {}), "volumes": vols, "jellyfin": _safe(lambda: add_media(_jellyfin(cfg), cfg, slots)),
+         "recent": _safe(lambda: recent(cfg, slots), []), "cameras": _safe(lambda: cameras(cfg, slots), []),
+         "photos": _safe(lambda: photo_frame(cfg, slots), []),
+         "graphs": _cached("graphs", 60, _graphs, {}) if cfg.get("graphs") else {}, "power": _cached("power", 30, _power),
+         "screen": {k: cfg.get(k) for k in ("takeover", "dim", "dim_from", "dim_to")},
          "downloads": _safe(_downloads, []), "jobs": _safe(_jobs, []), "backups": _safe(_backups, []),
          "devices": devices, "counts": conns.get("counts", {}), "security": _safe(lambda: _security(cfg["show_users"], conns), {"flags": [], "verdict": "ok"})}
+    _commit(slots)
     with _lock:
         _cache.update(t=time.time(), v=v)
     return v
@@ -541,6 +746,17 @@ class Wall(BaseModel):
     frames: bool = False
     frames_max_rating: str = Field("", pattern=r"^(|pg13|pg|g)$")
     frames_hide_users: list[str] = Field([], max_length=50)
+    recent: bool = True
+    cameras: bool = False
+    camera_ids: list[str] = Field([], max_length=64)
+    photo_frame: bool = False
+    photo_albums: list[int] = Field([], max_length=50)
+    on_this_day: bool = True
+    takeover: bool = True
+    dim: bool = False
+    dim_from: str = Field("23:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    dim_to: str = Field("07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    graphs: bool = True
 
 
 def _public(cfg: dict) -> dict:
@@ -554,9 +770,21 @@ def get_wall(_=Depends(require_admin)):
 
 
 @router.put("")
-def put_wall(body: Wall, _=Depends(require_admin)):
+def put_wall(body: Wall, user=Depends(require_admin)):
     cfg = load()
     new = body.model_dump()
+    new["camera_ids"] = sorted({c for c in new["camera_ids"] if re.fullmatch(r"[a-z0-9]{8}", c)})
+    new["photo_albums"] = sorted(set(new["photo_albums"]))
+    if new["photo_albums"] == sorted(cfg.get("photo_albums") or []):
+        new["photo_owner"] = cfg.get("photo_owner", "")
+    else:                       # (albums are personal: only the administrator saving may choose their own)
+        owner = (user or {}).get("user", "")
+        new["photo_owner"] = owner
+        if new["photo_albums"]:
+            from . import photos
+            own = {a["id"] for a in photos.albums({"user": owner, "admin": True})}
+            if not set(new["photo_albums"]) <= own:
+                raise HTTPException(400, "choose from your own albums in Photos")
     if new["jellyfin_key"] is None:
         new["jellyfin_key"] = cfg["jellyfin_key"]
     u = urllib.parse.urlparse(new["jellyfin_url"].strip())
@@ -572,6 +800,7 @@ def put_wall(body: Wall, _=Depends(require_admin)):
     with _img_lock:
         _slots.clear()
         _imgs.clear()
+    _slow.clear()
     start()
     return _public(new)
 

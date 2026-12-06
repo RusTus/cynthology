@@ -230,3 +230,25 @@ def test_people_merge_remove_and_turn_off(env, monkeypatch):
     monkeypatch.setattr(__import__("cynthology.faces", fromlist=["x"]), "ready", lambda cfg: cfg.get("faces"))
     assert c.put("/api/photos/settings", json={"shares": ["photo"], "personal": True, "faces": False}).status_code == 200
     assert c.get("/api/photos/people", params={"hidden": True}).json() == []
+
+
+def test_wall_photo_frame_never_shows_other_peoples_personal_photos(env):
+    c, who, _ = env
+    photos.update_index()
+    db = photos._db()
+    ids = {os.path.basename(rel): (iid, space) for iid, rel, space in db.execute("SELECT id, rel, space FROM items")}
+    db.close()
+    aid = c.post("/api/photos/albums", json={"name": "Wall"}).json()["id"]
+    c.post(f"/api/photos/albums/{aid}/items", json={"ids": [ids["mine.jpg"][0], ids["cat.jpg"][0]]})
+    got = {i for i, _ in photos.wall_items([aid], "bob", False)}
+    assert got == {ids["mine.jpg"][0], ids["cat.jpg"][0]}                       # (the owner's album: own + shared photos)
+    assert photos.wall_items([aid], "eve", False) == []                         # (someone else's album: nothing)
+    day = {i for i, _ in photos.wall_items([], "bob", True, today="2026-07-14")}
+    assert day == {ids["beach.jpg"][0]}                                         # (on this day: the shared folder only)
+    assert photos.wall_items([], "bob", True, today="2026-06-06") == []         # (eve's personal photo of that day: never)
+    assert photos.wall_items([], "bob", True, today="2023-07-14") == []         # (only earlier years)
+    assert photos.wall_thumb(ids["mine.jpg"][0], "bob")[:4] == b"RIFF"
+    for iid, owner in ((ids["hers.jpg"][0], "bob"), (ids["mine.jpg"][0], "eve"), (99999, "bob")):
+        with pytest.raises(Exception) as e:
+            photos.wall_thumb(iid, owner)
+        assert getattr(e.value, "status_code", None) == 404

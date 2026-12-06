@@ -462,6 +462,51 @@ def thumb(iid: int, size: int = 256, user=Depends(APP_USER)):
     return Response(data, media_type="image/webp", headers={"Cache-Control": "private, max-age=604800", **preview.SANDBOX})
 
 
+def wall_items(albums: list[int], owner: str, on_this_day: bool, today: str | None = None) -> list[tuple[int, str]]:
+    """Pictures for the wall display's photo frame: (id, date taken).
+    From the albums its administrator chose (what that administrator may see), and "on this day" in earlier
+    years from the shared photo folders only - never from anyone's personal Photos."""
+    if not os.path.exists(DB):
+        return []
+    from .auth import _is_admin
+    out: dict[int, str] = {}
+    c = _db()
+    try:
+        if albums and owner and (DEV or _is_admin(owner)):
+            vis = list(visible_spaces({"user": owner, "admin": True}))
+            q = (f"SELECT i.id, i.taken FROM album_items a JOIN albums b ON b.id=a.album JOIN items i ON i.id=a.item "
+                 f"WHERE b.owner=? AND a.album IN ({','.join('?' * len(albums))}) AND i.kind='image' "
+                 f"AND i.space IN ({','.join('?' * len(vis))}) LIMIT 2000")
+            out.update(c.execute(q, (owner.lower(), *albums, *vis)).fetchall())
+        if on_this_day:
+            md = (today or time.strftime("%Y-%m-%d"))[5:10]
+            shared = [s["space"] for s in shared_spaces()]
+            if shared:
+                q = (f"SELECT id, taken FROM items WHERE kind='image' AND substr(taken, 6, 5)=? AND substr(taken, 1, 4) < ? "
+                     f"AND space IN ({','.join('?' * len(shared))}) LIMIT 500")
+                out.update(c.execute(q, (md, (today or time.strftime("%Y"))[:4], *shared)).fetchall())
+    finally:
+        c.close()
+    return sorted(out.items(), key=lambda x: x[1] or "")
+
+
+def wall_thumb(iid: int, owner: str) -> bytes:
+    """A wall photo (checked again: still a picture its album's administrator, or the shared folders, allow)."""
+    c = _db()
+    try:
+        r = c.execute("SELECT id, space, rel, kind FROM items WHERE id=?", (iid,)).fetchone()
+    finally:
+        c.close()
+    if not r or r[3] != "image":
+        raise HTTPException(404, "no such photo")
+    if not (r[1].startswith("s:") and any(s["space"] == r[1] for s in shared_spaces())) and r[1] != f"h:{owner.lower()}":
+        raise HTTPException(404, "no such photo")
+    root, full = _file_of((r[0], r[1], r[2]))
+    return preview.make_thumb(full, 1600, root=os.path.realpath(root))
+
+
+@router.get("/original/{iid}")
+
 @router.get("/original/{iid}")
 def original(iid: int, download: bool = False, user=Depends(APP_USER)):
     c = _db()

@@ -238,10 +238,10 @@ def test_camera(body: Camera, _=Depends(require_admin)):
     return {"ok": True, "codec": st.get("codec_name"), "width": st.get("width"), "height": st.get("height"), "note": note}
 
 
-@router.get("/cameras/{cid}/live.jpg")
-def live(cid: str, _=Depends(require_admin)):
+def read_live(cid: str) -> bytes | None:
+    """The camera's newest live picture (written once a second by its recorder), or None."""
     if not ID_RE.fullmatch(cid):
-        raise HTTPException(400, "bad camera")
+        return None
     p = os.path.join(LIVE, cid, "live.jpg")
     try:                     # (the folder belongs to the recorder account: never follow a link it put there)
         fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -249,8 +249,23 @@ def live(cid: str, _=Depends(require_admin)):
             import stat as st_
             if not st_.S_ISREG(os.fstat(f.fileno()).st_mode):
                 raise OSError("not a file")
-            data = f.read(5 << 20)
+            return f.read(5 << 20)
     except OSError:
+        return None
+
+
+def wall_cameras(only: list[str]) -> list[dict]:
+    """Recording cameras for the wall display (id and name; only the chosen ones, or all when none chosen)."""
+    return sorted(({"id": cid, "name": c["name"]} for cid, c in _load()["cameras"].items()
+                   if c.get("enabled") and (not only or cid in only)), key=lambda x: x["name"].lower())
+
+
+@router.get("/cameras/{cid}/live.jpg")
+def live(cid: str, _=Depends(require_admin)):
+    if not ID_RE.fullmatch(cid):
+        raise HTTPException(400, "bad camera")
+    data = read_live(cid)
+    if data is None:
         raise HTTPException(404, "no picture (yet)")
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 

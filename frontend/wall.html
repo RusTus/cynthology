@@ -17,10 +17,10 @@
   .pill { display: inline-flex; align-items: center; gap: .45em; padding: .3em .85em; border-radius: 99px; font-weight: 600; font-size: 1.05em; background: var(--card); border: 1px solid var(--line); }
   .dot { width: .7em; height: .7em; border-radius: 50%; background: var(--muted); }
   .ok .dot { background: var(--ok); } .warning .dot, .check .dot { background: var(--warn); } .critical .dot, .alert .dot { background: var(--bad); }
-  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2vw; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 1.2vw; }
   .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9em 1.1em; min-width: 0; }
   .tile .k { color: var(--muted); font-size: .95em; }
-  .tile .v { font-size: 2.4em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .v { font-size: 2.4em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .v small { font-size: .45em; color: var(--muted); font-weight: 500; margin-left: .2em; }
   .meter { height: .45em; background: var(--bar); border-radius: 9px; overflow: hidden; margin-top: .45em; }
   .meter > i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width 1s; }
@@ -29,7 +29,9 @@
   .col { display: flex; flex-direction: column; gap: 1.2vw; min-height: 0; }
   .card h2 { margin: 0 0 .6em; font-size: 1.05em; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: .6em; align-items: baseline; }
   .card h2 b { color: var(--text); font-size: 1.15em; letter-spacing: 0; text-transform: none; }
-  .grow { flex: 1; min-height: 0; overflow: hidden; }
+  .col > .card { flex: none; }
+  .col > .grow { flex: 1 1 0; min-height: 6em; overflow: hidden; }
+  .col > .shrink { flex: 0 1 auto; min-height: 0; overflow: hidden; }
   .row { display: flex; align-items: center; gap: .8em; padding: .45em 0; border-top: 1px solid var(--line); min-width: 0; }
   .row:first-of-type { border-top: 0; }
   .row .main { flex: 1; min-width: 0; }
@@ -47,8 +49,29 @@
   .big-ok { color: var(--ok); font-size: 1.3em; font-weight: 600; }
   .stats { display: flex; gap: 2em; margin-top: .5em; color: var(--muted); }
   .stats b { color: var(--text); font-size: 1.4em; font-variant-numeric: tabular-nums; display: block; }
+  .spark { display: block; width: 100%; height: 1.6em; margin-top: .35em; }
+  .spark path { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; opacity: .85; }
+  .spark path.area { fill: rgba(56,189,248,.12); stroke: none; }
+  .tile .s2 { color: var(--muted); font-size: .9em; margin-top: .2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .s2.warn { color: var(--warn); } .tile .s2.bad { color: var(--bad); }
+  .hide { display: none !important; }
+  .posters { display: flex; gap: .6em; overflow: hidden; }
+  .posters img { height: 3.8em; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--bar); display: block; flex: none; }
+  .cams { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7em; }
+  .cams figure { margin: 0; position: relative; }
+  .cams img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; display: block; }
+  .cams figcaption { position: absolute; left: .5em; bottom: .4em; font-size: .85em; background: rgba(0,0,0,.55); padding: .1em .5em; border-radius: 5px; }
+  .photo { position: relative; }
+  .photo img { width: 100%; height: 8.5em; object-fit: cover; border-radius: 10px; display: block; background: var(--bar); transition: opacity 1.2s; }
+  .photo .cap { position: absolute; left: .7em; bottom: .6em; background: rgba(0,0,0,.55); padding: .15em .6em; border-radius: 6px; font-size: .9em; }
+  #banner { display: none; background: var(--bad); color: #fff; font-weight: 650; border-radius: 12px; padding: .5em 1em; font-size: 1.1em; }
+  #takeover { position: fixed; inset: 0; background: #7f1d1d; color: #fff; display: none; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; gap: .6em; padding: 4vw; font-size: calc(var(--zoom, 1) * clamp(16px, min(1.6vw, 2.9vh), 120px)); z-index: 5; animation: pulse 2s ease-in-out infinite alternate; }
+  #takeover h1 { font-size: 3em; margin: 0; } #takeover .item { font-size: 1.4em; } #takeover .when { opacity: .75; }
+  @keyframes pulse { from { background: #7f1d1d; } to { background: #991b1b; } }
+  body.dim #wrap { filter: brightness(.35); }
   #stale { position: fixed; bottom: 1vw; right: 1.5vw; color: var(--bad); display: none; }
-  @media (max-width: 900px) { html, body { overflow: auto; } #wrap { position: static; } .tiles { grid-template-columns: repeat(2, 1fr); } main { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { html, body { overflow: auto; } #wrap { position: static; } .tiles { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; } main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -59,7 +82,7 @@
     <span class="pill" id="verdict"><span class="dot"></span><span>…</span></span>
     <div style="margin-left:auto;text-align:right"><div id="clock">--:--</div><div id="date"></div></div>
   </header>
-  <section class="tiles" id="tiles"></section>
+  <div id="top" style="display:flex;flex-direction:column;gap:1.2vw"><div id="banner"></div><section class="tiles" id="tiles"></section></div>
   <main>
     <div class="col">
       <div class="card" id="playing"></div>
@@ -68,14 +91,17 @@
     <div class="col">
       <div class="card" id="activity"></div>
       <div class="card grow" id="backups"></div>
+      <div class="card shrink hide" id="recent"></div>
     </div>
     <div class="col">
       <div class="card" id="security"></div>
+      <div class="card hide" id="cameras"></div>
       <div class="card grow" id="devices"></div>
     </div>
   </main>
 </div>
 <div id="stale">no answer from the NAS</div>
+<div id="takeover"></div>
 <script>
 "use strict";
 const Q = new URLSearchParams(location.search);
@@ -123,6 +149,68 @@ function tile(k, v, unit, pct, warnAt, badAt) {
   return t;
 }
 
+const SVGNS = "http://www.w3.org/2000/svg";
+function withSpark(t, pts, max) {            // the last 24 hours as a small line under the figure
+  const v = (pts || []).filter((x) => x !== null && x !== undefined);
+  if (v.length < 2) return t;
+  const hi = max || Math.max(...v) * 1.1 || 1, lo = max ? 0 : Math.min(0, ...v), n = pts.length;
+  const xy = pts.map((p, i) => p === null || p === undefined ? null : [(i / (n - 1)) * 100, 30 - ((p - lo) / (hi - lo || 1)) * 28]);
+  let line = "", pen = false;
+  for (const q of xy) { if (!q) { pen = false; continue; } line += (pen ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); pen = true; }
+  const first = xy.find(Boolean), last = [...xy].reverse().find(Boolean);
+  const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("viewBox", "0 0 100 30"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "spark");
+  const area = document.createElementNS(SVGNS, "path"); area.setAttribute("class", "area"); area.setAttribute("d", line + `L${last[0]} 30L${first[0]} 30Z`);
+  const path = document.createElementNS(SVGNS, "path"); path.setAttribute("d", line);
+  svg.append(area, path);
+  const m = t.querySelector(".meter"); if (m) m.replaceWith(svg); else t.append(svg);
+  return t;
+}
+const fullIn = (days) => days === null || days === undefined ? "" : days < 60 ? ` · full in ~${Math.round(days)} days` : days < 730 ? ` · full in ~${Math.round(days / 30.4)} months` : "";
+
+// photo frame: one picture at a time, a new one every 20 seconds
+let PH = [], PHi = 0;
+function photoFrame() {
+  const x = PH[PHi % PH.length];
+  $("playing").replaceChildren(el("h2", "", "Photos"), el("div", "photo", pic(x.pic, ""), x.when ? el("div", "cap", x.when) : null));
+}
+setInterval(() => { if (PH.length > 1 && $("playing").querySelector(".photo")) { PHi++; photoFrame(); } }, 20000);
+
+// alerts: something serious takes over the whole screen for a minute, then stays as a red banner while it lasts
+const SEENALERTS = new Map();              // alert -> when it first appeared
+let takeoverUntil = 0;
+function alerts(d) {
+  const A = [];
+  if (d.health.status === "critical") for (const i of d.health.issues || []) if (i.level === "critical") A.push(i.title);
+  for (const f of (d.security.flags || [])) if (f.level === "critical") A.push(f.text);
+  for (const b of d.backups || []) if (b.state === "failed") A.push(`Backup “${b.name}” failed`);
+  const u = d.power && d.power.ups;
+  if (u && u.on_battery) A.push("Power cut: running on the UPS battery" + (u.charge !== null && u.charge !== undefined ? ` (${Math.round(u.charge)}%)` : ""));
+  const on = (d.screen || {}).takeover !== false;
+  const fresh = A.filter((a) => !SEENALERTS.has(a));
+  fresh.forEach((a) => SEENALERTS.set(a, new Date()));
+  for (const a of [...SEENALERTS.keys()]) if (!A.includes(a)) SEENALERTS.delete(a);     // (cleared: a new one later takes over again)
+  if (on && fresh.length) takeoverUntil = Date.now() + 60000;
+  const big = on && A.length && Date.now() < takeoverUntil;
+  const t = $("takeover");
+  t.style.display = big ? "flex" : "none";
+  if (big) t.replaceChildren(el("h1", "", "⚠ " + d.name + " needs attention"), ...A.slice(0, 4).map((a) => el("div", "item", a)),
+                             el("div", "when", "since " + new Date(Math.min(...A.map((a) => SEENALERTS.get(a)))).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+  $("banner").style.display = A.length && !big ? "block" : "none";
+  $("banner").textContent = A.length ? "⚠ " + A.slice(0, 2).join(" · ") + (A.length > 2 ? ` (+${A.length - 2} more)` : "") : "";
+  document.body.classList.toggle("alerting", !!A.length);
+}
+
+// night: dim the screen (the TV's own clock); never while something needs attention
+function dimming(sc) {
+  let dim = false;
+  if (sc.dim && sc.dim_from && sc.dim_to) {
+    const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+    const [a, b] = [sc.dim_from, sc.dim_to].map((x) => +x.slice(0, 2) * 60 + +x.slice(3, 5));
+    dim = a <= b ? m >= a && m < b : m >= a || m < b;
+  }
+  document.body.classList.toggle("dim", dim && !document.body.classList.contains("alerting"));
+}
+
 function render(d) {
   SEEN++;
   document.title = d.name + " status";
@@ -134,18 +222,34 @@ function render(d) {
 
   const L = d.load || {};
   const used = d.volumes.reduce((a, v) => a + v.used, 0), size = d.volumes.reduce((a, v) => a + v.size, 0);
-  $("tiles").replaceChildren(
-    tile("CPU", L.cpu !== undefined ? Math.round(L.cpu) : "–", "%", L.cpu, 85, 95),
-    tile("Memory", L.mem !== undefined ? Math.round(L.mem) : "–", "%", L.mem, 85, 95),
-    tile("Temperature", L.temp ? Math.round(L.temp) : "–", L.temp ? "°C" : "", L.temp ? L.temp : null, 70, 82),
-    tile("Network", rate(L.rx), "in", null),
-    tile("Storage", size ? Math.round(used * 100 / size) : "–", size ? "% of " + bytes(size) : "", size ? used * 100 / size : null));
-  $("tiles").children[3].append(el("div", "s", "", rate(L.tx) + " out"));
-  $("tiles").children[3].lastChild.style.color = "var(--muted)";
+  const G = d.graphs || {};
+  const [rxN, rxU] = rate(L.rx).split(" ");
+  const net = tile("Network", rxN, rxU ? rxU + " in" : "", null);
+  net.append(el("div", "s2", rate(L.tx) + " out"));
+  const tiles = [
+    withSpark(tile("CPU", L.cpu !== undefined ? Math.round(L.cpu) : "–", "%", L.cpu, 85, 95), G.cpu, 100),
+    withSpark(tile("Memory", L.mem !== undefined ? Math.round(L.mem) : "–", "%", L.mem, 85, 95), G.mem, 100),
+    withSpark(tile("Temperature", L.temp ? Math.round(L.temp) : "–", L.temp ? "°C" : "", L.temp ? L.temp : null, 70, 82), G.temp),
+    withSpark(net, G.rx),
+    tile("Storage", size ? Math.round(used * 100 / size) : "–", size ? "% of " + bytes(size) : "", size ? used * 100 / size : null)];
+  const P = d.power;
+  if (P) {
+    const t = tile(P.watts !== undefined && P.watts !== null ? "Power" : "UPS", P.watts !== undefined && P.watts !== null ? Math.round(P.watts) : (P.ups && P.ups.charge !== null ? Math.round(P.ups.charge) : "–"),
+                   P.watts !== undefined && P.watts !== null ? "W" : "%", null);
+    if (P.cost_month !== null && P.cost_month !== undefined) t.append(el("div", "s2", "≈ " + P.currency + P.cost_month.toFixed(2) + " this month"));
+    if (P.ups) {
+      const u = P.ups, line = !u.connected ? "UPS not answering" : u.on_battery ? `On battery · ${u.charge ?? "?"}%` + (u.runtime ? ` · ${dur(Math.round(u.runtime))} left` : "") : `UPS ${u.charge ?? "?"}% · on mains`;
+      t.append(el("div", "s2" + (u.on_battery || u.low || !u.connected ? " bad" : ""), line));
+    }
+    tiles.push(t);
+  }
+  $("tiles").replaceChildren(...tiles);
 
-  // now playing
+  // now playing (or the photo frame while nothing plays)
   const J = d.jellyfin;
-  card("playing", "Now playing", J && J.length ? el("b", "", J.length) : null,
+  PH = d.photos || [];
+  if (!(J && J.length) && PH.length) photoFrame();
+  else card("playing", "Now playing", J && J.length ? el("b", "", J.length) : null,
     J === null || J === undefined ? empty("Jellyfin: add an API key in Control Panel › Wall display") :
     J.length ? el("div", "", ...J.slice(0, 3).map((p) => { const r = el("div", "row play", p.poster ? pic(p.poster, "poster") : null,
       el("div", "main", el("div", "t", (p.paused ? "⏸ " : "▶ ") + p.title),
@@ -157,7 +261,7 @@ function render(d) {
 
   // space
   card("space", "Space", null, d.volumes.length ? el("div", "", ...d.volumes.map((v) => { const pct = v.size ? v.used * 100 / v.size : 0;
-    const r = el("div", "row", el("div", "main", el("div", "t", v.name), el("div", "s", `${bytes(v.used)} of ${bytes(v.size)} · ${bytes(v.size - v.used)} free`)), el("div", "n", Math.round(pct) + "%"));
+    const r = el("div", "row", el("div", "main", el("div", "t", v.name), el("div", "s", `${bytes(v.used)} of ${bytes(v.size)} · ${bytes(v.size - v.used)} free` + fullIn(v.full_in_days))), el("div", "n", Math.round(pct) + "%"));
     r.querySelector(".main").append(meter(pct)); return r; })) : empty("No volumes"));
 
   // downloads + file jobs
@@ -172,6 +276,20 @@ function render(d) {
   card("backups", "Backups", null, d.backups.length ? el("div", "", ...d.backups.map((b) => { const [cls, sym] = BS[b.state] || ["", b.state];
     const s = el("span", "tag", sym + " " + b.state); if (cls === "critical") s.className = "tag out"; else if (cls === "warning") s.className = "tag new";
     return el("div", "row", el("div", "main", el("div", "t", b.name), el("div", "s", ago(b.when))), s); })) : empty("No backup tasks"));
+
+  // recently added to Jellyfin
+  const R = d.recent || [];
+  $("recent").classList.toggle("hide", !R.length);
+  if (R.length) card("recent", "Recently added", null, el("div", "posters", ...R.filter((x) => x.poster).slice(0, 8).map((x) => { const i = pic(x.poster, ""); i.title = x.title; return i; })));
+
+  // cameras
+  const C = d.cameras || [];
+  $("cameras").classList.toggle("hide", !C.length);
+  if (C.length) card("cameras", "Cameras", null, el("div", "cams", ...C.map((c) => el("figure", "", pic(c.pic, ""), el("figcaption", "", c.name)))));
+
+  alerts(d);
+  dimming(d.screen || {});
+  requestAnimationFrame(() => { const r = $("recent"); if (r.scrollHeight > r.clientHeight + 6) r.classList.add("hide"); });
 
   // security
   const S = d.security;

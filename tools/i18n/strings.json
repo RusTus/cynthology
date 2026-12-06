@@ -3230,5 +3230,20 @@
 "Up to PG / TV-PG",
 "G / TV-G only",
 "Never show stills for these Jellyfin users (comma-separated)",
-"With a rating limit, titles without a rating get no still. These limits don't affect poster art."
+"With a rating limit, titles without a rating get no still. These limits don't affect poster art.",
+"Show what was recently added to Jellyfin",
+"Show the last 24 hours as small graphs under CPU, memory, temperature and network",
+"Cameras",
+"Show the Surveillance cameras (a new picture every 5 seconds)",
+"Which (none ticked: all):",
+"No cameras set up in Surveillance.",
+"Photo frame",
+"While nothing is playing, show photos (a new one every 20 seconds)",
+"From your albums:",
+"Make an album in Photos to choose it here.",
+"And “on this day” in earlier years, from the shared photo folders (never anyone's personal Photos)",
+"Albums chosen by:",
+"Alerts and night",
+"When something serious happens (a drive or volume problem, a failed backup, a power cut, the ransomware shield), fill the whole screen for a minute, then keep a red banner until it's fixed",
+"Dim the screen at night"
 ]
