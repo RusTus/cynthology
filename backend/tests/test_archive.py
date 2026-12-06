@@ -315,3 +315,25 @@ def test_compress_never_replaces_a_name_taken_meanwhile(share, monkeypatch):
     j = crun({"paths": ["docs/f.txt"], "format": "tar.gz"})
     assert j["state"] == "done" and j["name"] == "f (2).tar.gz", j
     assert (share / "f.tar.gz").read_text() == "the user's own file"
+
+
+def test_tar_with_huge_number_of_entries_is_streamed_and_capped(monkeypatch, tmp_path):
+    """Listing doesn't keep every entry in memory, and an archive beyond the entry cap is refused."""
+    import io
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for i in range(300):
+            ti = tarfile.TarInfo(f"d/f{i}")
+            ti.size = 1
+            tf.addfile(ti, io.BytesIO(b"x"))
+    buf.seek(0)
+    with tarfile.open(fileobj=buf, mode="r:") as tf:
+        bad, total, count = archive._tar_members(tf)
+        assert (bad, total, count) == ([], 300, 300) and len(tf.members) <= 1
+    monkeypatch.setattr(archive, "MAX_ENTRIES", 100)
+    buf.seek(0)
+    with tarfile.open(fileobj=buf, mode="r:") as tf:
+        with pytest.raises(HTTPException) as e:
+            archive._tar_members(tf)
+    assert "more than" in e.value.detail

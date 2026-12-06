@@ -71,3 +71,43 @@ def test_copy_keeps_links_as_links_and_move(share, tmp_path):
     finally:
         os.close(s)
         os.close(d)
+
+
+def test_moves_and_restores_keep_acls_and_xattrs(tmp_path):
+    """A move to another volume or a restore keeps ACLs and extended attributes; a copy into a folder takes
+    on the destination's permissions instead (like Windows)."""
+    import shutil
+    import subprocess
+    base = os.environ.get("CYN_BTRFS_TEST") or str(tmp_path)
+    root = os.path.join(base, f"xattr-{os.getpid()}")
+    os.makedirs(os.path.join(root, "src", "dir"))
+    try:
+        f = os.path.join(root, "src", "dir", "a.txt")
+        open(f, "w").write("x")
+        try:
+            os.setxattr(f, "user.note", b"kept")
+        except OSError:
+            pytest.skip("no extended attributes here")
+        if shutil.which("setfacl"):
+            subprocess.run(["setfacl", "-m", "u:65534:r", f], check=True)
+            subprocess.run(["setfacl", "-d", "-m", "u:65534:rx", os.path.join(root, "src", "dir")], check=True)
+        os.mkdir(os.path.join(root, "kept"))
+        os.mkdir(os.path.join(root, "copied"))
+        sfd = os.open(os.path.join(root, "src"), os.O_RDONLY | os.O_DIRECTORY)
+        k = os.open(os.path.join(root, "kept"), os.O_RDONLY | os.O_DIRECTORY)
+        c = os.open(os.path.join(root, "copied"), os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            safepath.copy_at(sfd, "dir", k, "dir")
+            safepath.copy_at(sfd, "dir", c, "dir", owner=(os.getuid(), os.getgid()))
+        finally:
+            for fd in (sfd, k, c):
+                os.close(fd)
+        kf = os.path.join(root, "kept", "dir", "a.txt")
+        assert os.getxattr(kf, "user.note") == b"kept"
+        assert "user.note" not in os.listxattr(os.path.join(root, "copied", "dir", "a.txt"))
+        if shutil.which("getfacl"):
+            assert "user:65534:r" in subprocess.run(["getfacl", "-pn", kf], capture_output=True, text=True).stdout
+            assert "default:user:65534:r-x" in subprocess.run(["getfacl", "-pn", os.path.join(root, "kept", "dir")],
+                                                              capture_output=True, text=True).stdout
+    finally:
+        shutil.rmtree(root, ignore_errors=True)

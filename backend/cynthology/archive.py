@@ -235,13 +235,23 @@ def _list_7z(fd: int, fmt: str, password: str) -> tuple[list[str], int]:
     return parse_7z_list(r.stdout)
 
 
-def _tar_members(tf: tarfile.TarFile) -> tuple[list[str], int]:
-    names, total = [], 0
-    for m in tf.getmembers():
-        names.append(m.name)
+MAX_ENTRIES = 500_000                 # (more than this in one archive: refused, not read into memory)
+
+
+def _tar_members(tf: tarfile.TarFile) -> tuple[list[str], int, int]:
+    """-> (the paths that would leave the folder, total size, entries). Streamed: tarfile's own list of
+    members is emptied as it goes, so an archive of millions of tiny entries can't fill the memory."""
+    bad, total, count = [], 0, 0
+    for m in tf:
+        count += 1
+        if count > MAX_ENTRIES:
+            raise HTTPException(400, f"refused: the archive has more than {MAX_ENTRIES:,} entries")
+        if bad_member(m.name) and len(bad) < 5:
+            bad.append(m.name)
         if m.isfile():
             total += m.size
-    return names, total
+        tf.members = []
+    return bad, total, count
 
 
 def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, droot: str, folder: str | None, password: str) -> None:
@@ -252,13 +262,13 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
             if not _seven():
                 raise HTTPException(500, "7-Zip isn't installed (apt install 7zip)")
             names, total = _list_7z(fd, kind_[1], password)
+            bad, count = [n for n in names if bad_member(n)], len(names)
         else:
             with tarfile.open(fileobj=os.fdopen(os.dup(fd), "rb"), mode="r:*") as tf:
-                names, total = _tar_members(tf)
-        bad = [n for n in names if bad_member(n)]
+                bad, total, count = _tar_members(tf)
         if bad:
             raise HTTPException(400, f"refused: the archive contains paths that leave the folder ({bad[0][:120]})")
-        job.update(total=total, files=len(names))
+        job.update(total=total, files=count)
         base = _work_base(droot)
         need = total * (1 if _fstype(base) == "btrfs" else 2) + MARGIN   # (Btrfs: the copy into place shares the blocks)
         if need > _free(base):
@@ -280,6 +290,7 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
                     if _free(stage) < MARGIN // 2:
                         raise HTTPException(507, "stopped: the archive unpacks to more than the free space")
                     tf.extract(m, stage, filter="data")
+                    tf.members = []                          # (don't keep every entry in memory)
                     done += m.size
                     job["percent"] = min(99, int(done * 100 / total)) if total else 50
         if job.get("cancel"):

@@ -135,7 +135,22 @@ def remove_at(dfd: int, name: str) -> None:
         os.unlink(name, dir_fd=dfd)
 
 
-def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result, progress=None) -> None:
+def _copy_xattrs(src: int, dst: int) -> None:
+    """Extended attributes of one open file/folder onto another: POSIX ACLs (system.posix_acl_*), Windows
+    permissions Samba keeps (security.NTACL), Mac metadata (user.*). Best effort - a target file system
+    without xattrs still gets the data."""
+    try:
+        names = os.listxattr(src)
+    except OSError:
+        return
+    for n in names:
+        try:
+            os.setxattr(dst, n, os.getxattr(src, n))
+        except OSError:
+            pass
+
+
+def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result, progress=None, xattrs: bool = False) -> None:
     # (non-blocking open: a file swapped for a FIFO since the lstat must not hang this thread for ever)
     src = os.open(sname, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=sfd)
     try:
@@ -158,6 +173,8 @@ def _copy_file(sfd: int, sname: str, dfd: int, dname: str, st: os.stat_result, p
                 if progress:
                     progress(n)              # (may raise to stop: the caller removes the half-made copy)
             os.fchmod(dst, stat.S_IMODE(st.st_mode) & 0o777)          # (never setuid/setgid copies)
+            if xattrs:
+                _copy_xattrs(src, dst)
             os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
         finally:
             os.close(dst)
@@ -178,7 +195,8 @@ def listdir_now(fd: int) -> list[str]:
 
 def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] | None = None, progress=None) -> None:
     """cp -a of one entry from one open folder into another; links are copied as links, never followed.
-    The copy belongs to owner (uid, gid) when given, else keeps the original owner.
+    The copy belongs to owner (uid, gid) when given (and gets the destination's permissions, like a copy in
+    Windows), else keeps the original owner, ACLs and other extended attributes (moves, restores).
     progress(bytes) is called as file data is copied (and once with 0 per item); it may raise to stop."""
     if progress:
         progress(0)
@@ -189,7 +207,7 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
     if stat.S_ISLNK(st.st_mode):
         os.symlink(os.readlink(sname, dir_fd=sfd), dname, dir_fd=dfd)
     elif stat.S_ISREG(st.st_mode):
-        _copy_file(sfd, sname, dfd, dname, st, progress)
+        _copy_file(sfd, sname, dfd, dname, st, progress, xattrs=owner is None)
     elif stat.S_ISDIR(st.st_mode):
         os.mkdir(dname, 0o700, dir_fd=dfd)
         s2 = os.open(sname, DIR_FLAGS, dir_fd=sfd)
@@ -199,6 +217,8 @@ def copy_at(sfd: int, sname: str, dfd: int, dname: str, owner: tuple[int, int] |
                 for n in os.listdir(s2):
                     copy_at(s2, n, d2, n, owner, progress)
                 os.fchmod(d2, stat.S_IMODE(st.st_mode) & 0o2777)
+                if owner is None:
+                    _copy_xattrs(s2, d2)
                 os.utime(d2, ns=(st.st_atime_ns, st.st_mtime_ns))
             finally:
                 os.close(d2)

@@ -105,8 +105,8 @@ def test_move_keeps_the_original_when_the_copy_is_incomplete(share, monkeypatch)
     (s / "keep" / "b").write_text("more data")
     real = safepath._copy_file
 
-    def short(sfd, sname, dfd, dname, st, progress=None):
-        real(sfd, sname, dfd, dname, st, progress)
+    def short(sfd, sname, dfd, dname, st, progress=None, **kw):
+        real(sfd, sname, dfd, dname, st, progress, **kw)
         if sname == "b":                     # (a copy that comes out short, e.g. a disk error not reported)
             os.truncate(f"/proc/self/fd/{dfd}/{dname}", 2)
     monkeypatch.setattr(safepath, "_copy_file", short)
