@@ -5,7 +5,8 @@ and CPU limits (see preview.py): image, video and PDF decoders are big C librari
 files users uploaded, so they never run as root. It can't open any file by itself - it only
 gets the descriptor the web service opened after checking the user's access.
 
-    python3 -m cynthology.thumbworker <kind> <size> <fd>      kind: image | video | pdf
+    python3 -m cynthology.thumbworker <kind> <size> <fd> [seconds]      kind: image | video | pdf
+                                                                         (seconds: where in a video, default 2)
 """
 import io
 import os
@@ -48,6 +49,7 @@ def _ffmpeg_frame(size: int, seek: str | None) -> bytes:
 def main() -> None:
     global FD
     kind, size, FD = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    seek = "%.1f" % max(0.0, float(sys.argv[4])) if len(sys.argv) > 4 else "00:00:02"
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = 200_000_000         # (decompression bombs: refuse absurd sizes)
     if kind == "image":
@@ -60,7 +62,7 @@ def main() -> None:
                 f.seek(0)
                 data = _webp(Image.open(io.BytesIO(_ffmpeg_frame(size, None))), size)   # HEIC/AVIF via ffmpeg
     elif kind == "video":
-        data = _webp(Image.open(io.BytesIO(_ffmpeg_frame(size, "00:00:02"))), size)
+        data = _webp(Image.open(io.BytesIO(_ffmpeg_frame(size, seek))), size)
     elif kind == "pdf":
         with tempfile.TemporaryDirectory() as d:
             src = os.path.join(d, "in.pdf")

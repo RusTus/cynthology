@@ -12,7 +12,10 @@ The page is served by the web service itself (on a second port), so it sees the 
 import hmac
 import json
 import os
+import re
 import secrets
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -21,7 +24,7 @@ import urllib.request
 
 import psutil
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from .auth import require_admin
@@ -30,7 +33,8 @@ from .util import DEV, STATE_DIR
 router = APIRouter(prefix="/api/wall", tags=["wall"])
 CONF = os.path.join(STATE_DIR, "wall.json")
 DEFAULTS = {"enabled": False, "port": 8090, "token": "", "lan_only": True, "show_users": False, "title": "",
-            "jellyfin_url": "http://127.0.0.1:8096", "jellyfin_key": ""}
+            "jellyfin_url": "http://127.0.0.1:8096", "jellyfin_key": "",
+            "posters": True, "frames": False, "frames_max_rating": "", "frames_hide_users": []}
 PAGE = os.path.abspath(os.path.join(os.environ.get("CYN_WEB", os.path.join(os.path.dirname(__file__), "..", "..", "frontend")), "wall.html"))
 _lock = threading.Lock()
 _server = None
@@ -122,16 +126,21 @@ def parse_jellyfin(sessions: list, show_users: bool) -> list[dict]:
         elif it.get("ProductionYear"):
             sub = str(it["ProductionYear"])
         run, pos = it.get("RunTimeTicks") or 0, ps.get("PositionTicks") or 0
+        poster = (it.get("SeriesId") if it.get("Type") == "Episode" and it.get("SeriesId") else
+                  it.get("AlbumId") if it.get("Type") == "Audio" and it.get("AlbumId") and not it.get("ImageTags", {}).get("Primary") else it.get("Id"))
         out.append({"title": title, "sub": sub, "kind": it.get("Type", ""), "device": s.get("DeviceName") or s.get("Client") or "",
                     "user": s.get("UserName", "") if show_users else "", "paused": bool(ps.get("IsPaused")),
-                    "transcoding": ps.get("PlayMethod") == "Transcode", "progress": round(pos * 100 / run, 1) if run else None})
+                    "transcoding": ps.get("PlayMethod") == "Transcode", "progress": round(pos * 100 / run, 1) if run else None,
+                    "_id": str(it.get("Id") or ""), "_poster": str(poster or ""), "_user": s.get("UserName", ""),
+                    "_rating": str(it.get("OfficialRating") or ""), "_pos": pos / 1e7, "_path": str(it.get("Path") or "")})
     return out
 
 
 def _jellyfin(cfg: dict) -> list[dict] | None:
     if DEV:
         return parse_jellyfin([{"DeviceName": "Living room TV", "UserName": "alice", "PlayState": {"PositionTicks": 3.1e10, "PlayMethod": "DirectPlay"},
-                                "NowPlayingItem": {"Name": "The Long Walk", "Type": "Movie", "ProductionYear": 2024, "RunTimeTicks": 7.2e10}}], cfg["show_users"])
+                                "NowPlayingItem": {"Id": "dev1", "Name": "The Long Walk", "Type": "Movie", "ProductionYear": 2024, "RunTimeTicks": 7.2e10,
+                                                    "OfficialRating": "PG-13"}}], cfg["show_users"])
     if not cfg.get("jellyfin_key"):
         return None
     req = urllib.request.Request(cfg["jellyfin_url"].rstrip("/") + "/Sessions?activeWithinSeconds=120",
@@ -149,6 +158,187 @@ class _Refuse(urllib.request.HTTPRedirectHandler):
 
 
 _NO_REDIRECT = urllib.request.build_opener(_Refuse)
+
+
+# ---------- poster art and stills for "Now playing" ----------
+# Fetched only when a screen asks for them, kept in memory only (never written to disk), dropped once the
+# title is no longer playing. A still is one frame from the file at the viewer's position, made by the same
+# unprivileged worker as File Station thumbnails, at most every 30 seconds per title.
+
+RATING_LEVELS = {"G": 0, "TV-Y": 0, "TV-Y7": 0, "TV-Y7-FV": 0, "TV-G": 0, "U": 0, "PG": 1, "TV-PG": 1,
+                 "PG-13": 2, "TV-14": 2, "12A": 2, "R": 3, "TV-MA": 3, "NC-17": 4, "X": 4, "XXX": 4, "NR": 9, "UNRATED": 9}
+LIMITS = {"": 99, "pg13": 2, "pg": 1, "g": 0}       # (the setting: show stills up to this level)
+FRAME_EVERY = 30
+_KEY = secrets.token_bytes(16)                         # (slot names: stable while the service runs, unguessable)
+_slots: dict[str, dict] = {}                           # slot -> what it stands for (titles playing now)
+_imgs: dict[str, tuple[float, bytes, str]] = {}        # cache key -> (made, bytes, content type)
+_img_lock = threading.Lock()
+
+
+def rating_level(r: str) -> int:
+    """'PG-13' -> 2, 'DE-16' -> 3, unknown -> 9 (treated as above any limit)."""
+    r = (r or "").strip().upper()
+    if r in RATING_LEVELS:
+        return RATING_LEVELS[r]
+    tail = r.rsplit("-", 1)[-1].rstrip("+")
+    if tail.isdigit():
+        age = int(tail)
+        return 0 if age <= 6 else 1 if age <= 10 else 2 if age <= 14 else 3 if age <= 17 else 4
+    return 9
+
+
+def frame_allowed(item: dict, cfg: dict) -> bool:
+    if not cfg.get("frames") or not item.get("_id"):
+        return False
+    if item.get("kind") not in ("Movie", "Episode", "Video", "MusicVideo"):
+        return False
+    hide = {u.strip().lower() for u in cfg.get("frames_hide_users") or [] if u.strip()}
+    if item.get("_user", "").lower() in hide:
+        return False
+    limit = LIMITS.get(cfg.get("frames_max_rating") or "", 99)
+    return limit == 99 or rating_level(item.get("_rating", "")) <= limit
+
+
+def _slot(kind: str, ident: str) -> str:
+    return hmac.new(_KEY, f"{kind}:{ident}".encode(), "sha256").hexdigest()[:20]
+
+
+def add_media(items: list[dict] | None, cfg: dict) -> list[dict] | None:
+    """Give each playing title its poster / still address, and drop the internal fields."""
+    if items is None:
+        return None
+    slots, out = {}, []
+    now = time.time()
+    for it in items:
+        pub = {k: v for k, v in it.items() if not k.startswith("_")}
+        if cfg.get("posters") and it.get("_poster"):
+            sl = _slot("poster", it["_poster"])
+            slots[sl] = {"kind": "poster", "item": it["_poster"]}
+            pub["poster"] = f"art/{sl}"
+        if frame_allowed(it, cfg):
+            sl = _slot("frame", it["_id"] + "|" + it.get("_user", ""))
+            slots[sl] = {"kind": "frame", "item": it["_id"], "pos": it.get("_pos") or 0, "path": it.get("_path", "")}
+            pub["frame"] = f"art/{sl}?b={int(now // FRAME_EVERY)}"
+        out.append(pub)
+    with _img_lock:
+        _slots.clear()
+        _slots.update(slots)
+        for key in [k for k in _imgs if k.split("@")[0] not in slots]:     # (not playing any more: forget it)
+            _imgs.pop(key, None)
+    return out
+
+
+def _jf_get(cfg: dict, path: str, limit: int) -> tuple[bytes, str]:
+    req = urllib.request.Request(cfg["jellyfin_url"].rstrip("/") + path,
+                                 headers={"Authorization": f'MediaBrowser Token="{cfg["jellyfin_key"]}"'})
+    with _NO_REDIRECT.open(req, timeout=6) as r:
+        body = r.read(limit + 1)
+        ctype = r.headers.get("Content-Type", "")
+    if len(body) > limit:
+        raise ValueError("too big")
+    return body, ctype
+
+
+def _poster(cfg: dict, item: str) -> tuple[bytes, str]:
+    if DEV:
+        return _dev_picture(200, 300, "#2b4a6f"), "image/webp"
+    body, ctype = _jf_get(cfg, f"/Items/{urllib.parse.quote(item, safe='')}/Images/Primary?maxWidth=300&quality=85", 3_000_000)
+    if ctype.split(";")[0].strip() not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+        raise ValueError("not a picture")
+    return body, ctype.split(";")[0].strip()
+
+
+def _host_path(container_path: str) -> str | None:
+    """Jellyfin's path for a file (inside its container) -> the same file on the NAS, from the app's volumes."""
+    from . import apps
+    d = apps._app_dir("jellyfin")
+    try:
+        text = open(os.path.join(d, "compose.yaml")).read() if d else ""
+    except OSError:
+        return None
+    best = None
+    for m in re.finditer(r"^\s*-\s*['\"]?(/[^:'\"\n]+):(/[^:'\"\n]+?)(?::r[ow])?['\"]?\s*$", text, re.M):
+        host, inside = m.group(1).rstrip("/"), m.group(2).rstrip("/")
+        if (container_path == inside or container_path.startswith(inside + "/")) and (not best or len(inside) > len(best[1])):
+            best = (host, inside)
+    if not best:
+        return None
+    rel = container_path[len(best[1]):].lstrip("/")
+    if ".." in rel.split("/"):
+        return None
+    return os.path.join(best[0], rel) if rel else None
+
+
+def _frame(cfg: dict, sl: dict) -> tuple[bytes, str]:
+    if DEV:
+        return _dev_picture(320, 180, "#3a2f1f"), "image/webp"
+    path = sl.get("path")
+    if not path:        # (older Jellyfin: ask for the file's path)
+        body, _ = _jf_get(cfg, f"/Items?ids={urllib.parse.quote(sl['item'], safe='')}&fields=Path", 1_000_000)
+        found = (json.loads(body).get("Items") or [{}])[0]
+        path = found.get("Path") or ""
+    full = _host_path(path) if path.startswith("/") else None
+    if not full:
+        raise ValueError("can't find the file on the NAS")
+    from . import preview, safepath
+    from .storage import load_pools
+    root = next((p["mount"] for p in load_pools() if full.startswith(p["mount"].rstrip("/") + "/")), None)
+    if not root:
+        raise ValueError("only files on the storage volumes")
+    fd = safepath.open_file(root, full)                     # (no symbolic links followed on the way)
+    try:
+        backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cmd = [sys.executable, "-m", "cynthology.thumbworker", "video", "320", str(fd), "%.1f" % float(sl.get("pos") or 0)]
+        cmd = ["setpriv", "--reuid=cyn-thumb", "--regid=cyn-thumb", "--clear-groups", "--no-new-privs",
+               "--inh-caps=-all", "--bounding-set=-all", "--"] + cmd
+        if not preview._sem.acquire(timeout=10):
+            raise ValueError("busy")
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=40, cwd=backend, preexec_fn=preview._limits, pass_fds=(fd,),
+                               env={"PATH": "/usr/bin:/bin", "PYTHONPATH": backend, "HOME": "/nonexistent"})
+        finally:
+            preview._sem.release()
+    finally:
+        os.close(fd)
+    if r.returncode != 0 or not r.stdout:
+        raise ValueError("no frame")
+    return r.stdout, "image/webp"
+
+
+def _dev_picture(w: int, h: int, color: str) -> bytes:
+    import io
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (w, h), color)
+    d = ImageDraw.Draw(img)
+    light = tuple(min(255, c + 25) for c in img.getpixel((0, 0)))
+    for i in range(0, w + h, 24):
+        d.line([(i, 0), (i - h, h)], fill=light, width=6)
+    out = io.BytesIO()
+    img.save(out, "WEBP", quality=80)
+    return out.getvalue()
+
+
+def media(cfg: dict, slot: str) -> tuple[bytes, str]:
+    """The picture behind a slot of the current snapshot (404 for anything not playing now)."""
+    with _img_lock:
+        sl = _slots.get(slot)
+    if not sl:
+        raise HTTPException(404, "not playing")
+    key = slot + ("@" + str(int(time.time() // FRAME_EVERY)) if sl["kind"] == "frame" else "")
+    with _img_lock:
+        hit = _imgs.get(key)
+    if hit:
+        return hit[1], hit[2]
+    try:
+        data, ctype = _poster(cfg, sl["item"]) if sl["kind"] == "poster" else _frame(cfg, sl)
+    except Exception:  # noqa: BLE001 - no picture: the page just leaves it out
+        raise HTTPException(404, "no picture")
+    with _img_lock:
+        if slot in _slots:                                    # (still playing: keep it for the next screen)
+            for k in [k for k in _imgs if k.split("@")[0] == slot]:
+                _imgs.pop(k, None)
+            _imgs[key] = (time.time(), data, ctype)
+    return data, ctype
 
 
 def _downloads() -> list[dict]:
@@ -220,7 +410,7 @@ def snapshot(cfg: dict) -> dict:
     devices = [{"device": d["device"], "protocols": d["protocols"], "new": d["new"], "outside": d["outside"],
                 **({"users": d["users"]} if cfg["show_users"] else {})} for d in conns["devices"]]
     v = {"name": cfg.get("title") or socket.gethostname(), "time": int(time.time()), "health": _safe(_health, {"status": "unknown", "issues": []}),
-         "load": _safe(_load_now, {}), "volumes": _safe(_volumes, []), "jellyfin": _safe(lambda: _jellyfin(cfg)),
+         "load": _safe(_load_now, {}), "volumes": _safe(_volumes, []), "jellyfin": _safe(lambda: add_media(_jellyfin(cfg), cfg)),
          "downloads": _safe(_downloads, []), "jobs": _safe(_jobs, []), "backups": _safe(_backups, []),
          "devices": devices, "counts": conns.get("counts", {}), "security": _safe(lambda: _security(cfg["show_users"], conns), {"flags": [], "verdict": "ok"})}
     with _lock:
@@ -260,6 +450,15 @@ def wall_page(request: Request, k: str = ""):
 def wall_data(request: Request, k: str = ""):
     cfg = _check(request, k)
     return JSONResponse(snapshot(cfg), headers=HEADERS)
+
+
+@wall_app.get("/art/{slot}")
+def wall_art(slot: str, request: Request, k: str = ""):
+    cfg = _check(request, k)
+    if not re.fullmatch(r"[0-9a-f]{20}", slot):
+        raise HTTPException(404, "not found")
+    data, ctype = media(cfg, slot)
+    return Response(data, media_type=ctype, headers={**HEADERS, "Cache-Control": "private, max-age=600"})
 
 
 def port_free(port: int) -> bool:
@@ -338,6 +537,10 @@ class Wall(BaseModel):
     title: str = Field("", max_length=60)
     jellyfin_url: str = Field("http://127.0.0.1:8096", max_length=300)
     jellyfin_key: str | None = Field(None, max_length=200)     # None: keep the stored key
+    posters: bool = True
+    frames: bool = False
+    frames_max_rating: str = Field("", pattern=r"^(|pg13|pg|g)$")
+    frames_hide_users: list[str] = Field([], max_length=50)
 
 
 def _public(cfg: dict) -> dict:
@@ -360,11 +563,15 @@ def put_wall(body: Wall, _=Depends(require_admin)):
     if u.scheme not in ("http", "https") or not u.hostname:
         raise HTTPException(400, "the Jellyfin address must start with http:// or https://")
     new["jellyfin_url"] = new["jellyfin_url"].strip()
+    new["frames_hide_users"] = sorted({u.strip()[:100] for u in new["frames_hide_users"] if u.strip()}, key=str.lower)
     if new["enabled"] and not (cfg["enabled"] and cfg["port"] == new["port"]) and not port_free(new["port"]):
         raise HTTPException(400, f"port {new['port']} is already used by something else on the NAS - choose another")
     new["token"] = cfg["token"] or secrets.token_urlsafe(18)
     _save(new)
     _cache["v"] = None
+    with _img_lock:
+        _slots.clear()
+        _imgs.clear()
     start()
     return _public(new)
 

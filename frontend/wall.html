@@ -40,6 +40,8 @@
   .tag.new { background: rgba(251,191,36,.16); color: var(--warn); } .tag.out { background: rgba(248,113,113,.16); color: var(--bad); }
   .empty { color: var(--muted); padding: .3em 0; }
   .play .t { font-size: 1.35em; }
+  .play img.poster { height: 4.6em; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--bar); flex: none; }
+  .play img.frame { width: 9.5em; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
   .flag { padding: .5em .7em; border-radius: 9px; margin-bottom: .45em; background: var(--bar); }
   .flag.warning { background: rgba(251,191,36,.14); color: var(--warn); } .flag.critical { background: rgba(248,113,113,.16); color: var(--bad); } .flag.info { color: var(--accent); }
   .big-ok { color: var(--ok); font-size: 1.3em; font-weight: 600; }
@@ -94,6 +96,27 @@ const meter = (pct, warnAt = 80, badAt = 92) => { const m = el("div", "meter" + 
 const card = (id, title, extra, ...body) => $(id).replaceChildren(el("h2", "", title, extra || null), ...body);
 const empty = (txt) => el("div", "empty", txt);
 
+// poster art and stills: one <img> per title, kept between refreshes; a new still replaces the old one only once loaded
+const PICS = new Map();
+function pic(url, cls) {
+  const key = url.split("?")[0], src = url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(K);
+  let img = PICS.get(key);
+  if (!img) {
+    img = el("img", cls); img.alt = ""; img.decoding = "async";
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    img.src = src; img.dataset.src = src; PICS.set(key, img);
+  } else if (img.dataset.src !== src) {
+    img.dataset.src = src;
+    const next = new Image();
+    next.onload = () => { if (img.dataset.src === src) { img.src = src; img.style.visibility = ""; } };
+    next.src = src;
+  }
+  img.dataset.seen = String(SEEN);
+  return img;
+}
+let SEEN = 0;
+function forgetPics() { for (const [k, img] of PICS) if (img.dataset.seen !== String(SEEN)) PICS.delete(k); }
+
 function tile(k, v, unit, pct, warnAt, badAt) {
   const t = el("div", "tile", el("div", "k", k), el("div", "v", v, unit ? el("small", "", unit) : null));
   if (pct !== undefined && pct !== null) t.append(meter(pct, warnAt, badAt));
@@ -101,6 +124,7 @@ function tile(k, v, unit, pct, warnAt, badAt) {
 }
 
 function render(d) {
+  SEEN++;
   document.title = d.name + " status";
   $("name").textContent = d.name;
   const H = { healthy: ["ok", "Healthy"], warning: ["warning", "Needs a look"], critical: ["critical", "Problem"], unknown: ["", "Health unknown"] }[d.health.status] || ["", d.health.status];
@@ -123,9 +147,12 @@ function render(d) {
   const J = d.jellyfin;
   card("playing", "Now playing", J && J.length ? el("b", "", J.length) : null,
     J === null || J === undefined ? empty("Jellyfin: add an API key in Control Panel › Wall display") :
-    J.length ? el("div", "", ...J.slice(0, 3).map((p) => { const r = el("div", "row play", el("div", "main", el("div", "t", (p.paused ? "⏸ " : "▶ ") + p.title),
+    J.length ? el("div", "", ...J.slice(0, 3).map((p) => { const r = el("div", "row play", p.poster ? pic(p.poster, "poster") : null,
+      el("div", "main", el("div", "t", (p.paused ? "⏸ " : "▶ ") + p.title),
       el("div", "s", [p.sub, p.device, p.user].filter(Boolean).join(" · "))), p.transcoding ? el("span", "tag", "transcoding") : null);
-      if (p.progress !== null) r.querySelector(".main").append(meter(p.progress, 101, 101)); return r; }))
+      if (p.progress !== null) r.querySelector(".main").append(meter(p.progress, 101, 101));
+      if (p.frame) r.append(pic(p.frame, "frame"));
+      return r; }))
     : empty("Nothing playing"));
 
   // space
@@ -170,7 +197,7 @@ async function load() {
   try {
     const r = await fetch("data?k=" + encodeURIComponent(K), { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
-    render(await r.json());
+    render(await r.json()); forgetPics();
     fails = 0; $("stale").style.display = "none";
   } catch (e) { if (++fails >= 3) $("stale").style.display = "block"; }
 }

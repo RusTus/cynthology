@@ -25,7 +25,7 @@ def test_jellyfin_sessions():
     s = [{"DeviceName": "Bedroom", "UserName": "bob", "PlayState": {"PositionTicks": 50, "IsPaused": True, "PlayMethod": "Transcode"},
           "NowPlayingItem": {"Name": "Pilot", "Type": "Episode", "SeriesName": "Some Show", "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": 200}},
          {"DeviceName": "idle phone"}]
-    out = wall.parse_jellyfin(s, show_users=False)
+    out = [{k: v for k, v in x.items() if not k.startswith("_")} for x in wall.parse_jellyfin(s, show_users=False)]
     assert out == [{"title": "Pilot", "sub": "Some Show · S1E2", "kind": "Episode", "device": "Bedroom", "user": "",
                     "paused": True, "transcoding": True, "progress": 25.0}]
     assert wall.parse_jellyfin(s, show_users=True)[0]["user"] == "bob"
@@ -148,3 +148,77 @@ def test_live_server_drops_idle_requests(conf, monkeypatch):
         c.close()
     finally:
         wall.stop()
+
+
+
+def test_ratings_and_who_gets_stills():
+    assert [wall.rating_level(r) for r in ("G", "TV-PG", "PG-13", "R", "TV-MA", "DE-12", "GB-15", "FSK-18", "", "weird")] == [0, 1, 2, 3, 3, 2, 3, 4, 9, 9]
+    movie = {"_id": "m1", "kind": "Movie", "_user": "Bob", "_rating": "R"}
+    cfg = {"frames": True, "frames_max_rating": "", "frames_hide_users": []}
+    assert wall.frame_allowed(movie, cfg)
+    assert not wall.frame_allowed(movie, {**cfg, "frames": False})                       # (off by default)
+    assert not wall.frame_allowed(movie, {**cfg, "frames_max_rating": "pg13"})           # (above the limit)
+    assert wall.frame_allowed({**movie, "_rating": "PG"}, {**cfg, "frames_max_rating": "pg13"})
+    assert not wall.frame_allowed({**movie, "_rating": ""}, {**cfg, "frames_max_rating": "pg13"})   # (unrated: no still with a limit)
+    assert not wall.frame_allowed(movie, {**cfg, "frames_hide_users": [" bob "]})        # (left out, any case)
+    assert not wall.frame_allowed({**movie, "kind": "Audio"}, cfg)                       # (music: nothing to show)
+
+
+def test_posters_and_stills_only_for_whats_playing(conf):
+    s = [{"DeviceName": "TV", "UserName": "bob", "PlayState": {"PositionTicks": 6e9},
+          "NowPlayingItem": {"Id": "ep9", "SeriesId": "show1", "Name": "Pilot", "Type": "Episode", "RunTimeTicks": 2e10,
+                             "OfficialRating": "TV-14", "Path": "/media/video/Show/S01E01.mkv"}}]
+    cfg = {**wall.DEFAULTS, "frames": True}
+    out = wall.add_media(wall.parse_jellyfin(s, False), cfg)
+    assert not any(k.startswith("_") for k in out[0])                 # (paths, ratings, user names never reach the page)
+    assert out[0]["poster"].startswith("art/") and "?b=" in out[0]["frame"]
+    poster_slot = out[0]["poster"][4:]
+    assert wall._slots[poster_slot] == {"kind": "poster", "item": "show1"}               # (an episode shows its series' poster)
+    assert wall.add_media(wall.parse_jellyfin(s, False), {**cfg, "frames": False, "posters": False})[0].keys().isdisjoint({"poster", "frame"})
+    wall.put_wall(wall.Wall(enabled=True, port=18090, lan_only=False), _=None)
+    k = wall.load()["token"]
+    c = TestClient(wall.wall_app)
+    j = c.get("/data", params={"k": k}).json()                        # (DEV sample: one movie, posters on by default)
+    assert j["jellyfin"][0]["poster"] and "frame" not in j["jellyfin"][0]
+    r = c.get("/" + j["jellyfin"][0]["poster"], params={"k": k})
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert c.get("/" + j["jellyfin"][0]["poster"], params={"k": "nope"}).status_code == 404
+    assert c.get("/art/" + "0" * 20, params={"k": k}).status_code == 404               # (nothing playing under that name)
+    assert c.get("/art/..%2Fwall.json", params={"k": k}).status_code == 404
+    wall.add_media([], cfg)                                           # (stopped playing: slot and picture forgotten)
+    assert c.get("/" + j["jellyfin"][0]["poster"], params={"k": k}).status_code == 404 and not wall._imgs
+
+
+def test_jellyfin_paths_map_to_the_nas(tmp_path, monkeypatch):
+    from cynthology import apps
+    (tmp_path / "compose.yaml").write_text("services:\n  jellyfin:\n    volumes:\n      - ./config:/config\n"
+                                           "      - /volume1/video:/media/video:ro\n      - /volume2/music:/media/music:ro\n")
+    monkeypatch.setattr(apps, "_app_dir", lambda app_id: str(tmp_path))
+    assert wall._host_path("/media/video/Movies/A (2024)/a.mkv") == "/volume1/video/Movies/A (2024)/a.mkv"
+    assert wall._host_path("/media/music/x.flac") == "/volume2/music/x.flac"
+    assert wall._host_path("/media/videos/x.mkv") is None            # (not a mapped folder)
+    assert wall._host_path("/media/video/../../etc/shadow") is None
+    assert wall._host_path("/config/data/x") is None                 # (relative host side: not a share)
+
+
+def test_still_taken_at_the_viewers_position(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    pytest.importorskip("PIL")
+    v = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=8:size=640x360:rate=5", str(v)], check=True)
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    outs = []
+    for at in ("1", "6"):
+        fd = os.open(v, os.O_RDONLY)
+        try:
+            r = subprocess.run([sys.executable, "-m", "cynthology.thumbworker", "video", "320", str(fd), at], capture_output=True,
+                               pass_fds=(fd,), cwd=backend, env={**os.environ, "PYTHONPATH": backend}, timeout=60)
+        finally:
+            os.close(fd)
+        assert r.returncode == 0 and r.stdout[:4] == b"RIFF", r.stderr
+        outs.append(r.stdout)
+    assert outs[0] != outs[1]                                          # (a different moment, a different picture)

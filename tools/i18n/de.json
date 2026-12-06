@@ -3221,5 +3221,14 @@
 "Open this link on the TV's browser (anyone with the link can see the page):": "Öffnen Sie diesen Link im Browser des Fernsehers (jeder mit dem Link kann die Seite sehen):",
 "Show user names (off: devices only - better for a screen others can see)": "Benutzernamen anzeigen (aus: nur Geräte - besser für einen Bildschirm, den andere sehen)",
 "Turn on the wall display": "Wandanzeige einschalten",
-"Wall display": "Wandanzeige"
+"Wall display": "Wandanzeige",
+"Show poster art for what's playing": "Filmplakate zu dem anzeigen, was gerade läuft",
+"Show a still from what's playing (a new frame every 30 seconds, only while a screen is open; never saved)": "Ein Standbild aus dem Laufenden zeigen (alle 30 Sekunden ein neues, nur solange ein Bildschirm geöffnet ist; wird nie gespeichert)",
+"Stills only for": "Standbilder nur für",
+"Any rating": "Jede Altersfreigabe",
+"Up to PG-13 / TV-14": "Bis PG-13 / TV-14",
+"Up to PG / TV-PG": "Bis PG / TV-PG",
+"G / TV-G only": "Nur G / TV-G",
+"Never show stills for these Jellyfin users (comma-separated)": "Nie Standbilder für diese Jellyfin-Benutzer (durch Kommas getrennt)",
+"With a rating limit, titles without a rating get no still. These limits don't affect poster art.": "Mit einer Altersgrenze bekommen Titel ohne Freigabe kein Standbild. Filmplakate sind davon nicht betroffen."
 }

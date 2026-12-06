@@ -3026,12 +3026,22 @@ async function cpWall(p) {
       h("label", {}, t("Jellyfin address"), h("input", { value: f.jellyfin_url, oninput: (e) => (f.jellyfin_url = e.target.value) })),
       h("label", {}, t("Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”"),
         h("input", { type: "password", autocomplete: "new-password", placeholder: s.has_jellyfin_key ? t("(unchanged)") : "", oninput: (e) => (f.jellyfin_key = e.target.value) })),
+      chk("posters", t("Show poster art for what's playing")),
+      chk("frames", t("Show a still from what's playing (a new frame every 30 seconds, only while a screen is open; never saved)")),
+      h("div", { style: "display:flex;gap:12px;flex-wrap:wrap;margin-left:24px" },
+        h("label", {}, t("Stills only for"), h("select", { onchange: (e) => (f.frames_max_rating = e.target.value) },
+          ...[["", t("Any rating")], ["pg13", t("Up to PG-13 / TV-14")], ["pg", t("Up to PG / TV-PG")], ["g", t("G / TV-G only")]]
+            .map(([v, l]) => h("option", { value: v, selected: f.frames_max_rating === v }, l)))),
+        h("label", { style: "flex:1;min-width:220px" }, t("Never show stills for these Jellyfin users (comma-separated)"),
+          h("input", { value: (f.frames_hide_users || []).join(", "), oninput: (e) => (f.frames_hide_users = e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }))),
+      h("div", { class: "muted", style: "font-size:12px;margin-left:24px" }, t("With a rating limit, titles without a rating get no still. These limits don't affect poster art.")),
       err,
       h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async (e) => {
         err.textContent = ""; e.target.disabled = true;
         try {
           await API.put("/api/wall", { enabled: f.enabled, port: f.port, lan_only: f.lan_only, show_users: f.show_users, title: f.title,
-            jellyfin_url: f.jellyfin_url, jellyfin_key: f.jellyfin_key });
+            jellyfin_url: f.jellyfin_url, jellyfin_key: f.jellyfin_key, posters: f.posters, frames: f.frames,
+            frames_max_rating: f.frames_max_rating || "", frames_hide_users: f.frames_hide_users || [] });
           toast(t("Saved")); p.replaceChildren(); cpWall(p);
         } catch (x) { err.textContent = x.message; e.target.disabled = false; }
       } }, t("Save"))),
