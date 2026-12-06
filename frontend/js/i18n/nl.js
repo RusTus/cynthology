@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3095 entries.
+// Generated from the English UI strings (see i18n.js). 3104 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3094,5 +3094,14 @@ i18nAdd("nl", {
 "Open this link on the TV's browser (anyone with the link can see the page):": "Open deze link in de browser van de tv (iedereen met de link kan de pagina zien):",
 "Show user names (off: devices only - better for a screen others can see)": "Gebruikersnamen tonen (uit: alleen apparaten - beter voor een scherm dat anderen zien)",
 "Turn on the wall display": "Wandscherm inschakelen",
-"Wall display": "Wandscherm"
+"Wall display": "Wandscherm",
+"Show poster art for what's playing": "Posters tonen van wat er speelt",
+"Show a still from what's playing (a new frame every 30 seconds, only while a screen is open; never saved)": "Een still tonen van wat er speelt (elke 30 seconden een nieuwe, alleen zolang er een scherm open is; wordt nooit opgeslagen)",
+"Stills only for": "Stills alleen voor",
+"Any rating": "Elke leeftijdsclassificatie",
+"Up to PG-13 / TV-14": "Tot en met PG-13 / TV-14",
+"Up to PG / TV-PG": "Tot en met PG / TV-PG",
+"G / TV-G only": "Alleen G / TV-G",
+"Never show stills for these Jellyfin users (comma-separated)": "Nooit stills voor deze Jellyfin-gebruikers (gescheiden door komma's)",
+"With a rating limit, titles without a rating get no still. These limits don't affect poster art.": "Met een leeftijdsgrens krijgen titels zonder classificatie geen still. Deze grenzen gelden niet voor posters."
 });

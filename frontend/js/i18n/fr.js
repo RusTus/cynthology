@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3105 entries.
+// Generated from the English UI strings (see i18n.js). 3114 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3104,5 +3104,14 @@ i18nAdd("fr", {
 "Open this link on the TV's browser (anyone with the link can see the page):": "Ouvrez ce lien dans le navigateur de la télévision (toute personne ayant le lien peut voir la page) :",
 "Show user names (off: devices only - better for a screen others can see)": "Afficher les noms d'utilisateur (désactivé : appareils seulement - mieux pour un écran visible par d'autres)",
 "Turn on the wall display": "Activer l'affichage mural",
-"Wall display": "Affichage mural"
+"Wall display": "Affichage mural",
+"Show poster art for what's playing": "Afficher l'affiche de ce qui est en lecture",
+"Show a still from what's playing (a new frame every 30 seconds, only while a screen is open; never saved)": "Afficher une image de ce qui est en lecture (une nouvelle toutes les 30 secondes, seulement quand un écran est ouvert ; jamais enregistrée)",
+"Stills only for": "Images seulement pour",
+"Any rating": "Toutes classifications",
+"Up to PG-13 / TV-14": "Jusqu'à PG-13 / TV-14",
+"Up to PG / TV-PG": "Jusqu'à PG / TV-PG",
+"G / TV-G only": "G / TV-G uniquement",
+"Never show stills for these Jellyfin users (comma-separated)": "Jamais d'images pour ces utilisateurs Jellyfin (séparés par des virgules)",
+"With a rating limit, titles without a rating get no still. These limits don't affect poster art.": "Avec une limite, les titres sans classification n'ont pas d'image. Ces limites ne concernent pas les affiches."
 });
