@@ -38,7 +38,7 @@ FORMAT = 1
 # settings files (relative to the state folder) per category; directories are copied whole
 SETTINGS_FILES = ["notify.json", "ddns.json", "fileservices.json", "vpn.json", "ups.json", "webstation.json",
                   "firewall.json", "settings.json", "package-sources.json", "usb.json", "tasks/tasks.json",
-                  "backup", "repl", "vault", "gitserver.json", "m365/tenant.json", "vmware/config.json", "pbs/config.json", "config-auto.json", "protection-exempt.json"]
+                  "backup", "repl", "vault", "gitserver.json", "m365/tenant.json", "vmware/config.json", "pbs/config.json", "config-auto.json", "protection-exempt.json", "logforward.json"]
 SHARE_FILES = ["sharelinks.json", "sharelinks.key"]
 TLS_DIR = "/etc/cynthology/tls"
 KEY_DIR = "/etc/cynthology/keys"

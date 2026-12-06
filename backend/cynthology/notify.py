@@ -258,6 +258,12 @@ def recipients(cfg: dict, extra: list[str] | None = None) -> str:
 def notify(level: str, title: str, detail: str = "", event: str = "alert", log: bool = True) -> None:
     """Every alert: log it, email it, push it. Never raises."""
     try:
+        from . import logfwd
+        logfwd.event("alert", f"{title}" + (f": {detail}" if detail else ""), {"level": level, "title": title, "detail": detail[:2000], "event": event},
+                     {"critical": 2, "error": 3, "warning": 4}.get(level, 5))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         if log:
             _safe_log([{"level": level, "title": title, "detail": detail, "event": event, "time": int(time.time())}])
         if _deliver(level, title, detail) is False and level != "info":

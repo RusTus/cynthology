@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3068 entries.
+// Generated from the English UI strings (see i18n.js). 3092 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3067,5 +3067,29 @@ i18nAdd("fr", {
 "Nothing running.": "Rien en cours.",
 "wait for your other copies or moves to finish": "Attendez la fin de vos autres copies ou déplacements",
 "conflict must be ask, skip or rename": "conflict doit valoir ask, skip ou rename",
-"no such job": "Tâche introuvable"
+"no such job": "Tâche introuvable",
+"CA certificate that signed the server's certificate (PEM; empty = the usual public authorities)": "Certificat de l'autorité qui a signé le certificat du serveur (PEM ; vide = les autorités publiques habituelles)",
+"Can't reach the log server - retrying: ": "Serveur de journaux injoignable - nouvel essai : ",
+"Choose the JSON format and TCP. On the Logstash server use the ready-made pipeline; then import the dashboards in Kibana (Stack Management › Saved Objects › Import): system health, storage and backups, security (sign-ins, connected devices), file access.": "Choisissez le format JSON et TCP. Sur le serveur Logstash, utilisez le pipeline prêt à l'emploi ; puis importez les tableaux de bord dans Kibana (Stack Management › Saved Objects › Import) : état du système, stockage et sauvegardes, sécurité (connexions, appareils connectés), accès aux fichiers.",
+"Download Kibana dashboards": "Télécharger les tableaux de bord Kibana",
+"Download Logstash pipeline": "Télécharger le pipeline Logstash",
+"Download failed": "Échec du téléchargement",
+"Everything except debug": "Tout sauf le débogage",
+"File access (shared folders that log it, see File access)": "Accès aux fichiers (dossiers partagés qui les journalisent, voir Accès aux fichiers)",
+"Notices and above": "Notices et plus",
+"Warnings and errors": "Avertissements et erreurs",
+"Protocol": "Protocole",
+"Send logs": "Envoyer les journaux",
+"Send logs to a log server": "Envoyer les journaux à un serveur de journaux",
+"Send the NAS's logs to a syslog server or an ELK stack, as they happen: the system log, sign-ins, alerts, backup results, file access, and once a minute CPU, memory, temperature, network, space per volume and which devices are connected.": "Envoie les journaux du NAS au fil de l'eau à un serveur syslog ou une pile ELK : journal système, connexions, alertes, résultats des sauvegardes, accès aux fichiers, et chaque minute processeur, mémoire, température, réseau, espace par volume et appareils connectés.",
+"Sent and accepted by the server.": "Envoyé et accepté par le serveur.",
+"Sent. Over UDP there is no way to tell whether it arrived - look for it on the server.": "Envoyé. En UDP, impossible de savoir s'il est arrivé - vérifiez sur le serveur.",
+"Server (name or IP address)": "Serveur (nom ou adresse IP)",
+"Sign-ins, alerts and backup results are always sent. Sent as": "Les connexions, alertes et résultats de sauvegarde sont toujours envoyés. Envoyé en tant que",
+"Statistics once a minute (CPU, memory, temperature, network, disks, space, connected devices)": "Statistiques chaque minute (processeur, mémoire, température, réseau, disques, espace, appareils connectés)",
+"Syslog, older (RFC 3164)": "Syslog, ancien (RFC 3164)",
+"System log: send": "Journal système : envoyer",
+"TLS (encrypted)": "TLS (chiffré)",
+"last line sent": "dernière ligne envoyée",
+"✓ Sending to ": "✓ Envoi vers "
 });

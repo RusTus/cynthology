@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3059 entries.
+// Generated from the English UI strings (see i18n.js). 3082 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3058,5 +3058,28 @@ i18nAdd("nl", {
 "Nothing running.": "Er loopt niets.",
 "wait for your other copies or moves to finish": "Wacht tot uw andere kopieer- of verplaatstaken klaar zijn",
 "conflict must be ask, skip or rename": "conflict moet ask, skip of rename zijn",
-"no such job": "Deze taak bestaat niet"
+"no such job": "Deze taak bestaat niet",
+"CA certificate that signed the server's certificate (PEM; empty = the usual public authorities)": "CA-certificaat dat het certificaat van de server ondertekende (PEM; leeg = de gebruikelijke publieke instanties)",
+"Can't reach the log server - retrying: ": "Logserver niet bereikbaar - opnieuw proberen: ",
+"Choose the JSON format and TCP. On the Logstash server use the ready-made pipeline; then import the dashboards in Kibana (Stack Management › Saved Objects › Import): system health, storage and backups, security (sign-ins, connected devices), file access.": "Kies het formaat JSON en TCP. Gebruik op de Logstash-server de kant-en-klare pipeline; importeer daarna de dashboards in Kibana (Stack Management › Saved Objects › Import): systeemstatus, opslag en back-ups, beveiliging (aanmeldingen, verbonden apparaten), bestandstoegang.",
+"Download Kibana dashboards": "Kibana-dashboards downloaden",
+"Download Logstash pipeline": "Logstash-pipeline downloaden",
+"Download failed": "Downloaden mislukt",
+"Everything except debug": "Alles behalve debug",
+"File access (shared folders that log it, see File access)": "Bestandstoegang (gedeelde mappen die het vastleggen, zie Bestandstoegang)",
+"Notices and above": "Meldingen en hoger",
+"Warnings and errors": "Waarschuwingen en fouten",
+"Send logs": "Logs versturen",
+"Send logs to a log server": "Logs naar een logserver versturen",
+"Send the NAS's logs to a syslog server or an ELK stack, as they happen: the system log, sign-ins, alerts, backup results, file access, and once a minute CPU, memory, temperature, network, space per volume and which devices are connected.": "Verstuurt de logs van de NAS direct naar een syslog-server of een ELK-stack: systeemlog, aanmeldingen, meldingen, back-upresultaten, bestandstoegang en elke minuut CPU, geheugen, temperatuur, netwerk, ruimte per volume en welke apparaten verbonden zijn.",
+"Sent and accepted by the server.": "Verzonden en door de server geaccepteerd.",
+"Sent. Over UDP there is no way to tell whether it arrived - look for it on the server.": "Verzonden. Via UDP is niet te zien of het aankwam - kijk op de server.",
+"Server (name or IP address)": "Server (naam of IP-adres)",
+"Sign-ins, alerts and backup results are always sent. Sent as": "Aanmeldingen, meldingen en back-upresultaten worden altijd verstuurd. Verstuurd als",
+"Statistics once a minute (CPU, memory, temperature, network, disks, space, connected devices)": "Statistieken elke minuut (CPU, geheugen, temperatuur, netwerk, schijven, ruimte, verbonden apparaten)",
+"Syslog, older (RFC 3164)": "Syslog, ouder (RFC 3164)",
+"System log: send": "Systeemlog: versturen",
+"TLS (encrypted)": "TLS (versleuteld)",
+"last line sent": "laatste regel verzonden",
+"✓ Sending to ": "✓ Versturen naar "
 });

@@ -7,6 +7,7 @@ WM.register("logs", {
       signins: { label: "Sign-ins", render: logSignins },
       files: { label: "File access", render: logFiles },
       alerts: { label: "Alerts", render: logAlerts },
+      forward: { label: "Send logs", render: logForward },
     }, body);
   },
 });
@@ -105,4 +106,68 @@ async function logAlerts(p) {
       h("td", {}, h("span", { class: "pill " + (a.level === "critical" ? "bad" : a.level === "warning" ? "warn" : "ok") }, a.event === "resolved" ? "resolved" : a.level)),
       h("td", {}, h("b", {}, t(a.title)), a.detail ? h("div", { class: "muted", style: "font-size:12px" }, a.detail) : null))))
     : h("p", { class: "muted" }, "No alerts."));
+}
+
+async function logDownload(url, name) {
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${API.token}` } });
+  if (!r.ok) return toast(t("Download failed"));
+  const a = h("a", { href: URL.createObjectURL(await r.blob()), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
+
+async function logForward(p) {
+  const s = await API.get("/api/logs/forward");
+  const f = { ...s };
+  const st = s.status || {};
+  const err = h("div", { class: "err" });
+  const sel = (key, opts, onchange) => h("select", { onchange: (e) => { f[key] = /^\d+$/.test(e.target.value) ? +e.target.value : e.target.value; onchange && onchange(); } },
+    opts.map(([v, l]) => h("option", { value: v, selected: String(f[key]) === String(v) }, l)));
+  const port = h("input", { type: "number", min: 1, max: 65535, value: f.port, style: "width:110px", oninput: (e) => (f.port = +e.target.value) });
+  const caBox = h("label", {}, t("CA certificate that signed the server's certificate (PEM; empty = the usual public authorities)"),
+    h("textarea", { rows: 4, class: "mono", style: "font-size:11px", placeholder: "-----BEGIN CERTIFICATE-----", oninput: (e) => (f.ca_pem = e.target.value) }, f.ca_pem || ""));
+  const showCa = () => (caBox.style.display = f.protocol === "tls" ? "" : "none");
+  showCa();
+  const body = () => ({ enabled: f.enabled, host: (f.host || "").trim(), port: f.port, protocol: f.protocol, format: f.format,
+    min_priority: f.min_priority, file_access: f.file_access, stats: f.stats, ca_pem: f.ca_pem || "" });
+  const stateNote = !s.enabled ? null
+    : st.state === "error" ? h("div", { class: "note warn" }, t("Can't reach the log server - retrying: "), h("span", { translate: "no" }, st.error || ""))
+    : st.state === "sending" ? h("div", { class: "note" }, t("✓ Sending to "), h("b", { translate: "no" }, `${s.host}:${s.port}`),
+        st.last_sent ? h("span", { class: "muted" }, " · " + t("last line sent") + " " + logWhen(st.last_sent)) : null)
+    : h("div", { class: "note" }, t("Starting…"));
+  const elk = h("div", { class: "card", style: "margin-top:16px;padding:12px 14px" },
+    h("b", {}, t("Elasticsearch / Kibana (ELK)")),
+    h("p", { class: "muted", style: "font-size:13px;margin:6px 0" },
+      t("Choose the JSON format and TCP. On the Logstash server use the ready-made pipeline; then import the dashboards in Kibana (Stack Management › Saved Objects › Import): system health, storage and backups, security (sign-ins, connected devices), file access.")),
+    h("div", { class: "toolbar" },
+      h("button", { class: "btn", onclick: () => logDownload(`/api/logs/forward/logstash?port=${f.port || 5514}`, "cynthology.conf") }, t("Download Logstash pipeline")),
+      h("button", { class: "btn", onclick: () => logDownload("/api/logs/forward/kibana", "cynthology-kibana-dashboards.ndjson") }, t("Download Kibana dashboards"))));
+  p.append(h("h2", {}, "Send logs"),
+    h("p", { class: "muted" }, t("Send the NAS's logs to a syslog server or an ELK stack, as they happen: the system log, sign-ins, alerts, backup results, file access, and once a minute CPU, memory, temperature, network, space per volume and which devices are connected.")),
+    stateNote,
+    h("div", { class: "form" },
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), h("b", {}, t("Send logs to a log server"))),
+      h("label", {}, t("Server (name or IP address)"), h("input", { value: f.host, placeholder: "logs.example.lan", autocomplete: "off", oninput: (e) => (f.host = e.target.value) })),
+      h("div", { style: "display:flex;gap:12px;flex-wrap:wrap" },
+        h("label", {}, t("Port"), port),
+        h("label", {}, t("Protocol"), sel("protocol", [["udp", "UDP"], ["tcp", "TCP"], ["tls", t("TLS (encrypted)")]], showCa)),
+        h("label", {}, t("Format"), sel("format", [["rfc5424", t("Syslog (RFC 5424)")], ["rfc3164", t("Syslog, older (RFC 3164)")], ["json", t("JSON (Logstash / Elasticsearch)")]]))),
+      caBox,
+      h("label", {}, t("System log: send"), sel("min_priority", [[3, t("Errors")], [4, t("Warnings and errors")], [5, t("Notices and above")], [6, t("Everything except debug")]])),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.stats, onchange: (e) => (f.stats = e.target.checked) }), t("Statistics once a minute (CPU, memory, temperature, network, disks, space, connected devices)")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.file_access, onchange: (e) => (f.file_access = e.target.checked) }), t("File access (shared folders that log it, see File access)")),
+      h("div", { class: "muted", style: "font-size:12px" }, t("Sign-ins, alerts and backup results are always sent. Sent as"), " ", h("b", { translate: "no" }, s.hostname), "."),
+      err,
+      h("div", { class: "toolbar" },
+        h("button", { class: "btn primary", onclick: async (e) => {
+          err.textContent = ""; e.target.disabled = true;
+          try { await API.put("/api/logs/forward", body()); toast(t("Saved")); p.replaceChildren(); logForward(p); }
+          catch (x) { err.textContent = x.message; e.target.disabled = false; }
+        } }, t("Save")),
+        h("button", { class: "btn", onclick: async (e) => {
+          err.textContent = ""; e.target.disabled = true;
+          try { const r = await API.post("/api/logs/forward/test", body()); toast(t(r.note)); }
+          catch (x) { err.textContent = x.message; }
+          e.target.disabled = false;
+        } }, t("Send a test message")))),
+    elk);
 }

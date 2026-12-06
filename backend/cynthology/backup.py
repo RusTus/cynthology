@@ -97,6 +97,16 @@ def write_status(tid: str, **values) -> dict:
         with open(tmp, "w") as f:
             json.dump(s, f)
         os.replace(tmp, _status_file(tid))
+    if values.get("state") in ("success", "warning", "failed") and values.get("finished"):
+        try:                                          # (to a log server, when Log Center > Send logs is on)
+            from . import logfwd
+            name = next((t.get("name", tid) for t in load_tasks() if t["id"] == tid), tid)
+            dur = int(values["finished"]) - int(s.get("started") or values["finished"])
+            logfwd.event("backup", f"backup '{name}': {values['state']}" + (f" - {values.get('error')}" if values.get("error") else ""),
+                         {"task": name, "id": tid, "state": values["state"], "duration_s": float(max(dur, 0)),
+                          "error": values.get("error") or ""}, 3 if values["state"] == "failed" else 6)
+        except Exception:  # noqa: BLE001
+            pass
     return s
 
 

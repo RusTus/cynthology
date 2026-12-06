@@ -100,6 +100,32 @@ def record_volumes(db: sqlite3.Connection, now: int) -> None:
         db.execute("INSERT OR REPLACE INTO volumes VALUES (?, ?, ?, ?)", (ts, p.get("name") or p["mount"], used, size))
 
 
+def _forward(rows: list[tuple]) -> None:
+    """The minute's averages to a log server, when Log Center > Send logs is on (never breaks the sampler)."""
+    try:
+        from . import logfwd
+        if not logfwd.enabled():
+            return
+        avg = {}
+        for i, f in enumerate(FIELDS, start=1):
+            vals = [r[i] for r in rows if r[i] is not None]
+            if vals:
+                avg[f] = sum(vals) / len(vals)
+        from .storage import load_pools
+        vols = []
+        for p in load_pools():
+            try:
+                v = os.statvfs(p["mount"])
+            except OSError:
+                continue
+            used = (v.f_blocks - v.f_bfree) * v.f_frsize
+            size = used + v.f_bavail * v.f_frsize
+            vols.append({"name": p.get("name") or p["mount"], "used": used, "size": size, "used_pct": used * 100 / size if size else 0.0})
+        logfwd.stats_minute(avg, vols)
+    except Exception as e:  # noqa: BLE001
+        print("metrics forward:", e)
+
+
 def _loop() -> None:
     s = Sampler()
     last_flush = last_vol = 0.0
@@ -110,6 +136,7 @@ def _loop() -> None:
             if row:
                 s.buf.append(row)
             if now - last_flush >= 60 and s.buf:
+                threading.Thread(target=_forward, args=(list(s.buf),), name="metrics-forward", daemon=True).start()   # (smbstatus etc. must not hold up sampling)
                 with _lock:
                     db = connect()
                     with db:

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3115 entries.
+// Generated from the English UI strings (see i18n.js). 3139 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3114,5 +3114,29 @@ i18nAdd("es", {
 "Nothing running.": "No hay nada en curso.",
 "wait for your other copies or moves to finish": "Espere a que terminen sus otras copias o movimientos",
 "conflict must be ask, skip or rename": "conflict debe ser ask, skip o rename",
-"no such job": "No existe esa tarea"
+"no such job": "No existe esa tarea",
+"CA certificate that signed the server's certificate (PEM; empty = the usual public authorities)": "Certificado de la CA que firmó el certificado del servidor (PEM; vacío = las autoridades públicas habituales)",
+"Can't reach the log server - retrying: ": "No se puede contactar con el servidor de registros - reintentando: ",
+"Choose the JSON format and TCP. On the Logstash server use the ready-made pipeline; then import the dashboards in Kibana (Stack Management › Saved Objects › Import): system health, storage and backups, security (sign-ins, connected devices), file access.": "Elija el formato JSON y TCP. En el servidor Logstash use el pipeline ya preparado; luego importe los paneles en Kibana (Stack Management › Saved Objects › Import): estado del sistema, almacenamiento y copias, seguridad (inicios de sesión, dispositivos conectados), acceso a archivos.",
+"Download Kibana dashboards": "Descargar paneles de Kibana",
+"Download Logstash pipeline": "Descargar pipeline de Logstash",
+"Download failed": "La descarga falló",
+"Everything except debug": "Todo excepto depuración",
+"File access (shared folders that log it, see File access)": "Acceso a archivos (carpetas compartidas que lo registran, ver Acceso a archivos)",
+"Notices and above": "Avisos y superiores",
+"Warnings and errors": "Advertencias y errores",
+"Protocol": "Protocolo",
+"Send logs": "Enviar registros",
+"Send logs to a log server": "Enviar registros a un servidor de registros",
+"Send the NAS's logs to a syslog server or an ELK stack, as they happen: the system log, sign-ins, alerts, backup results, file access, and once a minute CPU, memory, temperature, network, space per volume and which devices are connected.": "Envía los registros del NAS en el momento a un servidor syslog o una pila ELK: registro del sistema, inicios de sesión, alertas, resultados de copias, acceso a archivos y, cada minuto, CPU, memoria, temperatura, red, espacio por volumen y qué dispositivos están conectados.",
+"Sent and accepted by the server.": "Enviado y aceptado por el servidor.",
+"Sent. Over UDP there is no way to tell whether it arrived - look for it on the server.": "Enviado. Por UDP no hay forma de saber si llegó; búsquelo en el servidor.",
+"Server (name or IP address)": "Servidor (nombre o dirección IP)",
+"Sign-ins, alerts and backup results are always sent. Sent as": "Los inicios de sesión, alertas y resultados de copias se envían siempre. Enviado como",
+"Statistics once a minute (CPU, memory, temperature, network, disks, space, connected devices)": "Estadísticas cada minuto (CPU, memoria, temperatura, red, discos, espacio, dispositivos conectados)",
+"Syslog, older (RFC 3164)": "Syslog, antiguo (RFC 3164)",
+"System log: send": "Registro del sistema: enviar",
+"TLS (encrypted)": "TLS (cifrado)",
+"last line sent": "última línea enviada",
+"✓ Sending to ": "✓ Enviando a "
 });

@@ -34,6 +34,12 @@ os.makedirs(DIR, mode=0o700, exist_ok=True)
 def auth_event(event: str, user: str, ip: str, detail: str = "") -> None:
     """event: login | failed | 2fa-failed | locked | blocked | logout"""
     rec = {"time": int(time.time()), "event": event, "user": user[:64], "ip": ip[:64], "detail": detail[:200]}
+    try:                                              # (to a log server, when Log Center > Send logs is on)
+        from . import logfwd
+        logfwd.event("signin", f"sign-in {event}: {rec['user']} from {rec['ip']}" + (f" ({rec['detail']})" if rec["detail"] else ""),
+                     {k: rec[k] for k in ("event", "user", "ip", "detail")}, 6 if event in ("login", "logout") else 4)
+    except Exception:  # noqa: BLE001
+        pass
     with _lock:
         with open(AUTH_LOG, "a") as f:
             f.write(json.dumps(rec) + "\n")
