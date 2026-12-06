@@ -120,6 +120,7 @@ def test_jellyfin_redirect_not_followed(conf):
 
 def test_live_server_drops_idle_requests(conf, monkeypatch):
     """The real port: with the token it answers; a half-sent request is closed after about 10 s."""
+    pytest.importorskip("uvicorn")
     import socket
     import time
     import urllib.request
