@@ -296,3 +296,15 @@ def test_one_failing_service_does_not_stop_the_rest(st, monkeypatch):
     e = sh.record("admin", "")
     r = sh.undo(e["id"], "admin")
     assert seen and any("firewall: nft missing" in x for x in r["report"])
+
+
+def test_undo_never_brings_back_a_replaced_wall_link(st, monkeypatch):
+    from cynthology import wall
+    monkeypatch.setattr(wall, "start", lambda: None)
+    put(st, "wall.json", {"enabled": True, "token": "old-link", "title": "A"})
+    sh.record("system", "")
+    put(st, "wall.json", {"enabled": True, "token": "new-link", "title": "B"})     # (link replaced: old screens stop)
+    e = sh.record("admin", "POST /api/wall/new-link")
+    sh.undo(e["id"], "admin")
+    cfg = json.loads((st / "wall.json").read_text())
+    assert cfg["title"] == "A" and cfg["token"] == "new-link"

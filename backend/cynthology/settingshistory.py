@@ -444,6 +444,19 @@ def _reapply(files: list[str], report: list[str], prior: dict | None = None) -> 
         report.append("web ports and HTTPS redirect take effect after the web interface restarts")
 
 
+def _keep_wall_link(data: bytes, current: bytes | None) -> bytes:
+    """Undo never brings back a wall display link that was replaced: the current link stays."""
+    try:
+        cfg = json.loads(data)
+        now = json.loads(current) if current else {}
+    except ValueError:
+        return data
+    if not isinstance(cfg, dict):
+        return data
+    cfg["token"] = (now.get("token") if isinstance(now, dict) else "") or ""
+    return json.dumps(cfg, indent=1).encode()
+
+
 def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: list[str] | None = None) -> dict:
     """Put the settings back as they were before this entry (all of its files, or the chosen ones)."""
     e = next((x for x in entries() if x["id"] == entry_id), None)
@@ -472,6 +485,8 @@ def undo(entry_id: str, user: str, client_ip: str = "", port: int = 0, files: li
     for c in todo:
         data, replaced = undo_bytes(blob(c["before"]), blob(c["after"]), _read_current(c["file"]),
                                     cur.get(c["file"]) == c["after"])
+        if c["file"] == "wall.json" and data:
+            data = _keep_wall_link(data, prior[c["file"]])
         _write_back(c["file"], data)
         if replaced:
             changed_since.append(c["file"])
