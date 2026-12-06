@@ -225,3 +225,93 @@ def test_tar_gz_and_checks(share):
     jid = archive.compress(archive.Compress(paths=["docs/f.txt"]), user=USER)["id"]
     with pytest.raises(HTTPException):
         archive.cstatus(jid, user={"user": "bob", "admin": False})
+
+
+# ---------- regressions from the security review ----------
+
+@need7z
+def test_bomb_without_sizes_is_stopped_before_the_pool_fills(share, monkeypatch):
+    import bz2
+    (share / "x.img").write_bytes(bz2.compress(b"\0" * 200_000_000, 9))     # (bzip2: the listing has no size)
+    stage_base = archive._work_base(str(share))
+
+    def free(path):                       # (a pool with 20 MB above the floor, shrinking as the stage fills)
+        used = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(stage_base) for f in fs)
+        return archive.MARGIN // 2 + 20_000_000 - used
+    monkeypatch.setattr(archive, "_free", lambda p: archive.MARGIN * 3 if p == stage_base else free(p))
+    j = run({"path": "docs/x.img"})
+    assert j["state"] == "failed" and j["code"] == 507, j
+    assert not (share / "x").exists() and not [n for n in os.listdir(share) if n.startswith(".cyn-")]
+
+
+def test_fifo_named_like_an_archive_is_refused_at_once(share):
+    os.mkfifo(share / "x.zip")
+    t0 = time.time()
+    with pytest.raises(HTTPException) as e:
+        archive.start(archive.Extract(path="docs/x.zip"), user=USER)
+    assert e.value.status_code == 400 and time.time() - t0 < 2
+
+
+@need7z
+def test_many_refused_links_dont_stall_7zip(share):
+    z = zipfile.ZipFile(share / "many.zip", "w")
+    for i in range(3000):
+        zi = zipfile.ZipInfo(f"some/longish/folder/name/link{i:05d}")
+        zi.create_system, zi.external_attr = 3, 0o120777 << 16
+        z.writestr(zi, "../../../../../../outside/target/that/is/long")
+    z.writestr("ok.txt", "fine")
+    z.close()
+    j = run({"path": "docs/many.zip"})
+    assert j["state"] == "done", j
+    assert (share / "many" / "ok.txt").read_text() == "fine"
+
+
+def test_failed_extraction_leaves_nothing_in_the_share(share, monkeypatch):
+    z = zipfile.ZipFile(share / "a.zip", "w")
+    for i in range(5):
+        z.writestr(f"d/f{i}", "x" * 100)
+    z.close()
+    real, n = archive.safepath._copy_file, {"c": 0}
+
+    def boom(*a, **k):
+        n["c"] += 1
+        if n["c"] == 3:
+            raise OSError(28, "No space left on device")
+        return real(*a, **k)
+    monkeypatch.setattr(archive.safepath, "_copy_file", boom)
+    before = sorted(os.listdir(share))
+    j = run({"path": "docs/a.zip"})
+    assert j["state"] == "failed" and sorted(os.listdir(share)) == before
+
+
+@need7z
+def test_passwords_never_on_the_command_line(share, monkeypatch):
+    zipfile.ZipFile(share / "p.zip", "w").writestr("a.txt", "a")
+    seen = []
+    real = subprocess.Popen
+
+    def spy(cmd, *a, **k):
+        seen.append(list(cmd))
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(archive.subprocess, "Popen", spy)
+    j = crun({"paths": ["docs/p.zip"], "format": "7z", "password": "TopSecret1"})
+    assert j["state"] == "done", j
+    assert seen and not [c for c in seen if any("TopSecret1" in x for x in c)]
+    r = subprocess.run(["7z", "t", "-pTopSecret1", str(share / "p.7z")], capture_output=True)
+    assert r.returncode == 0                              # (and the archive really has that password)
+    with pytest.raises(Exception):
+        archive.Extract(path="docs/p.7z", password="a\nb")
+
+
+def test_compress_never_replaces_a_name_taken_meanwhile(share, monkeypatch):
+    (share / "f.txt").write_text("data")
+    real = archive.safepath.publish
+
+    def racing(sfd, sname, dfd, name, unique=True):
+        if not (share / "f.tar.gz").exists():
+            (share / "f.tar.gz").write_text("the user's own file")
+        return real(sfd, sname, dfd, name, unique)
+    monkeypatch.setattr(archive.safepath, "publish", racing)
+    j = crun({"paths": ["docs/f.txt"], "format": "tar.gz"})
+    assert j["state"] == "done" and j["name"] == "f (2).tar.gz", j
+    assert (share / "f.tar.gz").read_text() == "the user's own file"

@@ -198,19 +198,19 @@ def test_cross_volume_move_failing_halfway_restores_the_old_one(env, monkeypatch
     (docs / "a.txt").write_bytes(b"new")
     (docs / "b.txt").write_bytes(b"old but precious")
     to_b = {**H, "Destination": "http://testserver/remote.php/dav/files/alice/docs/b.txt", "Overwrite": "T"}
-    real_rename = os.rename
+    real_rename = safepath._renameat2
 
-    def rename(src, dst, src_dir_fd=None, dst_dir_fd=None):
+    def rename(sfd, src, dfd, dst, flags):
         if src == "a.txt":
             raise OSError(errno.EXDEV, "cross-device")              # (another subvolume: copy + delete)
-        return real_rename(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+        return real_rename(sfd, src, dfd, dst, flags)
 
     def half_copy(sfd, sname, dfd, dname, owner=None):
         fd = os.open(dname, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=dfd)
         os.write(fd, b"ne")
         os.close(fd)
         raise OSError(28, "No space left on device")
-    monkeypatch.setattr(safepath.os, "rename", rename)
+    monkeypatch.setattr(safepath, "_renameat2", rename)
     monkeypatch.setattr(safepath, "copy_at", half_copy)
     with pytest.raises(OSError):
         c.request("MOVE", "/remote.php/dav/files/alice/docs/a.txt", headers=to_b)

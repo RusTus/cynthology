@@ -102,6 +102,7 @@ def start_transfer(body: Transfer, user=Depends(FILES_USER)):
     if clashes and body.conflict == "ask":
         return {"conflicts": clashes[:200], "count": len(clashes)}
     with archive._LOCK:
+        archive._prune()
         mine = [j for j in archive._active(user, transfers=True) if j.get("kind") == "transfer"]
         if len(mine) >= MAX_TRANSFERS_PER_USER:
             raise HTTPException(429, "wait for your other copies or moves to finish")
@@ -157,19 +158,20 @@ def _work(job: dict, user: dict, items: list, dest: str, droot: str, conflict: s
                             skipped.append(sname)
                             continue
                         tname = archive._unique(dfd, sname)
-                        renamed.append(tname)
                     job["current"] = sname
-                    if move:
+                    if move:              # (never replaces: a name taken meanwhile fails this item with 409)
                         safepath.move_at(sfd, sname, dfd, tname, progress=progress)
                     else:
+                        # built under a hidden name; then the real name - or, with "keep both", the next free
+                        # one - without ever replacing anything; a stopped / failed copy is removed
                         try:
-                            safepath.copy_at(sfd, sname, dfd, tname, owner=_owner_ids(user), progress=progress)
-                        except BaseException:
-                            try:
-                                safepath.remove_at(dfd, tname)        # (a stopped / failed copy never stays half-made)
-                            except OSError:
-                                pass
-                            raise
+                            tname = safepath.copy_into(sfd, sname, dfd, tname, owner=_owner_ids(user), progress=progress,
+                                                       unique=conflict == "rename")
+                        except FileExistsError:
+                            skipped.append(sname)               # ("skip": it appeared meanwhile)
+                            continue
+                    if tname != sname:
+                        renamed.append(tname)
                     _own_at(dfd, tname, user)
                     copied.append(tname)
                     job["items_done"] = len(copied)
@@ -192,8 +194,7 @@ def jobs(user=Depends(FILES_USER)):
     """The signed-in user's copies, moves, extractions and compressions: running ones and the last hour's."""
     now = time.time()
     with archive._LOCK:
-        for k in [k for k, j in archive.JOBS.items() if j.get("finished") and now - j["finished"] > 3600]:
-            archive.JOBS.pop(k, None)
+        archive._prune(now)
         mine = [archive._public(j) for j in archive.JOBS.values() if j["user"] == user["user"]]
     for j in mine:
         j.setdefault("kind", "extract")

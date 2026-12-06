@@ -26,6 +26,7 @@ import shutil
 import stat
 import subprocess
 import tarfile
+import tempfile
 import threading
 import time
 
@@ -131,11 +132,8 @@ def _clean(root: str) -> int:
 
 
 def _unique(dfd: int, name: str) -> str:
-    if safepath.lstat_at(dfd, name) is None:
-        return name
-    base, ext = (name, "") if "." not in name[1:] else (name.rsplit(".", 1)[0], "." + name.rsplit(".", 1)[1])
-    for i in range(2, 1000):
-        cand = f"{base} ({i}){ext}"
+    """The first free one of name, "name (2)"... right now (only a suggestion: publish() makes it certain)."""
+    for cand in safepath.names(name):
         if safepath.lstat_at(dfd, cand) is None:
             return cand
     raise HTTPException(409, f"too many items called {name}")
@@ -149,40 +147,88 @@ def _typ(fmt: str) -> list[str]:
 PCT = re.compile(r"(\d{1,3})%")
 
 
+def _watch(job: dict, p, path: str, floor: int) -> threading.Thread:
+    """Kill 7-Zip when the pool's free space falls to floor: an archive that unpacks to more than its listing
+    said (or whose sizes it doesn't list at all) never fills the pool."""
+    def run():
+        while p.poll() is None:
+            try:
+                if _free(path) < floor:
+                    job["overflow"] = True
+                    p.kill()
+                    return
+            except OSError:
+                pass
+            time.sleep(0.1)
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
+
+
+def _seven_run(job: dict, cmd: list[str], password: str | None, cwd: str | None, pass_fds=(), watch: str | None = None,
+               base: int = 0, span: int = 100) -> tuple[int, str]:
+    """Run 7-Zip with progress into job["percent"] (base..base+span). The password goes in through 7-Zip's
+    prompt on stdin, never on the command line (where every local process could read it); stderr goes to a
+    file, so a flood of messages can't stall it."""
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.PIPE, pass_fds=pass_fds)
+        job["proc"] = p
+        try:
+            p.stdin.write((password or "").encode() + b"\n")
+            p.stdin.close()
+        except OSError:
+            pass                                  # (no prompt: 7-Zip may already be done or not read it)
+        if watch:
+            _watch(job, p, watch, MARGIN // 2)
+        buf = b""
+        while True:
+            c = p.stdout.read(256)
+            if not c:
+                break
+            buf = (buf + c)[-512:]
+            m = PCT.findall(buf.decode("ascii", "replace"))
+            if m:
+                job["percent"] = max(job.get("percent", 0), min(99, base + int(m[-1]) * span // 100))
+        p.wait()
+        if watch:
+            try:
+                if _free(watch) < MARGIN // 2:            # (went past the floor between two looks)
+                    job["overflow"] = True
+            except OSError:
+                pass
+        err.seek(0)
+        return p.returncode, err.read(1 << 20).decode("utf-8", "replace")
+
+
+def _password_error(err: str, password: str) -> bool:
+    return any(x in err for x in ("Wrong password", "Can not open encrypted archive", "Break signaled")) or "encrypted" in err.lower()
+
+
 def _run_7z(job: dict, fd: int, fmt: str, out: str, password: str) -> None:
-    cmd = [_seven(), "x", *_typ(fmt), "-y", "-bsp1", "-bso0", "-bb0", f"-o{out}", "-p" + password, "--", f"/dev/fd/{fd}"]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, pass_fds=(fd,))
-    job["proc"] = p
-    buf = b""
-    while True:
-        c = p.stdout.read(256)
-        if not c:
-            break
-        buf = (buf + c)[-512:]
-        m = PCT.findall(buf.decode("ascii", "replace"))
-        if m:
-            job["percent"] = min(99, int(m[-1]))
-    err = p.stderr.read().decode("utf-8", "replace")
-    p.wait()
+    cmd = [_seven(), "x", *_typ(fmt), "-y", "-bsp1", "-bso0", "-bb0", f"-o{out}", "--", f"/dev/fd/{fd}"]
+    rc, err = _seven_run(job, cmd, password, None, pass_fds=(fd,), watch=out)
+    if job.get("overflow"):
+        raise HTTPException(507, "stopped: the archive unpacks to more than the free space (it didn't say how big it is)")
+    if job.get("cancel"):
+        raise HTTPException(499, "stopped")
     errs = [ln for ln in err.splitlines() if "ERROR" in ln]
-    if p.returncode == 2 and errs and all("Dangerous link" in ln for ln in errs):
+    if rc == 2 and errs and all("Dangerous link" in ln for ln in errs):
         job["links_refused"] = len(errs)          # (7-Zip itself refused links pointing outside: fine)
         return
-    if p.returncode != 0:
-        if "Wrong password" in err or "Can not open encrypted archive" in err or "encrypted" in err.lower():
+    if rc != 0:
+        if _password_error(err, password):
             raise HTTPException(401, "this archive is protected by a password" + (" - the password is wrong" if password else ""))
         if "Can not open the file as archive" in err or "Unsupported" in err:
             raise HTTPException(400, "this archive type can't be opened here" +
                                 (" (RAR needs the optional 7zip-rar package)" if fmt == "rar" else ""))
-        raise HTTPException(500, (err.strip().splitlines() or [f"7-Zip exit {p.returncode}"])[-1][:300])
+        raise HTTPException(500, (err.strip().splitlines() or [f"7-Zip exit {rc}"])[-1][:300])
 
 
 def _list_7z(fd: int, fmt: str, password: str) -> tuple[list[str], int]:
-    r = subprocess.run([_seven(), "l", "-slt", "-ba", *_typ(fmt),
-                        "-p" + password, "--", f"/dev/fd/{fd}"], capture_output=True, text=True, errors="replace",
-                       stdin=subprocess.DEVNULL, pass_fds=(fd,), timeout=600)
+    r = subprocess.run([_seven(), "l", "-slt", "-ba", *_typ(fmt), "--", f"/dev/fd/{fd}"], capture_output=True, text=True,
+                       errors="replace", input=(password or "") + "\n", pass_fds=(fd,), timeout=600)
     if r.returncode != 0:
-        if "encrypted" in r.stderr.lower() or "Wrong password" in r.stderr:
+        if _password_error(r.stderr, password):
             raise HTTPException(401, "this archive is protected by a password" + (" - the password is wrong" if password else ""))
         raise HTTPException(400, "this archive can't be opened" + (" (RAR needs the optional 7zip-rar package)" if fmt == "rar" else "") +
                             ": " + ((r.stderr.strip().splitlines() or ["unknown error"])[-1])[:200])
@@ -214,7 +260,8 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
             raise HTTPException(400, f"refused: the archive contains paths that leave the folder ({bad[0][:120]})")
         job.update(total=total, files=len(names))
         base = _work_base(droot)
-        if total + MARGIN > _free(base):
+        need = total * (1 if _fstype(base) == "btrfs" else 2) + MARGIN   # (Btrfs: the copy into place shares the blocks)
+        if need > _free(base):
             raise HTTPException(507, f"not enough free space: unpacked it needs {total / 1e9:.1f} GB")
         # 2. unpack where nobody else can reach
         stage = os.path.join(base, secrets.token_hex(8))
@@ -230,36 +277,49 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
                         raise HTTPException(499, "stopped")
                     if not (m.isfile() or m.isdir()):
                         continue                             # (links, devices: never)
+                    if _free(stage) < MARGIN // 2:
+                        raise HTTPException(507, "stopped: the archive unpacks to more than the free space")
                     tf.extract(m, stage, filter="data")
                     done += m.size
                     job["percent"] = min(99, int(done * 100 / total)) if total else 50
         if job.get("cancel"):
             raise HTTPException(499, "stopped")
         dropped = _clean(stage)
-        # 3. into the destination, as the user's
+        # 3. into the destination, as the user's: built under a hidden name, then given its real name without
+        #    ever replacing anything (whatever appears there meanwhile); a failure removes only the hidden part
         job["state"] = "copying"
+
+        def stop_check(_n):
+            if job.get("cancel"):
+                raise HTTPException(499, "stopped")
+        ids = _owner_ids(user)
+        made = []
         dfd = safepath.open_dir(droot, dest)
+        tmp = safepath.tmp_name("extract")
         try:
-            if folder is not None:
-                folder = _unique(dfd, folder)
-                os.mkdir(folder, 0o777, dir_fd=dfd)
-                ids = _owner_ids(user)
-                if ids:
-                    safepath.chown_at(dfd, folder, *ids)
-                tfd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dfd)
-            else:
-                tfd = os.dup(dfd)
-            sfd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            made = []
+            os.mkdir(tmp, 0o700, dir_fd=dfd)
+            tfd = os.open(tmp, safepath.DIR_FLAGS, dir_fd=dfd)
+            sfd = os.open(stage, safepath.DIR_FLAGS)
             try:
                 for n in sorted(os.listdir(sfd)):
-                    target = _unique(tfd, n)
-                    safepath.copy_at(sfd, n, tfd, target, owner=_owner_ids(user))
-                    made.append(target)
+                    safepath.copy_at(sfd, n, tfd, n, owner=ids, progress=stop_check)
+                if folder is not None:
+                    os.fchmod(tfd, 0o755)
+                    if ids:
+                        os.fchown(tfd, *ids)
+                    folder = safepath.publish(dfd, tmp, dfd, folder)
+                else:
+                    for n in sorted(os.listdir(tfd)):
+                        made.append(safepath.publish(tfd, n, dfd, n))
             finally:
                 os.close(sfd)
                 os.close(tfd)
+        except BaseException:
+            safepath._discard(dfd, tmp)
+            raise
         finally:
+            if folder is None:
+                safepath._discard(dfd, tmp)            # (emptied by now: everything has its real name)
             os.close(dfd)
         job.update(state="done", percent=100, folder=folder, made=made[:50], dropped=dropped, finished=int(time.time()))
     except HTTPException as e:
@@ -276,6 +336,13 @@ def _work(job: dict, user: dict, fd: int, kind_: tuple[str, str], dest: str, dro
 ACTIVE = ("checking", "extracting", "copying", "preparing", "compressing", "moving")
 
 
+def _prune(now: float | None = None) -> None:
+    """Forget jobs that finished over an hour ago (call with _LOCK held)."""
+    now = now or time.time()
+    for k in [k for k, j in JOBS.items() if j.get("finished") and now - j["finished"] > 3600]:
+        JOBS.pop(k, None)
+
+
 def _active(user: dict, transfers: bool = False) -> list[dict]:
     """The user's running jobs: extractions and compressions, or with transfers=True also copies and moves."""
     return [j for j in JOBS.values() if j["user"] == user["user"] and j["state"] in ACTIVE
@@ -286,7 +353,7 @@ class Extract(BaseModel):
     path: str                                  # the archive
     dest: str | None = None                    # folder to extract into (default: the archive's folder)
     folder: bool = True                        # into a new folder named after the archive
-    password: str = Field("", max_length=512)
+    password: str = Field("", max_length=512, pattern=r"^[^\r\n]*$")
 
 
 @router.post("")
@@ -306,7 +373,8 @@ def start(body: Extract, user=Depends(FILES_USER)):
             raise HTTPException(429, "wait for your other extractions or compressions to finish")
     pfd, name = safepath.open_parent(share["path"], full)
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=pfd)
+        # (non-blocking: a FIFO named like an archive must not hang this request)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=pfd)
     except OSError:
         raise HTTPException(404, "the archive is gone or isn't a file")
     finally:
@@ -314,12 +382,12 @@ def start(body: Extract, user=Depends(FILES_USER)):
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise HTTPException(400, "not a file")
+    os.set_blocking(fd, True)
     os.set_inheritable(fd, True)
     jid = secrets.token_hex(8)
     job = {"id": jid, "user": user["user"], "kind": "extract", "name": name, "state": "extracting", "percent": 0, "started": int(time.time())}
     with _LOCK:
-        for k_ in [k_ for k_, j in JOBS.items() if j.get("finished") and time.time() - j["finished"] > 3600]:
-            JOBS.pop(k_, None)
+        _prune()
         JOBS[jid] = job
     threading.Thread(target=_work, args=(job, user, fd, k, dest, droot, stem(name) if body.folder else None, body.password),
                      daemon=True).start()
@@ -443,29 +511,19 @@ def _stage_copy(job: dict, sfd: int, name: str, dfd: int) -> None:
 
 
 def _run_7z_add(job: dict, fmt: str, src: str, out: str, names: list[str], password: str) -> None:
-    cmd = [_seven(), "a", f"-t{fmt}", "-bsp1", "-bso0", "-bb0", "-mx=5", "-spd"]       # (-spd + "./": names are never wildcards or @lists)
+    cmd = [_seven(), "a", f"-t{fmt}", "-bsp1", "-bso0", "-bb0", "-mx=5", "-spd"]   # (-spd + "./": names are never wildcards or @lists)
     if fmt == "zip":
         cmd += ["-mcu=on"]
-    if password:
-        cmd += ["-p" + password] + (["-mem=AES256"] if fmt == "zip" else ["-mhe=on"])
+    if password:                                  # (-p alone: 7-Zip asks, and gets it on stdin - not on the command line)
+        cmd += ["-p"] + (["-mem=AES256"] if fmt == "zip" else ["-mhe=on"])
     cmd += ["--", out] + ["./" + n for n in names]
-    p = subprocess.Popen(cmd, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
-    job["proc"] = p
-    buf = b""
-    while True:
-        c = p.stdout.read(256)
-        if not c:
-            break
-        buf = (buf + c)[-512:]
-        m = PCT.findall(buf.decode("ascii", "replace"))
-        if m:
-            job["percent"] = max(job.get("percent", 0), min(99, 20 + int(m[-1]) * 79 // 100))
-    err = p.stderr.read().decode("utf-8", "replace")
-    p.wait()
+    rc, err = _seven_run(job, cmd, password, src, watch=src, base=20, span=79)
+    if job.get("overflow"):
+        raise HTTPException(507, "stopped: the pool is almost full")
     if job.get("cancel"):
         raise HTTPException(499, "stopped")
-    if p.returncode != 0:
-        raise HTTPException(500, (err.strip().splitlines() or [f"7-Zip exit {p.returncode}"])[-1][:300])
+    if rc != 0:
+        raise HTTPException(500, (err.strip().splitlines() or [f"7-Zip exit {rc}"])[-1][:300])
 
 
 def _tar_gz(job: dict, src: str, out: str, names: list[str]) -> None:
@@ -550,17 +608,9 @@ def _cwork(job: dict, user: dict, sroot: str, parent: str, names: list[str], des
         try:
             if os.statvfs(dest).f_fsid != os.statvfs(stage).f_fsid and size + MARGIN > _free(dest):
                 raise HTTPException(507, f"not enough free space in the destination for the {size / 1e9:.1f} GB archive")
-            target = _unique(dfd, fname)
             ofd = os.open(os.path.join(stage, "out"), safepath.DIR_FLAGS)
-            try:
-                try:
-                    safepath.copy_at(ofd, "archive." + fmt, dfd, target, owner=_owner_ids(user))
-                except BaseException:
-                    try:
-                        safepath.remove_at(dfd, target)     # (never leave half an archive behind)
-                    except OSError:
-                        pass
-                    raise
+            try:                  # (built under a hidden name, then a free real name: never replaces anything)
+                target = safepath.copy_into(ofd, "archive." + fmt, dfd, fname, owner=_owner_ids(user))
             finally:
                 os.close(ofd)
         finally:
@@ -581,7 +631,7 @@ class Compress(BaseModel):
     dest: str | None = None                    # where the archive goes (default: that folder)
     name: str = Field("", max_length=255)      # without extension (default: the item's or the folder's name)
     format: str = "zip"
-    password: str = Field("", max_length=512)
+    password: str = Field("", max_length=512, pattern=r"^[^\r\n]*$")
 
 
 @crouter.post("")
@@ -609,6 +659,7 @@ def compress(body: Compress, user=Depends(FILES_USER)):
         else (os.path.basename(parent) or "archive")
     fname = archive_name(body.name or default, body.format)
     with _LOCK:
+        _prune()
         if len(_active(user)) >= MAX_JOBS_PER_USER:
             raise HTTPException(429, "wait for your other extractions or compressions to finish")
         jid = secrets.token_hex(8)
