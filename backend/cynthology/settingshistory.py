@@ -52,7 +52,7 @@ DIRS = {"backup": "Backup", "repl": "Replication", "vault": "Backup Vault", "ant
 # shown, but changed back on their own page
 NO_UNDO = {"shares.json": "shared folders are created and removed on disk - change them back in Control Panel > Shared Folder",
            "network.json": "network changes need the network's own safety check - change them back in Control Panel > Network"}
-SECRET = re.compile(r"pass|secret|token|psk|private|community|apikey|api_key|credential|otp|seed|webhook|user_key|(^|_)url$", re.I)
+SECRET = re.compile(r"pass|secret|token|psk|private|community|apikey|api_key|credential|otp|seed|webhook|(^|_)key$|(^|_)url$", re.I)
 
 _LOCK = threading.RLock()
 

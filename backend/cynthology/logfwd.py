@@ -4,7 +4,9 @@ What goes out: the system journal (everything services log, at or above the chos
 file access (Samba audit, when "log file access" is on for a shared folder) - and, for dashboards, a statistics
 record a minute (CPU, memory, temperature, network, disk I/O, space per volume) and one per finished backup.
 The NAS's own events are written into the journal with a CYN_TYPE field and CYN_DATA (JSON), so everything
-travels the same way and nothing is lost on the way.
+travels the same way. Only entries written by root from Cynthology's own services count as NAS events (and Samba
+audit lines only from smbd itself): any program can write to the journal, and must not be able to forge a
+sign-in or a file deletion in the log server.
 
 How it stays reliable: a small service (cynthology-logfwd) follows the journal and remembers the last entry
 the server accepted (a journal cursor). Over TCP/TLS, when the server is unreachable it waits and later
@@ -24,6 +26,7 @@ import ipaddress
 import json
 import os
 import re
+import select
 import socket
 import ssl
 import subprocess
@@ -125,7 +128,25 @@ def stats_minute(avg: dict, volumes: list[dict]) -> None:
 # ---------- turning journal entries into lines (pure; unit tested) ----------
 
 def _txt(v) -> str:
-    return v if isinstance(v, str) else ""
+    """journalctl -o json gives a field as a string, as a list of byte values (control characters, bad UTF-8),
+    or as a list of those (a field set more than once)."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list):
+        if v and all(isinstance(x, int) for x in v):
+            return bytes(x & 0xFF for x in v).decode("utf-8", "replace")
+        return " ".join(_txt(x) for x in v)
+    return ""
+
+
+TYPES = ("stats", "volume", "connections", "connection", "signin", "alert", "backup")
+OWN_UNIT = re.compile(r"^(cynthology|cyn)-[A-Za-z0-9@_.-]+\.(service|scope)$")
+
+
+def _trusted(rec: dict) -> bool:
+    """Written by root from one of Cynthology's own services? (Fields starting with _ are set by journald
+    itself from the writer's credentials - a program can't fake them.)"""
+    return _txt(rec.get("_UID")) == "0" and bool(OWN_UNIT.match(_txt(rec.get("_SYSTEMD_UNIT"))))
 
 
 def to_event(rec: dict) -> dict | None:
@@ -136,16 +157,21 @@ def to_event(rec: dict) -> dict | None:
         ts = time.time()
     prio = int(rec["PRIORITY"]) if str(rec.get("PRIORITY", "")).isdigit() else 6
     app = _txt(rec.get("SYSLOG_IDENTIFIER")) or _txt(rec.get("_COMM")) or "-"
-    ev = {"time": ts, "priority": min(max(prio, 0), 7), "facility": int(rec["SYSLOG_FACILITY"]) if str(rec.get("SYSLOG_FACILITY", "")).isdigit() else 3,
+    fac = _txt(rec.get("SYSLOG_FACILITY"))
+    ev = {"time": ts, "priority": min(max(prio, 0), 7), "facility": min(int(fac), 23) if fac.isdigit() else 3,
           "app": app, "pid": _txt(rec.get("_PID")) or _txt(rec.get("SYSLOG_PID")), "unit": _txt(rec.get("_SYSTEMD_UNIT")),
-          "message": _txt(rec.get("MESSAGE")), "type": _txt(rec.get("CYN_TYPE")) or "log", "data": {}}
-    if rec.get("CYN_DATA"):
+          "message": _txt(rec.get("MESSAGE"))[:MAX_MSG], "type": "log", "data": {}}
+    kind = _txt(rec.get("CYN_TYPE"))
+    if kind and kind in TYPES and _trusted(rec):
+        ev["type"] = kind
         try:
-            d = json.loads(_txt(rec["CYN_DATA"]))
+            d = json.loads(_txt(rec.get("CYN_DATA")) or "{}")
             ev["data"] = d if isinstance(d, dict) else {}
         except ValueError:
             pass
-    elif app == "smbd_audit":
+    elif kind:
+        ev["app"] = "untrusted:" + app                 # (looks like a NAS event but isn't: sent as a plain log line)
+    elif app == "smbd_audit" and _txt(rec.get("_EXE")).endswith("/smbd"):     # (Samba itself, not a lookalike)
         from .logcenter import parse_audit
         a = parse_audit(ev["message"])
         if a:
@@ -170,7 +196,7 @@ def _clean(s: str, n: int = 48) -> str:
 
 def format_line(ev: dict, fmt: str, host: str) -> bytes:
     pri = ev["facility"] * 8 + ev["priority"]
-    msg = re.sub(r"[\r\n]+", " ", ev["message"])
+    msg = re.sub(r"[\x00-\x1f\x7f]+", " ", ev["message"])            # (one line, no terminal escapes)
     if fmt == "json":
         dt = datetime.datetime.fromtimestamp(ev["time"], datetime.timezone.utc)
         out = {"@timestamp": dt.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
@@ -234,11 +260,31 @@ class Sender:
             s.settimeout(60)
             self.sock = s
 
+    def _closed(self) -> bool:
+        """Has the server hung up? (A log server never sends anything back - so readable means closed or
+        a TLS goodbye. Checked before each line: after a hang-up the first send still "succeeds" and the line
+        would be lost.)"""
+        if not select.select([self.sock], [], [], 0)[0]:
+            return False
+        self.sock.settimeout(0)
+        try:
+            return self.sock.recv(4096) == b""
+        except ssl.SSLWantReadError:
+            return False
+        except (BlockingIOError, InterruptedError):
+            return False
+        except (OSError, ssl.SSLError):
+            return True
+        finally:
+            self.sock.settimeout(60)
+
     def send(self, data: bytes) -> None:
         if self.cfg["protocol"] == "udp":
             self.sock.send(data.rstrip(b"\n") if self.cfg["format"] != "json" else data)
-        else:
-            self.sock.sendall(data)
+            return
+        if self._closed():
+            raise ConnectionError("the log server closed the connection")       # (reconnect; the line goes again)
+        self.sock.sendall(data)
 
     def close(self) -> None:
         try:
@@ -278,7 +324,7 @@ def _save_cursor(c: str) -> None:
 
 def journal_lines(cursor: str):
     """journalctl -f from just after cursor (or from now)."""
-    cmd = ["journalctl", "-o", "json", "-f", "--no-pager"] + (["--after-cursor", cursor] if cursor else ["-n", "0"])
+    cmd = ["journalctl", "-o", "json", "--all", "-f", "--no-pager"]       # (--all: long fields too, not null) + (["--after-cursor", cursor] if cursor else ["-n", "0"])
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
     try:
         for line in p.stdout:

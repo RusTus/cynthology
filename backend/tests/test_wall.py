@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from cynthology import wall  # noqa: E402
 
+REAL_START = wall.start
+
 
 @pytest.fixture
 def conf(tmp_path, monkeypatch):
@@ -33,7 +35,7 @@ def test_local_network_only():
     cfg = {"lan_only": True}
     for ip in ("192.168.1.5", "10.0.0.2", "127.0.0.1", "100.100.1.1", "fd00::1", "::ffff:192.168.1.9"):
         assert wall.allowed(ip, cfg), ip
-    for ip in ("8.8.8.8", "2001:4860:4860::8888", "", "garbage"):
+    for ip in ("8.8.8.8", "2001:4860:4860::8888", "", "garbage", "2001::1", "2002:c000:204::1", "198.18.0.1", "240.0.0.1"):
         assert not wall.allowed(ip, cfg), ip
     assert wall.allowed("8.8.8.8", {"lan_only": False})
 
@@ -82,3 +84,66 @@ def test_port_in_use(conf):
             wall.put_wall(wall.Wall(enabled=True, port=s.getsockname()[1]), _=None)
     finally:
         s.close()
+
+
+def test_jellyfin_redirect_not_followed(conf):
+    """The API key must not travel to wherever Jellyfin (or something pretending) redirects."""
+    import http.server
+    import threading
+    seen = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers.get("Authorization")))
+            if self.path.startswith("/Sessions"):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/elsewhere")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"[]")
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.handle_request, daemon=True).start()
+    wall.DEV, dev = False, wall.DEV
+    try:
+        with pytest.raises(Exception):
+            wall._jellyfin({"jellyfin_key": "KEY", "jellyfin_url": f"http://127.0.0.1:{srv.server_port}", "show_users": False})
+    finally:
+        wall.DEV = dev
+        srv.server_close()
+    assert [p for p, _ in seen] == ["/Sessions?activeWithinSeconds=120"]
+
+
+def test_live_server_drops_idle_requests(conf, monkeypatch):
+    """The real port: with the token it answers; a half-sent request is closed after about 10 s."""
+    import socket
+    import time
+    import urllib.request
+    s0 = socket.socket()
+    s0.bind(("127.0.0.1", 0))
+    port = s0.getsockname()[1]
+    s0.close()
+    wall._save({**wall.DEFAULTS, "enabled": True, "port": port, "token": "tok"})
+    monkeypatch.setenv("CYN_BIND", "127.0.0.1")
+    REAL_START()
+    try:
+        for _ in range(50):
+            try:
+                assert urllib.request.urlopen(f"http://127.0.0.1:{port}/data?k=tok", timeout=3).status == 200
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("the wall port never answered")
+        c = socket.create_connection(("127.0.0.1", port))
+        c.sendall(b"GET /data?k=tok HTTP/1.1\r\nHost: x\r\n")     # (never finished)
+        c.settimeout(15)
+        t = time.time()
+        assert c.recv(100) == b"" and 8 < time.time() - t < 13
+        c.close()
+    finally:
+        wall.stop()

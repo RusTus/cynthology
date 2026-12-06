@@ -22,26 +22,46 @@ from .util import DEV, STATE_DIR
 
 DEVICES = os.path.join(STATE_DIR, "devices.json")
 KEEP = 60 * 86400
+MAX_DEVICES = 2000                       # (remembered devices; the least recently seen go first)
+MAX_DNS = 4096
+DNS_BUDGET = 2.0                         # s: all name lookups of one look together (unknown names show as addresses)
+LOCAL_NETS = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10",   # (100.64/10: Tailscale)
+    "::1/128", "fe80::/10", "fc00::/7")]
 SETTLE = 3 * 86400                       # (the list must be this old before anything counts as "new")
 _lock = threading.Lock()
 _dns: dict[str, tuple[float, str]] = {}
+_saved = [0.0]
 
 
-def is_outside(ip: str) -> bool:
+def is_local(ip: str) -> bool:
+    """On the local network (private ranges, loopback, link-local) or Tailscale - an explicit list: Python's
+    "not global" would also let in internet-reachable ranges like Teredo and 6to4."""
     try:
-        a = ipaddress.ip_address(ip.split("%")[0])
+        a = ipaddress.ip_address((ip or "").split("%")[0])
     except ValueError:
         return False
     if a.version == 6 and a.ipv4_mapped:
         a = a.ipv4_mapped
-    return a.is_global                          # (private, loopback, link-local, Tailscale's 100.64/10: not outside)
+    return any(a in n for n in LOCAL_NETS if n.version == a.version)
 
 
-def _name(ip: str) -> str:
+def is_outside(ip: str) -> bool:
+    try:
+        ipaddress.ip_address((ip or "").split("%")[0])
+    except ValueError:
+        return False
+    return not is_local(ip)
+
+
+def _name(ip: str, deadline: float | None = None) -> str:
     """Reverse DNS, cached for an hour, with a short time limit (a lookup must not hold up the page)."""
     hit = _dns.get(ip)
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
+    wait = 1.0 if deadline is None else min(1.0, deadline - time.time())
+    if wait <= 0:
+        return ""
     out: list[str] = []
 
     def look():
@@ -51,8 +71,13 @@ def _name(ip: str) -> str:
             pass
     t = threading.Thread(target=look, daemon=True)
     t.start()
-    t.join(1.0)
+    t.join(wait)
+    if not out and t.is_alive():
+        return ""                               # (not answered yet: try again next time, don't remember "no name")
     name = out[0] if out else ""
+    if len(_dns) >= MAX_DNS:
+        for k in list(_dns)[:MAX_DNS // 4]:     # (oldest first: dicts keep insertion order)
+            _dns.pop(k, None)
     _dns[ip] = (time.time(), name)
     return name
 
@@ -154,19 +179,27 @@ def current(now: float | None = None, remember: bool = True) -> dict:
             d["protocols"].append(r["protocol"])
         if r["user"] and r["user"] not in d["users"]:
             d["users"].append(r["user"])
+    deadline = time.time() + DNS_BUDGET
+    for d in by.values():                       # (names looked up outside the lock, all within a time budget)
+        d["device"] = d["device"] or _name(d["ip"], deadline) or d["ip"]
     with _lock:
         known = _load()
         settled = known.get("_since", now) <= now - SETTLE
+        added = "_since" not in known
         known.setdefault("_since", now)
         for d in by.values():
-            d["device"] = d["device"] or _name(d["ip"]) or d["ip"]
             k = d["device"].lower()
+            added = added or k not in known
             rec = known.get(k)
             d["new"] = settled and (rec is None or now - rec.get("first", now) < 86400)
             d["since"] = int((rec or {}).get("first", now))
             known[k] = {"first": (rec or {}).get("first", now), "last": now, "ip": d["ip"]}
-        if remember:
+        if remember and (added or now - _saved[0] >= 60):          # (at most once a minute, unless someone new)
+            _saved[0] = now
             for k in [k for k, v in known.items() if k != "_since" and now - v.get("last", 0) > KEEP]:
+                known.pop(k, None)
+            devs = sorted((k for k in known if k != "_since"), key=lambda k: known[k].get("last", 0))
+            for k in devs[:max(0, len(devs) - MAX_DEVICES)]:
                 known.pop(k, None)
             tmp = DEVICES + ".tmp"
             try:

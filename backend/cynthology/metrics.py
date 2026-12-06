@@ -29,6 +29,8 @@ RANGES = {"1h": (3600, 0), "6h": (6 * 3600, 0), "24h": (86400, 0), "7d": (7 * 86
 MAX_POINTS = 480
 _lock = threading.Lock()
 _started = False
+_fwd: list = [None]
+LAST: dict = {}                               # the newest sample (the wall display reads CPU/memory from here)
 
 
 def connect(path: str = DB) -> sqlite3.Connection:
@@ -135,8 +137,11 @@ def _loop() -> None:
             row = s.sample(now)
             if row:
                 s.buf.append(row)
+                LAST.update(t=now, cpu=row[1], mem=row[2], rx=row[3], tx=row[4], temp=row[8])
             if now - last_flush >= 60 and s.buf:
-                threading.Thread(target=_forward, args=(list(s.buf),), name="metrics-forward", daemon=True).start()   # (smbstatus etc. must not hold up sampling)
+                if not (_fwd[0] and _fwd[0].is_alive()):           # (the last one still busy: skip this minute)
+                    _fwd[0] = threading.Thread(target=_forward, args=(list(s.buf),), name="metrics-forward", daemon=True)
+                    _fwd[0].start()                                    # (smbstatus etc. must not hold up sampling)
                 with _lock:
                     db = connect()
                     with db:

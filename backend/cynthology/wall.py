@@ -10,12 +10,12 @@ network. Nothing on it can change anything. User names are hidden unless switche
 The page is served by the web service itself (on a second port), so it sees the same running jobs.
 """
 import hmac
-import ipaddress
 import json
 import os
 import secrets
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -63,8 +63,11 @@ def _safe(fn, default=None):
 
 
 def _load_now() -> dict:
-    from .metrics import _temp
-    n, now = psutil.net_io_counters(), time.time()
+    from .metrics import LAST, _temp
+    now = time.time()
+    if LAST and now - LAST.get("t", 0) < 30:          # (the Resource Monitor's newest sample: steady figures)
+        return {k: LAST.get(k) for k in ("cpu", "mem", "temp", "rx", "tx")} | {"uptime": int(now - psutil.boot_time())}
+    n = psutil.net_io_counters()
     last = _net.get("v")
     _net["v"] = (now, n.bytes_recv, n.bytes_sent)
     rx = tx = None
@@ -133,8 +136,19 @@ def _jellyfin(cfg: dict) -> list[dict] | None:
         return None
     req = urllib.request.Request(cfg["jellyfin_url"].rstrip("/") + "/Sessions?activeWithinSeconds=120",
                                  headers={"Authorization": f'MediaBrowser Token="{cfg["jellyfin_key"]}"'})
-    with urllib.request.urlopen(req, timeout=4) as r:        # (https: certificate checked as usual)
-        return parse_jellyfin(json.load(r), cfg["show_users"])
+    with _NO_REDIRECT.open(req, timeout=4) as r:             # (https: certificate checked as usual)
+        body = r.read(2_000_000 + 1)
+    if len(body) > 2_000_000:
+        raise ValueError("Jellyfin answered with too much")
+    return parse_jellyfin(json.loads(body), cfg["show_users"])
+
+
+class _Refuse(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):
+        raise urllib.error.URLError("Jellyfin redirected - not following (the API key would go along)")
+
+
+_NO_REDIRECT = urllib.request.build_opener(_Refuse)
 
 
 def _downloads() -> list[dict]:
@@ -202,7 +216,7 @@ def snapshot(cfg: dict) -> dict:
             return _cache["v"]
     import socket
     from . import connections
-    conns = _safe(lambda: connections.current(remember=False), {"devices": [], "counts": {}, "flags": []})
+    conns = _safe(lambda: connections.current(), {"devices": [], "counts": {}, "flags": []})
     devices = [{"device": d["device"], "protocols": d["protocols"], "new": d["new"], "outside": d["outside"],
                 **({"users": d["users"]} if cfg["show_users"] else {})} for d in conns["devices"]]
     v = {"name": cfg.get("title") or socket.gethostname(), "time": int(time.time()), "health": _safe(_health, {"status": "unknown", "issues": []}),
@@ -218,15 +232,8 @@ def snapshot(cfg: dict) -> dict:
 
 def allowed(ip: str, cfg: dict) -> bool:
     """Local network only (unless switched off): private, loopback, link-local and Tailscale addresses."""
-    if not cfg.get("lan_only", True):
-        return True
-    try:
-        a = ipaddress.ip_address((ip or "").split("%")[0])
-    except ValueError:
-        return False
-    if a.version == 6 and a.ipv4_mapped:
-        a = a.ipv4_mapped
-    return not a.is_global
+    from .connections import is_local
+    return not cfg.get("lan_only", True) or is_local(ip)
 
 
 def _check(request: Request, k: str) -> dict:
@@ -289,13 +296,24 @@ def start() -> None:
         def configure_logging(self) -> None:
             pass        # (uvicorn's logging setup is process-wide: it would switch off the web interface's own log)
     from uvicorn.protocols.http.h11_impl import H11Protocol
+    lan_only = cfg["lan_only"]
 
     class _Quiet(H11Protocol):
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
             self.access_log = False      # (no access log: the link holds the key)
-    server = uvicorn.Server(_Config(wall_app, host="::" if os.path.exists("/proc/net/if_inet6") else "0.0.0.0",
-                                    port=int(cfg["port"]), log_config=None, http=_Quiet))
+
+        def connection_made(self, transport):
+            peer = (transport.get_extra_info("peername") or ("",))[0]
+            if not allowed(str(peer), {"lan_only": lan_only}):
+                transport.close()        # (outside the local network: not even a request is read)
+                return
+            super().connection_made(transport)
+            # a connection that hasn't sent a whole request within 10 s is closed (no holding sockets open)
+            self.loop.call_later(10, lambda: self.cycle is None and not self.transport.is_closing() and self.transport.close())
+    server = uvicorn.Server(_Config(wall_app, host=os.environ.get("CYN_BIND", "0.0.0.0"), port=int(cfg["port"]),
+                                    log_config=None, http=_Quiet, proxy_headers=False, limit_concurrency=64,
+                                    timeout_keep_alive=15))
     th = threading.Thread(target=server.run, name="wall-display", daemon=True)
     _server = (server, th)
     th.start()
