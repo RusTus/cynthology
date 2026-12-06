@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3103 entries.
+// Generated from the English UI strings (see i18n.js). 3116 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3102,5 +3102,18 @@ i18nAdd("de", {
 "System log: send": "Systemlog: senden",
 "TLS (encrypted)": "TLS (verschlüsselt)",
 "last line sent": "letzte Zeile gesendet",
-"✓ Sending to ": "✓ Sende an "
+"✓ Sending to ": "✓ Sende an ",
+"A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.": "Eine schreibgeschützte Statusseite für einen Fernseher oder einen freien Bildschirm: Zustand, Speicherplatz, CPU und Temperatur, was Jellyfin gerade abspielt, laufende Downloads und Kopien, Backup-Ergebnisse und welche Geräte verbunden sind - mit einer schnellen Prüfung, ob etwas ungewöhnlich aussieht (ein neues Gerät, eine Verbindung von außen, fehlgeschlagene Anmeldungen). Von dort lässt sich nichts ändern.",
+"A status page for a TV: health, space, now playing, who is connected": "Eine Statusseite für einen Fernseher: Zustand, Speicherplatz, was läuft, wer verbunden ist",
+"If the firewall is on, allow the “Wall display” service.": "Wenn die Firewall aktiv ist, den Dienst „Wall display“ erlauben.",
+"Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”": "Jellyfin-API-Schlüssel (Jellyfin: Dashboard › API Keys › +), für „Läuft gerade“",
+"Jellyfin address": "Jellyfin-Adresse",
+"Make a new link? Screens showing the old one go blank.": "Neuen Link erstellen? Bildschirme mit dem alten Link werden leer.",
+"Name on the screen (empty = the server name)": "Name auf dem Bildschirm (leer = Servername)",
+"New link": "Neuer Link",
+"Only answer on the local network (and Tailscale)": "Nur im lokalen Netzwerk antworten (und Tailscale)",
+"Open this link on the TV's browser (anyone with the link can see the page):": "Öffnen Sie diesen Link im Browser des Fernsehers (jeder mit dem Link kann die Seite sehen):",
+"Show user names (off: devices only - better for a screen others can see)": "Benutzernamen anzeigen (aus: nur Geräte - besser für einen Bildschirm, den andere sehen)",
+"Turn on the wall display": "Wandanzeige einschalten",
+"Wall display": "Wandanzeige"
 });

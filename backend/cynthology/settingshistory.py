@@ -45,7 +45,7 @@ AREAS = {
     "search.json": "Indexing Service", "photos.json": "Photos", "dav.json": "Calendar & Contacts", "ncsync.json": "Sync",
     "vm-protection.json": "Virtual Machines (protection)", "pkgweb.json": "Package Center", "profiles.json": "Profiles",
     "mariadb10.json": "MariaDB", "libvirt-guests": "Virtual Machines (settings)", "shield.json": "Ransomware Shield",
-    "protection-exempt.json": "Protection overview", "logforward.json": "Log Center (send logs)",
+    "protection-exempt.json": "Protection overview", "logforward.json": "Log Center (send logs)", "wall.json": "Wall display",
 }
 DIRS = {"backup": "Backup", "repl": "Replication", "vault": "Backup Vault", "antivirus": "Antivirus", "mail": "Mail Server",
         "surveillance": "Surveillance", "cloudsync": "Cloud Sync", "pcbackup": "Active Backup for PCs", "downloads": "Download Station"}
@@ -399,6 +399,14 @@ def _reapply(files: list[str], report: list[str], prior: dict | None = None) -> 
         for label, fn in (("drive hibernation", hardware.apply_hibernation), ("power schedule", hardware.apply_schedule),
                           ("Wake-on-LAN", hardware.apply_wol)):
             step(label, lambda fn=fn: fn(hardware.load()))
+    if "wall.json" in files:
+        from . import wall
+        if step("wall display", wall.start):
+            report.append("wall display " + ("restarted" if wall.load()["enabled"] else "stopped"))
+    if "logforward.json" in files:
+        from . import logfwd
+        if step("log forwarding", lambda: logfwd._service(logfwd.load()["enabled"])):
+            report.append("log forwarding " + ("restarted" if logfwd.load()["enabled"] else "stopped"))
     if "privileges.json" in files:
         from . import privileges
         if step("application privileges", privileges.apply):

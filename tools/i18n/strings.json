@@ -3208,5 +3208,18 @@
 "System log: send",
 "TLS (encrypted)",
 "last line sent",
-"✓ Sending to "
+"✓ Sending to ",
+"A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.",
+"A status page for a TV: health, space, now playing, who is connected",
+"If the firewall is on, allow the “Wall display” service.",
+"Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”",
+"Jellyfin address",
+"Make a new link? Screens showing the old one go blank.",
+"Name on the screen (empty = the server name)",
+"New link",
+"Only answer on the local network (and Tailscale)",
+"Open this link on the TV's browser (anyone with the link can see the page):",
+"Show user names (off: devices only - better for a screen others can see)",
+"Turn on the wall display",
+"Wall display"
 ]

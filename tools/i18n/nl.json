@@ -3208,5 +3208,18 @@
 "System log: send": "Systeemlog: versturen",
 "TLS (encrypted)": "TLS (versleuteld)",
 "last line sent": "laatste regel verzonden",
-"✓ Sending to ": "✓ Versturen naar "
+"✓ Sending to ": "✓ Versturen naar ",
+"A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.": "Een alleen-lezen statuspagina voor een tv of een vrij scherm: status, ruimte, CPU en temperatuur, wat Jellyfin afspeelt, lopende downloads en kopieën, back-upresultaten en welke apparaten verbonden zijn - met een snelle controle of iets ongewoon lijkt (een nieuw apparaat, een verbinding van buitenaf, mislukte aanmeldingen). Er kan niets mee worden gewijzigd.",
+"A status page for a TV: health, space, now playing, who is connected": "Een statuspagina voor een tv: status, ruimte, wat er speelt, wie verbonden is",
+"If the firewall is on, allow the “Wall display” service.": "Als de firewall aan staat, sta de dienst ‘Wall display’ toe.",
+"Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”": "Jellyfin-API-sleutel (Jellyfin: Dashboard › API Keys › +), voor ‘Speelt nu’",
+"Jellyfin address": "Jellyfin-adres",
+"Make a new link? Screens showing the old one go blank.": "Een nieuwe link maken? Schermen met de oude link worden leeg.",
+"Name on the screen (empty = the server name)": "Naam op het scherm (leeg = servernaam)",
+"New link": "Nieuwe link",
+"Only answer on the local network (and Tailscale)": "Alleen antwoorden op het lokale netwerk (en Tailscale)",
+"Open this link on the TV's browser (anyone with the link can see the page):": "Open deze link in de browser van de tv (iedereen met de link kan de pagina zien):",
+"Show user names (off: devices only - better for a screen others can see)": "Gebruikersnamen tonen (uit: alleen apparaten - beter voor een scherm dat anderen zien)",
+"Turn on the wall display": "Wandscherm inschakelen",
+"Wall display": "Wandscherm"
 }

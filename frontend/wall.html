@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NAS status</title>
+<style>
+  :root { --bg: #0b1017; --card: #131b26; --line: #223044; --text: #e6edf5; --muted: #8796ab; --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --accent: #38bdf8; --bar: #1d2a3b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #wrap { position: absolute; inset: 0; padding: 1.6vw 2vw; display: grid; grid-template-rows: auto auto 1fr; gap: 1.2vw; transition: transform 2s; font-size: clamp(14px, 1.05vw, 30px); }
+  header { display: flex; align-items: center; gap: 1.5em; }
+  header h1 { margin: 0; font-size: 2.1em; font-weight: 650; letter-spacing: .01em; }
+  #clock { margin-left: auto; font-size: 2.1em; font-variant-numeric: tabular-nums; font-weight: 300; }
+  #date { color: var(--muted); font-size: 1.05em; text-align: right; }
+  .pill { display: inline-flex; align-items: center; gap: .45em; padding: .3em .85em; border-radius: 99px; font-weight: 600; font-size: 1.05em; background: var(--card); border: 1px solid var(--line); }
+  .dot { width: .7em; height: .7em; border-radius: 50%; background: var(--muted); }
+  .ok .dot { background: var(--ok); } .warning .dot, .check .dot { background: var(--warn); } .critical .dot, .alert .dot { background: var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2vw; }
+  .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9em 1.1em; min-width: 0; }
+  .tile .k { color: var(--muted); font-size: .95em; }
+  .tile .v { font-size: 2.4em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .v small { font-size: .45em; color: var(--muted); font-weight: 500; margin-left: .2em; }
+  .meter { height: .45em; background: var(--bar); border-radius: 9px; overflow: hidden; margin-top: .45em; }
+  .meter > i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width 1s; }
+  .meter.warn > i { background: var(--warn); } .meter.bad > i { background: var(--bad); }
+  main { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1.2vw; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 1.2vw; min-height: 0; }
+  .card h2 { margin: 0 0 .6em; font-size: 1.05em; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: .6em; align-items: baseline; }
+  .card h2 b { color: var(--text); font-size: 1.15em; letter-spacing: 0; text-transform: none; }
+  .grow { flex: 1; min-height: 0; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: .8em; padding: .45em 0; border-top: 1px solid var(--line); min-width: 0; }
+  .row:first-of-type { border-top: 0; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+  .row .s { color: var(--muted); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .tag { font-size: .78em; padding: .12em .55em; border-radius: 6px; background: var(--bar); color: var(--muted); white-space: nowrap; }
+  .tag.new { background: rgba(251,191,36,.16); color: var(--warn); } .tag.out { background: rgba(248,113,113,.16); color: var(--bad); }
+  .empty { color: var(--muted); padding: .3em 0; }
+  .play .t { font-size: 1.35em; }
+  .flag { padding: .5em .7em; border-radius: 9px; margin-bottom: .45em; background: var(--bar); }
+  .flag.warning { background: rgba(251,191,36,.14); color: var(--warn); } .flag.critical { background: rgba(248,113,113,.16); color: var(--bad); } .flag.info { color: var(--accent); }
+  .big-ok { color: var(--ok); font-size: 1.3em; font-weight: 600; }
+  .stats { display: flex; gap: 2em; margin-top: .5em; color: var(--muted); }
+  .stats b { color: var(--text); font-size: 1.4em; font-variant-numeric: tabular-nums; display: block; }
+  #stale { position: fixed; bottom: 1vw; right: 1.5vw; color: var(--bad); display: none; }
+  @media (max-width: 900px) { html, body { overflow: auto; } #wrap { position: static; } .tiles { grid-template-columns: repeat(2, 1fr); } main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1 id="name">NAS</h1>
+    <span class="pill" id="health"><span class="dot"></span><span>…</span></span>
+    <span class="pill" id="verdict"><span class="dot"></span><span>…</span></span>
+    <div style="margin-left:auto;text-align:right"><div id="clock">--:--</div><div id="date"></div></div>
+  </header>
+  <section class="tiles" id="tiles"></section>
+  <main>
+    <div class="col">
+      <div class="card" id="playing"></div>
+      <div class="card grow" id="space"></div>
+    </div>
+    <div class="col">
+      <div class="card" id="activity"></div>
+      <div class="card grow" id="backups"></div>
+    </div>
+    <div class="col">
+      <div class="card" id="security"></div>
+      <div class="card grow" id="devices"></div>
+    </div>
+  </main>
+</div>
+<div id="stale">no answer from the NAS</div>
+<script>
+"use strict";
+const K = new URLSearchParams(location.search).get("k") || "";
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+const bytes = (b) => { if (b === null || b === undefined) return "–"; const u = ["B", "KB", "MB", "GB", "TB", "PB"]; let i = 0; while (b >= 1000 && i < u.length - 1) { b /= 1000; i++; } return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i]; };
+const rate = (b) => b === null || b === undefined ? "–" : bytes(b * 8).replace("B", "b") + "/s";
+const ago = (t) => { if (!t) return "never"; const s = Date.now() / 1000 - t; if (s < 90) return "just now"; if (s < 5400) return Math.round(s / 60) + " min ago"; if (s < 129600) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " days ago"; };
+const dur = (s) => s === null || s === undefined ? "" : s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h";
+const meter = (pct, warnAt = 80, badAt = 92) => { const m = el("div", "meter" + (pct >= badAt ? " bad" : pct >= warnAt ? " warn" : "")); const i = el("i"); i.style.width = Math.max(0, Math.min(100, pct || 0)) + "%"; m.append(i); return m; };
+const card = (id, title, extra, ...body) => $(id).replaceChildren(el("h2", "", title, extra || null), ...body);
+const empty = (txt) => el("div", "empty", txt);
+
+function tile(k, v, unit, pct, warnAt, badAt) {
+  const t = el("div", "tile", el("div", "k", k), el("div", "v", v, unit ? el("small", "", unit) : null));
+  if (pct !== undefined && pct !== null) t.append(meter(pct, warnAt, badAt));
+  return t;
+}
+
+function render(d) {
+  document.title = d.name + " status";
+  $("name").textContent = d.name;
+  const H = { healthy: ["ok", "Healthy"], warning: ["warning", "Needs a look"], critical: ["critical", "Problem"], unknown: ["", "Health unknown"] }[d.health.status] || ["", d.health.status];
+  $("health").className = "pill " + H[0]; $("health").lastChild.textContent = H[1];
+  const V = { ok: ["ok", "Activity looks normal"], check: ["check", "Check activity"], alert: ["alert", "Alert"] }[d.security.verdict] || ["", ""];
+  $("verdict").className = "pill " + V[0]; $("verdict").lastChild.textContent = V[1];
+
+  const L = d.load || {};
+  const used = d.volumes.reduce((a, v) => a + v.used, 0), size = d.volumes.reduce((a, v) => a + v.size, 0);
+  $("tiles").replaceChildren(
+    tile("CPU", L.cpu !== undefined ? Math.round(L.cpu) : "–", "%", L.cpu, 85, 95),
+    tile("Memory", L.mem !== undefined ? Math.round(L.mem) : "–", "%", L.mem, 85, 95),
+    tile("Temperature", L.temp ? Math.round(L.temp) : "–", L.temp ? "°C" : "", L.temp ? L.temp : null, 70, 82),
+    tile("Network", rate(L.rx), "in", null),
+    tile("Storage", size ? Math.round(used * 100 / size) : "–", size ? "% of " + bytes(size) : "", size ? used * 100 / size : null));
+  $("tiles").children[3].append(el("div", "s", "", rate(L.tx) + " out"));
+  $("tiles").children[3].lastChild.style.color = "var(--muted)";
+
+  // now playing
+  const J = d.jellyfin;
+  card("playing", "Now playing", J && J.length ? el("b", "", J.length) : null,
+    J === null || J === undefined ? empty("Jellyfin: add an API key in Control Panel › Wall display") :
+    J.length ? el("div", "", ...J.slice(0, 3).map((p) => { const r = el("div", "row play", el("div", "main", el("div", "t", (p.paused ? "⏸ " : "▶ ") + p.title),
+      el("div", "s", [p.sub, p.device, p.user].filter(Boolean).join(" · "))), p.transcoding ? el("span", "tag", "transcoding") : null);
+      if (p.progress !== null) r.querySelector(".main").append(meter(p.progress, 101, 101)); return r; }))
+    : empty("Nothing playing"));
+
+  // space
+  card("space", "Space", null, d.volumes.length ? el("div", "", ...d.volumes.map((v) => { const pct = v.size ? v.used * 100 / v.size : 0;
+    const r = el("div", "row", el("div", "main", el("div", "t", v.name), el("div", "s", `${bytes(v.used)} of ${bytes(v.size)} · ${bytes(v.size - v.used)} free`)), el("div", "n", Math.round(pct) + "%"));
+    r.querySelector(".main").append(meter(pct)); return r; })) : empty("No volumes"));
+
+  // downloads + file jobs
+  const act = [...d.downloads.map((x) => ["⬇ " + x.name, [x.speed ? rate(x.speed) : "", x.eta ? dur(x.eta) + " left" : ""].filter(Boolean).join(" · "), x.progress]),
+               ...d.jobs.map((x) => [x.what + " " + x.name, "File Station", x.progress])];
+  card("activity", "Downloads and transfers", act.length ? el("b", "", act.length) : null, act.length ? el("div", "", ...act.slice(0, 5).map(([t, s, p]) => {
+    const r = el("div", "row", el("div", "main", el("div", "t", t), s ? el("div", "s", s) : null), p !== null && p !== undefined ? el("div", "n", Math.round(p) + "%") : null);
+    if (p !== null && p !== undefined) r.querySelector(".main").append(meter(p, 101, 101)); return r; })) : empty("Nothing running"));
+
+  // backups
+  const BS = { success: ["ok", "✓"], warning: ["warning", "!"], failed: ["critical", "✕"], running: ["", "…"], never: ["", "–"] };
+  card("backups", "Backups", null, d.backups.length ? el("div", "", ...d.backups.map((b) => { const [cls, sym] = BS[b.state] || ["", b.state];
+    const s = el("span", "tag", sym + " " + b.state); if (cls === "critical") s.className = "tag out"; else if (cls === "warning") s.className = "tag new";
+    return el("div", "row", el("div", "main", el("div", "t", b.name), el("div", "s", ago(b.when))), s); })) : empty("No backup tasks"));
+
+  // security
+  const S = d.security;
+  card("security", "Activity check", null,
+    S.flags && S.flags.length ? el("div", "", ...S.flags.slice(0, 4).map((f) => el("div", "flag " + f.level, f.text))) : el("div", "big-ok", "✓ Nothing unusual"),
+    el("div", "stats", el("div", "", el("b", "", d.counts.total ?? 0), "connected"), el("div", "", el("b", "", S.signins_24h ?? 0), "sign-ins today"),
+      el("div", "", el("b", "", S.failed_24h ?? 0), "failed")));
+
+  // devices
+  card("devices", "Connected now", d.devices.length ? el("b", "", d.devices.length) : null, d.devices.length ? el("div", "", ...d.devices.slice(0, 12).map((x) =>
+    el("div", "row", el("div", "main", el("div", "t", x.device), el("div", "s", [x.protocols.join(", "), (x.users || []).join(", ")].filter(Boolean).join(" · "))),
+      x.outside ? el("span", "tag out", "outside") : null, x.new ? el("span", "tag new", "new") : null)))
+    : empty("No one connected"));
+}
+
+function tick() {
+  const n = new Date();
+  $("clock").textContent = n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("date").textContent = n.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+}
+let fails = 0;
+async function load() {
+  try {
+    const r = await fetch("data?k=" + encodeURIComponent(K), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+    fails = 0; $("stale").style.display = "none";
+  } catch (e) { if (++fails >= 3) $("stale").style.display = "block"; }
+}
+// (a few pixels' drift every few minutes, so a TV that shows this all day doesn't burn it in)
+setInterval(() => { $("wrap").style.transform = `translate(${Math.round(Math.random() * 12 - 6)}px, ${Math.round(Math.random() * 12 - 6)}px)`; }, 180000);
+tick(); setInterval(tick, 1000);
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

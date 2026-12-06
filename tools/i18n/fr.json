@@ -3208,5 +3208,18 @@
 "System log: send": "Journal système : envoyer",
 "TLS (encrypted)": "TLS (chiffré)",
 "last line sent": "dernière ligne envoyée",
-"✓ Sending to ": "✓ Envoi vers "
+"✓ Sending to ": "✓ Envoi vers ",
+"A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.": "Une page d'état en lecture seule pour une télévision ou un écran libre : état, espace, processeur et température, ce que Jellyfin diffuse, téléchargements et copies en cours, résultats des sauvegardes et appareils connectés - avec une vérification rapide de tout ce qui semble inhabituel (un nouvel appareil, une connexion depuis l'extérieur, des connexions échouées). Rien ne peut y être modifié.",
+"A status page for a TV: health, space, now playing, who is connected": "Une page d'état pour une télévision : état, espace, lecture en cours, qui est connecté",
+"If the firewall is on, allow the “Wall display” service.": "Si le pare-feu est activé, autorisez le service « Wall display ».",
+"Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”": "Clé API Jellyfin (Jellyfin : Dashboard › API Keys › +), pour « En lecture »",
+"Jellyfin address": "Adresse de Jellyfin",
+"Make a new link? Screens showing the old one go blank.": "Créer un nouveau lien ? Les écrans affichant l'ancien deviennent vides.",
+"Name on the screen (empty = the server name)": "Nom à l'écran (vide = nom du serveur)",
+"New link": "Nouveau lien",
+"Only answer on the local network (and Tailscale)": "Répondre uniquement sur le réseau local (et Tailscale)",
+"Open this link on the TV's browser (anyone with the link can see the page):": "Ouvrez ce lien dans le navigateur de la télévision (toute personne ayant le lien peut voir la page) :",
+"Show user names (off: devices only - better for a screen others can see)": "Afficher les noms d'utilisateur (désactivé : appareils seulement - mieux pour un écran visible par d'autres)",
+"Turn on the wall display": "Activer l'affichage mural",
+"Wall display": "Affichage mural"
 }

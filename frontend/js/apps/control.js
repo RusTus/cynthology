@@ -14,6 +14,7 @@ const CP_SECTIONS = {
   general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone, time server, language, NTP service", render: (p) => cpGeneral(p) },
   portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, app addresses and ports, your domain name, HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
+  wall: { label: "Wall display", group: "System", icon: "cp_wall", desc: "A status page for a TV: health, space, now playing, who is connected", render: (p) => cpWall(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
   hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures, fans, energy use", render: (p) => cpHardware(p) },
   usb: { label: "External Devices", group: "System", icon: "cp_usb", desc: "USB drives", render: (p) => cpUsb(p) },
@@ -2998,6 +2999,43 @@ async function cpSnmp(p) {
         } catch (x) { err.textContent = x.message; e.target.disabled = false; }
       } }, "Save")),
       h("div", { class: "muted", style: "font-size:12px" }, t("If the firewall is on, allow the SNMP service (UDP 161) from your monitoring server."))));
+}
+
+
+async function cpWall(p) {
+  const s = await API.get("/api/wall");
+  const f = { ...s, jellyfin_key: null };
+  const err = h("div", { class: "err" });
+  const host = location.hostname.includes(":") ? `[${location.hostname}]` : location.hostname;
+  const link = s.path ? `http://${host}:${s.port}${s.path}` : "";
+  const chk = (key, label) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!f[key], onchange: (e) => (f[key] = e.target.checked) }), label);
+  p.append(h("h2", {}, "Wall display"),
+    h("p", { class: "muted" }, t("A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.")),
+    s.enabled && link ? h("div", { class: "note" }, h("div", {}, t("Open this link on the TV's browser (anyone with the link can see the page):")),
+      h("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap" },
+        h("a", { href: link, target: "_blank", rel: "noopener", class: "mono", translate: "no", style: "word-break:break-all" }, link),
+        h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(link).then(() => toast(t("Copied"))) }, t("Copy")),
+        h("button", { class: "btn", onclick: async () => { if (confirm(t("Make a new link? Screens showing the old one go blank."))) { await API.post("/api/wall/new-link"); p.replaceChildren(); cpWall(p); } } }, t("New link")))) : null,
+    h("div", { class: "form" },
+      chk("enabled", h("b", {}, t("Turn on the wall display"))),
+      h("div", { style: "display:flex;gap:12px;flex-wrap:wrap" },
+        h("label", {}, t("Port"), h("input", { type: "number", min: 1024, max: 65535, value: f.port, style: "width:110px", oninput: (e) => (f.port = +e.target.value) })),
+        h("label", { style: "flex:1;min-width:220px" }, t("Name on the screen (empty = the server name)"), h("input", { value: f.title, maxlength: 60, oninput: (e) => (f.title = e.target.value) }))),
+      chk("lan_only", t("Only answer on the local network (and Tailscale)")),
+      chk("show_users", t("Show user names (off: devices only - better for a screen others can see)")),
+      h("label", {}, t("Jellyfin address"), h("input", { value: f.jellyfin_url, oninput: (e) => (f.jellyfin_url = e.target.value) })),
+      h("label", {}, t("Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”"),
+        h("input", { type: "password", autocomplete: "new-password", placeholder: s.has_jellyfin_key ? t("(unchanged)") : "", oninput: (e) => (f.jellyfin_key = e.target.value) })),
+      err,
+      h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: async (e) => {
+        err.textContent = ""; e.target.disabled = true;
+        try {
+          await API.put("/api/wall", { enabled: f.enabled, port: f.port, lan_only: f.lan_only, show_users: f.show_users, title: f.title,
+            jellyfin_url: f.jellyfin_url, jellyfin_key: f.jellyfin_key });
+          toast(t("Saved")); p.replaceChildren(); cpWall(p);
+        } catch (x) { err.textContent = x.message; e.target.disabled = false; }
+      } }, t("Save"))),
+      h("div", { class: "muted", style: "font-size:12px" }, t("If the firewall is on, allow the “Wall display” service."))));
 }
 
 

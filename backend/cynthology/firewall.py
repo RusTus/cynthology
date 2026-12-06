@@ -47,6 +47,7 @@ SERVICES = {
     "pbs": ("Proxmox Backup Server (Proxmox VE hosts)", [("tcp", "8007")]),
     "mail": ("Mail Server (SMTP 25, sending 465/587, IMAP 143/993, filters 4190)",
              [("tcp", "25"), ("tcp", "465"), ("tcp", "587"), ("tcp", "143"), ("tcp", "993"), ("tcp", "4190")]),
+    "wall": ("Wall display (status page for a TV)", [("tcp", "WALL_PORT")]),
 }
 
 
@@ -65,6 +66,12 @@ def _service_ports(key: str) -> list[tuple[str, str]]:
             return [("tcp", str(vault_load()["port"]))]
         except Exception:
             return [("tcp", "6281")]
+    if key == "wall":
+        try:
+            from .wall import load as wall_load
+            return [("tcp", str(wall_load()["port"]))]
+        except Exception:
+            return [("tcp", "8090")]
     if key == "webdav":         # the ports WebDAV is set to
         try:
             from .fileservices import load as fs_load

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3139 entries.
+// Generated from the English UI strings (see i18n.js). 3152 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3138,5 +3138,18 @@ i18nAdd("es", {
 "System log: send": "Registro del sistema: enviar",
 "TLS (encrypted)": "TLS (cifrado)",
 "last line sent": "última línea enviada",
-"✓ Sending to ": "✓ Enviando a "
+"✓ Sending to ": "✓ Enviando a ",
+"A read-only status page for a TV or a spare screen: health, space, CPU and temperature, what Jellyfin is playing, downloads and copies running, backup results, and which devices are connected - with a quick check whether anything looks unusual (a new device, a connection from outside, failed sign-ins). Nothing can be changed from it.": "Una página de estado de solo lectura para un televisor o una pantalla libre: estado, espacio, CPU y temperatura, lo que reproduce Jellyfin, descargas y copias en curso, resultados de copias de seguridad y qué dispositivos están conectados, con una comprobación rápida de si algo parece inusual (un dispositivo nuevo, una conexión desde fuera, inicios de sesión fallidos). Desde ella no se puede cambiar nada.",
+"A status page for a TV: health, space, now playing, who is connected": "Una página de estado para un televisor: estado, espacio, qué se reproduce, quién está conectado",
+"If the firewall is on, allow the “Wall display” service.": "Si el cortafuegos está activado, permita el servicio «Wall display».",
+"Jellyfin API key (Jellyfin: Dashboard › API Keys › +), for “Now playing”": "Clave API de Jellyfin (Jellyfin: Dashboard › API Keys › +), para «Reproduciendo»",
+"Jellyfin address": "Dirección de Jellyfin",
+"Make a new link? Screens showing the old one go blank.": "¿Crear un enlace nuevo? Las pantallas con el anterior se quedarán en blanco.",
+"Name on the screen (empty = the server name)": "Nombre en la pantalla (vacío = nombre del servidor)",
+"New link": "Enlace nuevo",
+"Only answer on the local network (and Tailscale)": "Responder solo en la red local (y Tailscale)",
+"Open this link on the TV's browser (anyone with the link can see the page):": "Abra este enlace en el navegador del televisor (cualquiera con el enlace puede ver la página):",
+"Show user names (off: devices only - better for a screen others can see)": "Mostrar nombres de usuario (desactivado: solo dispositivos, mejor para una pantalla que otros ven)",
+"Turn on the wall display": "Activar la pantalla de pared",
+"Wall display": "Pantalla de pared"
 });
