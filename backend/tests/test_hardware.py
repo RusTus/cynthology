@@ -58,7 +58,7 @@ def test_nvidia_driver_for_each_card():
     assert "nvidia-driver firmware-misc-nonfree" in deb_s and "cuda-keyring" not in deb_s
     for sc in (open_s, deb_s):
         assert sc.startswith("set -e") and sc.rstrip().endswith("Restart the NAS to start using the NVIDIA driver.'")
-        assert "nvidia-container-toolkit" in sc
+        assert "nvidia-container-toolkit" in sc and "blacklist nouveau" in sc and "update-initramfs -u" in sc
     r = subprocess.run(["bash", "-n", "-c", open_s], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
 

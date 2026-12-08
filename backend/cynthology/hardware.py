@@ -352,6 +352,9 @@ apt-get update -q
 apt-get install -y -q nvidia-container-toolkit
 nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker || true
+echo '==> Keep the open-source nouveau driver off the card (otherwise it can take the card first at start-up)'
+printf '# Cynthology: the NVIDIA driver drives this card\nblacklist nouveau\noptions nouveau modeset=0\n' > /etc/modprobe.d/cynthology-nvidia-no-nouveau.conf
+update-initramfs -u
 echo '==> Done. Restart the NAS to start using the NVIDIA driver.'
 """
 
