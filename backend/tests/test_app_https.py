@@ -31,3 +31,9 @@ def test_open_webui_is_served_over_https_so_the_microphone_works():
     assert '"127.0.0.1:3001:8080"' in ow["compose"] and '"3000:8080"' not in ow["compose"]
     site = apps.https_site(ow, ipv6=False)
     assert "listen 3000 ssl;" in site and "error_page 497 =301 https://" in site   # http:// bookmarks are sent to https
+
+
+def test_open_webui_presets_legacy_function_calling():
+    import json, os
+    ow = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "openwebui.json")))
+    assert "'DEFAULT_MODEL_PARAMS={\"function_calling\":\"legacy\"}'" in ow["compose"]
