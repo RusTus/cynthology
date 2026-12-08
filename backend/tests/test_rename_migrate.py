@@ -81,7 +81,7 @@ def test_forward_and_back(tmp_path):
     assert "/usr/lib/cairnstone/repl-receive" in s.read_text() and (os.stat(s).st_mode & 0o777) == 0o440
     assert "/usr/lib/cairnstone/repl-receive" in (root / "var/lib/cynrepl/.ssh/authorized_keys").read_text()
     assert (root / "var/log/cairnstone-install.log").exists()
-    assert (root / "run/cairnstone/foreign/marker").exists()
+    assert os.readlink(root / "run/cairnstone") == "/run/cynthology"
 
     # the new release's files arrive (install.sh), then: old program folders become links, old command names stay
     put(root, "/opt/cairnstone/backend/cairnstone/main.py", "new")
