@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cynthology rollback points (see get.sh and backend/cynthology/update.py).
+# Cairnstone rollback points (see get.sh and backend/cynthology/update.py).
 #
 #   rollback save <to-version>   before an update: save the installed release + its settings
 #   rollback restore <point>     go back: settings as they were + that release's installer
@@ -24,7 +24,7 @@ if [[ "$cmd" = save || "$cmd" = restore ]]; then
   UPDATE_LOCK=/run/cynthology-update.lock
   if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
     exec 9>>"$UPDATE_LOCK"
-    flock -n 9 || { echo "another Cynthology install or rollback is running" >&2; exit 1; }
+    flock -n 9 || { echo "another Cairnstone install or rollback is running" >&2; exit 1; }
   fi
 fi
 case "$cmd" in
@@ -47,7 +47,7 @@ restore)
   p="$ROOT/$(basename "${2:?which point}")"
   [ -f "$p/meta.json" ] && [ -f "$p/state.tar.gz" ] || { echo "no such rollback point"; exit 1; }
   from=$(sed -n 's/.*"from": "\([^"]*\)".*/\1/p' "$p/meta.json")
-  echo "==> Rolling back to Cynthology $from"
+  echo "==> Rolling back to Cairnstone $from"
   systemctl stop cynthology-ui 2>/dev/null || true
   # what protects or finds data is kept as it is now: snapshot locks set since (immutable snapshots must stay
   # locked) and shared folders created since (their files are on the pools either way)

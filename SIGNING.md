@@ -1,13 +1,13 @@
 # Release signing
 
-Every NAS checks that an update was signed with the Cynthology release key before installing
+Every NAS checks that an update was signed with the Cairnstone release key before installing
 it. A tampered, unsigned, wrong-version or older download is refused and nothing is installed.
 Only the person holding the secret key can make releases that NAS boxes accept.
 
 How it fits together:
 
 - `get.sh` holds the **public** key (`CYN_RELEASE_KEY`). It is installed on every NAS as
-  `/usr/lib/cynthology/get.sh` and is what `cynthology update` and Control Panel → Update run.
+  `/usr/lib/cynthology/get.sh` and is what `cairnstone update` and Control Panel → Update run.
 - The **secret** key lives only in the GitHub secret `MINISIGN_SECRET_KEY` (and in your own
   offline backup). The release workflow signs `cynthology-install.tar.gz` and the ISO with it
   and uploads the `.minisig` files next to them.
@@ -43,4 +43,4 @@ How it fits together:
 minisign -V -P RW...your-public-key... -m cynthology-install.tar.gz
 ```
 
-To go back to an older version on purpose: `sudo CYN_ALLOW_DOWNGRADE=1 cynthology update v0.30.0-alpha`.
+To go back to an older version on purpose: `sudo CYN_ALLOW_DOWNGRADE=1 cairnstone update v0.30.0-alpha`.

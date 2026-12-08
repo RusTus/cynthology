@@ -49,7 +49,7 @@ def save(c: dict) -> None:
 def render_global(domain: str, workgroup: str, homes: str | None) -> str:
     """smb.conf [global] lines for an AD member (pure; unit tested)."""
     wg = workgroup.upper()
-    lines = ["# Managed by Cynthology (Control Panel > Domain)",
+    lines = ["# Managed by Cairnstone (Control Panel > Domain)",
              "   security = ADS", f"   realm = {domain.upper()}", f"   workgroup = {wg}",
              "   idmap config * : backend = tdb", "   idmap config * : range = 3000-7999",
              f"   idmap config {wg} : backend = rid", f"   idmap config {wg} : range = 100000-2099999",
@@ -152,7 +152,7 @@ def join(body: Join, _=Depends(require_admin)):
         save({"joined": True, "domain": domain, "workgroup": wg, "admin_group": body.admin_group.strip(), "since": int(time.time())})
         return status()
     if not os.path.exists("/usr/bin/wbinfo"):
-        raise HTTPException(400, "the domain software isn't installed yet - update Cynthology (Control Panel > Update)")
+        raise HTTPException(400, "the domain software isn't installed yet - update Cairnstone (Control Panel > Update)")
     if body.dns.strip():
         _use_dns(body.dns.strip(), domain)
     try:
@@ -195,16 +195,16 @@ def _use_dns(ip: str, domain: str) -> None:
     if os.path.islink(path) and "systemd/resolve" in os.path.realpath(path):
         # systemd-resolved: a routing domain - only *.domain goes to the DC, the rest is unchanged
         os.makedirs(os.path.dirname(RESOLVED_DROPIN), exist_ok=True)
-        write_atomic(RESOLVED_DROPIN, f"# Cynthology: Active Directory domain {domain}\n[Resolve]\nDNS={ip}\nDomains=~{domain}\n")
+        write_atomic(RESOLVED_DROPIN, f"# Cairnstone: Active Directory domain {domain}\n[Resolve]\nDNS={ip}\nDomains=~{domain}\n")
         run(["systemctl", "restart", "systemd-resolved"])
         time.sleep(2)
         return
     if os.path.islink(path):
         raise HTTPException(400, "DNS on this system is managed by another service - set the DNS server in Control Panel > Network")
     old = open(path).read() if os.path.exists(path) else ""
-    rest = [ln for ln in old.splitlines() if not ln.startswith(("nameserver " + ip, "search ", "# Cynthology domain"))]
+    rest = [ln for ln in old.splitlines() if not ln.startswith(("nameserver " + ip, "search ", "# Cairnstone domain", "# Cynthology domain"))]
     write_atomic(path + ".cyn-before-domain", old)
-    write_atomic(path, f"# Cynthology domain DNS\nsearch {domain}\nnameserver {ip}\n" + "\n".join(rest) + "\n")
+    write_atomic(path, f"# Cairnstone domain DNS\nsearch {domain}\nnameserver {ip}\n" + "\n".join(rest) + "\n")
 
 
 def _undo_dns() -> None:

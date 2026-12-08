@@ -58,7 +58,7 @@ def _crypt(data: bytes, password: str, decrypt: bool) -> bytes:
     p = subprocess.run(cmd, input=data, capture_output=True, timeout=120,
                        env={"PATH": "/usr/bin:/bin", "CYN_CFG_PW": password})
     if p.returncode != 0:
-        raise HTTPException(400, "wrong password, or not a Cynthology configuration file" if decrypt else "encryption failed")
+        raise HTTPException(400, "wrong password, or not a Cairnstone configuration file" if decrypt else "encryption failed")
     return p.stdout
 
 
@@ -159,7 +159,7 @@ def _version() -> str:
 
 def open_backup(data: bytes, password: str) -> dict[str, bytes]:
     if not data.startswith(b"CYNCFG1\n"):
-        raise HTTPException(400, "not a Cynthology configuration file")
+        raise HTTPException(400, "not a Cairnstone configuration file")
     raw = _crypt(data[8:], password, decrypt=True)
     out = {}
     try:
@@ -424,7 +424,7 @@ async def upload(request: Request, _=Depends(require_admin)):
         if len(data) > 50_000_000:
             raise HTTPException(413, "this file is too big to be a configuration backup")
     if not data.startswith(b"CYNCFG1\n"):
-        raise HTTPException(400, "not a Cynthology configuration file (.cyncfg)")
+        raise HTTPException(400, "not a Cairnstone configuration file (.cyncfg)")
     _write_secret(UPLOAD, data)
     return {"ok": True}
 
@@ -600,6 +600,6 @@ def restore_from_pool(body: FromPool, _=Depends(require_admin)):
     except OSError:
         raise HTTPException(404, "that copy is gone")
     if not data.startswith(b"CYNCFG1\n"):
-        raise HTTPException(400, "not a Cynthology configuration file")
+        raise HTTPException(400, "not a Cairnstone configuration file")
     _write_secret(UPLOAD, data)
     return {"ok": True}

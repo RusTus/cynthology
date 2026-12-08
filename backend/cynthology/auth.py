@@ -82,7 +82,7 @@ def _is_admin(user: str) -> bool:
 
 
 def _ensure_smb_password(user: str, pw: str) -> None:
-    """Accounts made outside Cynthology (e.g. the user from the Debian installer) have no Samba
+    """Accounts made outside Cairnstone (e.g. the user from the Debian installer) have no Samba
     password, so SMB logins fail. After a successful PAM login we know the password: add it."""
     if DEV or user == "root":
         return

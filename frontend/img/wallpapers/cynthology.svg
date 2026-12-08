@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-  <!-- Cynthology wallpaper: a cairn on a ridge, mountains at dusk under an aurora -->
+  <!-- Cairnstone wallpaper: a cairn on a ridge, mountains at dusk under an aurora -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#050b16"/>
@@ -87,7 +87,7 @@
 
   <!-- wordmark -->
   <g transform="translate(1650 1010)" text-anchor="end" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
-    <text font-size="44" font-weight="300" letter-spacing="10" fill="#e8f4f6" fill-opacity=".85">CYNTHOLOGY</text>
+    <text font-size="44" font-weight="300" letter-spacing="10" fill="#e8f4f6" fill-opacity=".85">CAIRNSTONE</text>
     <text y="30" font-size="15" letter-spacing="5" fill="#7fe3ef" fill-opacity=".6">YOUR DATA. YOUR HARDWARE.</text>
   </g>
 </svg>

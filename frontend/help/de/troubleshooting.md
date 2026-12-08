@@ -43,7 +43,7 @@ Wiederherstellungsschlüssel. Wählen Sie dort *Beim Start des NAS automatisch e
 ## "Die Systemfestplatte ist voll"
 
 Die Bootfestplatte enthält Debian, die Einstellungen und Protokolle - und, bis Sie sie verschieben, die Images und Container von Docker.
-Wenn sie voll ist, funktionieren Datenbanken, der Virenschutz und Updates nicht mehr. Cynthology warnt bei 90% und räumt von selbst auf, was
+Wenn sie voll ist, funktionieren Datenbanken, der Virenschutz und Updates nicht mehr. Cairnstone warnt bei 90% und räumt von selbst auf, was
 gefahrlos entfernt werden kann (heruntergeladene Update-Dateien, alte Protokolle). Den meisten Platz belegt meist Docker:
 **Container-Manager > Einstellungen > Docker-Daten verschieben** kopiert Images, Container und ihre Daten auf einen Speicherpool (Container
 pausieren während des Kopierens und starten danach wieder).

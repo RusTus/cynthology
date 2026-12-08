@@ -134,9 +134,9 @@ def build(since: int) -> tuple[str, str, str]:
         from . import update
         s = update.status(refresh=False, user=None)
         if s.get("update_available"):
-            lines.append(f"  ↑ Cynthology {s['latest']['version']} is available (you have {s['current']}).")
+            lines.append(f"  ↑ Cairnstone {s['latest']['version']} is available (you have {s['current']}).")
         else:
-            lines.append(f"  ✓ Cynthology {s.get('current')} is up to date.")
+            lines.append(f"  ✓ Cairnstone {s.get('current')} is up to date.")
 
     def alerts():
         from .health import LOG_FILE

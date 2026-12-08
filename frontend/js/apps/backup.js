@@ -1,6 +1,6 @@
 // Backup: encrypted, versioned backups of shared folders (restic) to USB, another NAS (SFTP) or the cloud (S3).
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DEST_LABEL = { local: "USB drive / local folder", vault: "Another Cynthology (Backup Vault)", sftp: "Another NAS or server (SFTP)", s3: "Cloud storage (S3-compatible)", rest: "restic REST server" };
+const DEST_LABEL = { local: "USB drive / local folder", vault: "Another Cairnstone (Backup Vault)", sftp: "Another NAS or server (SFTP)", s3: "Cloud storage (S3-compatible)", rest: "restic REST server" };
 
 WM.register("backup", {
   name: "Backup", icon: "💾", color: "#2e9d5b", w: 980, h: 640,
@@ -114,7 +114,7 @@ WM.register("backup", {
           parts.push(h("label", {}, "Drive", h("select", { onchange: (e) => { d.uuid = e.target.value; drawDest(); } },
             h("option", { value: "", selected: !d.uuid }, "A folder on this NAS (enter full path below)"),
             usb.map((u) => h("option", { value: u.uuid, selected: d.uuid === u.uuid }, `USB: ${u.label || u.model || u.device} (${fmtBytes(u.size)}, ${u.fstype})`)))),
-            field(d.uuid ? "Folder on the drive" : "Full folder path (e.g. /volume2/backups)", d, "path", { placeholder: d.uuid ? "Cynthology-Backup" : "/volume2/backups" }));
+            field(d.uuid ? "Folder on the drive" : "Full folder path (e.g. /volume2/backups)", d, "path", { placeholder: d.uuid ? "Cairnstone-Backup" : "/volume2/backups" }));
           if (!usb.length) parts.push(h("div", { class: "muted" }, "No USB drive detected. Plug one in (formatted as ext4, exFAT or NTFS) and reopen this form."));
         } else if (d.type === "sftp") {
           const key = await API.get("/api/backup/sshkey");
@@ -124,7 +124,7 @@ WM.register("backup", {
               h("textarea", { readonly: true, style: "width:100%;min-height:60px;margin-top:6px", onclick: (e) => e.target.select() }, key.public_key)));
         } else if (d.type === "vault") {
           if (!t && d.port === 22) d.port = 6281;
-          parts.push(h("div", { class: "note" }, "On the other Cynthology: Control Panel → File Services → Backup Vault → switch it on and add an account for this NAS. ",
+          parts.push(h("div", { class: "note" }, "On the other Cairnstone: Control Panel → File Services → Backup Vault → switch it on and add an account for this NAS. ",
               "Its old backups can then never be deleted from here (append-only) - good protection against ransomware."),
             field("Vault address", d, "host", { placeholder: "192.168.1.60 or nas2.example.com" }), field("Port", d, "port", { type: "number" }),
             field("Account", d, "user", { placeholder: "this NAS's name, e.g. home-nas" }),

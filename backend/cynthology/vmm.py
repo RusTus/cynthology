@@ -439,7 +439,7 @@ def status(_=Depends(require_admin)):
     for n in names:
         try:
             vms.append(info(n))
-        except Exception as e:                 # (a VM made outside Cynthology must not break the list)
+        except Exception as e:                 # (a VM made outside Cairnstone must not break the list)
             vms.append({"name": n, "state": _state(n), "error": str(e)[:200]})
     return {**base, "vms": vms}
 
@@ -1348,7 +1348,7 @@ def _share_path(share: str) -> str:
 @router.post("/{name}/export")
 def export(name: str, body: ExportBody, user=Depends(require_admin)):
     """A copy of the VM - disks, UEFI settings and definition - in a shared folder, under 'VM exports'.
-    Import it again here or on another Cynthology NAS; the disks are ordinary qcow2 files (Proxmox, virt-manager...)."""
+    Import it again here or on another Cairnstone NAS; the disks are ordinary qcow2 files (Proxmox, virt-manager...)."""
     _name(name)
     if name not in list_vms():
         raise HTTPException(404, "no such VM")
@@ -1371,7 +1371,7 @@ def export(name: str, body: ExportBody, user=Depends(require_admin)):
                     raise HTTPException(500, "copying failed: " + r.stderr.strip()[-200:])
             write_atomic(os.path.join(dest, "domain.xml"), xml.replace(src.folder.rstrip("/") + "/", "@VMDIR@/"))
             write_atomic(os.path.join(dest, "README.txt"),
-                         f"Virtual machine '{name}' exported by Cynthology on {time.strftime('%Y-%m-%d %H:%M')}.\n"
+                         f"Virtual machine '{name}' exported by Cairnstone on {time.strftime('%Y-%m-%d %H:%M')}.\n"
                          "Import it in Virtual Machine Manager > Virtual machines > Import, or use the .qcow2 disks elsewhere.\n")
             for f in os.listdir(dest):
                 os.chmod(os.path.join(dest, f), 0o644)
@@ -1432,7 +1432,7 @@ def import_vm(body: ImportBody, user=Depends(require_admin)):
         return {"ok": True, "job": f"import:{name}"}
     xml = open(os.path.join(src, "domain.xml")).read()
     if "@VMDIR@/" not in xml:
-        raise HTTPException(400, "this export wasn't made by Cynthology")
+        raise HTTPException(400, "this export wasn't made by Cairnstone")
     base = _root_dir(os.path.join(pool["mount"], "@vms"))
     dst = os.path.join(base, name)
     if os.path.lexists(dst):
@@ -1474,7 +1474,7 @@ GUESTS_CONF = os.path.join(STATE_DIR, "libvirt-guests") if DEV else "/etc/defaul
 def guests_conf(on_shutdown: str, timeout: int) -> str:
     """/etc/default/libvirt-guests (pure; unit tested). VMs set to start with the NAS start through libvirt's
     autostart, so ON_BOOT stays 'ignore' (no double start)."""
-    lines = ["# Managed by Cynthology (Virtual Machine Manager > Settings)", "ON_BOOT=ignore",
+    lines = ["# Managed by Cairnstone (Virtual Machine Manager > Settings)", "ON_BOOT=ignore",
              f"ON_SHUTDOWN={on_shutdown}", f"SHUTDOWN_TIMEOUT={timeout}"]
     if on_shutdown == "shutdown":
         lines.append("PARALLEL_SHUTDOWN=4")
@@ -1493,7 +1493,7 @@ def get_guest_settings() -> dict:
     except ValueError:
         tmo = 300
     return {"on_shutdown": on if on in ("shutdown", "suspend") else "shutdown", "timeout": tmo,
-            "managed": "Managed by Cynthology" in text}
+            "managed": "Managed by Cairnstone" in text or "Managed by Cynthology" in text}
 
 
 class GuestSettings(BaseModel):

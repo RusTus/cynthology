@@ -45,7 +45,7 @@ def generate_self_signed() -> None:
         key, crt = os.path.join(d, "k.pem"), os.path.join(d, "c.pem")
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                         "-nodes", "-days", "3650", "-keyout", key, "-out", crt,
-                        "-subj", f"/CN={host}/O=Cynthology self-signed",
+                        "-subj", f"/CN={host}/O=Cairnstone self-signed",
                         "-addext", "subjectAltName=" + ",".join(san),
                         "-addext", "basicConstraints=critical,CA:FALSE",
                         "-addext", "extendedKeyUsage=serverAuth"],
@@ -250,7 +250,7 @@ def letsencrypt(body: LetsEncrypt, _=Depends(require_admin)):
     if DEV:
         return {"job": None}
     if not shutil.which("certbot"):
-        raise HTTPException(400, "certbot isn't installed - update Cynthology (Control Panel > Update)")
+        raise HTTPException(400, "certbot isn't installed - update Cairnstone (Control Panel > Update)")
     holder = _port_listener(80)
     if holder and holder != "nginx":
         raise HTTPException(400, f"port 80 is used by {holder}; Let's Encrypt needs it to check the name")

@@ -4,7 +4,7 @@ What goes out: the system journal (everything services log, at or above the chos
 file access (Samba audit, when "log file access" is on for a shared folder) - and, for dashboards, a statistics
 record a minute (CPU, memory, temperature, network, disk I/O, space per volume) and one per finished backup.
 The NAS's own events are written into the journal with a CYN_TYPE field and CYN_DATA (JSON), so everything
-travels the same way. Only entries written by root from Cynthology's own services count as NAS events (and Samba
+travels the same way. Only entries written by root from Cairnstone's own services count as NAS events (and Samba
 audit lines only from smbd itself): any program can write to the journal, and must not be able to forge a
 sign-in or a file deletion in the log server.
 
@@ -144,7 +144,7 @@ OWN_UNIT = re.compile(r"^(cynthology|cyn)-[A-Za-z0-9@_.-]+\.(service|scope)$")
 
 
 def _trusted(rec: dict) -> bool:
-    """Written by root from one of Cynthology's own services? (Fields starting with _ are set by journald
+    """Written by root from one of Cairnstone's own services? (Fields starting with _ are set by journald
     itself from the writer's credentials - a program can't fake them.)"""
     return _txt(rec.get("_UID")) == "0" and bool(OWN_UNIT.match(_txt(rec.get("_SYSTEMD_UNIT"))))
 
@@ -479,7 +479,7 @@ def test_forward(body: Forward, _=Depends(require_admin)):
         raise HTTPException(400, "enter the server's address")
     host = socket.gethostname()
     ev = {"time": time.time(), "priority": 5, "facility": 1, "app": "cynthology", "pid": str(os.getpid()), "unit": "",
-          "message": f"Test message from {host} (Cynthology Log Center)", "type": "test", "data": {}}
+          "message": f"Test message from {host} (Cairnstone Log Center)", "type": "test", "data": {}}
     try:
         s = Sender(cfg)
         try:

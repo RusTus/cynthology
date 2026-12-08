@@ -1,5 +1,5 @@
 [Unit]
-Description=Hourly check whether an automatic Cynthology update is due
+Description=Hourly check whether an automatic Cairnstone update is due
 
 [Timer]
 OnCalendar=hourly

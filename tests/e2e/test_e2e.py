@@ -1,4 +1,4 @@
-"""End-to-end tests against a real, freshly installed Cynthology (a throwaway VM).
+"""End-to-end tests against a real, freshly installed Cairnstone (a throwaway VM).
 
     CYN_E2E_URL=https://localhost:5101 CYN_E2E_SSH="ssh -p 2222 -i key nasadmin@localhost" \
     CYN_E2E_USER=nasadmin CYN_E2E_PASS=... pytest -q tests/e2e

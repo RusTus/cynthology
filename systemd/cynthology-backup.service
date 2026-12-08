@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start scheduled backups
+Description=Cairnstone: start scheduled backups
 
 [Service]
 Type=oneshot

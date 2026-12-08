@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cynthology shim for DSM's synopkg (subset used by package scripts)
+# Cairnstone shim for DSM's synopkg (subset used by package scripts)
 cmd="$1"; pkg="$2"
 # stand-ins for Synology's own packages (WebStation, PHP8.4, Apache2.4...) are always on
 if [ -e "/var/packages/$pkg/cynthology-standin" ]; then
@@ -13,5 +13,5 @@ case "$cmd" in
   status|is_onoff) systemctl is-active --quiet "cyn-pkg-$pkg" && { echo "package $pkg is turned on"; exit 0; } || { echo "package $pkg is turned off"; exit 1; } ;;
   version) sed -n 's/^version="\(.*\)"/\1/p' "/var/packages/$pkg/INFO" ;;
   list) ls /var/packages ;;
-  *) echo "synopkg shim: '$cmd' not supported on Cynthology" >&2; exit 1 ;;
+  *) echo "synopkg shim: '$cmd' not supported on Cairnstone" >&2; exit 1 ;;
 esac

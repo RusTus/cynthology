@@ -3,7 +3,7 @@
 Modes
   usb      UPS connected to this NAS by USB (usbhid-ups driver)
   snmp     network UPS with an SNMP card (snmp-ups driver)
-  network  another machine runs the UPS (a Cynthology or Synology NAS, or any NUT server);
+  network  another machine runs the UPS (a Cairnstone or Synology NAS, or any NUT server);
            Synology's UPS server uses NUT with user "monuser" / password "secret"
 Optionally this NAS acts as a NUT server so other machines can follow its UPS (same
 monuser/secret convention, so Synology NAS devices can use it too).
@@ -65,34 +65,34 @@ def render(cfg: dict) -> dict[str, str]:
         nut_mode = "netserver" if cfg["serve"] else "standalone"
     else:
         nut_mode = "netclient"
-    files["nut.conf"] = f"# Managed by Cynthology\nMODE={nut_mode}\n"
+    files["nut.conf"] = f"# Managed by Cairnstone\nMODE={nut_mode}\n"
 
     if local:
         if cfg["mode"] == "usb":
             drv = cfg.get("driver") or "usbhid-ups"
-            files["ups.conf"] = (f"# Managed by Cynthology\nmaxretry = 3\n\n[{UPS_NAME}]\n  driver = {drv}\n"
+            files["ups.conf"] = (f"# Managed by Cairnstone\nmaxretry = 3\n\n[{UPS_NAME}]\n  driver = {drv}\n"
                                  f"  port = {cfg.get('port') or 'auto'}\n  desc = \"UPS\"\n")
         else:
-            files["ups.conf"] = (f"# Managed by Cynthology\nmaxretry = 3\n\n[{UPS_NAME}]\n  driver = snmp-ups\n"
+            files["ups.conf"] = (f"# Managed by Cairnstone\nmaxretry = 3\n\n[{UPS_NAME}]\n  driver = snmp-ups\n"
                                  f"  port = {cfg['snmp_host']}\n  community = {cfg['snmp_community']}\n"
                                  f"  snmp_version = v1\n  mibs = auto\n  desc = \"UPS\"\n")
         listen = "LISTEN 0.0.0.0 3493\nLISTEN :: 3493\n" if cfg["serve"] else "LISTEN 127.0.0.1 3493\nLISTEN ::1 3493\n"
-        files["upsd.conf"] = "# Managed by Cynthology\n" + listen
-        files["upsd.users"] = ("# Managed by Cynthology\n"
+        files["upsd.conf"] = "# Managed by Cairnstone\n" + listen
+        files["upsd.users"] = ("# Managed by Cairnstone\n"
                                f"[cynadmin]\n  password = {cfg['local_password']}\n  upsmon primary\n\n"
                                f"[{SYNO_USER}]\n  password = {SYNO_PASS}\n  upsmon secondary\n")
         monitor = f"MONITOR {UPS_NAME}@localhost 1 cynadmin {cfg['local_password']} primary"
     else:
-        files["ups.conf"] = "# Managed by Cynthology\n"
-        files["upsd.conf"] = "# Managed by Cynthology\n"
-        files["upsd.users"] = "# Managed by Cynthology\n"
+        files["ups.conf"] = "# Managed by Cairnstone\n"
+        files["upsd.conf"] = "# Managed by Cairnstone\n"
+        files["upsd.users"] = "# Managed by Cairnstone\n"
         monitor = (f"MONITOR {cfg['server_ups'] or 'ups'}@{cfg['server_host']} 1 {cfg['server_user']} "
                    f"{cfg['server_password']} secondary") if cfg["enabled"] else ""
 
     flags = "SYSLOG+EXEC"
     events = ["ONLINE", "ONBATT", "LOWBATT", "FSD", "COMMOK", "COMMBAD", "SHUTDOWN", "REPLBATT", "NOCOMM"]
     files["upsmon.conf"] = "\n".join([
-        "# Managed by Cynthology",
+        "# Managed by Cairnstone",
         monitor,
         "MINSUPPLIES 1",
         'SHUTDOWNCMD "/sbin/shutdown -h +0"',
@@ -107,7 +107,7 @@ def render(cfg: dict) -> dict[str, str]:
         secs = max(1, int(cfg["shutdown_minutes"])) * 60
         timer = f"AT ONBATT * START-TIMER shutdown-timer {secs}\nAT ONLINE * CANCEL-TIMER shutdown-timer\n"
     files["upssched.conf"] = (
-        "# Managed by Cynthology\n"
+        "# Managed by Cairnstone\n"
         f"CMDSCRIPT {EVENT_HOOK}\n"
         "PIPEFN /run/nut/upssched.pipe\nLOCKFN /run/nut/upssched.lock\n\n"
         + timer +
@@ -186,7 +186,7 @@ def health_issues() -> dict[str, dict]:
     s = status(cfg)
     if not s.get("connected"):
         return {"ups-comm": {"level": "warning", "title": "UPS not reachable",
-                             "detail": f"Cynthology can't talk to the UPS ({cfg['mode']}). Shutdown on power loss won't work."}}
+                             "detail": f"Cairnstone can't talk to the UPS ({cfg['mode']}). Shutdown on power loss won't work."}}
     out = {}
     if s["on_battery"]:
         mins = f" (about {int(s['runtime'] // 60)} min left)" if s.get("runtime") else ""

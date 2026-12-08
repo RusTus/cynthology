@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: clean up after a USB drive was unplugged
+Description=Cairnstone: clean up after a USB drive was unplugged
 
 [Service]
 Type=oneshot

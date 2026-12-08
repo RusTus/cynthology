@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology scheduled snapshots
+Description=Cairnstone scheduled snapshots
 
 [Service]
 Type=oneshot

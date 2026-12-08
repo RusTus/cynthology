@@ -19,7 +19,7 @@ Snapshots liegen auf denselben Laufwerken wie Ihre Daten. Sie helfen nicht, wenn
 **Sicherung** (Hauptmenü) > Erstellen: Wählen Sie freigegebene Ordner und das Ziel:
 
 - ein **USB-Laufwerk** (einstecken; es erscheint als Ziel),
-- **ein anderes Cynthology** (dessen Backup-Tresor - **nur anfügend**, sodass ein gehacktes NAS dort seine eigenen Sicherungen nicht löschen kann),
+- **ein anderes Cairnstone** (dessen Backup-Tresor - **nur anfügend**, sodass ein gehacktes NAS dort seine eigenen Sicherungen nicht löschen kann),
 - **ein anderer Server** über SFTP, eine **S3-kompatible Cloud** (Backblaze B2, Wasabi, AWS, MinIO) oder ein restic-REST-Server.
 
 Sicherungen sind verschlüsselt, versioniert und übertragen nur Änderungen. Legen Sie einen Zeitplan fest und wie viele Versionen behalten werden.
@@ -152,10 +152,10 @@ Repository erstellt wird (sein Signaturschlüssel wird geprüft); die Sicherunge
 
 **Systemsteuerung > Aktualisieren & Wiederherstellen > Konfigurationssicherung**: eine Datei mit Ihren Einstellungen - Benutzer, Gruppen, freigegebene
 Ordner und ihre Berechtigungen, Einstellungen der Apps (nicht Ihre Dateien). Laden Sie nach größeren Änderungen eine herunter und bewahren Sie sie außerhalb
-des NAS auf. Falls die Systemfestplatte einmal ausfällt: Installieren Sie Cynthology erneut auf einer neuen Festplatte, importieren Sie den Speicherpool, stellen Sie diese
+des NAS auf. Falls die Systemfestplatte einmal ausfällt: Installieren Sie Cairnstone erneut auf einer neuen Festplatte, importieren Sie den Speicherpool, stellen Sie diese
 Datei wieder her - und alles ist wie vorher.
 
 ## Wenn die Systemfestplatte ausfällt
 
-Ihre Daten liegen auf den Datenlaufwerken, nicht auf der Systemfestplatte. Installieren Sie Debian und Cynthology auf einer neuen Systemfestplatte, dann
+Ihre Daten liegen auf den Datenlaufwerken, nicht auf der Systemfestplatte. Installieren Sie Debian und Cairnstone auf einer neuen Systemfestplatte, dann
 **Speicher-Manager > Importieren** für den vorhandenen Pool (es wird nichts gelöscht), und stellen Sie die Konfigurationssicherung wieder her.

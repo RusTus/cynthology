@@ -431,7 +431,7 @@ def _start(name: str, args: list[str]) -> None:
     if DEV:
         return
     subprocess.run(["systemctl", "reset-failed", _unit(name)], capture_output=True)
-    subprocess.run(["systemd-run", f"--unit={_unit(name)}", "--collect", "--property=LimitCORE=0", "--description", f"Cynthology: converting shared folder {name}",
+    subprocess.run(["systemd-run", f"--unit={_unit(name)}", "--collect", "--property=LimitCORE=0", "--description", f"Cairnstone: converting shared folder {name}",
                     "--working-directory=/opt/cynthology/backend", "--setenv=CYN_STATE=" + STATE_DIR,
                     "python3", "-m", "cynthology.sharecrypt", *args], capture_output=True, check=True)
 

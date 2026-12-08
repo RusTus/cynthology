@@ -323,7 +323,7 @@ def send_mail(subject: str, body: str, cfg: dict | None = None) -> None:
     msg["Subject"] = f"[{socket.gethostname()}] {subject}"
     msg["From"] = cfg.get("sender") or cfg.get("username") or f"cynthology@{socket.gethostname()}"
     msg["To"] = cfg["to"]
-    msg.set_content(body + f"\n\n-- \nCynthology on {socket.gethostname()}\n")
+    msg.set_content(body + f"\n\n-- \nCairnstone on {socket.gethostname()}\n")
     port = int(cfg.get("port") or 587)
     ctx = ssl.create_default_context()
     if cfg.get("security") == "ssl":
@@ -447,7 +447,7 @@ def test_smtp(_=Depends(require_admin)):
     if DEV:
         return {"ok": True, "note": "dev mode: not sent"}
     try:
-        send_mail("Test message", "Email notifications from your Cynthology NAS are working.")
+        send_mail("Test message", "Email notifications from your Cairnstone NAS are working.")
     except Exception as e:
         raise HTTPException(400, f"sending failed: {e}")
     return {"ok": True}

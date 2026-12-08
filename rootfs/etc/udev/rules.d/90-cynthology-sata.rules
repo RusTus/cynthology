@@ -1,4 +1,4 @@
-# Cynthology: SATA link power-saving off (max_performance). Debian turns it on (med_power_with_dipm);
+# Cairnstone: SATA link power-saving off (max_performance). Debian turns it on (med_power_with_dipm);
 # with some drives and controllers the link drops when it wakes ("PHYRdyChg CommWake", failed
 # commands, a link reset) - risky under RAID load, for well under a watt per drive.
 ACTION=="add", SUBSYSTEM=="scsi_host", KERNEL=="host*", TEST=="link_power_management_policy", ATTR{link_power_management_policy}="max_performance"

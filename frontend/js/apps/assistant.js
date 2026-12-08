@@ -1,4 +1,4 @@
-// Cynthology Assistant: chat about the NAS and your files, answered by a model running on this NAS (assistant.py).
+// Cairnstone Assistant: chat about the NAS and your files, answered by a model running on this NAS (assistant.py).
 WM.register("assistant", {
   name: "Assistant", icon: "✨", color: "#8b5cf6", w: 760, h: 640,
   async open(body, win) {

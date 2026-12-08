@@ -161,7 +161,7 @@ def _start(unit: str, mode: str, job: dict, rw: list[str], path: str | None = No
         return
     run(["chown", f"{ACCOUNT}:{ACCOUNT}", path])
     run(["systemctl", "reset-failed", unit], check=False)
-    run(["systemd-run", f"--unit={unit}", "--collect", "--description", f"Cynthology: Tape Capture ({mode})",
+    run(["systemd-run", f"--unit={unit}", "--collect", "--description", f"Cairnstone: Tape Capture ({mode})",
          *unit_props(rw, devices=mode != "enhance"), "/usr/bin/python3", "-I", WORKER, mode, path])
 
 
@@ -200,7 +200,7 @@ def status() -> dict:
 # ---------- nothing left lying about ----------
 # Everything the recorder and the clean-up make on the way lives in the video's own folder (hidden, while it's being
 # made) or in HOME (status, a small picture, the steadying and chapter notes, the sound for the subtitles). All of it
-# goes when the job ends; if the computer stops halfway, it's tidied the next time Cynthology looks.
+# goes when the job ends; if the computer stops halfway, it's tidied the next time Cairnstone looks.
 
 SCRATCH = ("preview.jpg", "steady.trf", "chapters.txt", "speech.mp3", "speech-check.mp3")
 
@@ -554,7 +554,7 @@ def speech_installed() -> bool:
 
 # ---------- keeping the Speech to text app offline ----------
 # Installed, it needs the internet once: for its model, which it fetches the first time it's asked to listen. So
-# Cynthology asks it to listen to a second of sound straight away (while the NAS is online), and once that has
+# Cairnstone asks it to listen to a second of sound straight away (while the NAS is online), and once that has
 # worked tells it never to go online again (and not to report usage) - from then on it only ever uses its stored copy.
 
 OFFLINE_ENV = ("HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1")

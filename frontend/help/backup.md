@@ -19,7 +19,7 @@ Snapshots live on the same drives as your data. They don't help if the NAS itsel
 **Backup** (Main menu) > Create: choose shared folders and where to:
 
 - a **USB drive** (plug it in; it shows up as a target),
-- **another Cynthology** (its Backup Vault - **append-only**, so a hacked NAS can't delete its own backups there),
+- **another Cairnstone** (its Backup Vault - **append-only**, so a hacked NAS can't delete its own backups there),
 - **another server** over SFTP, an **S3-compatible cloud** (Backblaze B2, Wasabi, AWS, MinIO) or a restic REST server.
 
 Backups are encrypted, versioned and only send what changed. Set a schedule and how many versions to keep.
@@ -138,10 +138,10 @@ is checked); the backups are kept in a shared folder.
 
 **Control Panel > Update & Restore > Configuration backup**: a file with your settings - users, groups, shared
 folders and their permissions, apps' settings (not your files). Download one after bigger changes and keep it off
-the NAS. If the system disk ever dies: install Cynthology again on a new disk, import the storage pool, restore this
+the NAS. If the system disk ever dies: install Cairnstone again on a new disk, import the storage pool, restore this
 file - and everything is as before.
 
 ## If the system disk dies
 
-Your data is on the data drives, not on the system disk. Install Debian and Cynthology on a new system disk, then
+Your data is on the data drives, not on the system disk. Install Debian and Cairnstone on a new system disk, then
 **Storage Manager > Import** the existing pool (nothing is erased), and restore the configuration backup.

@@ -108,7 +108,7 @@ RESTIC_FPR = "CF8F18F2844575973F79D4E191A6868BD3F7A907"     # (restic's release 
 
 
 def _verify_signature(sums: bytes, sig: bytes) -> None:
-    """SHA256SUMS must be signed by restic's release key (shipped with Cynthology): checksums from the same
+    """SHA256SUMS must be signed by restic's release key (shipped with Cairnstone): checksums from the same
     download alone don't help if the download itself was tampered with."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
@@ -135,7 +135,7 @@ def fetch_agent() -> dict:
     SHA256SUMS, unpack. Kept on the NAS so computers get it from your network."""
     if DEV:
         return {"version": "0.18.1", "files": {p: {"sha256": "0" * 64} for p in PLATFORMS}}
-    ua = {"User-Agent": "Cynthology-PCBackup"}
+    ua = {"User-Agent": "Cairnstone-PCBackup"}
     try:      # (the releases page's redirect names the newest version - no GitHub API, so no rate limit)
         with urllib.request.urlopen(urllib.request.Request("https://github.com/restic/restic/releases/latest", headers=ua, method="HEAD"), timeout=30) as r:
             tag = r.geturl().rstrip("/").rsplit("/", 1)[-1]
@@ -211,7 +211,7 @@ def render_script(os_: str, dev: dict, host: str, port: int, cert_pem: str, agen
     if os_ == "windows":
         a = agent["files"]["windows-amd64"]
         return "\r\n".join([
-            "# Cynthology Active Backup - setup for this Windows computer (" + name + ").",
+            "# Cairnstone Active Backup - setup for this Windows computer (" + name + ").",
             "# Run in PowerShell as Administrator:  powershell -ExecutionPolicy Bypass -File <this file>",
             "# It contains this computer's backup credentials: delete it afterwards.",
             "$ErrorActionPreference = 'Stop'",
@@ -241,13 +241,13 @@ def render_script(os_: str, dev: dict, host: str, port: int, cert_pem: str, agen
             "$Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 23)",
             "Register-ScheduledTask -TaskName 'Cynthology Backup' -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings -Force | Out-Null",
             "Start-ScheduledTask -TaskName 'Cynthology Backup'",
-            "Write-Host 'Cynthology Backup is set up: the first backup is running now, then every day. Log:' (Join-Path $Dir 'backup.log')",
+            "Write-Host 'Cairnstone Backup is set up: the first backup is running now, then every day. Log:' (Join-Path $Dir 'backup.log')",
             ""])
     plat = agent["files"]
-    dirn = "/Library/Application Support/Cynthology Backup" if os_ == "mac" else "/opt/cynthology-backup"
+    dirn = "/Library/Application Support/Cynthology Backup" if os_ == "mac" else "/opt/cynthology-backup"   # (names on the computer itself stay as older setups made them)
     lines = [
         "#!/bin/sh",
-        f"# Cynthology Active Backup - setup for this {'Mac' if os_ == 'mac' else 'Linux computer'} ({name}).",
+        f"# Cairnstone Active Backup - setup for this {'Mac' if os_ == 'mac' else 'Linux computer'} ({name}).",
         "# Run as root:  sudo sh <this file>      It contains this computer's backup credentials: delete it afterwards.",
         "set -eu",
         f"D={_sh_str(dirn)}",
@@ -286,10 +286,10 @@ def render_script(os_: str, dev: dict, host: str, port: int, cert_pem: str, agen
             ' press Cmd+Shift+G and type $D/restic) so it can back up everything. Log: $D/backup.log"']
     else:
         lines += [
-            "cat > /etc/systemd/system/cynthology-backup.service <<UNIT", "[Unit]", "Description=Cynthology Active Backup",
+            "cat > /etc/systemd/system/cynthology-backup.service <<UNIT", "[Unit]", "Description=Cairnstone Active Backup",
             "Wants=network-online.target", "After=network-online.target", "[Service]", "Type=oneshot", "Nice=10",
             "IOSchedulingClass=idle", "ExecStart=/bin/sh $D/run.sh", "UNIT",
-            "cat > /etc/systemd/system/cynthology-backup.timer <<UNIT", "[Unit]", "Description=Cynthology Active Backup, daily",
+            "cat > /etc/systemd/system/cynthology-backup.timer <<UNIT", "[Unit]", "Description=Cairnstone Active Backup, daily",
             "[Timer]", f"OnCalendar=*-*-* {hh}:{mm}:00", "Persistent=true", "RandomizedDelaySec=10min", "[Install]",
             "WantedBy=timers.target", "UNIT",
             "systemctl daemon-reload", "systemctl enable --now cynthology-backup.timer",

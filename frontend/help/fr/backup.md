@@ -19,7 +19,7 @@ Les instantanés se trouvent sur les mêmes disques que vos données. Ils ne ser
 **Sauvegarde** (Menu principal) > Créer : choisissez les dossiers partagés et la destination :
 
 - un **disque USB** (branchez-le ; il apparaît comme destination),
-- **un autre Cynthology** (son Coffre de sauvegarde - **ajout seul**, un NAS piraté ne peut donc pas y supprimer ses propres sauvegardes),
+- **un autre Cairnstone** (son Coffre de sauvegarde - **ajout seul**, un NAS piraté ne peut donc pas y supprimer ses propres sauvegardes),
 - **un autre serveur** via SFTP, un **cloud compatible S3** (Backblaze B2, Wasabi, AWS, MinIO) ou un serveur REST restic.
 
 Les sauvegardes sont chiffrées, versionnées et n'envoient que ce qui a changé. Définissez une planification et le nombre de versions à conserver.
@@ -155,10 +155,10 @@ construit depuis le dépôt de Proxmox (sa clé de signature est vérifiée) ; l
 
 **Panneau de configuration > Mise à jour et restauration > Sauvegarde de la configuration** : un fichier avec vos réglages - utilisateurs, groupes, dossiers
 partagés et leurs autorisations, réglages des applications (pas vos fichiers). Téléchargez-en une après des changements importants et conservez-la ailleurs que
-sur le NAS. Si le disque système lâche un jour : réinstallez Cynthology sur un nouveau disque, importez le pool de stockage, restaurez ce
+sur le NAS. Si le disque système lâche un jour : réinstallez Cairnstone sur un nouveau disque, importez le pool de stockage, restaurez ce
 fichier - et tout est comme avant.
 
 ## Si le disque système lâche
 
-Vos données sont sur les disques de données, pas sur le disque système. Installez Debian et Cynthology sur un nouveau disque système, puis
+Vos données sont sur les disques de données, pas sur le disque système. Installez Debian et Cairnstone sur un nouveau disque système, puis
 **Gestionnaire de stockage > Importer** le pool existant (rien n'est effacé), et restaurez la sauvegarde de la configuration.

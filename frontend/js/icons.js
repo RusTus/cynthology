@@ -1,4 +1,4 @@
-// Cynthology icon set: original line icons (24x24, round strokes) on gradient tiles.
+// Cairnstone icon set: original line icons (24x24, round strokes) on gradient tiles.
 const ICONS = {
   m365: '<path d="M7.5 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.6 9.1 4.7 4.7 0 0 0 7.5 18.5z"/><path d="M12 11.5v5M9.8 14.3 12 16.5l2.2-2.2"/>',
   mymail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.6 7 8.4 6.2L20.4 7"/><circle cx="18.5" cy="17.5" r="3.2"/><path d="M17.2 17.5l1 1 1.6-1.8"/>',

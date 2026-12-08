@@ -86,7 +86,7 @@ def _param(v: str) -> str:
 
 
 def ics(events: list[dict], name: str) -> str:
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cynthology//Microsoft 365 Backup//EN", "CALSCALE:GREGORIAN",
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cairnstone//Microsoft 365 Backup//EN", "CALSCALE:GREGORIAN",
              f"X-WR-CALNAME:{_esc(name)}"]
     for ev in events:
         if ev.get("type") == "occurrence":

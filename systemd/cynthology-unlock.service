@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: unlock encrypted shared folders whose key is stored on the NAS
+Description=Cairnstone: unlock encrypted shared folders whose key is stored on the NAS
 After=local-fs.target
 Before=smbd.service nfs-server.service cynthology-ui.service
 

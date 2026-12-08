@@ -12,7 +12,7 @@ Auf der Synology:
 2. Verwenden Sie ein Konto der Gruppe **administrators**.
 3. Falls der Kopiervorgang später Dateien meldet, die er nicht lesen konnte: **Systemsteuerung > Dateidienste > rsync > rsync-Dienst aktivieren**.
 
-Auf Cynthology: Erstellen Sie zuerst den Speicherpool und schalten Sie den **Benutzer-Home-Dienst** ein (Systemsteuerung > Benutzer &
+Auf Cairnstone: Erstellen Sie zuerst den Speicherpool und schalten Sie den **Benutzer-Home-Dienst** ein (Systemsteuerung > Benutzer &
 Gruppen), wenn Home-Ordner mitkommen sollen.
 
 ## Schritt für Schritt
@@ -53,7 +53,7 @@ Fotos kommen mit ihren Ordnern; Alben müssen neu angelegt werden.
 
 ## Ein anderer Weg: die Laufwerke selbst umziehen
 
-Statt über das Netzwerk zu kopieren, können die Laufwerke der Synology in das Cynthology-Gerät eingesetzt und ihr
+Statt über das Netzwerk zu kopieren, können die Laufwerke der Synology in das Cairnstone-Gerät eingesetzt und ihr
 Volume so genutzt werden, wie es ist (SHR, SHR-2, RAID oder Basic). Das funktioniert für **ext4**-Volumes. DSMs
 **Btrfs**-Volumes tragen DSMs eigene Erweiterungen, die aktuelles Linux nicht öffnet (das NAS sagt das und ändert
 nichts) – diese holen Sie stattdessen mit dem Migrationsassistenten herüber.
@@ -61,7 +61,7 @@ nichts) – diese holen Sie stattdessen mit dem Migrationsassistenten herüber.
 1. **Zuerst in DSM:** einen SSD-Cache entfernen (*Speicher-Manager > SSD-Cache > Entfernen*). Ein Lese-/Schreib-Cache
    enthält Daten, die noch nicht auf den Festplatten sind – ohne ihn kann das Volume beschädigt sein. Sorgen Sie für
    eine Sicherung.
-2. Die Synology herunterfahren, alle ihre Laufwerke umsetzen, Cynthology starten.
+2. Die Synology herunterfahren, alle ihre Laufwerke umsetzen, Cairnstone starten.
 3. *Speicher-Manager > Übersicht* zeigt **Synology-Volume gefunden**. *Hineinschauen (nur lesend)* öffnet es, ohne
    etwas auf den Laufwerken zu ändern, und listet seine Ordner.
 4. Die Ordner anhaken, die freigegebene Ordner werden sollen, und *Übernehmen* wählen (TAKE OVER eingeben). Das Volume

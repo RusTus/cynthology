@@ -13,7 +13,7 @@ rfb.addEventListener("connect", () => { status.textContent = "Connected"; rfb.fo
 rfb.addEventListener("disconnect", (e) => {
   status.textContent = e.detail.clean ? "Disconnected - close this window and open the console again" : "Connection lost - open the console again from Virtual Machine Manager";
 });
-rfb.addEventListener("desktopname", (e) => (document.title = `${e.detail.name} - Cynthology`));
+rfb.addEventListener("desktopname", (e) => (document.title = `${e.detail.name} - Cairnstone`));
 document.getElementById("cad").onclick = () => rfb.sendCtrlAltDel();
 document.getElementById("fit").onclick = () => { rfb.scaleViewport = !rfb.scaleViewport; };
 document.getElementById("full").onclick = () => document.documentElement.requestFullscreen?.();

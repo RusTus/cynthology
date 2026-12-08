@@ -1,4 +1,4 @@
-"""Cynthology Assistant: a chat about the NAS and your files, answered by a model running on this NAS (Ollama -
+"""Cairnstone Assistant: a chat about the NAS and your files, answered by a model running on this NAS (Ollama -
 installed with the "Open WebUI + Ollama" app, listening on 127.0.0.1:11434 only). Nothing leaves the NAS.
 
 The model never touches the system itself: it can only ask for read-only tools, each run here as the signed-in
@@ -180,7 +180,7 @@ def run_tool(user: dict, name: str, args: dict) -> dict:
 
 def system_prompt(user: dict) -> str:
     who = "an administrator" if user.get("admin") else "a user"
-    return (f"You are the assistant built into Cynthology, the operating system of the NAS '{socket.gethostname()}'. "
+    return (f"You are the assistant built into Cairnstone, the operating system of the NAS '{socket.gethostname()}'. "
             f"You are talking with {user['user']}, {who} of this NAS. Today is {time.strftime('%A %Y-%m-%d')}.\n"
             "Answer from facts: use the tools to look things up - files with search_files / list_folder / read_file, "
             "the NAS itself with nas_status - rather than guessing. Mention the paths of files you used. "

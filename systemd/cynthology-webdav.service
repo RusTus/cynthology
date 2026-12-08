@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology WebDAV server (HTTP 5005, HTTPS 5006 by default)
+Description=Cairnstone WebDAV server (HTTP 5005, HTTPS 5006 by default)
 After=network-online.target local-fs.target cynthology-ui.service
 Wants=network-online.target
 

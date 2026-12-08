@@ -1,6 +1,6 @@
 """Tape Capture's recorder: runs ffmpeg on a USB video capture stick (VHS, camcorder, anything with yellow/red/white
 plugs) and turns the recording into ready-to-play MP4 files. Runs as its own systemd unit (cyn-capture, account
-cyn-capture), so it carries on when the web interface restarts. No imports from the rest of Cynthology: the account
+cyn-capture), so it carries on when the web interface restarts. No imports from the rest of Cairnstone: the account
 can only read its job file and write to its folder.
 
     capworker.py record <job.json>    record until stopped (SIGINT), the end of the tape, or the time limit

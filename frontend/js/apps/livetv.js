@@ -35,7 +35,7 @@ WM.register("livetv", {
       if (!J.installed) return h("div", { class: "card" }, h("b", {}, "Jellyfin"), h("p", { class: "muted" }, t("Live TV plays through Jellyfin. Install it from Package Center first.")),
         h("button", { class: "btn", onclick: () => WM.open("appcenter") }, t("Open Package Center")));
       const steps = [];
-      steps.push(step(J.connected, "Cynthology can talk to Jellyfin",
+      steps.push(step(J.connected, "Cairnstone can talk to Jellyfin",
         J.connected ? null : J.has_key ? `${t("Jellyfin answered")}: ${J.error || t("no answer")}` : t("Add a Jellyfin API key below (Jellyfin: Dashboard › API Keys › +).")));
       if (J.connected) {
         const has = J.has || { tuners: [], playlists: [] };
@@ -191,7 +191,7 @@ WM.register("livetv", {
         h("div", { class: "form", style: "margin-top:10px" },
           h("label", {}, t("Jellyfin address"), url),
           h("label", {}, t("Jellyfin API key"), key),
-          h("p", { class: "muted", style: "font-size:12px;margin:0" }, J.has_key && !J.own_key ? t("Using the key from the TV wall display.") : t("Jellyfin: Dashboard › API Keys › + (any name, e.g. Cynthology). The TV wall display's key works too.")),
+          h("p", { class: "muted", style: "font-size:12px;margin:0" }, J.has_key && !J.own_key ? t("Using the key from the TV wall display.") : t("Jellyfin: Dashboard › API Keys › + (any name, e.g. Cairnstone). The TV wall display's key works too.")),
           h("label", { class: "check" }, wall, t("Show recordings on the TV wall display")),
           h("div", {}, h("button", { class: "btn primary", onclick: async () => {
             await act(() => API.put("/api/livetv/settings", { jellyfin_url: url.value, jellyfin_key: key.value ? key.value : null, playlists: d.playlists, wall: wall.checked }), "Saved");

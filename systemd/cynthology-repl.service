@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start due snapshot replications
+Description=Cairnstone: start due snapshot replications
 
 [Service]
 Type=oneshot

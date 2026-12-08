@@ -164,7 +164,7 @@ def test_kibana_objects_and_pipeline():
 
 
 def test_forged_events_are_plain_log_lines():
-    """Any program can write CYN_TYPE / smbd_audit into the journal: only Cynthology's own services (as root)
+    """Any program can write CYN_TYPE / smbd_audit into the journal: only Cairnstone's own services (as root)
     and smbd itself count."""
     forged = {**REC, "_UID": "65534", "_SYSTEMD_UNIT": "user@1000.service", "CYN_TYPE": "signin",
               "CYN_DATA": json.dumps({"event": "login", "user": "admin", "ip": "81.2.69.160"})}

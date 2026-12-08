@@ -26,7 +26,8 @@ IFACES = os.path.join(ETC, "network", "interfaces")
 BACKUP = IFACES + ".cyn-previous"
 RESOLV = os.path.join(ETC, "resolv.conf")
 RESOLV_BACKUP = RESOLV + ".cyn-previous"
-HEAD_MARK = "# Managed by Cynthology"
+HEAD_MARK = "# Managed by Cairnstone"
+OLD_MARKS = (HEAD_MARK, "# Managed by Cynthology")   # (written by versions before the rename)
 
 
 def _head() -> str:
@@ -47,7 +48,7 @@ def write_dns(servers: list[str]) -> None:
         return
     lines = "".join(f"nameserver {d}\n" for d in servers)
     write_atomic(RESOLV, HEAD_MARK + "\n" + lines)
-    if not os.path.exists(_head()) or _read(_head()).startswith(HEAD_MARK):
+    if not os.path.exists(_head()) or _read(_head()).startswith(OLD_MARKS):
         write_atomic(_head(), HEAD_MARK + " (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\n" + lines)
 CFG = os.path.join(STATE_DIR, "network.json")
 PUBLIC_DNS = ["1.1.1.1", "8.8.8.8"]          # Cloudflare, Google - only when no other DNS server is known
@@ -77,7 +78,7 @@ def physical_nics() -> list[str]:
 
 
 def manager() -> str | None:
-    """Who else manages networking here (Cynthology only drives ifupdown)."""
+    """Who else manages networking here (Cairnstone only drives ifupdown)."""
     def active(unit):
         return subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0
     if active("NetworkManager"):
@@ -265,7 +266,7 @@ def validate(cfg: NetConfig, nics: list[str]) -> None:
 
 def render(cfg: NetConfig) -> str:
     """/etc/network/interfaces for a configuration (pure; unit tested)."""
-    out = ["# Managed by Cynthology - edit in Control Panel > Network.", "", "source /etc/network/interfaces.d/*", "",
+    out = ["# Managed by Cairnstone - edit in Control Panel > Network.", "", "source /etc/network/interfaces.d/*", "",
            "auto lo", "iface lo inet loopback", ""]
     members = {m: b.name for b in cfg.bonds for m in b.members}
 
@@ -315,7 +316,7 @@ def render(cfg: NetConfig) -> str:
 
 
 def current_config() -> dict:
-    """Saved Cynthology config, or one derived from the running system for first use."""
+    """Saved Cairnstone config, or one derived from the running system for first use."""
     try:
         with open(CFG) as f:
             return {"vlans": [], "routes": [], **json.load(f)}
@@ -366,13 +367,13 @@ def get_network(_=Depends(current_user)):
 def apply(body: NetConfig, user=Depends(require_admin)):
     m = manager()
     if m and not DEV:
-        raise HTTPException(409, f"networking on this system is managed by {m}; Cynthology's network settings work with "
+        raise HTTPException(409, f"networking on this system is managed by {m}; Cairnstone's network settings work with "
                                  f"Debian's default (ifupdown). Change the network with {m}'s own tools.")
     nics = physical_nics()
     body.nics = [n for n in body.nics if n.name in nics or n.enabled]         # (a port that's gone and switched off: dropped)
     validate(body, nics)
     if body.bonds and not DEV and not os.path.exists("/etc/network/if-pre-up.d/ifenslave"):
-        raise HTTPException(400, "link aggregation needs the 'ifenslave' package (re-run the Cynthology installer)")
+        raise HTTPException(400, "link aggregation needs the 'ifenslave' package (re-run the Cairnstone installer)")
     if pending():
         raise HTTPException(409, "a previous change is still waiting for confirmation")
     os.makedirs(os.path.dirname(IFACES), exist_ok=True)
@@ -450,7 +451,7 @@ def rollback() -> None:
         shutil.copy2(RESOLV_BACKUP, RESOLV)
     if os.path.exists(_head() + ".cyn-previous"):
         shutil.copy2(_head() + ".cyn-previous", _head())
-    elif _read(_head()).startswith(HEAD_MARK):
+    elif _read(_head()).startswith(OLD_MARKS):
         _rm(_head())
     os.remove(pend)
     _restart_networking()
@@ -460,7 +461,7 @@ def rollback() -> None:
 
 
 def reset_to_dhcp() -> NetConfig:
-    """Console recovery (sudo cynthology reset-network): every wired port on DHCP, no bonds, VLANs or static
+    """Console recovery (sudo cairnstone reset-network): every wired port on DHCP, no bonds, VLANs or static
     routes - for when a network change left the NAS unreachable. The previous file is kept as interfaces.cyn-previous."""
     cfg = NetConfig(nics=[Nic(name=n) for n in physical_nics()])
     if os.path.exists(IFACES):
@@ -482,6 +483,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["reset-dhcp"]:
         c = reset_to_dhcp()
         print("All network ports now get their address by DHCP:", ", ".join(n.name for n in c.nics))
-        print("Find the NAS at http://<its new address>:5000 - your router's DHCP list or 'cynthology status' shows it.")
+        print("Find the NAS at http://<its new address>:5000 - your router's DHCP list or 'cairnstone status' shows it.")
     elif sys.argv[1:] == ["rollback"]:
         rollback()

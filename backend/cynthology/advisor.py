@@ -158,7 +158,7 @@ def system() -> list[dict]:
     out = []
     try:
         st = update.status(refresh=False, user=None)
-        out.append(_c("update", "System", "Cynthology is up to date", "warning" if st.get("update_available") else "ok",
+        out.append(_c("update", "System", "Cairnstone is up to date", "warning" if st.get("update_available") else "ok",
                       f"Version {st['latest']['version']} is available - updates contain security fixes." if st.get("update_available")
                       else f"Running {st.get('current')}.", {"cp": "update"}))
     except Exception:

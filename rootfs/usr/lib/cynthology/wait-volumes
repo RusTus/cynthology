@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Run before the iSCSI target is restored at boot: wait (up to 4 minutes) until every Cynthology
+"""Run before the iSCSI target is restored at boot: wait (up to 4 minutes) until every Cairnstone
 storage pool is mounted, then attach each LUN image to its loop device (/dev/loop<N>, fixed per
 LUN in /var/lib/cynthology/san.json) so the saved target configuration finds them."""
 import fcntl, json, os, subprocess, time

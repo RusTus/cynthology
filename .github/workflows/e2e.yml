@@ -46,7 +46,7 @@ jobs:
           key: debian-13-generic-${{ github.run_id }}
           restore-keys: debian-13-generic-
 
-      - name: Boot a VM and install Cynthology
+      - name: Boot a VM and install Cairnstone
         run: tests/e2e/vm.sh
 
       - name: End-to-end tests
@@ -143,7 +143,7 @@ jobs:
           key: debian-13-generic-storage-${{ github.run_id }}
           restore-keys: debian-13-generic-storage-
 
-      - name: Boot a VM with 6 drives and install Cynthology
+      - name: Boot a VM with 6 drives and install Cairnstone
         run: tests/e2e/vm.sh
         env:
           E2E_DIR: /tmp/e2e-storage
@@ -321,7 +321,7 @@ jobs:
           key: debian-13-generic-${{ github.run_id }}
           restore-keys: debian-13-generic-
 
-      - name: Boot a VM and install Cynthology
+      - name: Boot a VM and install Cairnstone
         run: tests/e2e/vm.sh
 
       - name: Set up (pool, shares) and make the test data

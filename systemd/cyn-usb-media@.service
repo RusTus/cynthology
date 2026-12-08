@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: a card went in or out of card reader %I
+Description=Cairnstone: a card went in or out of card reader %I
 
 [Service]
 Type=oneshot

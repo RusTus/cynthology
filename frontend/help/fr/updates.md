@@ -28,7 +28,7 @@ Les deux points de restauration les plus récents sont conservés.
 ## Canal de mise à jour : stable ou branche de développement
 
 Les **versions stables** sont le choix par défaut et recommandé : chaque version est signée avec la clé de publication
-de Cynthology, et la signature est vérifiée avant toute installation.
+de Cairnstone, et la signature est vérifiée avant toute installation.
 
 Pour tester, un administrateur peut suivre à la place une **branche de développement** du dépôt RusTus/cynthology
 (Panneau de configuration > Mise à jour et restauration > *Canal de mise à jour*). La liste des branches vient en
@@ -40,7 +40,7 @@ direct de GitHub.
 - Sur une branche, les mises à jour sont détectées par **commit** : un nouveau commit est une mise à jour, même avec le
   même numéro de version. La version installée affiche sa branche et son commit (par ex. `1.6.0-dev.6a2b93a`).
 - Le canal choisi est conservé lors des mises à jour, restaurations et redémarrages. Rien n'est installé tant que vous
-  n'appuyez pas sur *Installer la version de développement* (ou `sudo cynthology update`).
+  n'appuyez pas sur *Installer la version de développement* (ou `sudo cairnstone update`).
 - Changer de canal conserve paramètres, paquets, pools de stockage et données. Un point de restauration est enregistré
   avant chaque mise à jour, et une version qui ne démarre pas est annulée automatiquement, comme pour les versions.
 - Retour au stable : choisissez *Versions stables* et appuyez sur Mettre à jour.
@@ -50,11 +50,11 @@ direct de GitHub.
 En ligne de commande :
 
 ```
-cynthology channel                      # what's installed, the channel, and whether there's an update
-cynthology channel branches             # the branches on GitHub
-sudo cynthology channel branch main     # follow a development branch
-sudo cynthology channel stable          # back to stable signed releases
-sudo cynthology update                  # install the newest build of the channel
+cairnstone channel                      # what's installed, the channel, and whether there's an update
+cairnstone channel branches             # the branches on GitHub
+sudo cairnstone channel branch main     # follow a development branch
+sudo cairnstone channel stable          # back to stable signed releases
+sudo cairnstone update                  # install the newest build of the channel
 ```
 
 Une branche créée avant l'existence des canaux n'affiche pas le choix du canal dans sa page de mise à jour. Les

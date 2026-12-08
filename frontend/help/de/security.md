@@ -26,7 +26,7 @@ Er läuft jeden Tag und informiert Sie über neue Funde.
 ## Ransomware
 
 - **Unveränderliche Snapshots** für wichtige Ordner: Nichts kann sie vor ihrem Ablauf löschen.
-- Eine Sicherung in den **Backup-Tresor** eines anderen Cynthology (nur anfügend) oder auf ein USB-Laufwerk, das Sie danach abziehen.
+- Eine Sicherung in den **Backup-Tresor** eines anderen Cairnstone (nur anfügend) oder auf ein USB-Laufwerk, das Sie danach abziehen.
 - **Virenschutz** (Hauptmenü) durchsucht freigegebene Ordner nach Zeitplan.
 
 ## Verschlüsselte freigegebene Ordner

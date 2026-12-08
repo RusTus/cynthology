@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: mount USB drive %I
+Description=Cairnstone: mount USB drive %I
 BindsTo=dev-%i.device
 After=dev-%i.device
 

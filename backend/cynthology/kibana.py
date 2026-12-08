@@ -1,4 +1,4 @@
-"""Ready-made Kibana dashboards for the logs and statistics a Cynthology NAS sends (Log Center > Send logs,
+"""Ready-made Kibana dashboards for the logs and statistics a Cairnstone NAS sends (Log Center > Send logs,
 format JSON), plus the Logstash pipeline that receives them.
 
 Saved objects are written in Kibana's 7.10 format (aggregation-based visualizations, saved searches,
@@ -146,7 +146,7 @@ def saved_objects() -> str:
     v(_count_over_time("cyn-problems", "Errors and warnings", 'cynthology.type:log and log.level:("emergency" or "alert" or "critical" or "error" or "warning")', "log.level.keyword"))
     v(_table("cyn-problem-services", "Which services complain", 'cynthology.type:log and log.level:("emergency" or "alert" or "critical" or "error")',
              [("process.name.keyword", "Program")]))
-    v(_search("cyn-s-errors", "Cynthology: errors", 'cynthology.type:log and log.level:("emergency" or "alert" or "critical" or "error")',
+    v(_search("cyn-s-errors", "Cairnstone: errors", 'cynthology.type:log and log.level:("emergency" or "alert" or "critical" or "error")',
               ["host.name", "process.name", "log.level", "message"]))
 
     # ---- storage and backups ----
@@ -158,9 +158,9 @@ def saved_objects() -> str:
     v(_count_over_time("cyn-backups", "Backup results", "cynthology.type:backup", "cynthology.backup.state.keyword"))
     v(_table("cyn-backup-tasks", "Backups per task", "cynthology.type:backup",
              [("cynthology.backup.task.keyword", "Task"), ("cynthology.backup.state.keyword", "Result")]))
-    v(_search("cyn-s-backups", "Cynthology: backups", "cynthology.type:backup",
+    v(_search("cyn-s-backups", "Cairnstone: backups", "cynthology.type:backup",
               ["host.name", "cynthology.backup.task", "cynthology.backup.state", "message"]))
-    v(_search("cyn-s-storage", "Cynthology: storage alerts", "cynthology.type:alert and (message:*disk* or message:*drive* or message:*volume* or message:*pool* or message:*scrub* or message:*SMART*)",
+    v(_search("cyn-s-storage", "Cairnstone: storage alerts", "cynthology.type:alert and (message:*disk* or message:*drive* or message:*volume* or message:*pool* or message:*scrub* or message:*SMART*)",
               ["host.name", "cynthology.alert.level", "message"]))
 
     # ---- security ----
@@ -177,37 +177,37 @@ def saved_objects() -> str:
     v(_table("cyn-new-devices", "New devices and outside connections", "cynthology.type:connection and (cynthology.connection.new:true or cynthology.connection.outside:true)",
              [("cynthology.connection.device.keyword", "Device"), ("cynthology.connection.ip.keyword", "Address")]))
     v(_count_over_time("cyn-alerts", "Alerts", "cynthology.type:alert", "cynthology.alert.level.keyword"))
-    v(_search("cyn-s-signins", "Cynthology: sign-ins", "cynthology.type:signin",
+    v(_search("cyn-s-signins", "Cairnstone: sign-ins", "cynthology.type:signin",
               ["host.name", "event.action", "user.name", "source.ip", "message"]))
-    v(_search("cyn-s-alerts", "Cynthology: alerts", "cynthology.type:alert", ["host.name", "cynthology.alert.level", "message"]))
+    v(_search("cyn-s-alerts", "Cairnstone: alerts", "cynthology.type:alert", ["host.name", "cynthology.alert.level", "message"]))
 
     # ---- file access ----
     v(_count_over_time("cyn-files", "File activity", "cynthology.type:file_access", "event.action.keyword"))
     v(_table("cyn-file-users", "Most active users", "cynthology.type:file_access", [("user.name.keyword", "User"), ("event.action.keyword", "Action")]))
     v(_table("cyn-file-shares", "Busiest shared folders", "cynthology.type:file_access", [("cynthology.file_access.share.keyword", "Shared folder")]))
     v(_table("cyn-file-deletes", "Deletions by user", 'cynthology.type:file_access and event.action:delete*', [("user.name.keyword", "User"), ("source.ip.keyword", "From")]))
-    v(_search("cyn-s-files", "Cynthology: file access", "cynthology.type:file_access",
+    v(_search("cyn-s-files", "Cairnstone: file access", "cynthology.type:file_access",
               ["host.name", "user.name", "source.ip", "cynthology.file_access.share", "event.action", "file.path"]))
 
     VIS, SRCH = "visualization", "search"
-    v(_dashboard("cyn-dash-health", "Cynthology – System health", "CPU, memory, temperature, network, disks and what is going wrong.", [
+    v(_dashboard("cyn-dash-health", "Cairnstone – System health", "CPU, memory, temperature, network, disks and what is going wrong.", [
         (VIS, "cyn-cpu", 24, 12), (VIS, "cyn-temp", 24, 12), (VIS, "cyn-net", 24, 12), (VIS, "cyn-disk", 24, 12),
         (VIS, "cyn-load", 16, 10), (VIS, "cyn-problems", 16, 10), (VIS, "cyn-problem-services", 16, 10), (SRCH, "cyn-s-errors", 48, 14)]))
-    v(_dashboard("cyn-dash-storage", "Cynthology – Storage and backups", "Space per volume, backup results, storage alerts.", [
+    v(_dashboard("cyn-dash-storage", "Cairnstone – Storage and backups", "Space per volume, backup results, storage alerts.", [
         (VIS, "cyn-vol-pct", 32, 12), (VIS, "cyn-vol-now", 16, 12), (VIS, "cyn-backups", 24, 12), (VIS, "cyn-backup-tasks", 24, 12),
         (SRCH, "cyn-s-backups", 24, 14), (SRCH, "cyn-s-storage", 24, 14)], time_from="now-30d"))
-    v(_dashboard("cyn-dash-security", "Cynthology – Security", "Sign-ins, failed attempts, who is connected, new devices, alerts.", [
+    v(_dashboard("cyn-dash-security", "Cairnstone – Security", "Sign-ins, failed attempts, who is connected, new devices, alerts.", [
         (VIS, "cyn-signins", 24, 12), (VIS, "cyn-failed-ip", 24, 12), (VIS, "cyn-conn", 24, 12), (VIS, "cyn-devices", 24, 12),
         (VIS, "cyn-new-devices", 16, 12), (VIS, "cyn-signin-users", 16, 12), (VIS, "cyn-alerts", 16, 12),
         (SRCH, "cyn-s-signins", 24, 14), (SRCH, "cyn-s-alerts", 24, 14)], time_from="now-7d"))
-    v(_dashboard("cyn-dash-files", "Cynthology – File access", "Who opened, changed and deleted what (shared folders with \"log file access\" on).", [
+    v(_dashboard("cyn-dash-files", "Cairnstone – File access", "Who opened, changed and deleted what (shared folders with \"log file access\" on).", [
         (VIS, "cyn-files", 48, 12), (VIS, "cyn-file-users", 16, 12), (VIS, "cyn-file-shares", 16, 12), (VIS, "cyn-file-deletes", 16, 12),
         (SRCH, "cyn-s-files", 48, 16)]))
     return "".join(json.dumps(o, ensure_ascii=False) + "\n" for o in objs)
 
 
 def logstash_pipeline(port: int = 5514) -> str:
-    return f"""# Logstash pipeline for Cynthology NAS logs (Log Center > Send logs, format JSON).
+    return f"""# Logstash pipeline for Cairnstone NAS logs (Log Center > Send logs, format JSON).
 # 1. Save as /etc/logstash/conf.d/cynthology.conf on the Logstash server.
 # 2. Fill in the Elasticsearch address and a user allowed to write cynthology-* indices.
 # 3. Open port {port} (TCP, and UDP if you choose UDP) in the server's firewall; restart Logstash.
@@ -232,7 +232,7 @@ input {{
 }}
 
 filter {{
-  if ![cynthology][type] {{ drop {{ }} }}          # (only what a Cynthology NAS sends)
+  if ![cynthology][type] {{ drop {{ }} }}          # (only what a Cairnstone NAS sends)
 }}
 
 output {{

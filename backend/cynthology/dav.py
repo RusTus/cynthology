@@ -132,7 +132,7 @@ def dav_call(user: str, method: str, path: str, body: bytes = b"", headers: dict
 
 def _deny() -> Response:
     return Response("Sign in with your NAS user name and an app password (Personal > Security > App passwords).",
-                    status_code=401, headers={"WWW-Authenticate": 'Basic realm="Cynthology Calendar & Contacts", charset="UTF-8"'})
+                    status_code=401, headers={"WWW-Authenticate": 'Basic realm="Cairnstone Calendar & Contacts", charset="UTF-8"'})
 
 
 async def _endpoint(request: Request) -> Response:
@@ -498,7 +498,7 @@ def _build_event(body: Event, uid: str, old=None) -> str:
     import vobject
     from dateutil import tz
     cal = vobject.iCalendar()
-    cal.add("prodid").value = "-//Cynthology//Calendar//EN"
+    cal.add("prodid").value = "-//Cairnstone//Calendar//EN"
     ev = cal.add("vevent")
     ev.add("uid").value = uid
     ev.add("dtstamp").value = dt.datetime.now(tz.UTC)
@@ -672,7 +672,7 @@ def _build_card(body: Contact, uid: str, old=None) -> str:
     import vobject
     card = vobject.vCard()
     card.add("version").value = "3.0"
-    card.add("prodid").value = "-//Cynthology//Contacts//EN"
+    card.add("prodid").value = "-//Cairnstone//Contacts//EN"
     card.add("uid").value = uid
     fn = " ".join(filter(None, [body.first.strip(), body.last.strip()])) or body.org.strip() or "No name"
     card.add("fn").value = fn

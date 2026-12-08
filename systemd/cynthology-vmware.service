@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start scheduled VMware backups
+Description=Cairnstone: start scheduled VMware backups
 
 [Service]
 Type=oneshot

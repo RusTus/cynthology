@@ -1,6 +1,6 @@
 #!/bin/sh
 # certbot deploy hook (first issue and every renewal): install the Let's Encrypt certificate for
-# the Cynthology web interface (and Web Station), then restart/reload them.
+# the Cairnstone web interface (and Web Station), then restart/reload them.
 set -e
 LIVE=${RENEWED_LINEAGE:-/etc/letsencrypt/live/cynthology}
 install -d -m 700 /etc/cynthology/tls

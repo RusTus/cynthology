@@ -26,7 +26,7 @@ Se ejecuta a diario y le informa de los hallazgos nuevos.
 ## Ransomware
 
 - **Instantáneas inmutables** para las carpetas importantes: nada puede eliminarlas antes de que caduquen.
-- Una copia de seguridad en la **Bóveda de copias** de otro Cynthology (de solo anexar) o en una unidad USB que desconecte después.
+- Una copia de seguridad en la **Bóveda de copias** de otro Cairnstone (de solo anexar) o en una unidad USB que desconecte después.
 - **Antivirus** (Menú principal) analiza las carpetas compartidas de forma programada.
 
 ## Carpetas compartidas cifradas

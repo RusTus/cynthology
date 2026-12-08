@@ -64,7 +64,7 @@ def available() -> str | None:
     try:
         import rtslib_fb  # noqa: F401
     except ImportError:
-        return "the iSCSI target software isn't installed yet - update Cynthology (Control Panel > Update)"
+        return "the iSCSI target software isn't installed yet - update Cairnstone (Control Panel > Update)"
     if not os.path.isdir("/sys/kernel/config") or subprocess.run(["modprobe", "iscsi_target_mod"], capture_output=True).returncode:
         return "this kernel has no iSCSI target support"
     return None
@@ -135,7 +135,7 @@ def _rebuild_tpg(tgt: dict) -> None:
         old = _tpg(tgt["iqn"])
         luns = sorted(((l.lun, l.storage_object.name) for l in old.luns), key=lambda x: x[0])
         old.delete()
-    except Exception:   # TPG missing (e.g. an earlier rebuild was interrupted): use Cynthology's records
+    except Exception:   # TPG missing (e.g. an earlier rebuild was interrupted): use Cairnstone's records
         luns = list(enumerate(l["name"] for l in load()["luns"] if l.get("target") == tgt["name"]))
     tpg = _tpg(tgt["iqn"], create=True)
     for idx, name in luns:

@@ -82,7 +82,7 @@ def test_deleted_branch_is_reported(ch):
 def test_old_installs_without_build_record(ch):
     _installed(ch, "1.5.3")
     assert ch.installed()["channel"] == "stable"
-    _installed(ch, "Cynthology dev")
+    _installed(ch, "Cairnstone dev")
     assert ch.installed()["channel"] == "unknown"
 
 

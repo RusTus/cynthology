@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for due Cynthology snapshot replications every 10 minutes
+Description=Check for due Cairnstone snapshot replications every 10 minutes
 
 [Timer]
 OnCalendar=*:0/10

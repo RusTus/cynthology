@@ -119,7 +119,7 @@ def fetch_provider(pid: str, max_age: int = 7 * 86400) -> str:
     import urllib.request
     os.makedirs(CACHE, mode=0o700, exist_ok=True)
     try:                                    # (urllib checks the certificate - the provider's real site only)
-        req = urllib.request.Request(PROVIDERS[pid]["url"], headers={"User-Agent": "Cynthology-NAS"})
+        req = urllib.request.Request(PROVIDERS[pid]["url"], headers={"User-Agent": "Cairnstone-NAS"})
         with urllib.request.urlopen(req, timeout=120) as r, open(path + ".part", "wb") as f:
             total = 0
             while True:
@@ -214,7 +214,7 @@ OVPN_SETENV_OK = {"CLIENT_CERT", "UV_", "FORWARD_COMPATIBLE"}
 
 def sanitize_ovpn(text: str) -> tuple[str, list[str], list[tuple[str, int, str]]]:
     """(the config to use, dropped directives, [(remote host, port, proto)]) (pure; unit tested).
-    Device, credentials and routing are set by Cynthology afterwards."""
+    Device, credentials and routing are set by Cairnstone afterwards."""
     keep, dropped, remotes = [], [], []
     port, proto = 1194, "udp"
     lines = text.replace("\r", "").split("\n")
@@ -248,7 +248,7 @@ def sanitize_ovpn(text: str) -> tuple[str, list[str], list[tuple[str, int, str]]
                 dropped.append(f"{d} (file)")
             continue
         if d in ("auth-user-pass", "dev", "dev-type"):
-            continue                            # (set by Cynthology)
+            continue                            # (set by Cairnstone)
         if d == "setenv" and not (len(parts) > 1 and any(parts[1].startswith(p) for p in OVPN_SETENV_OK)):
             dropped.append(raw[:60])
             continue
@@ -398,7 +398,7 @@ def nft_rules(c: dict, uplink: str, uids: list[int], sources: list[str], endpoin
 
 
 def ovpn_final(base: str, c: dict) -> str:
-    """The sanitized provider config + what Cynthology sets (pure; unit tested)."""
+    """The sanitized provider config + what Cairnstone sets (pure; unit tested)."""
     extra = [f"dev {DEV_NAME}", "dev-type tun", f"auth-user-pass {ETC}/auth", "auth-retry nointeract",
              "script-security 2", "route-up /usr/lib/cynthology/vpnclient-up", "route-pre-down /usr/lib/cynthology/vpnclient-down",
              'pull-filter ignore "dhcp-option"', 'pull-filter ignore "block-outside-dns"', "connect-retry 5 60"]
@@ -406,11 +406,11 @@ def ovpn_final(base: str, c: dict) -> str:
         extra += ["route-nopull", 'pull-filter ignore "redirect-gateway"']
     else:
         extra += ["redirect-gateway def1"]
-    return base + "\n# --- set by Cynthology (VPN Client) ---\n" + "\n".join(extra) + "\n"
+    return base + "\n# --- set by Cairnstone (VPN Client) ---\n" + "\n".join(extra) + "\n"
 
 
 def wg_final(base: str, c: dict) -> str:
-    """WireGuard: the whole Internet as allowed IPs; the routes themselves are made by Cynthology (Table = off)
+    """WireGuard: the whole Internet as allowed IPs; the routes themselves are made by Cairnstone (Table = off)
     in selected mode, by wg-quick in 'all' mode (pure; unit tested)."""
     lines = base.splitlines()
     out = []
@@ -556,7 +556,7 @@ def refresh() -> None:
 
 
 def unit_text(kind: str) -> str:
-    base = ("[Unit]\nDescription=Cynthology VPN client\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n"
+    base = ("[Unit]\nDescription=Cairnstone VPN client\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n"
             "Environment=CYN_STATE=/var/lib/cynthology\nWorkingDirectory=/opt/cynthology/backend\n"
             "ExecStartPre=/usr/bin/python3 -m cynthology.vpnclient net-up\n")
     if kind == "wg":
@@ -570,7 +570,7 @@ def unit_text(kind: str) -> str:
 
 
 def refresh_units() -> str:
-    return ("[Unit]\nDescription=Cynthology VPN client: refresh container addresses\n\n[Service]\nType=oneshot\n"
+    return ("[Unit]\nDescription=Cairnstone VPN client: refresh container addresses\n\n[Service]\nType=oneshot\n"
             "Environment=CYN_STATE=/var/lib/cynthology\nWorkingDirectory=/opt/cynthology/backend\n"
             "ExecStart=/usr/bin/python3 -m cynthology.vpnclient refresh\n")
 
@@ -624,7 +624,7 @@ def apply(c: dict) -> None:
         return
     write_atomic(f"/etc/systemd/system/{REFRESH_UNIT}.service", refresh_units())
     write_atomic(f"/etc/systemd/system/{REFRESH_UNIT}.timer",
-                 "[Unit]\nDescription=Cynthology VPN client: refresh container addresses\n\n[Timer]\nOnBootSec=2min\n"
+                 "[Unit]\nDescription=Cairnstone VPN client: refresh container addresses\n\n[Timer]\nOnBootSec=2min\n"
                  "OnUnitActiveSec=1min\n\n[Install]\nWantedBy=timers.target\n")
     run(["systemctl", "daemon-reload"])
     run(["systemctl", "enable", f"{UNIT}.service"], check=False)

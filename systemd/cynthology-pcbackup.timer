@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Active Backup maintenance, daily
+Description=Cairnstone Active Backup maintenance, daily
 
 [Timer]
 OnCalendar=*-*-* 04:37:00

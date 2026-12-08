@@ -72,7 +72,7 @@ def lan_networks() -> list[str]:
 def render_server(c: dict) -> str:
     """wg0.conf (pure; unit tested)."""
     net = ipaddress.ip_network(c["subnet"])
-    lines = ["# Managed by Cynthology (Control Panel > VPN Server)", "[Interface]",
+    lines = ["# Managed by Cairnstone (Control Panel > VPN Server)", "[Interface]",
              f"Address = {next(net.hosts())}/{net.prefixlen}", f"ListenPort = {c['port']}",
              f"PrivateKey = {c['server_private']}",
              f"PostUp = /usr/lib/cynthology/vpn-route up %i {net}",
@@ -202,7 +202,7 @@ class Settings(BaseModel):
 @router.put("")
 def put_settings(body: Settings, _=Depends(require_admin)):
     if not DEV and not shutil.which("wg"):
-        raise HTTPException(400, "WireGuard isn't installed yet - update Cynthology (Control Panel > Update)")
+        raise HTTPException(400, "WireGuard isn't installed yet - update Cairnstone (Control Panel > Update)")
     try:
         net = ipaddress.ip_network(body.subnet, strict=True)
     except ValueError:

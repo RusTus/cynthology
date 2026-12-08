@@ -1,9 +1,9 @@
-# Guía del usuario de Cynthology
+# Guía del usuario de Cairnstone
 
-Cynthology convierte un PC o una máquina virtual con Debian 13 en un NAS que se ve y funciona de forma muy parecida a un Synology:
+Cairnstone convierte un PC o una máquina virtual con Debian 13 en un NAS que se ve y funciona de forma muy parecida a un Synology:
 carpetas compartidas, usuarios, copias de seguridad, fotos, calendarios, aplicaciones - en su navegador, en `https://<your-nas>:5001`.
 
-Esta guía es para quienes configuran y usan el NAS. También está dentro del propio Cynthology: **Menú principal > Ayuda**.
+Esta guía es para quienes configuran y usan el NAS. También está dentro del propio Cairnstone: **Menú principal > Ayuda**.
 
 1. [Primeros pasos](getting-started.md) - instalación, inicio de sesión, el primer grupo de almacenamiento, carpetas compartidas y usuarios
 2. [Sus archivos en todas partes](files.md) - File Station, Windows y Mac, teléfonos, enlaces compartidos, la papelera y las versiones anteriores

@@ -1,6 +1,6 @@
 """Where a photo was taken, as a place name: the nearest town (15,000+ people) to its GPS position.
 
-Offline - from a list that ships with Cynthology (data/cities.tsv.gz, from GeoNames, CC BY 4.0), so no
+Offline - from a list that ships with Cairnstone (data/cities.tsv.gz, from GeoNames, CC BY 4.0), so no
 position ever leaves the NAS. Pure (unit tested).
 """
 import gzip

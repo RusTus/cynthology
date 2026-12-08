@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cynthology: a bigger RAID 5/6 stripe cache - large writes often get 1.5-2x faster. It costs
+# Cairnstone: a bigger RAID 5/6 stripe cache - large writes often get 1.5-2x faster. It costs
 # 4 KB x drives per entry, so it follows the memory there is: 4096 entries from 8 GB, 2048 from 4 GB.
 md=/sys/block/$1/md
 [ -d "$md" ] || exit 0

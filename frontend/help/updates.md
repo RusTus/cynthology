@@ -27,7 +27,7 @@ The two most recent rollback points are kept.
 
 ## Update channel: stable or a development branch
 
-**Stable releases** are the default, and recommended: every release is signed with the Cynthology release key, and
+**Stable releases** are the default, and recommended: every release is signed with the Cairnstone release key, and
 the signature is checked before anything is installed.
 
 For testing, an administrator can follow a **development branch** of the RusTus/cynthology repository instead
@@ -38,7 +38,7 @@ For testing, an administrator can follow a **development branch** of the RusTus/
 - Updates on a branch are found by **commit**: a new commit on the branch is an update, even when the version number
   is the same. The installed build shows its branch and commit (e.g. `1.6.0-dev.6a2b93a`).
 - The chosen channel is kept across updates, rollbacks and restarts. Nothing is installed until you press
-  *Install development build* (or run `sudo cynthology update`).
+  *Install development build* (or run `sudo cairnstone update`).
 - Switching keeps your settings, packages, storage pools and data. A rollback point is saved before each update,
   and a build that doesn't start is undone by itself, as with releases.
 - Back to stable: choose *Stable releases* and press Update.
@@ -48,11 +48,11 @@ For testing, an administrator can follow a **development branch** of the RusTus/
 On the command line:
 
 ```
-cynthology channel                      # what's installed, the channel, and whether there's an update
-cynthology channel branches             # the branches on GitHub
-sudo cynthology channel branch main     # follow a development branch
-sudo cynthology channel stable          # back to stable signed releases
-sudo cynthology update                  # install the newest build of the channel
+cairnstone channel                      # what's installed, the channel, and whether there's an update
+cairnstone channel branches             # the branches on GitHub
+sudo cairnstone channel branch main     # follow a development branch
+sudo cairnstone channel stable          # back to stable signed releases
+sudo cairnstone update                  # install the newest build of the channel
 ```
 
 A branch made before update channels existed doesn't show the channel choice in its Update page. The commands

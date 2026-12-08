@@ -12,7 +12,7 @@ En el Synology:
 2. Use una cuenta del grupo **administrators**.
 3. Si más tarde la copia informa de archivos que no pudo leer: **Panel de control > Servicios de archivos > rsync > Enable rsync service**.
 
-En Cynthology: cree primero el grupo de almacenamiento y active el servicio **Carpeta personal** (Panel de control > Usuarios y
+En Cairnstone: cree primero el grupo de almacenamiento y active el servicio **Carpeta personal** (Panel de control > Usuarios y
 grupos) si también deben venir las carpetas personales.
 
 ## Paso a paso
@@ -53,7 +53,7 @@ fotos llegan con sus carpetas; los álbumes hay que volver a crearlos.
 
 ## Otra forma: mover las propias unidades
 
-En lugar de copiar por la red, las unidades del Synology pueden ponerse en el equipo Cynthology y usar su volumen tal
+En lugar de copiar por la red, las unidades del Synology pueden ponerse en el equipo Cairnstone y usar su volumen tal
 cual (SHR, SHR-2, RAID o Basic). Funciona con volúmenes **ext4**. Los volúmenes **Btrfs** de DSM llevan extensiones
 propias de DSM que el Linux actual se niega a abrir (el NAS lo indica y no cambia nada): tráigalos con el asistente
 de migración.
@@ -61,7 +61,7 @@ de migración.
 1. **Primero en DSM:** quite cualquier caché SSD (*Administrador de almacenamiento > Caché SSD > Quitar*). Una caché de
    lectura y escritura guarda datos que aún no están en los discos duros; sin ella, el volumen puede dañarse. Asegúrese
    de tener una copia de seguridad.
-2. Apague el Synology, mueva todas sus unidades e inicie Cynthology.
+2. Apague el Synology, mueva todas sus unidades e inicie Cairnstone.
 3. *Administrador de almacenamiento > Resumen* muestra **Volumen de Synology encontrado**. *Mirar dentro (solo
    lectura)* lo abre sin cambiar nada en las unidades y lista sus carpetas.
 4. Marque las carpetas que serán carpetas compartidas y elija *Hacerse cargo* (escriba TAKE OVER). El volumen pasa a

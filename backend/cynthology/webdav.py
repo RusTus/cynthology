@@ -37,7 +37,7 @@ from starlette.routing import Route
 from . import files, safepath, shares as shares_mod
 from .util import STATE_DIR
 
-REALM = "Cynthology"
+REALM = "Cairnstone"
 METHODS = ["OPTIONS", "GET", "HEAD", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "PROPFIND", "PROPPATCH", "LOCK", "UNLOCK"]
 SECURITY = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'"}
 
@@ -219,7 +219,7 @@ def _hidden(name: str) -> bool:
 def propfind(user: dict, path: str, depth: str) -> Response:
     if not path:                                           # the root: one folder per shared folder
         now = os.stat("/")
-        parts = [_prop_response("/", now, "Cynthology", True)]
+        parts = [_prop_response("/", now, "Cairnstone", True)]
         if depth != "0":
             for name in _shares_for(user):
                 try:
@@ -264,7 +264,7 @@ def _listing_html(user: dict, path: str) -> Response:
     up = '<li><a href="../">..</a></li>' if path else ""
     html = (f"<!doctype html><meta charset=utf-8><title>{html_escape('/' + path)}</title>"
             "<style>body{font:15px system-ui;background:#111827;color:#e5e7eb;margin:2em}a{color:#93c5fd}</style>"
-            f"<h2>Cynthology WebDAV: /{html_escape(path)}</h2><ul>{up}{rows}</ul>")
+            f"<h2>Cairnstone WebDAV: /{html_escape(path)}</h2><ul>{up}{rows}</ul>")
     return Response(html, media_type="text/html; charset=utf-8",
                     headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
@@ -455,7 +455,7 @@ async def dav(request: Request) -> Response:
     ip = request.client.host if request.client else "?"
     user = await run_in_threadpool(authenticate, request.headers.get("authorization", ""), ip)
     if not user:
-        return Response("Sign in with your Cynthology user name and password.", status_code=401,
+        return Response("Sign in with your Cairnstone user name and password.", status_code=401,
                         headers={"WWW-Authenticate": f'Basic realm="{REALM}", charset="UTF-8"'})
     from .privileges import allowed
     if not allowed("webdav", user["user"], ip, user.get("admin")):

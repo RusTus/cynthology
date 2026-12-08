@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Surveillance: delete recordings past their retention
+Description=Cairnstone Surveillance: delete recordings past their retention
 
 [Service]
 Type=oneshot

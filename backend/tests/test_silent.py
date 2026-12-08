@@ -92,7 +92,7 @@ def test_deliver_reports_failure(monkeypatch):
 
 def test_failed_services():
     from cynthology import health
-    out = ("● cynthology-backup.service loaded failed failed Cynthology backup\n"
+    out = ("● cynthology-backup.service loaded failed failed Cairnstone backup\n"
            "smbd.service loaded failed failed Samba SMB Daemon\n")
     i = health.failed_services(out)
     assert set(i) == {"service-cynthology-backup-failed", "service-smbd-failed"}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the Cynthology installer ISO by remastering the official Debian 13 netinst image.
+# Build the Cairnstone installer ISO by remastering the official Debian 13 netinst image.
 # Needs: curl, xorriso, git.   Usage: image/build-iso.sh [version]   -> dist/cynthology-<version>-amd64.iso
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,7 +16,7 @@ ISO_NAME=${LINE##* }
 [ -f "$CACHE/$ISO_NAME" ] || curl -fL --retry 3 "$MIRROR/$ISO_NAME" -o "$CACHE/$ISO_NAME"
 (cd "$CACHE" && echo "$LINE" | sha256sum -c -)
 
-echo "==> Staging Cynthology $VERSION"
+echo "==> Staging Cairnstone $VERSION"
 git -C "$ROOT" archive --format=tar --prefix=cynthology/ HEAD | tar x -C "$WORK"
 echo "$VERSION" > "$WORK/cynthology/VERSION"
 
@@ -24,7 +24,7 @@ echo "==> Writing ISO"
 OUT="$ROOT/dist/${ISO_OUT_NAME:-cynthology-$VERSION-amd64.iso}"
 rm -f "$OUT"
 xorriso -indev "$CACHE/$ISO_NAME" -outdev "$OUT" \
-  -volid "CYNTHOLOGY" \
+  -volid "CAIRNSTONE" \
   -map "$WORK/cynthology" /cynthology \
   -map "$ROOT/image/grub.cfg" /boot/grub/grub.cfg \
   -map "$ROOT/image/isolinux.cfg" /isolinux/isolinux.cfg \

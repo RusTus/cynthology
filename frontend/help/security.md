@@ -26,7 +26,7 @@ It runs every day and tells you about new findings.
 ## Ransomware
 
 - **Immutable snapshots** for important folders: nothing can delete them before they expire.
-- A backup to another Cynthology's **Backup Vault** (append-only) or a USB drive you unplug afterwards.
+- A backup to another Cairnstone's **Backup Vault** (append-only) or a USB drive you unplug afterwards.
 - **Antivirus** (Main menu) scans shared folders on a schedule.
 
 ## Encrypted shared folders

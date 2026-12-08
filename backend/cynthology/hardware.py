@@ -157,9 +157,9 @@ def render_shutdown_units(entries: list[dict]) -> dict[str, str]:
     if not cal:
         return {}
     return {
-        "cyn-power-off.timer": "[Unit]\nDescription=Cynthology scheduled shutdown\n\n[Timer]\n" + "\n".join(cal) +
+        "cyn-power-off.timer": "[Unit]\nDescription=Cairnstone scheduled shutdown\n\n[Timer]\n" + "\n".join(cal) +
                                "\n\n[Install]\nWantedBy=timers.target\n",
-        "cyn-power-off.service": "[Unit]\nDescription=Cynthology scheduled shutdown\n\n[Service]\nType=oneshot\n"
+        "cyn-power-off.service": "[Unit]\nDescription=Cairnstone scheduled shutdown\n\n[Service]\nType=oneshot\n"
                                  "WorkingDirectory=/opt/cynthology/backend\nEnvironment=CYN_STATE=/var/lib/cynthology\n"
                                  "ExecStart=/usr/bin/python3 -m cynthology.hardware scheduled-shutdown\n",
     }
@@ -336,7 +336,7 @@ curl -fsSL -o /tmp/cuda-keyring.deb https://developer.download.nvidia.com/comput
 dpkg -i /tmp/cuda-keyring.deb
 rm -f /tmp/cuda-keyring.deb
 cat > /etc/apt/preferences.d/cynthology-nvidia <<'PIN'
-# Cynthology: stay on NVIDIA's 620 driver series (it drives the GeForce 20 series up to the RTX 50 series;
+# Cairnstone: stay on NVIDIA's 620 driver series (it drives the GeForce 20 series up to the RTX 50 series;
 # a later series might drop the older cards). Security and bug-fix updates within 620 still come in.
 Package: *nvidia* libcuda* libnv* libxnvctrl* xserver-xorg-video-nvidia
 Pin: version 620.*
@@ -356,7 +356,7 @@ apt-get install -y -q nvidia-container-toolkit
 nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker || true
 echo '==> Keep the open-source nouveau driver off the card (otherwise it can take the card first at start-up)'
-printf '# Cynthology: the NVIDIA driver drives this card\nblacklist nouveau\noptions nouveau modeset=0\n' > /etc/modprobe.d/cynthology-nvidia-no-nouveau.conf
+printf '# Cairnstone: the NVIDIA driver drives this card\nblacklist nouveau\noptions nouveau modeset=0\n' > /etc/modprobe.d/cynthology-nvidia-no-nouveau.conf
 update-initramfs -u
 echo '==> Done. Restart the NAS to start using the NVIDIA driver.'
 """
@@ -422,12 +422,12 @@ def memtest_entry(grub_cfg: str, efi: bool) -> str | None:
 # ---------- memory compression (zram) ----------
 ZRAM_CONF = os.path.join(STATE_DIR, "zram-generator.conf") if DEV else "/etc/systemd/zram-generator.conf"
 ZRAM_GENERATOR = "/usr/lib/systemd/system-generators/zram-generator"
-ZRAM_TEXT = ("# Managed by Cynthology (Control Panel > Hardware & Power > Memory compression)\n"
+ZRAM_TEXT = ("# Managed by Cairnstone (Control Panel > Hardware & Power > Memory compression)\n"
              "[zram0]\nzram-size = min(ram / 4, 8192)\ncompression-algorithm = zstd\nswap-priority = 100\n")
 
 
 def zram_state() -> dict:
-    on = os.path.exists(ZRAM_CONF) and "Managed by Cynthology" in open(ZRAM_CONF).read()
+    on = os.path.exists(ZRAM_CONF) and any(m in open(ZRAM_CONF).read() for m in ("Managed by Cairnstone", "Managed by Cynthology"))
     active, size = False, 0
     try:
         for line in open("/proc/swaps").read().splitlines()[1:]:
@@ -449,7 +449,7 @@ def set_zram(body: Zram, _=Depends(require_admin)):
     VMs and containers keep running smoothly. Uses up to a quarter of RAM (8 GB at most)."""
     st = zram_state()
     if not st["available"]:
-        raise HTTPException(400, "memory compression isn't installed yet - update Cynthology first")
+        raise HTTPException(400, "memory compression isn't installed yet - update Cairnstone first")
     if os.path.exists(ZRAM_CONF) and not st["on"]:
         raise HTTPException(409, f"{ZRAM_CONF} was set up by hand - edit it there")
     if body.on:
@@ -484,7 +484,7 @@ def memtest(_=Depends(require_admin)):
     """Restart into the memory test, once (the restart after it is a normal one)."""
     st = memtest_state()
     if not st["available"]:
-        raise HTTPException(400, "the memory test isn't installed on this NAS (update Cynthology, or: sudo apt install memtest86+)")
+        raise HTTPException(400, "the memory test isn't installed on this NAS (update Cairnstone, or: sudo apt install memtest86+)")
     if DEV:
         return {"ok": True}
     r = subprocess.run(["grub-reboot", st["entry"]], capture_output=True, text=True)

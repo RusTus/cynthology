@@ -1,5 +1,5 @@
 # Proxmox Backup Server (AGPL-3.0, from Proxmox's own repository), in a container so its packages (mail server,
-# network tools) don't change the NAS. Built on the NAS by Cynthology (pbs.py); nothing of Synology's.
+# network tools) don't change the NAS. Built on the NAS by Cairnstone (pbs.py); nothing of Synology's.
 FROM debian:trixie-slim
 ARG PBS_KEY_SHA256=136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
 # (the NAS downloads Proxmox's signing key over HTTPS and checks it; checked here again)

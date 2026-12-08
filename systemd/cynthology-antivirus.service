@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start a scheduled antivirus scan
+Description=Cairnstone: start a scheduled antivirus scan
 
 [Service]
 Type=oneshot

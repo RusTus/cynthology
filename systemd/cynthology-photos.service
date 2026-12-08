@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Photos: bring the index up to date
+Description=Cairnstone Photos: bring the index up to date
 
 [Service]
 Type=oneshot

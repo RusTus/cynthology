@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boot a throwaway Debian 13 VM, install Cynthology from this checkout with the real installer
+# Boot a throwaway Debian 13 VM, install Cairnstone from this checkout with the real installer
 # (E2E_INSTALL=release: the latest published release instead - the upgrade test then upgrades it),
 # and write the connection details to $E2E_DIR/env for the tests (tests/e2e/test_e2e.py).
 #

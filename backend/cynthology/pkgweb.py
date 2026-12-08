@@ -1,7 +1,7 @@
 """DSM package compatibility: stand-ins for Synology's own packages, and package web services.
 
 Stand-ins: many SynoCommunity packages depend on DSM packages by name (WebStation, PHP8.4,
-Apache2.4, Perl, Node.js_v20, ContainerManager). Cynthology provides each from Debian (PHP 8.4,
+Apache2.4, Perl, Node.js_v20, ContainerManager). Cairnstone provides each from Debian (PHP 8.4,
 Apache 2.4, Perl, Node.js 20 - the same versions or newer) or from its own features (Web Station,
 Docker), and registers it under /var/packages/<name> like DSM, with the command names package
 scripts call (/usr/local/bin/php84 ...).
@@ -255,8 +255,8 @@ def ensure_standin(name: str) -> None:
                 os.symlink(os.path.join(home, "bin", b), os.path.join(bindir, b))
     with open(os.path.join(d, "INFO"), "w") as f:
         f.write(f'package="{name}"\nversion="{s["version"]}"\ndisplayname="{s["display"]}"\n'
-                f'maintainer="Cynthology (stand-in for the DSM package)"\narch="noarch"\n'
-                f'description="Provided by Cynthology from Debian / built-in features so that packages needing it work."\n')
+                f'maintainer="Cairnstone (stand-in for the DSM package)"\narch="noarch"\n'
+                f'description="Provided by Cairnstone from Debian / built-in features so that packages needing it work."\n')
     open(os.path.join(d, "cynthology-standin"), "w").close()
     open(os.path.join(d, "enabled"), "w").close()
 
@@ -368,7 +368,7 @@ def render_apache(st: dict, cert: str = "", key: str = "") -> str:
                      f'            SetHandler "proxy:unix:/run/php/cyn-pkg-{s["service"]}.sock|fcgi://localhost"',
                      "        </FilesMatch>", "    </Directory>"]
     common = ["    ServerName localhost", "    RemoteIPHeader X-Forwarded-For", "    RemoteIPInternalProxy 127.0.0.1 ::1"]
-    out = ["# Managed by Cynthology - package web services that need Apache (.htaccess)", f"Listen 127.0.0.1:{APACHE_PORT}",
+    out = ["# Managed by Cairnstone - package web services that need Apache (.htaccess)", f"Listen 127.0.0.1:{APACHE_PORT}",
            f"<VirtualHost 127.0.0.1:{APACHE_PORT}>", *common, *body, "</VirtualHost>"]
     if cert and key:
         out += [f"Listen 127.0.0.1:{APACHE_TLS_PORT}", f"<VirtualHost 127.0.0.1:{APACHE_TLS_PORT}>", *common,
@@ -382,7 +382,7 @@ def setup_apache() -> None:
     # (Debian's default site and port 80 belong to Web Station's nginx)
     run(["a2dissite", "-q", "000-default"], check=False)
     ports = "/etc/apache2/ports.conf"
-    write_atomic(ports, "# Managed by Cynthology: Apache only serves package web services, on localhost (see cyn-packages.conf)\n")
+    write_atomic(ports, "# Managed by Cairnstone: Apache only serves package web services, on localhost (see cyn-packages.conf)\n")
     run(["a2enmod", "-q", "proxy_fcgi", "setenvif", "rewrite", "headers", "remoteip", "alias", "ssl"], check=False)
 
 
@@ -506,7 +506,7 @@ def ensure_php(services: list[dict]) -> None:
     php_mariadb_defaults()
 
 
-MARIADB_INI = """; Managed by Cynthology: like on a Synology, "localhost" in PHP means MariaDB 10 (Package Center)
+MARIADB_INI = """; Managed by Cairnstone: like on a Synology, "localhost" in PHP means MariaDB 10 (Package Center)
 mysqli.default_socket = /run/mysqld/mysqld10.sock
 pdo_mysql.default_socket = /run/mysqld/mysqld10.sock
 """

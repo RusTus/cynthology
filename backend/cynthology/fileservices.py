@@ -80,7 +80,7 @@ def _auth_entry(e: str, mode: str) -> str | None:
 
 def render_rsyncd(shares: list[dict], homes_path: str | None) -> str:
     """rsyncd.conf for the shared folders (pure; unit tested)."""
-    out = ["# Managed by Cynthology - do not edit (Control Panel > File Services > rsync)",
+    out = ["# Managed by Cairnstone - do not edit (Control Panel > File Services > rsync)",
            f"secrets file = {RSYNCD_SECRETS}", "strict modes = yes", "use chroot = yes", "munge symlinks = yes",
            "numeric ids = yes", "reverse lookup = no", "max connections = 20", "timeout = 900",
            "uid = %RSYNC_USER_NAME%", "gid = *",              # each transfer runs as the signed-in user
@@ -120,7 +120,7 @@ def write_rsyncd() -> None:
 
 def render_sshd(users_sftp: bool, start_dir: str, deny: list[str] | None = None, networks: list[str] | None = None,
                 git_users: list[str] | None = None) -> str:
-    lines = ["# Managed by Cynthology (Control Panel > File Services > SFTP, Git Server)"]
+    lines = ["# Managed by Cairnstone (Control Panel > File Services > SFTP, Git Server)"]
     if users_sftp and deny:              # Control Panel > Application Privileges (never administrators)
         lines.append("DenyUsers " + " ".join(deny))
     if users_sftp and networks:

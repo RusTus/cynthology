@@ -140,7 +140,7 @@ def authenticate(request: Request) -> dict | None:
 
 
 def _deny(msg="Sign in with your NAS user name and an app password.") -> Response:
-    return Response(msg, status_code=401, headers={"WWW-Authenticate": 'Basic realm="Cynthology", charset="UTF-8"'})
+    return Response(msg, status_code=401, headers={"WWW-Authenticate": 'Basic realm="Cairnstone", charset="UTF-8"'})
 
 
 # ---------- server info ----------
@@ -152,7 +152,7 @@ def _base(request: Request) -> str:
 @router.get("/status.php")
 def status_php():
     return {"installed": True, "maintenance": False, "needsDbUpgrade": False, "version": "28.0.4.1",
-            "versionstring": "28.0.4", "edition": "", "productname": "Cynthology", "extendedSupport": False}
+            "versionstring": "28.0.4", "edition": "", "productname": "Cairnstone", "extendedSupport": False}
 
 
 def _ocs(request: Request, data, status: int = 200, message: str = "OK") -> JSONResponse:
@@ -166,7 +166,7 @@ def _ocs(request: Request, data, status: int = 200, message: str = "OK") -> JSON
 CAPS = {"core": {"pollinterval": 60, "webdav-root": "remote.php/webdav"},
         "dav": {"chunking": "1.0"},
         "files": {"bigfilechunking": True, "blacklisted_files": [".htaccess"], "undelete": False, "versioning": False},
-        "theming": {"name": "Cynthology", "url": "", "slogan": "", "color": "#2bb3c0", "color-text": "#ffffff",
+        "theming": {"name": "Cairnstone", "url": "", "slogan": "", "color": "#2bb3c0", "color-text": "#ffffff",
                     "color-element": "#2bb3c0", "logo": "", "background": "", "background-plain": True, "background-default": True}}
 
 

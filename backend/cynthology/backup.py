@@ -190,7 +190,7 @@ def repo_and_env(t: dict) -> tuple[str, dict]:
             env["RESTIC_REST_PASSWORD"] = urllib.parse.unquote(u.password or "")
             u = u._replace(netloc=u.netloc.rsplit("@", 1)[1])
         return f"rest:{urllib.parse.urlunsplit(u)}/{sub}".rstrip("/"), env
-    if d["type"] == "vault":                 # another Cynthology's Backup Vault (restic REST server over HTTPS)
+    if d["type"] == "vault":                 # another Cairnstone's Backup Vault (restic REST server over HTTPS)
         host, port, user = d.get("host", ""), int(d.get("port") or 6281), d.get("user", "")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}|[0-9a-fA-F:]{2,45}", host) or not 0 < port < 65536 \
                 or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", user):

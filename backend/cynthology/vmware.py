@@ -57,7 +57,8 @@ UNIT = "cyn-vmware"
 RUNIT = "cyn-vmware-restore"
 CHUNK = 4 << 20
 ZERO = bytes(CHUNK)
-SNAP_NAME = "Cynthology backup"
+SNAP_NAME = "Cairnstone backup"
+OLD_SNAP_NAMES = (SNAP_NAME, "Cynthology backup")   # (left by a backup that stopped halfway before the rename)
 HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$|^\[?[0-9a-fA-F:.]+\]?$")
 _lock = threading.Lock()
 
@@ -323,7 +324,7 @@ class VSphere:
             time.sleep(1)
 
     def snapshot(self, vm_id: str, quiesce: bool) -> str:
-        t = self._vm(vm_id).CreateSnapshot_Task(name=SNAP_NAME, description="Made by Cynthology for a backup - removed when it ends",
+        t = self._vm(vm_id).CreateSnapshot_Task(name=SNAP_NAME, description="Made by Cairnstone for a backup - removed when it ends",
                                                 memory=False, quiesce=quiesce)
         return self._wait(t, "snapshot")._moId
 
@@ -336,7 +337,7 @@ class VSphere:
 
         def walk(lst):
             for s in lst or []:
-                if s.name == SNAP_NAME:
+                if s.name in OLD_SNAP_NAMES:
                     out.append(s.snapshot._moId)
                 walk(s.childSnapshotList)
         walk(getattr(self._props(self._vm(vm_id), ["snapshot"]).get("snapshot"), "rootSnapshotList", None))
@@ -425,7 +426,7 @@ class VSphere:
         return (self.si._stub.cookie or "").split(";")[0]
 
     def download(self, ds_path: str, dc_path: str, write) -> int:
-        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cynthology-VMware-Backup"})
+        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cairnstone-VMware-Backup"})
         n = 0
         try:
             with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
@@ -442,7 +443,7 @@ class VSphere:
 
     def download_range(self, ds_path: str, dc_path: str, start: int, length: int) -> bytes:
         """Part of a file. VMError("no-range") if the server sends the whole file instead."""
-        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cynthology-VMware-Backup",
+        req = urllib.request.Request(self._url(ds_path, dc_path), headers={"Cookie": self._cookie(), "User-Agent": "Cairnstone-VMware-Backup",
                                                                             "Range": f"bytes={start}-{start + length - 1}"})
         try:
             with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
@@ -460,7 +461,7 @@ class VSphere:
     def upload(self, ds_path: str, dc_path: str, size: int, blocks) -> None:
         req = urllib.request.Request(self._url(ds_path, dc_path), data=blocks, method="PUT",
                                      headers={"Cookie": self._cookie(), "Content-Length": str(size), "Content-Type": "application/octet-stream",
-                                              "User-Agent": "Cynthology-VMware-Backup"})
+                                              "User-Agent": "Cairnstone-VMware-Backup"})
         try:
             with urllib.request.urlopen(req, context=self.ctx, timeout=300) as r:
                 r.read()
@@ -877,7 +878,7 @@ class Backup:
         for s in self.vs.our_snapshots(vid):            # (left behind by an interrupted backup)
             self.log(f"{name}: removing a snapshot an earlier backup left behind")
             self.vs.remove_snapshot(s)
-        own = [s for s in self.vs.snapshot_names(vid) if s != SNAP_NAME]
+        own = [s for s in self.vs.snapshot_names(vid) if s not in OLD_SNAP_NAMES]
         cbt = was_on = False
         if self.cfg.get("cbt", True):
             try:

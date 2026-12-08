@@ -56,7 +56,7 @@ function foreignCard(f, go) {
       h("div", { class: "muted" }, `${(RAID_LABEL[f.raid] || f.raid)} · ${fmtBytes(f.size)} · ${f.fs || "unknown file system"} · drives ${f.disks.join(", ")}`,
         f.status !== "healthy" ? h("span", { class: "pill warn", style: "margin-left:8px" }, f.status) : null),
       h("div", {}, f.importable
-        ? "These drives hold a storage pool from an earlier Cynthology installation. Import it to get its data and shared folders back, or erase the drives to start fresh."
+        ? "These drives hold a storage pool from an earlier Cairnstone installation. Import it to get its data and shared folders back, or erase the drives to start fresh."
         : `It can't be imported: ${f.why_not}. You can erase the drives to use them again.`),
       h("div", { class: "toolbar", style: "margin:4px 0 0" },
         f.importable ? h("button", { class: "btn primary", onclick: async (e) => {

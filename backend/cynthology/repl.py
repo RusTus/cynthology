@@ -1,4 +1,4 @@
-"""Snapshot replication: copy shared-folder (or iSCSI LUN) snapshots to another Cynthology NAS
+"""Snapshot replication: copy shared-folder (or iSCSI LUN) snapshots to another Cairnstone NAS
 with btrfs send/receive over SSH (incremental after the first run). LUN replicas are stored on
 the receiver as "lun.<name>" and can be turned into a LUN there (SAN Manager).
 

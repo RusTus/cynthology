@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology firewall rules (nftables)
+Description=Cairnstone firewall rules (nftables)
 DefaultDependencies=no
 Before=network-pre.target cynthology-ui.service
 Wants=network-pre.target

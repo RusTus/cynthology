@@ -1,6 +1,6 @@
 """Shared folders: Btrfs subvolumes exported over SMB (Samba) and optionally NFS.
 
-Cynthology owns /etc/samba/cyn-shares.conf (included from smb.conf) and
+Cairnstone owns /etc/samba/cyn-shares.conf (included from smb.conf) and
 /etc/exports.d/cyn.exports, regenerating both from shares.json on every change.
 """
 import json
@@ -146,9 +146,9 @@ def write_configs(shares: list[dict]) -> None:
             for c in clients.split():
                 nfs.append(f"{s['path']} {c}(rw,sync,no_subtree_check,root_squash)")
     os.makedirs(os.path.dirname(SMB_CONF), exist_ok=True)
-    write_atomic(SMB_CONF, "# Managed by Cynthology - do not edit\n\n" + "\n\n".join(smb) + "\n")
+    write_atomic(SMB_CONF, "# Managed by Cairnstone - do not edit\n\n" + "\n\n".join(smb) + "\n")
     os.makedirs(os.path.dirname(NFS_CONF), exist_ok=True)
-    write_atomic(NFS_CONF, "# Managed by Cynthology - do not edit\n" + "\n".join(nfs) + "\n")
+    write_atomic(NFS_CONF, "# Managed by Cairnstone - do not edit\n" + "\n".join(nfs) + "\n")
     write_json(SHARES_FILE, shares, indent=2)
     _save_volume_copies(shares)
     try:
@@ -526,7 +526,7 @@ def init_store(cipher: str, password: str) -> str:
     import shutil
     import re as _re
     if not shutil.which("gocryptfs"):
-        raise HTTPException(400, "encryption needs gocryptfs - update Cynthology (Control Panel > Update)")
+        raise HTTPException(400, "encryption needs gocryptfs - update Cairnstone (Control Panel > Update)")
     os.makedirs(os.path.dirname(cipher), mode=0o700, exist_ok=True)
     _make_dir(cipher)
     run(["chmod", "700", cipher])
@@ -602,7 +602,7 @@ def unlock(s: dict, secret: str, remember: bool = False) -> None:
             cmd = ["sh", "-c", 'exec gocryptfs -fg -q -allow_other -masterkey=stdin "$1" "$2" < "$3"', "sh", s["cipher"], s["path"], sf]
         else:
             cmd = ["gocryptfs", "-fg", "-q", "-allow_other", "-passfile", sf, s["cipher"], s["path"]]
-        r = subprocess.run(["systemd-run", f"--unit={unit}", "--description", f"Cynthology: encrypted shared folder {s['name']}",
+        r = subprocess.run(["systemd-run", f"--unit={unit}", "--description", f"Cairnstone: encrypted shared folder {s['name']}",
                             "--property=Type=simple", "--property=LimitCORE=0", *cmd], capture_output=True, text=True)
         if r.returncode != 0:
             raise HTTPException(500, "could not unlock: " + (r.stderr.strip().splitlines() or ["?"])[-1])

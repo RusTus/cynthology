@@ -56,7 +56,7 @@ def match_step(secret: str, code: str, now: float | None = None) -> int | None:
 
 
 def otpauth_uri(user: str, secret: str) -> str:
-    issuer = f"Cynthology ({socket.gethostname()})"
+    issuer = f"Cairnstone ({socket.gethostname()})"
     label = urllib.parse.quote(f"{issuer}:{user}")
     return f"otpauth://totp/{label}?secret={secret}&issuer={urllib.parse.quote(issuer)}&digits={DIGITS}&period={STEP}"
 

@@ -7,7 +7,7 @@ want a mail server and recommend replacing the network tools, which the NAS itse
 folder in a shared folder (so it's covered by snapshots and Backup to another NAS); its settings live in
 /var/lib/cynthology/pbs.
 
-What Cynthology sets up: the datastore, a user and API tokens (one for Proxmox VE to back up with, one for this page
+What Cairnstone sets up: the datastore, a user and API tokens (one for Proxmox VE to back up with, one for this page
 to read the dashboard with - audit rights only), and the clean-up jobs (prune with the keep rules, garbage collection,
 verification). Everything else is in Proxmox Backup Server's own web interface (port 8007).
 """
@@ -217,7 +217,7 @@ def setup(log=print) -> None:
         manager("datastore", "create", c["store"], "/datastore")
     users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
     if not any(u.get("userid") == USER for u in users):
-        manager("user", "create", USER, "--comment", "Managed by Cynthology")
+        manager("user", "create", USER, "--comment", "Managed by Cairnstone")
     # (a token gets only what both it and its user have: the user may back up and read; each token gets its part)
     for role in ("DatastoreBackup", "DatastoreAudit"):
         manager("acl", "update", f"/datastore/{c['store']}", role, "--auth-id", USER)
@@ -396,7 +396,7 @@ def admin_password(b: AdminPw, _=Depends(require_admin)):
     try:
         users = json.loads(manager("user", "list", "--output-format", "json") or "[]")
         if not any(u.get("userid") == "admin@pbs" for u in users):
-            manager("user", "create", "admin@pbs", "--comment", "Administrator (password set in Cynthology)")
+            manager("user", "create", "admin@pbs", "--comment", "Administrator (password set in Cairnstone)")
         manager("acl", "update", "/", "Admin", "--auth-id", "admin@pbs")
         set_password("admin", b.password)
     except (RuntimeError, ValueError, OSError) as e:

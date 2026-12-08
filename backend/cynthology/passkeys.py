@@ -83,7 +83,7 @@ def _server(request: Request) -> tuple[Fido2Server, str]:
     origin = f"{request.url.scheme}://{request.headers.get('host', host)}".lower()
     if request.url.scheme != "https" and host != "localhost":
         raise HTTPException(400, "Passkeys need a secure connection (HTTPS).")
-    srv = Fido2Server(PublicKeyCredentialRpEntity(id=host, name="Cynthology"), verify_origin=lambda o: o.lower() == origin)
+    srv = Fido2Server(PublicKeyCredentialRpEntity(id=host, name="Cairnstone"), verify_origin=lambda o: o.lower() == origin)
     return srv, host
 
 

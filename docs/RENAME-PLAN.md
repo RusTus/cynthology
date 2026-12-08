@@ -1,6 +1,6 @@
 # Plan: Cynthology becomes Cairnstone
 
-Status: **planned, not started.** Nothing has been renamed yet.
+Status: **stage 1 done** (1.21.66: everything you see says Cairnstone; `cairnstone` command). Stage 2 next.
 
 The family:
 

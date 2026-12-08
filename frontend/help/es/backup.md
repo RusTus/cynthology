@@ -19,7 +19,7 @@ Las instantáneas están en las mismas unidades que sus datos. No sirven de nada
 **Copia de seguridad** (Menú principal) > Crear: elija las carpetas compartidas y el destino:
 
 - una **unidad USB** (conéctela; aparece como destino),
-- **otro Cynthology** (su Bóveda de copias, de **solo anexar**, así que un NAS atacado no puede eliminar allí sus propias copias),
+- **otro Cairnstone** (su Bóveda de copias, de **solo anexar**, así que un NAS atacado no puede eliminar allí sus propias copias),
 - **otro servidor** por SFTP, una **nube compatible con S3** (Backblaze B2, Wasabi, AWS, MinIO) o un servidor REST de restic.
 
 Las copias de seguridad están cifradas, tienen versiones y solo envían lo que ha cambiado. Defina una programación y cuántas versiones conservar.
@@ -145,10 +145,10 @@ desde el repositorio de Proxmox (se comprueba su clave de firma); las copias se 
 
 **Panel de control > Actualizar y restaurar > Copia de la configuración**: un archivo con sus ajustes: usuarios, grupos, carpetas
 compartidas y sus permisos, ajustes de las aplicaciones (no sus archivos). Descargue una después de cambios importantes y guárdela fuera
-del NAS. Si alguna vez falla el disco del sistema: vuelva a instalar Cynthology en un disco nuevo, importe el grupo de almacenamiento, restaure este
+del NAS. Si alguna vez falla el disco del sistema: vuelva a instalar Cairnstone en un disco nuevo, importe el grupo de almacenamiento, restaure este
 archivo, y todo quedará como antes.
 
 ## Si falla el disco del sistema
 
-Sus datos están en las unidades de datos, no en el disco del sistema. Instale Debian y Cynthology en un disco de sistema nuevo y, después,
+Sus datos están en las unidades de datos, no en el disco del sistema. Instale Debian y Cairnstone en un disco de sistema nuevo y, después,
 use **Administrador de almacenamiento > Importar** con el grupo existente (no se borra nada) y restaure la copia de la configuración.

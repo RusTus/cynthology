@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for due Cynthology backups every 5 minutes
+Description=Check for due Cairnstone backups every 5 minutes
 
 [Timer]
 OnCalendar=*:0/5

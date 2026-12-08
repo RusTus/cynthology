@@ -342,7 +342,7 @@ function backupCodesBox(codes) {
     h("div", { class: "toolbar" },
       h("button", { class: "btn", onclick: () => navigator.clipboard?.writeText(text).then(() => toast("Copied")) }, "Copy"),
       h("button", { class: "btn", onclick: () => {
-        const a = h("a", { href: URL.createObjectURL(new Blob([`Cynthology backup codes for ${location.hostname}\n\n${text}\n`], { type: "text/plain" })), download: `cynthology-backup-codes-${location.hostname}.txt` });
+        const a = h("a", { href: URL.createObjectURL(new Blob([`Cairnstone backup codes for ${location.hostname}\n\n${text}\n`], { type: "text/plain" })), download: `cynthology-backup-codes-${location.hostname}.txt` });
         document.body.append(a); a.click(); a.remove();
       } }, "Download")));
 }

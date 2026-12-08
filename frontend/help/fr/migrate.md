@@ -12,7 +12,7 @@ Sur le Synology :
 2. Utilisez un compte du groupe **administrators**.
 3. Si la copie signale plus tard des fichiers qu'elle n'a pas pu lire : **Panneau de configuration > Services de fichiers > rsync > Activer le service rsync**.
 
-Sur Cynthology : créez d'abord le pool de stockage, et activez le **service des dossiers personnels** (Panneau de configuration > Utilisateurs et
+Sur Cairnstone : créez d'abord le pool de stockage, et activez le **service des dossiers personnels** (Panneau de configuration > Utilisateurs et
 groupes) si les dossiers personnels doivent être transférés.
 
 ## Étape par étape
@@ -53,7 +53,7 @@ photos arrivent avec leurs dossiers ; les albums doivent être recréés.
 
 ## Une autre voie : déplacer les disques eux-mêmes
 
-Au lieu de copier par le réseau, les disques du Synology peuvent être mis dans la machine Cynthology et leur volume
+Au lieu de copier par le réseau, les disques du Synology peuvent être mis dans la machine Cairnstone et leur volume
 utilisé tel quel (SHR, SHR-2, RAID ou Basic). Cela fonctionne pour les volumes **ext4**. Les volumes **Btrfs** de DSM
 portent des extensions propres à DSM que Linux actuel refuse d'ouvrir (le NAS l'indique et ne change rien) – reprenez
 ceux-là avec l'assistant de migration.
@@ -61,7 +61,7 @@ ceux-là avec l'assistant de migration.
 1. **D'abord dans DSM :** supprimez tout cache SSD (*Gestionnaire de stockage > Cache SSD > Supprimer*). Un cache en
    lecture-écriture contient des données qui ne sont pas encore sur les disques durs – sans lui, le volume peut être
    endommagé. Assurez-vous d'avoir une sauvegarde.
-2. Éteignez le Synology, déplacez tous ses disques, démarrez Cynthology.
+2. Éteignez le Synology, déplacez tous ses disques, démarrez Cairnstone.
 3. *Gestionnaire de stockage > Vue d'ensemble* affiche **Volume Synology trouvé**. *Regarder à l'intérieur (lecture
    seule)* l'ouvre sans rien changer sur les disques et liste ses dossiers.
 4. Cochez les dossiers qui deviennent des dossiers partagés et choisissez *Reprendre* (saisissez TAKE OVER). Le volume

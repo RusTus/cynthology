@@ -5,7 +5,7 @@ photo") or make a picture from words - with free AI models running in the Image 
   and ComfyUI's note of the job are deleted as soon as the picture is back.
 - The original is never changed: the result is a new picture next to it ("<name> - <what was asked>.png").
 - One picture at a time (one graphics card); everyone's requests wait their turn.
-- The models are fetched by Cynthology the first time (from Hugging Face, the usual home of open AI models), into the
+- The models are fetched by Cairnstone the first time (from Hugging Face, the usual home of open AI models), into the
   Image generator app's folder: FLUX.2 klein 4B (Apache 2.0, ~12 GB: runs on a 6 GB card, or slowly without one) and,
   optionally, Qwen-Image-Edit 2511 (Apache 2.0, ~31 GB: the best edits; wants a 16 GB card and 32 GB of memory).
 """

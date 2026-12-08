@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology log forwarding (Log Center > Send logs; only when switched on there)
+Description=Cairnstone log forwarding (Log Center > Send logs; only when switched on there)
 After=network-online.target systemd-journald.service
 Wants=network-online.target
 

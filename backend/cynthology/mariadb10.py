@@ -46,7 +46,7 @@ def setup() -> None:
         return
     os.makedirs(os.path.dirname(CNF), exist_ok=True)
     with open(CNF, "w") as f:                    # (before the package: its first start already uses these)
-        f.write("# Managed by Cynthology: Synology-compatible MariaDB 10 for packages (see mariadb10.py)\n"
+        f.write("# Managed by Cairnstone: Synology-compatible MariaDB 10 for packages (see mariadb10.py)\n"
                 f"[mysqld]\nport = {PORT}\nbind-address = 127.0.0.1\nsocket = {SOCKET}\n\n"
                 f"[client]\nport = {PORT}\nsocket = {SOCKET}\n")
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
@@ -103,7 +103,7 @@ def prefill(wizard_steps: list) -> list:
             for sub in (item.get("subitems", []) if isinstance(item, dict) else []):
                 if isinstance(sub, dict) and ROOT_KEY_RE.search(str(sub.get("key", ""))) and "password" in str(sub.get("key", "")).lower():
                     sub["defaultValue"] = pw
-                    sub["desc"] = "Filled in by Cynthology (its MariaDB 10)"
+                    sub["desc"] = "Filled in by Cairnstone (its MariaDB 10)"
     return wizard_steps
 
 

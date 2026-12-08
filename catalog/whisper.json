@@ -17,6 +17,6 @@
       "pattern": "^(base|small|medium|large-v3)$"
     }
   ],
-  "notes": "Nothing to set up: Tape Capture finds it by itself, and every video it cleans up from now on gets subtitles (a .srt file next to the video, which Jellyfin shows). Keep the NAS online for a few minutes after installing: Cynthology has it fetch its model (${F:model}) once, then switches it to offline - from then on it never goes on the internet and works with the internet unplugged. It only listens on the NAS itself (127.0.0.1:9007), not on your network.",
+  "notes": "Nothing to set up: Tape Capture finds it by itself, and every video it cleans up from now on gets subtitles (a .srt file next to the video, which Jellyfin shows). Keep the NAS online for a few minutes after installing: Cairnstone has it fetch its model (${F:model}) once, then switches it to offline - from then on it never goes on the internet and works with the internet unplugged. It only listens on the NAS itself (127.0.0.1:9007), not on your network.",
   "compose": "services:\n  whisper:\n    image: onerahmet/openai-whisper-asr-webservice:${F:variant}\n    restart: unless-stopped\n    ${GPU:compute}\n    ports:\n      - \"127.0.0.1:9007:9000\"\n    environment:\n      - ASR_ENGINE=faster_whisper\n      - ASR_MODEL=${F:model}\n      - HF_HUB_DISABLE_TELEMETRY=1\n    volumes:\n      - ./cache:/root/.cache\n    tmpfs:\n      - /tmp\n"
 }

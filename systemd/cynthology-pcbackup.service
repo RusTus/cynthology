@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Active Backup: remove old versions, report computers that stopped backing up
+Description=Cairnstone Active Backup: remove old versions, report computers that stopped backing up
 
 [Service]
 Type=oneshot

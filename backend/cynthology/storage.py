@@ -570,7 +570,7 @@ def _grow_when_reshaped(pool: dict) -> None:
               f"for md in {mds}; do pvresize $md; done; {uncache}"
               f"lvextend -l +100%FREE {pool['lv']} {' '.join(a['md'] for a in pool['arrays'])} || true; {fs_grow}{recache}")
     run(["systemd-run", f"--unit=cyn-grow-pool{pool['id']}-{int(time.time())}", "--collect",
-         "--description", f"Cynthology: grow {pool['label']} after reshape", "sh", "-c", script])
+         "--description", f"Cairnstone: grow {pool['label']} after reshape", "sh", "-c", script])
 
 
 def _refuse_if_in_use(dev: str) -> None:
@@ -682,7 +682,7 @@ def add_disk(pool_id: int, body: AddDisk, _=Depends(require_admin)):
 @router.post("/pools/{pool_id}/spare")
 def add_spare(pool_id: int, body: AddDisk, _=Depends(require_admin)):
     """Hot spare: the drive waits in every tier's array as an md spare. If a drive fails, the kernel
-    starts rebuilding onto it immediately - no user action, nothing in Cynthology has to be running.
+    starts rebuilding onto it immediately - no user action, nothing in Cairnstone has to be running.
     If the pool is already degraded, the rebuild starts right away (same as Repair)."""
     _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
     pools_ = load_pools()
@@ -1207,7 +1207,7 @@ def _reassemble(md: str, uuid: str, log) -> str | None:
 
 
 def foreign_pools() -> list[dict]:
-    """Cynthology pools on the drives that this installation doesn't know (yet)."""
+    """Cairnstone pools on the drives that this installation doesn't know (yet)."""
     if DEV:
         return [p for p in MOCK_FOREIGN if not any(x.get("vg") == p["vg"] for x in load_pools())] if os.environ.get("CYN_MOCK_FOREIGN") else []
     if not _scanned:   # arrays may not have been assembled (e.g. no mdadm.conf yet)
@@ -1320,7 +1320,7 @@ def _assemble_strays() -> int:
 
 
 def other_volumes() -> list[dict]:
-    """Volumes on RAID arrays this NAS didn't make (Synology and the like) - not Cynthology pools (see foreign_pools)."""
+    """Volumes on RAID arrays this NAS didn't make (Synology and the like) - not Cairnstone pools (see foreign_pools)."""
     if DEV:
         return [v for v in MOCK_OTHER if not any(p.get("origin_id") == v["id"] for p in load_pools())] \
             if os.environ.get("CYN_MOCK_FOREIGN") else []
@@ -1336,7 +1336,7 @@ def other_volumes() -> list[dict]:
             continue
         a = _md_info(dev)
         if OWN_ARRAY.search(a["name"] or ""):
-            continue                                        # (a Cynthology pool: foreign_pools() handles those)
+            continue                                        # (a Cairnstone pool: foreign_pools() handles those)
         arrays.append(a)
     system = [a for a in arrays if _system_array(a)]
     loose_system = sorted({m["dev"] for m in _examine_all() if _part_info(os.path.basename(m["dev"]))["num"] in (1, 2)
@@ -1702,7 +1702,7 @@ def _guard_own_pools(dev: str, mounts: list[str], lvs: list[str]) -> None:
         m = OWN_ARRAY.search(name)
         if m and m.group(1) in ids:
             raise HTTPException(409, f"refusing to erase {dev}: {path} is a member of an array of storage pool "
-                                     f"'{labels[m.group(1)]}' ({name}). If these drives come from another Cynthology NAS, "
+                                     f"'{labels[m.group(1)]}' ({name}). If these drives come from another Cairnstone NAS, "
                                      "import their pool instead, or erase them on that NAS")
 
 
@@ -1839,7 +1839,7 @@ def create_cache(pool_id: int, body: CacheCreate, _=Depends(require_admin)):
         raise HTTPException(409, "this storage pool already has an SSD cache")
     if not DEV and not shutil.which("cache_check"):
         raise HTTPException(400, "SSD cache needs the thin-provisioning-tools package (without it the volume can't start at boot). "
-                                 "Update Cynthology (Control Panel > Update) to install it.")
+                                 "Update Cairnstone (Control Panel > Update) to install it.")
     if body.mode not in ("readonly", "readwrite"):
         raise HTTPException(400, "mode must be readonly or readwrite")
     if not body.disks:
@@ -2178,7 +2178,7 @@ def replace_disk(pool_id: int, body: Replace, _=Depends(require_admin)):
             "! ls /sys/class/block/$(basename $D)/$(basename $D)*/holders/* >/dev/null 2>&1; then "
             "wipefs -a $D?* 2>/dev/null; wipefs -a $D; sgdisk --zap-all $D; partprobe $D; fi; ") if re.fullmatch(r"[A-Za-z0-9_.-]+", serial) else ""
     run(["systemd-run", f"--unit=cyn-replace-{body.old}-{int(time.time())}", "--collect",
-         "--description", f"Cynthology: replace {body.old} with {body.new}", "sh", "-c",
+         "--description", f"Cairnstone: replace {body.old} with {body.new}", "sh", "-c",
          f"for md in {mds}; do mdadm --wait $md; done; sleep 2; {clean}; {wipe}"
          "cd /opt/cynthology/backend && CYN_STATE=/var/lib/cynthology python3 -c "
          "'from cynthology.storage import _save_mdadm_conf; _save_mdadm_conf()'"])

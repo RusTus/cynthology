@@ -175,7 +175,7 @@ class Graph:
         body = urllib.parse.urlencode({"client_id": self.client_id, "client_secret": self.secret, "grant_type": "client_credentials",
                                        "scope": "https://graph.microsoft.com/.default"}).encode()
         url = f"https://login.microsoftonline.com/{urllib.parse.quote(self.tenant)}/oauth2/v2.0/token"
-        req = urllib.request.Request(url, data=body, method="POST", headers={"User-Agent": "Cynthology-M365-Backup"})
+        req = urllib.request.Request(url, data=body, method="POST", headers={"User-Agent": "Cairnstone-M365-Backup"})
         try:
             with self._open(req, 30) as r:
                 d = json.loads(r.read())
@@ -199,7 +199,7 @@ class Graph:
         refreshed = False
         for attempt in range(8):
             # (delta queries return only 10 messages a page unless asked for more)
-            headers = {"User-Agent": "Cynthology-M365-Backup", "Prefer": prefer or "odata.maxpagesize=200"}
+            headers = {"User-Agent": "Cairnstone-M365-Backup", "Prefer": prefer or "odata.maxpagesize=200"}
             if ctype:
                 headers["Content-Type"] = ctype
             if auth:
@@ -252,7 +252,7 @@ class Graph:
             raise GraphError(0, "BadUrl", f"unexpected upload address ({host})")
         req = urllib.request.Request(url, data=chunk, method="PUT", headers={
             "Content-Length": str(len(chunk)), "Content-Range": f"bytes {start}-{start + len(chunk) - 1}/{total}",
-            "User-Agent": "Cynthology-M365-Backup"})
+            "User-Agent": "Cairnstone-M365-Backup"})
         for attempt in range(6):
             try:
                 with self._open(req, 600) as r:

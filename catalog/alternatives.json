@@ -131,7 +131,7 @@
     "kind": "builtin",
     "open": "snapshots",
     "name": "Snapshots",
-    "description": "Built in: scheduled Btrfs snapshots, Previous Versions in Windows and replication to another Cynthology."
+    "description": "Built in: scheduled Btrfs snapshots, Previous Versions in Windows and replication to another Cairnstone."
    }
   ]
  },

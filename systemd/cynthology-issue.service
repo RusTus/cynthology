@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: show the web address on the console
+Description=Cairnstone: show the web address on the console
 After=network-online.target
 Wants=network-online.target
 

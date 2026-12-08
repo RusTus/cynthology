@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology automatic package updates
+Description=Cairnstone automatic package updates
 After=network-online.target
 
 [Service]

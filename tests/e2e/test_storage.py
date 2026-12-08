@@ -1,4 +1,4 @@
-"""Storage failure tests against a real, freshly installed Cynthology VM with 6 empty drives:
+"""Storage failure tests against a real, freshly installed Cairnstone VM with 6 empty drives:
 
     pull a drive -> pool degraded, data intact -> repair with a new drive -> healthy, data intact
     pull another -> repair -> reboot while it is still rebuilding -> the rebuild finishes by itself

@@ -31,7 +31,7 @@ LEVELS = {"info": 0, "warning": 1, "critical": 2}
 TYPES = {"ntfy": "ntfy", "telegram": "Telegram", "discord": "Discord", "pushover": "Pushover",
          "gotify": "Gotify", "webhook": "Webhook (Home Assistant, n8n, Slack…)", "sms": "SMS (Twilio)"}
 SECRETS = ("token", "bot_token", "webhook_url", "app_token", "user_key", "url", "secret", "auth_token")
-UA = "Cynthology-Notify/1.0"
+UA = "Cairnstone-Notify/1.0"
 _sent: list[dict] = []           # dev mode: what would have been sent (tests look at it)
 
 
@@ -87,7 +87,7 @@ def build(ch: dict, level: str, title: str, detail: str) -> tuple[str, bytes, di
         return f"https://api.telegram.org/bot{ch['bot_token']}/sendMessage", json.dumps(body).encode(), {"Content-Type": "application/json"}
     if t == "discord":
         color = {"critical": 0xDC2626, "warning": 0xF59E0B}.get(level, 0x3B82F6)
-        body = {"username": "Cynthology", "embeds": [{"title": full[:256], "description": (detail or "")[:4000], "color": color}]}
+        body = {"username": "Cairnstone", "embeds": [{"title": full[:256], "description": (detail or "")[:4000], "color": color}]}
         return ch["webhook_url"], json.dumps(body).encode(), {"Content-Type": "application/json"}
     if t == "pushover":
         body = urllib.parse.urlencode({"token": ch["app_token"], "user": ch["user_key"], "title": full[:250],
@@ -107,7 +107,8 @@ def build(ch: dict, level: str, title: str, detail: str) -> tuple[str, bytes, di
         if ch.get("secret"):                      # so the receiver can check it really came from this NAS
             import hashlib
             import hmac
-            hdr["X-Cynthology-Signature"] = "sha256=" + hmac.new(ch["secret"].encode(), body, hashlib.sha256).hexdigest()
+            hdr["X-Cairnstone-Signature"] = "sha256=" + hmac.new(ch["secret"].encode(), body, hashlib.sha256).hexdigest()
+            hdr["X-Cynthology-Signature"] = hdr["X-Cairnstone-Signature"]   # (the old name too, for receivers set up before the rename)
         return ch["url"], body, hdr
     if t == "sms":
         text = f"{full}: {detail}" if detail else full
@@ -390,7 +391,7 @@ def test_channel(cid: str, _=Depends(require_admin)):
     if not c:
         raise HTTPException(404, "no such service")
     try:
-        send(c, "info", "Test notification", "If you can read this, Cynthology can reach you here.")
+        send(c, "info", "Test notification", "If you can read this, Cairnstone can reach you here.")
     except Exception as e:
         raise HTTPException(502, str(e))
     return {"ok": True}

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Managed by Cynthology (Git Server). The login shell of the users allowed to use Git Server: over SSH they
+# Managed by Cairnstone (Git Server). The login shell of the users allowed to use Git Server: over SSH they
 # can push and pull with git (and use SFTP when it's on) - nothing else: no terminal, no other commands.
 # sshd runs every command as "<this shell> -c <command>".
 if [ "$1" != "-c" ] || [ $# -ne 2 ]; then
-    echo "This account can only push and pull with git (Cynthology Git Server)." >&2
+    echo "This account can only push and pull with git (Cairnstone Git Server)." >&2
     exit 1
 fi
 case "$2" in

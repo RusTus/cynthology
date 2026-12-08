@@ -111,11 +111,11 @@ def _unit(t: dict) -> str:
 
 def install_units(t: dict) -> None:
     unit = _unit(t)
-    service = (f"[Unit]\nDescription=Cynthology task: {re.sub(r"[\x00-\x1f\x7f%]+", " ", t['name'])}\n\n[Service]\nType=oneshot\n"
+    service = (f"[Unit]\nDescription=Cairnstone task: {re.sub(r"[\x00-\x1f\x7f%]+", " ", t['name'])}\n\n[Service]\nType=oneshot\n"
                f"WorkingDirectory=/opt/cynthology/backend\nEnvironment=CYN_STATE={STATE_DIR}\n"
                f"ExecStart=/usr/bin/python3 -m cynthology.tasks run {t['id']}\n")
     cal = on_calendar(t["schedule"])
-    timer = (f"[Unit]\nDescription=Cynthology task timer: {re.sub(r"[\x00-\x1f\x7f%]+", " ", t['name'])}\n\n[Timer]\n" +
+    timer = (f"[Unit]\nDescription=Cairnstone task timer: {re.sub(r"[\x00-\x1f\x7f%]+", " ", t['name'])}\n\n[Timer]\n" +
              (f"OnCalendar={cal}\nPersistent=true\n" if cal else "OnBootSec=2min\n") +
              f"Unit={unit}.service\n\n[Install]\nWantedBy=timers.target\n")
     os.makedirs(UNIT_DIR, exist_ok=True)

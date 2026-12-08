@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Surveillance: record camera %i
+Description=Cairnstone Surveillance: record camera %i
 After=network-online.target local-fs.target cynthology-unlock.service
 Wants=network-online.target
 

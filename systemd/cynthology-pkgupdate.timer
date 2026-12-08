@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Cynthology package update check
+Description=Daily Cairnstone package update check
 
 [Timer]
 OnCalendar=*-*-* 04:17

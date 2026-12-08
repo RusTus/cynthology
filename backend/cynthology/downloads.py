@@ -90,7 +90,7 @@ def _save_tasks(t: dict) -> None:
 
 def render_conf(c: dict, secret: str) -> str:
     return "\n".join([
-        "# Managed by Cynthology (Download Station)",
+        "# Managed by Cairnstone (Download Station)",
         "enable-rpc=true", "rpc-listen-all=false", f"rpc-listen-port={PORT}", f"rpc-secret={secret}",
         "continue=true", "auto-file-renaming=true", "allow-overwrite=false", "file-allocation=falloc",
         f"max-concurrent-downloads={int(c['max_active'])}",
@@ -106,7 +106,7 @@ def render_conf(c: dict, secret: str) -> str:
 
 def render_unit() -> str:
     return "\n".join([
-        "# Managed by Cynthology (Download Station)", "[Unit]", "Description=Cynthology Download Station (aria2)",
+        "# Managed by Cairnstone (Download Station)", "[Unit]", "Description=Cairnstone Download Station (aria2)",
         "After=network-online.target local-fs.target", "Wants=network-online.target", "",
         "[Service]", f"User={SVC}", f"Group={SVC}", "UMask=0002",
         "ExecStartPre=/bin/sh -c 'touch /var/lib/cyn-download/aria2.session'",
@@ -126,7 +126,7 @@ def render_nft(uid: int, allow_lan: bool) -> str:
     v4 = ["127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10", "0.0.0.0/8"] + ([] if allow_lan else ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"])
     v6 = ["::1", "fe80::/10"] + ([] if allow_lan else ["fc00::/7"])
     return "\n".join([
-        "# Managed by Cynthology (Download Station)", "table inet cynthology_dl", "delete table inet cynthology_dl",
+        "# Managed by Cairnstone (Download Station)", "table inet cynthology_dl", "delete table inet cynthology_dl",
         "table inet cynthology_dl {", "  chain output {", "    type filter hook output priority filter; policy accept;",
         f"    meta skuid {int(uid)} udp dport 53 accept", f"    meta skuid {int(uid)} tcp dport 53 accept",
         f"    meta skuid {int(uid)} ct state new ip daddr {{ {', '.join(v4)} }} reject",

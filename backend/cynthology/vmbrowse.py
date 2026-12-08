@@ -355,7 +355,7 @@ UDEV_RULE = "/etc/udev/rules.d/61-cynthology-vmbrowse.rules"
 def _udev_rule() -> None:
     """Backed-up disks attached for browsing: udev mustn't assemble RAID or activate LVM found on them (the NAS
     would treat a guest's array or volume group as its own) - their partitions get no file system type."""
-    text = ('# Managed by Cynthology: disks from VMware backups, attached read-only for browsing\n'
+    text = ('# Managed by Cairnstone: disks from VMware backups, attached read-only for browsing\n'
             'SUBSYSTEM=="block", KERNEL=="loop*", ATTRS{loop/backing_file}=="*/.cynthology-work/*", '
             'ENV{ID_FS_TYPE}="", ENV{ID_FS_USAGE}="", ENV{SYSTEMD_READY}="0"\n')
     try:

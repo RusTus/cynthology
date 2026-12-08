@@ -1,4 +1,4 @@
-"""Backup Vault (DSM: Hyper Backup Vault): let other Cynthology boxes back up to this one.
+"""Backup Vault (DSM: Hyper Backup Vault): let other Cairnstone boxes back up to this one.
 
 Runs restic's REST server (Debian package restic-rest-server, its own unprivileged account and
 hardened systemd unit) over HTTPS with this NAS's certificate. Each sending NAS gets an account;
@@ -185,7 +185,7 @@ def ensure_own_cert(ns: list[str] | None = None, now: float | None = None) -> bo
         import socket
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
                         "-days", "7300", "-keyout", cakey, "-out", ca,
-                        "-subj", f"/CN={socket.gethostname()} Backup Vault authority/O=Cynthology",
+                        "-subj", f"/CN={socket.gethostname()} Backup Vault authority/O=Cairnstone",
                         "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
                         "-addext", "keyUsage=critical,keyCertSign,cRLSign"], check=True, capture_output=True)
         os.chmod(cakey, 0o600)
@@ -277,7 +277,7 @@ def apply(cfg: dict) -> None:
     if not path:
         raise HTTPException(400, "choose the storage pool for the vault")
     if subprocess.run(["id", SVC_USER], capture_output=True).returncode != 0:
-        raise HTTPException(500, "restic-rest-server is not installed - update Cynthology")
+        raise HTTPException(500, "restic-rest-server is not installed - update Cairnstone")
     os.makedirs(path, exist_ok=True)
     run(["chown", f"{SVC_USER}:{SVC_USER}", path])
     os.chmod(path, 0o700)
@@ -293,7 +293,7 @@ def apply(cfg: dict) -> None:
     write_atomic(ENV_FILE, render_env(cfg, path))
     os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
     with open(DROPIN, "w") as f:
-        f.write("# Managed by Cynthology (Control Panel > File Services > Backup Vault)\n[Service]\n"
+        f.write("# Managed by Cairnstone (Control Panel > File Services > Backup Vault)\n[Service]\n"
                 f"EnvironmentFile={ENV_FILE}\n"
                 # the NAS certificate, copied for the service account each start (so renewals apply)
                 f"ExecStartPre=+/usr/bin/install -o {SVC_USER} -m 0600 {src_crt} {DIR}/tls/cert.pem\n"

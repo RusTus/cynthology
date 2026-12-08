@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology web management (HTTP 5000, HTTPS 5001)
+Description=Cairnstone web management (HTTP 5000, HTTPS 5001)
 After=network-online.target local-fs.target
 Wants=network-online.target
 

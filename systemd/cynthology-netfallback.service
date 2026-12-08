@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: reachable after a network card change (DHCP on a port with a cable)
+Description=Cairnstone: reachable after a network card change (DHCP on a port with a cable)
 After=networking.service network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start scheduled cloud syncs
+Description=Cairnstone: start scheduled cloud syncs
 
 [Service]
 Type=oneshot

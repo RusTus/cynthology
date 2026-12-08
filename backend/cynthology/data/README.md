@@ -1,4 +1,4 @@
-# Data shipped with Cynthology
+# Data shipped with Cairnstone
 
 - `cities.tsv.gz`: towns with 15,000+ inhabitants (name, country, region, latitude, longitude, population),
   derived from [GeoNames](https://www.geonames.org) (`cities15000`, `countryInfo`, `admin1CodesASCII`),

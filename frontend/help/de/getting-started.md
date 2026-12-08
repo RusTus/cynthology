@@ -2,7 +2,7 @@
 
 ## 1. Installieren
 
-Cynthology wird auf einem einfachen Debian 13 installiert: zuerst Debian, dann ein Befehl. Die ausführliche Anleitung
+Cairnstone wird auf einem einfachen Debian 13 installiert: zuerst Debian, dann ein Befehl. Die ausführliche Anleitung
 mit allen Bildschirmen (auch für VMware, Proxmox und VirtualBox) finden Sie in
 [INSTALL.md](https://github.com/RusTus/cynthology/blob/main/INSTALL.md). Kurz gesagt:
 

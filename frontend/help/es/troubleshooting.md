@@ -43,7 +43,7 @@ su clave de recuperación. Elija allí *Desbloquear automáticamente al iniciar 
 ## "El disco del sistema está lleno"
 
 El disco de arranque contiene Debian, los ajustes y los registros y, hasta que los mueva, las imágenes y los contenedores de Docker.
-Cuando se llena, dejan de funcionar las bases de datos, el antivirus y las actualizaciones. Cynthology avisa al 90 % y libera por sí solo lo que se puede
+Cuando se llena, dejan de funcionar las bases de datos, el antivirus y las actualizaciones. Cairnstone avisa al 90 % y libera por sí solo lo que se puede
 liberar sin riesgo (archivos de actualización descargados, registros antiguos). Casi siempre, la mayor parte del espacio es de Docker: **Administrador
 de contenedores > Ajustes > Mover datos de Docker** copia las imágenes, los contenedores y sus datos a un grupo de almacenamiento (los contenedores
 se pausan mientras se copian y luego vuelven a arrancar).

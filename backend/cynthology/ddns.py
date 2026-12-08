@@ -22,7 +22,7 @@ from .util import DEV, STATE_DIR
 
 router = APIRouter(prefix="/api/ddns", tags=["ddns"])
 CFG = os.path.join(STATE_DIR, "ddns.json")
-UA = "Cynthology-DDNS/1.0"
+UA = "Cairnstone-DDNS/1.0"
 DYNDNS2 = {"noip": ("No-IP", "dynupdate.no-ip.com"), "dynu": ("Dynu", "api.dynu.com"),
            "custom": ("Other (dyndns2 protocol)", "")}
 PROVIDERS = {"duckdns": "DuckDNS", "cloudflare": "Cloudflare", **{k: v[0] for k, v in DYNDNS2.items()}}

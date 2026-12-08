@@ -1,4 +1,4 @@
-# Testing Cynthology (v0.14.0-alpha)
+# Testing Cairnstone (v0.14.0-alpha)
 
 Start from a **clean, minimal Debian 13** VM (no desktop; "SSH server" + "standard utilities"; root password
 left empty so your user gets sudo). Give the VM **4+ extra virtual disks** (mixed sizes, e.g. 20/20/40/40 GB)
@@ -33,7 +33,7 @@ Already installed an older version? Run the same command again - it upgrades in 
 | 16 | UPS | Only if you have a USB UPS: Control Panel → UPS → Detect | Battery status shown |
 | 17 | Drive failure (VM) | VMware: remove one pool disk while running | Pool degraded → hot spare rebuilds; email |
 | 18 | Web Station | Main menu → Web Station → Install; then copy an `index.php` (`<?php phpinfo();`) into the `web` share and open `http://<NAS>/` | PHP info page |
-| 20 | Reinstall with existing drives | Reinstall Debian + Cynthology on the system disk only, keep the pool drives → Storage Manager → Overview → Import (or Erase drives) | Pool and its shared folders are back with their files (or drives become free for a new pool) |
+| 20 | Reinstall with existing drives | Reinstall Debian + Cairnstone on the system disk only, keep the pool drives → Storage Manager → Overview → Import (or Erase drives) | Pool and its shared folders are back with their files (or drives become free for a new pool) |
 | 21 | File Station | Right-click a folder → Download (zip); Action → Move to…; search box | Zip downloads; item moved; results show their folder |
 | 22 | SSD cache | VMware: add 2 small disks → Storage Manager → pool → Create SSD cache (read-only, mirrored) → copy files → reboot | Pool healthy after reboot, hit rate shown; Remove SSD cache frees the disks |
 | 23 | VLAN | Control Panel → Network → + Add VLAN (e.g. 10 on your 2nd port) → Apply | Interface `<port>.10` appears (needs a VLAN-capable switch/vSwitch to get an address) |
@@ -60,8 +60,8 @@ Already installed an older version? Run the same command again - it upgrades in 
 | 44 | Phone notifications | Notifications → + Add service → ntfy (keep the suggested topic) → subscribe to that topic in the ntfy app → Save & send test | Test arrives on the phone; pulling a drive later sends a critical alert |
 | 45 | Resource Monitor history | Leave the NAS on for a few hours → Resource Monitor → History → 24 hours; copy a big file meanwhile | Network/disk show the copy at the right time; hovering shows the values |
 | 46 | Sharing links | File Station → right-click a folder → Share link… → password, 7 days → Create → open the link on your phone (or a private window) | Password asked; files listed; Download all (zip) works; deleting the link makes it stop working |
-| 47 | Configuration backup | Update & Restore → Download configuration backup (password) → reinstall Cynthology → import the pool → Open the file → Restore | Users sign in with their old passwords, shared folders and permissions are back |
-| 48 | Backup Vault | NAS B: File Services → Backup Vault → on → + Add account (copy password). NAS A: Backup → Create → Another Cynthology → B's IP, account, password → Test (compare fingerprint) → run twice | Both versions on B; "old versions are kept" shown; Restore works from A |
+| 47 | Configuration backup | Update & Restore → Download configuration backup (password) → reinstall Cairnstone → import the pool → Open the file → Restore | Users sign in with their old passwords, shared folders and permissions are back |
+| 48 | Backup Vault | NAS B: File Services → Backup Vault → on → + Add account (copy password). NAS A: Backup → Create → Another Cairnstone → B's IP, account, password → Test (compare fingerprint) → run twice | Both versions on B; "old versions are kept" shown; Restore works from A |
 | 49 | Immutable snapshots | Snapshots → set Lock (days) 1 on a folder → Take snapshot → try Delete | No Delete button; the API refuses until the lock runs out |
 | 50 | Security Advisor | Control Panel → Security Advisor → Check now → press Fix on one item and change it → Check now | Findings match your setup; the fixed one turns OK |
 | 51 | Drive hibernation | Hardware & Power → spin down after 10 minutes → Apply → leave the NAS alone 15 min → reopen the page | Hard drives show "sleeping"; opening a share wakes them in a few seconds |

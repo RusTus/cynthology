@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology fan control (Hardware & Power > Fans; only when switched on there)
+Description=Cairnstone fan control (Hardware & Power > Fans; only when switched on there)
 After=multi-user.target
 
 [Service]

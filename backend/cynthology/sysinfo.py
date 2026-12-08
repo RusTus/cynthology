@@ -28,7 +28,7 @@ def info(_=Depends(current_user)):
         pass
     return {
         "hostname": socket.gethostname(),
-        "os": "Cynthology",
+        "os": "Cairnstone",
         "kernel": platform.release(),
         "cpu": cpu_model,
         "cores": psutil.cpu_count(),

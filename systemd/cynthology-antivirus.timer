@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for a due Cynthology antivirus scan every 15 minutes
+Description=Check for a due Cairnstone antivirus scan every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15

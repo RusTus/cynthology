@@ -31,7 +31,7 @@ LOCKS = os.path.join(STATE_DIR, "snapshot-locks.json")
 
 
 # ---------- immutable snapshots ----------
-# A shared folder can lock each new snapshot for N days: until then nothing in Cynthology deletes it -
+# A shared folder can lock each new snapshot for N days: until then nothing in Cairnstone deletes it -
 # not the Delete button, not retention, not deleting the shared folder with its data. (The lock is
 # set when the snapshot is taken; shortening the setting later doesn't shorten existing locks.)
 

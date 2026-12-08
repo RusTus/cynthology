@@ -208,7 +208,7 @@ async function sanLunSnaps(p, l, back) {
       h("button", { class: "btn", disabled: !d.supported, onclick: () => act(() => API.put(`/api/san/luns/${l.name}/snapshots/policy`, pol), "Snapshot schedule saved") }, "Save")),
     h("p", { class: "muted", style: "font-size:12px;margin-top:0" },
       "Snapshots are instant and only use space for blocks that change afterwards. They are crash-consistent (like pulling the plug at that moment); ",
-      "for application-consistent copies, take a VMware snapshot of the VMs first or quiesce them. Replicate them to another Cynthology in Snapshots → Replication."),
+      "for application-consistent copies, take a VMware snapshot of the VMs first or quiesce them. Replicate them to another Cairnstone in Snapshots → Replication."),
     d.snapshots.length ? h("table", {},
       h("tr", {}, h("th", {}, "Taken"), h("th", {})),
       d.snapshots.map((s) => h("tr", {}, h("td", {}, when(s.time)),

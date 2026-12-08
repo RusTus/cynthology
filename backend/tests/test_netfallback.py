@@ -7,7 +7,7 @@ from cynthology import netfallback as nf  # noqa: E402
 
 
 def test_configured_names():
-    text = """# Managed by Cynthology
+    text = """# Managed by Cairnstone
 source /etc/network/interfaces.d/*
 auto lo
 iface lo inet loopback

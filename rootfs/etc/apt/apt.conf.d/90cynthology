@@ -1,2 +1,2 @@
-// Cynthology: don't keep downloaded .deb files after installing them (they only fill the boot disk)
+// Cairnstone: don't keep downloaded .deb files after installing them (they only fill the boot disk)
 APT::Keep-Downloaded-Packages "false";

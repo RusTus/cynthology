@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology health check every 10 minutes
+Description=Cairnstone health check every 10 minutes
 
 [Timer]
 OnBootSec=3min

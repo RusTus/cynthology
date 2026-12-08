@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology DDNS check (every 10 minutes)
+Description=Cairnstone DDNS check (every 10 minutes)
 
 [Timer]
 OnBootSec=2min

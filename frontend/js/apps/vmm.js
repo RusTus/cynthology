@@ -112,7 +112,7 @@ WM.register("vmm", {
       const table = d.vms.length ? h("div", { class: "vmm-table" }, h("table", { class: "fs-table" },
           h("tr", {}, ...["Name", "Status", "IP", "Network", "CPU", "Size"].map((x) => h("th", {}, t(x)))), d.vms.map(row)))
         : h("p", { class: "muted" }, t("No virtual machines yet. Create one from an installer image (.iso) in a shared folder, or import a disk image from another hypervisor (VMware, VirtualBox, Hyper-V, Proxmox)."));
-      p.replaceChildren(d.kvm ? h("span") : h("div", { class: "note warn" }, t("This computer's processor doesn't offer hardware virtualization to Cynthology (switched off in the BIOS/UEFI, or the NAS itself runs in a VM without nested virtualization): VMs still run, but much slower.")),
+      p.replaceChildren(d.kvm ? h("span") : h("div", { class: "note warn" }, t("This computer's processor doesn't offer hardware virtualization to Cairnstone (switched off in the BIOS/UEFI, or the NAS itself runs in a VM without nested virtualization): VMs still run, but much slower.")),
         toolbar, table, vm ? details(vm, cpu[vm.name]) : null);
       if (d.vms.some((v) => ["in shutdown", "running"].includes(v.state))) timer = setTimeout(() => p.isConnected && vmsView(p), 5000);
     }
@@ -403,7 +403,7 @@ WM.register("vmm", {
       const shares = (await API.get("/api/shares")).filter((s) => !s.usb);
       const f = { share: shares[0]?.name || "" };
       const content = h("div", { class: "form" },
-        h("p", { class: "muted", style: "font-size:13px" }, t("A copy of the VM - its disks, UEFI settings and definition - goes into the folder \"VM exports\" of a shared folder. Import it again here or on another Cynthology NAS; the .qcow2 disks also work in Proxmox, virt-manager and others.")),
+        h("p", { class: "muted", style: "font-size:13px" }, t("A copy of the VM - its disks, UEFI settings and definition - goes into the folder \"VM exports\" of a shared folder. Import it again here or on another Cairnstone NAS; the .qcow2 disks also work in Proxmox, virt-manager and others.")),
         h("label", {}, t("Shared folder"), h("select", { onchange: (e) => (f.share = e.target.value) }, shares.map((s) => h("option", { value: s.name }, s.name)))),
         vm.running ? h("p", { class: "muted", style: "font-size:12px" }, t("The VM keeps running: the export is taken from a snapshot of this moment.")) : null);
       const close = modal(`${t("Export")}: ${vm.name}`, content, [[t("Cancel")], [t("Export"), async () => {

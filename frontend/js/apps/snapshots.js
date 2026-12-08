@@ -85,7 +85,7 @@ async function replicationSend(pane) {
   const redraw = () => { pane.replaceChildren(); replicationSend(pane); };
   const label = { success: ["ok", "Up to date"], failed: ["bad", "Failed"], running: ["warn", "Replicating…"], never: ["", "Never run"] };
   pane.append(h("h2", {}, "Snapshot replication"),
-    h("div", { class: "note" }, "Keeps a copy of a shared folder or iSCSI LUN on another Cynthology NAS, updated on a schedule. ",
+    h("div", { class: "note" }, "Keeps a copy of a shared folder or iSCSI LUN on another Cairnstone NAS, updated on a schedule. ",
       "After the first full copy only changes are sent. If this NAS fails, the other one can turn the replica into a normal shared folder or LUN."),
     h("div", { class: "toolbar", style: "margin-top:12px" }, h("button", { class: "btn primary", onclick: () => replicationEditor(pane, null, shares, redraw, luns) }, "+ Replicate a shared folder or LUN")),
     tasks.length ? h("table", {},

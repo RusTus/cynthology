@@ -43,7 +43,7 @@ sa clé de récupération. Choisissez-y *Déverrouiller automatiquement au déma
 ## « Le disque système est plein »
 
 Le disque de démarrage contient Debian, les réglages et les journaux - et, tant que vous ne les déplacez pas, les images et les conteneurs de Docker.
-Quand il est plein, les bases de données, l'antivirus et les mises à jour cessent de fonctionner. Cynthology vous avertit à 90 % et libère de lui-même ce qui peut l'être
+Quand il est plein, les bases de données, l'antivirus et les mises à jour cessent de fonctionner. Cairnstone vous avertit à 90 % et libère de lui-même ce qui peut l'être
 sans risque (fichiers de mise à jour téléchargés, anciens journaux). La plus grande partie de l'espace est généralement occupée par Docker : **Gestionnaire
 de conteneurs > Réglages > Déplacer les données Docker** copie les images, les conteneurs et leurs données vers un pool de stockage (les conteneurs
 sont mis en pause pendant la copie, puis redémarrent).

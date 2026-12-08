@@ -1,6 +1,6 @@
 #!/bin/bash
-# Install Debian 13 + Cynthology from the installer ISO (image/build-iso.sh), unattended, in a VM - then boot the
-# installed system and check that Cynthology runs. What a person does with the ISO, minus the typing: the few
+# Install Debian 13 + Cairnstone from the installer ISO (image/build-iso.sh), unattended, in a VM - then boot the
+# installed system and check that Cairnstone runs. What a person does with the ISO, minus the typing: the few
 # questions the ISO still asks (user, password, disk) are answered on the kernel command line.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -22,7 +22,7 @@ user-setup/allow-password-weak=true partman-auto/disk=/dev/vda partman-auto/meth
 partman-partitioning/confirm_write_new_label=true partman/choose_partition=finish partman/confirm=true \
 partman/confirm_nooverwrite=true partman-lvm/device_remove_lvm=true partman-md/device_remove_md=true \
 grub-installer/bootdev=/dev/vda debian-installer/exit/poweroff=true console=ttyS0,115200n8 ---"
-echo "==> installing (Debian + Cynthology) - this takes a while"
+echo "==> installing (Debian + Cairnstone) - this takes a while"
 timeout 3600 qemu-system-x86_64 -machine q35 $ACCEL -smp 4 -m 4096 -nographic -no-reboot \
   -kernel "$W/vmlinuz" -initrd "$W/initrd.gz" -append "$ARGS" \
   -drive file="$W/disk.qcow2",if=virtio -cdrom "$ISO" \
@@ -35,18 +35,18 @@ echo $! > "$W/qemu.pid"
 for i in $(seq 1 120); do
   code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5100/ || true)
   if [ "$code" = 200 ] || [ "$code" = 302 ] || [ "$code" = 307 ]; then
-    echo "==> Cynthology answers on :5000 (HTTP $code) after the ISO install"; break
+    echo "==> Cairnstone answers on :5000 (HTTP $code) after the ISO install"; break
   fi
   sleep 5
 done
 SSH="sshpass -p Passw0rd!iso ssh -p 2223 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 nasadmin@127.0.0.1"
 if ! { [ "${code:-}" = 200 ] || [ "${code:-}" = 302 ] || [ "${code:-}" = 307 ]; }; then
-  echo "Cynthology isn't answering - the install log from the VM:"
+  echo "Cairnstone isn't answering - the install log from the VM:"
   $SSH "echo 'Passw0rd!iso' | sudo -S sh -c 'cat /var/log/cynthology-install.log; echo ---- installer syslog; grep -iE \"in-target|late_command|cynthology\" /var/log/installer/syslog | tail -80'" > "$W/cynthology-install.log" 2>&1 || true
   tail -120 "$W/cynthology-install.log"; echo "--- /etc/issue"; $SSH cat /etc/issue || true
   exit 1
 fi
-$SSH 'grep -q "Cynthology installed" /var/log/cynthology-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cynthology-ui' \
+$SSH 'grep -q "Cairnstone installed" /var/log/cynthology-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cynthology-ui' \
   || { $SSH 'sudo -S tail -60 /var/log/cynthology-install.log' <<< 'Passw0rd!iso' || true; exit 1; }
 echo "==> ISO install OK"
 kill "$(cat "$W/qemu.pid")" 2>/dev/null || true

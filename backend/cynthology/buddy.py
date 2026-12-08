@@ -401,7 +401,7 @@ def recovery_kit(t: dict, password: str) -> str:
         ca = open(backup.vault_pin_path(host, int(d["port"]))).read().strip()
     except OSError:
         ca = "(no pinned certificate: the buddy's vault has a publicly trusted one - leave out --cacert)"
-    return f"""CYNTHOLOGY BUDDY BACKUP - RECOVERY KIT
+    return f"""CAIRNSTONE BUDDY BACKUP - RECOVERY KIT
 =======================================
 Keep this somewhere safe and NOT only on your NAS (print it, or a password manager).
 With it you can get your files back from your buddy's NAS even if your own NAS is gone.
@@ -420,9 +420,9 @@ Certificate SHA-256 fingerprint:
 ENCRYPTION PASSWORD (only you have it - without it nobody, not even your buddy, can read the backup):
   {password}
 
-Restoring onto a new Cynthology NAS
+Restoring onto a new Cairnstone NAS
 -----------------------------------
-Backup > Create > destination "Another Cynthology (Backup Vault)": enter the address, port, account and
+Backup > Create > destination "Another Cairnstone (Backup Vault)": enter the address, port, account and
 account password above, compare the fingerprint, and the encryption password. Then Restore.
 
 Restoring with plain restic on any Linux machine

@@ -16,7 +16,8 @@ def test_webhook_json_signed():
     url, body, hdr = notify.build({"type": "webhook", "url": "https://ha.local/api/webhook/x", "secret": "s3"}, "critical", "Pool degraded", "d")
     d = json.loads(body)
     assert url.endswith("/x") and d["level"] == "critical" and d["title"] == "Pool degraded"
-    assert hdr["X-Cynthology-Signature"] == "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
+    assert hdr["X-Cairnstone-Signature"] == "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
+    assert hdr["X-Cynthology-Signature"] == hdr["X-Cairnstone-Signature"]   # (old receivers keep working)
 
 
 def test_webhook_slack_and_gotify_and_sms():

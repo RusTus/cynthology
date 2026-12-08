@@ -12,7 +12,7 @@ Op de Synology:
 2. Gebruik een account in de groep **administrators**.
 3. Als het kopiëren later bestanden meldt die niet gelezen konden worden: **Configuratiescherm > Bestandsservices > rsync > rsync-service inschakelen**.
 
-Op Cynthology: maak eerst de opslagpool, en zet de **thuismapdienst** aan (Configuratiescherm > Gebruikers en
+Op Cairnstone: maak eerst de opslagpool, en zet de **thuismapdienst** aan (Configuratiescherm > Gebruikers en
 groepen) als thuismappen mee moeten komen.
 
 ## Stap voor stap
@@ -53,7 +53,7 @@ foto's komen mee met hun mappen; albums moet u opnieuw maken.
 
 ## Een andere manier: de schijven zelf verhuizen
 
-In plaats van over het netwerk te kopiëren, kunnen de schijven van de Synology in het Cynthology-apparaat worden gezet
+In plaats van over het netwerk te kopiëren, kunnen de schijven van de Synology in het Cairnstone-apparaat worden gezet
 en kan hun volume zo worden gebruikt (SHR, SHR-2, RAID of Basic). Dit werkt voor **ext4**-volumes. De **Btrfs**-volumes
 van DSM bevatten eigen DSM-uitbreidingen die het huidige Linux niet opent (de NAS meldt dat en wijzigt niets) – haal
 die in plaats daarvan over met de migratie-assistent.
@@ -61,7 +61,7 @@ die in plaats daarvan over met de migratie-assistent.
 1. **Eerst in DSM:** verwijder een eventuele SSD-cache (*Opslagbeheer > SSD-cache > Verwijderen*). Een lees-schrijfcache
    bevat gegevens die nog niet op de harde schijven staan – zonder die cache kan het volume beschadigd raken. Zorg voor
    een back-up.
-2. Zet de Synology uit, verplaats al haar schijven en start Cynthology.
+2. Zet de Synology uit, verplaats al haar schijven en start Cairnstone.
 3. *Opslagbeheer > Overzicht* toont **Synology-volume gevonden**. *Naar binnen kijken (alleen-lezen)* opent het zonder
    iets op de schijven te wijzigen en toont de mappen.
 4. Vink de mappen aan die gedeelde mappen worden en kies *Overnemen* (typ TAKE OVER). Het volume wordt hier /volumeN.

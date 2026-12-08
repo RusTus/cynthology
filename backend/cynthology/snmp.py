@@ -50,7 +50,7 @@ def _default_networks() -> list[str]:
 
 def render(s: dict, networks: list[str]) -> str:
     """snmpd.conf (pure; unit tested). Read-only views only - nothing can be changed over SNMP."""
-    out = ["# Managed by Cynthology (Control Panel > SNMP) - do not edit",
+    out = ["# Managed by Cairnstone (Control Panel > SNMP) - do not edit",
            "agentAddress udp:161,udp6:161",
            f'sysName {socket.gethostname()}',
            f'sysLocation {s.get("location") or "NAS"}',

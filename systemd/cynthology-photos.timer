@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Photos index, hourly
+Description=Cairnstone Photos index, hourly
 
 [Timer]
 OnCalendar=hourly

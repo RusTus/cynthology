@@ -111,12 +111,12 @@ def ntp_server() -> str:
 def time_conf(server: str, chrony: bool) -> str:
     """Config for the chosen time server (pure; unit tested): chrony's sources file or timesyncd's drop-in."""
     if chrony:
-        return f"# Managed by Cynthology (Control Panel > General > Time)\nserver {server} iburst\n" if server else ""
-    return f"# Managed by Cynthology (Control Panel > General > Time)\n[Time]\nNTP={server}\n" if server else ""
+        return f"# Managed by Cairnstone (Control Panel > General > Time)\nserver {server} iburst\n" if server else ""
+    return f"# Managed by Cairnstone (Control Panel > General > Time)\n[Time]\nNTP={server}\n" if server else ""
 
 
 def serve_conf() -> str:
-    return "# Managed by Cynthology (Control Panel > General > NTP service): devices on the local network may ask this NAS the time\n" + \
+    return "# Managed by Cairnstone (Control Panel > General > NTP service): devices on the local network may ask this NAS the time\n" + \
         "".join(f"allow {n}\n" for n in PRIVATE_NETS)
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
-"""Cynthology update channel: stable signed releases (the default) or a development branch of RusTus/cynthology.
+"""Cairnstone update channel: stable signed releases (the default) or a development branch of RusTus/cynthology.
 
-Standalone on purpose (no Cynthology imports): it keeps working whatever branch is installed - also one made
+Standalone on purpose (no Cairnstone imports): it keeps working whatever branch is installed - also one made
 before channels existed - so there is always a way back to stable.
 
     channel status              what is installed and which channel is selected (JSON)
@@ -74,7 +74,7 @@ def installed() -> dict:
 
 
 def _get(url: str, accept: str = "application/vnd.github+json", method: str = "GET"):
-    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Cynthology-updater", "Accept": accept})
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Cairnstone-updater", "Accept": accept})
     return urllib.request.urlopen(req, timeout=20)
 
 
@@ -221,7 +221,7 @@ def update_pinned(kind: str, branch: str, ref: str) -> None:
         env["CYN_BRANCH"] = branch
         env["CYN_COMMIT"] = ref
         print(f"==> Channel: development branch {branch} - installing commit {ref}", flush=True)
-        print("    EXPERIMENTAL and NOT signed with the Cynthology release key.", flush=True)
+        print("    EXPERIMENTAL and NOT signed with the Cairnstone release key.", flush=True)
     os.execve("/bin/bash", ["bash", getter], env)
 
 

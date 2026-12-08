@@ -143,7 +143,7 @@ function openViewer(items, index) {
   }
   async function showPdf(it) {
     if (!window.pdfjsLib) {
-      await new Promise((ok, fail) => { const s = h("script", { src: "/vendor/pdfjs/build/pdf.js" }); s.onload = ok; s.onerror = () => fail(new Error(t("The PDF viewer isn't installed - update Cynthology."))); document.head.append(s); });
+      await new Promise((ok, fail) => { const s = h("script", { src: "/vendor/pdfjs/build/pdf.js" }); s.onload = ok; s.onerror = () => fail(new Error(t("The PDF viewer isn't installed - update Cairnstone."))); document.head.append(s); });
       pdfjsLib.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/build/pdf.worker.js";
     }
     const { url } = await API.post("/api/preview/stream", { path: it.path });

@@ -12,7 +12,7 @@ On the Synology:
 2. Use an account in the **administrators** group.
 3. If the copy later reports files it couldn't read: **Control Panel > File Services > rsync > Enable rsync service**.
 
-On Cynthology: create the storage pool first, and turn on the **user home service** (Control Panel > Users &
+On Cairnstone: create the storage pool first, and turn on the **user home service** (Control Panel > Users &
 Groups) if home folders should come along.
 
 ## Step by step
@@ -53,14 +53,14 @@ photos come with their folders; albums have to be made again.
 
 ## Another way: moving the drives themselves
 
-Instead of copying over the network, the Synology's drives can be put into the Cynthology box and their volume
+Instead of copying over the network, the Synology's drives can be put into the Cairnstone box and their volume
 used as it is (SHR, SHR-2, RAID or Basic). This works for **ext4** volumes. DSM's **Btrfs** volumes carry DSM's own
 extensions that current Linux refuses to open (the NAS says so, and changes nothing) - bring those over with the
 Migration Assistant instead.
 
 1. **In DSM first:** remove any SSD cache (*Storage Manager > SSD Cache > Remove*). A read-write cache holds data
    that isn't on the hard drives yet - without it the volume can be damaged. Make sure you have a backup.
-2. Shut the Synology down, move all of its drives, start Cynthology.
+2. Shut the Synology down, move all of its drives, start Cairnstone.
 3. *Storage Manager > Overview* shows **Synology volume found**. *Look inside (read-only)* opens it without changing
    anything on the drives and lists its folders.
 4. Tick the folders that should become shared folders and choose *Take over* (type TAKE OVER). The volume becomes

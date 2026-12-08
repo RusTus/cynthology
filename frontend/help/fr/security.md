@@ -26,7 +26,7 @@ Il s'exécute chaque jour et vous signale les nouveaux problèmes.
 ## Rançongiciels
 
 - **Instantanés immuables** pour les dossiers importants : rien ne peut les supprimer avant leur expiration.
-- Une sauvegarde vers le **Coffre de sauvegarde** d'un autre Cynthology (ajout seul) ou vers un disque USB que vous débranchez ensuite.
+- Une sauvegarde vers le **Coffre de sauvegarde** d'un autre Cairnstone (ajout seul) ou vers un disque USB que vous débranchez ensuite.
 - **Antivirus** (Menu principal) analyse les dossiers partagés selon une planification.
 
 ## Dossiers partagés chiffrés

@@ -206,7 +206,7 @@ def dsm_permissions(host: str, port: int, pem: str, user: str, password: str, ot
         with urllib.request.urlopen(url, context=ctx, timeout=30) as r:
             return json.load(r)
     q = {"api": "SYNO.API.Auth", "version": "3", "method": "login", "account": user, "passwd": password,
-         "session": "Cynthology", "format": "sid"}
+         "session": "Cairnstone", "format": "sid"}
     if otp:
         q["otp_code"] = otp
     try:
@@ -234,7 +234,7 @@ def dsm_permissions(host: str, port: int, pem: str, user: str, password: str, ot
             out[name] = {"read_users": read, "write_users": write}
     finally:
         try:
-            call("auth.cgi", api="SYNO.API.Auth", version="3", method="logout", session="Cynthology", _sid=sid)
+            call("auth.cgi", api="SYNO.API.Auth", version="3", method="logout", session="Cairnstone", _sid=sid)
         except (OSError, ValueError):
             pass
     return out

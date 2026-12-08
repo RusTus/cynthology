@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: automatic updates (when switched on)
+Description=Cairnstone: automatic updates (when switched on)
 After=network-online.target
 
 [Service]

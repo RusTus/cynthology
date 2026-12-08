@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cynthology bootstrap installer.
+# Cairnstone bootstrap installer.
 #
 # Start from a clean, minimal Debian 13 (trixie) x86-64 install, then run as root:
 #
@@ -34,16 +34,16 @@ older() { [ "$(vkey "$1")" \< "$(vkey "$2")" ]; }
 UPDATE_LOCK=/run/cynthology-update.lock
 if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
   exec 9>>"$UPDATE_LOCK"
-  flock -n 9 || die "another Cynthology install or rollback is running"
+  flock -n 9 || die "another Cairnstone install or rollback is running"
 fi
-[ "$(uname -m)" = x86_64 ] || die "Cynthology needs an x86-64 (amd64) machine."
+[ "$(uname -m)" = x86_64 ] || die "Cairnstone needs an x86-64 (amd64) machine."
 . /etc/os-release
 if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
-  echo "Cynthology is built for a clean Debian 13 (trixie) install. This system is: ${PRETTY_NAME:-unknown}."
+  echo "Cairnstone is built for a clean Debian 13 (trixie) install. This system is: ${PRETTY_NAME:-unknown}."
   [ "${CYN_FORCE:-0}" = 1 ] || die "set CYN_FORCE=1 to try anyway."
 fi
 if [ -e /etc/cynthology-release ]; then
-  echo "Cynthology $(cat /etc/cynthology-release) is already installed - upgrading in place."
+  echo "Cairnstone $(cat /etc/cynthology-release) is already installed - upgrading in place."
 fi
 # a desktop environment would fight over ports, networking and power management
 if dpkg -l 2>/dev/null | grep -qE '^ii\s+(gnome-shell|plasma-desktop|xfce4-session|lxqt-session|cinnamon) '; then
@@ -59,7 +59,7 @@ if [ -n "$BRANCH" ]; then
   printf '%s' "$BRANCH" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$' && case "$BRANCH" in *..*|*//*|*/|*.lock) false ;; esac \
     || die "not a valid branch name: $BRANCH"
 fi
-gh_api() { curl -fsS --proto =https --proto-redir =https --retry 3 -H "User-Agent: Cynthology-updater" "$@"; }
+gh_api() { curl -fsS --proto =https --proto-redir =https --retry 3 -H "User-Agent: Cairnstone-updater" "$@"; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 if [ -n "${CYN_FROM_FILE:-}" ]; then
@@ -78,7 +78,7 @@ elif [ -n "$BRANCH" ]; then
   printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$' || die "unexpected commit id for $BRANCH: $SHA"
   URL="https://github.com/$REPO/archive/$SHA.tar.gz"
   echo "==> Development branch $BRANCH at commit $SHA"
-  echo "    WARNING: experimental code, NOT signed with the Cynthology release key. It is fetched over HTTPS"
+  echo "    WARNING: experimental code, NOT signed with the Cairnstone release key. It is fetched over HTTPS"
   echo "    straight from GitHub and checked to be that commit - nothing more. Settings and data are kept,"
   echo "    and a rollback point is saved first."
 elif [ -n "${CYN_VERSION:-}" ]; then
@@ -120,7 +120,7 @@ if [ -n "$CYN_RELEASE_KEY" ] && [ -z "$BRANCH" ]; then
      && [ "${CYN_ALLOW_DOWNGRADE:-0}" != 1 ]; then
     die "$SIGNED is older than the installed $CUR (set CYN_ALLOW_DOWNGRADE=1 to go back on purpose)"
   fi
-  echo "==> Signature OK: Cynthology $SIGNED, signed with the Cynthology release key"
+  echo "==> Signature OK: Cairnstone $SIGNED, signed with the Cairnstone release key"
 fi
 fi
 mkdir "$TMP/src"

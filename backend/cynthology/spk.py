@@ -1,4 +1,4 @@
-"""Package Center: installs Synology-format .spk packages (e.g. SynoCommunity) on Cynthology.
+"""Package Center: installs Synology-format .spk packages (e.g. SynoCommunity) on Cairnstone.
 
 Compatibility layer, written from the public SPK format (no Synology code):
   * package sources speak the DSM package-feed protocol (form POST -> {"packages": [...]})
@@ -104,7 +104,7 @@ def fetch_feed(src: dict) -> list[dict]:
         "package_update_channel": "stable", "unique": f"cynthology_{ARCH}", "build": DSM_BUILD,
         "language": "enu", "major": DSM_MAJOR, "minor": DSM_MINOR, "micro": DSM_MICRO, "nano": 0,
         "arch": ARCH, "timezone": "UTC"}).encode()
-    req = urllib.request.Request(src["url"], data=form, headers={"User-Agent": "Cynthology-PackageCenter/0.1"})
+    req = urllib.request.Request(src["url"], data=form, headers={"User-Agent": "Cairnstone-PackageCenter/0.1"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read().decode())
     pkgs = data.get("packages", data if isinstance(data, list) else [])
@@ -120,7 +120,7 @@ def fetch_feed(src: dict) -> list[dict]:
             "maintainer": p.get("maintainer"), "deppkgs": deps,
             "compatible": not blocked,
             "why_not": f"needs DSM-only package(s): {', '.join(blocked)}" if blocked else None,
-            "provided": provided,      # DSM packages Cynthology stands in for (installed with it)
+            "provided": provided,      # DSM packages Cairnstone stands in for (installed with it)
         })
     _feed_cache[src["url"]] = (time.time(), out)
     return out
@@ -277,7 +277,7 @@ def php83_remove(_=Depends(require_admin)):
 
 @router.get("/standin/MariaDB10")
 def mariadb10_info(_=Depends(require_admin)):
-    """Port, socket and root password of Cynthology's MariaDB 10 (for Adminer, phpMyAdmin...)."""
+    """Port, socket and root password of Cairnstone's MariaDB 10 (for Adminer, phpMyAdmin...)."""
     if not os.path.exists(_pkg_path("MariaDB10", "cynthology-standin")):
         raise HTTPException(404, "MariaDB 10 isn't installed")
     from . import mariadb10
@@ -340,7 +340,7 @@ def _stage(spk_path: str) -> dict:
     if magic[1:4] == b"\xad\xbe\xef":         # (Synology's own packages: an encrypted format only DSM can open)
         os.remove(spk_path)
         raise HTTPException(400, "This is one of Synology's own packages. They're encrypted so that only DSM can open them, "
-                                 "so Cynthology can't install it. Look in Package Center > Synology alternatives for an "
+                                 "so Cairnstone can't install it. Look in Package Center > Synology alternatives for an "
                                  "open-source app that does the same job (Node.js, PHP, Apache and MariaDB are built in).")
     sid = uuid.uuid4().hex
     d = os.path.join(STAGING, sid)
@@ -380,7 +380,7 @@ def _stage(spk_path: str) -> dict:
         wizard = _read_json(wf) or []
     elif os.path.exists(wf + ".sh"):
         wizard = _dynamic_wizard(wf + ".sh", info, "UPGRADE" if installed else "INSTALL")
-    if "MariaDB10" in _deps_list(info):              # (Cynthology's MariaDB 10 knows its own root password)
+    if "MariaDB10" in _deps_list(info):              # (Cairnstone's MariaDB 10 knows its own root password)
         from . import mariadb10
         wizard = mariadb10.prefill(wizard)
     try:
@@ -480,7 +480,7 @@ def prepare_from_source(source: str, package: str) -> dict:
     os.makedirs(STAGING, exist_ok=True)
     fd, tmp = tempfile.mkstemp(suffix=".spk", dir=STAGING)
     md5 = hashlib.md5()
-    req = urllib.request.Request(pkg["link"], headers={"User-Agent": "Cynthology-PackageCenter/0.1"})
+    req = urllib.request.Request(pkg["link"], headers={"User-Agent": "Cairnstone-PackageCenter/0.1"})
     try:
         with urllib.request.urlopen(req, timeout=300) as r, os.fdopen(fd, "wb") as f:
             while chunk := r.read(1 << 20):
@@ -640,7 +640,7 @@ def _install_dependencies(info: dict, depth: int) -> None:
     deps = [x.split(">")[0].split("<")[0].split("=")[0].strip()
             for x in re.split(r"[:,]", info.get("install_dep_packages", "")) if x.strip()]
     for dep in deps:
-        if dep in STANDINS:                       # Synology's PHP/Apache/WebStation...: provided by Cynthology
+        if dep in STANDINS:                       # Synology's PHP/Apache/WebStation...: provided by Cairnstone
             if not os.path.exists(_pkg_path(dep, "cynthology-standin")) or \
                     (STANDINS[dep].get("node") and not os.path.exists(_pkg_path(dep, "target", "usr", "local", "bin", "node"))):
                 pkgweb.ensure_standin(dep)
@@ -935,7 +935,7 @@ def _write_unit(name: str, info: dict, user: str | None) -> None:
         f.writelines(f'{k}="{v}"\n' for k, v in env.items())
     script = _pkg_path(name, "scripts", "start-stop-status")
     unit = f"""[Unit]
-Description=Cynthology package {info.get('displayname', name)}
+Description=Cairnstone package {info.get('displayname', name)}
 After=network-online.target local-fs.target
 Wants=network-online.target
 

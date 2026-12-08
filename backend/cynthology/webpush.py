@@ -226,7 +226,7 @@ def get_push(user=Depends(require_admin)):
 @router.post("")
 def subscribe(body: Subscribe, request: Request, user=Depends(require_admin)):
     if not allowed_endpoint(body.endpoint):
-        raise HTTPException(400, "this browser's push service isn't one Cynthology knows (Google, Mozilla, Apple, Microsoft)")
+        raise HTTPException(400, "this browser's push service isn't one Cairnstone knows (Google, Mozilla, Apple, Microsoft)")
     try:
         if len(unb64u(body.keys.p256dh)) != 65 or len(unb64u(body.keys.auth)) != 16:
             raise ValueError

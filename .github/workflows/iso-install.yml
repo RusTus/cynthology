@@ -1,5 +1,5 @@
-# The installer ISO, end to end: build it from this commit, install Debian + Cynthology from it unattended in a VM,
-# boot the result and check Cynthology runs (tests/e2e/iso-install.sh). Runs when the installer, the ISO or the
+# The installer ISO, end to end: build it from this commit, install Debian + Cairnstone from it unattended in a VM,
+# boot the result and check Cairnstone runs (tests/e2e/iso-install.sh). Runs when the installer, the ISO or the
 # system files change, weekly, and by hand.
 name: ISO install test
 

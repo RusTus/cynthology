@@ -26,7 +26,7 @@ Hij draait elke dag en meldt nieuwe bevindingen.
 ## Ransomware
 
 - **Onveranderlijke snapshots** voor belangrijke mappen: niets kan ze verwijderen voordat ze verlopen.
-- Een back-up naar de **Back-upkluis** van een andere Cynthology (alleen toevoegen) of naar een USB-schijf die u daarna loskoppelt.
+- Een back-up naar de **Back-upkluis** van een andere Cairnstone (alleen toevoegen) of naar een USB-schijf die u daarna loskoppelt.
 - **Antivirus** (Hoofdmenu) scant gedeelde mappen volgens een planning.
 
 ## Versleutelde gedeelde mappen

@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology Universal Search: bring the index up to date
+Description=Cairnstone Universal Search: bring the index up to date
 
 [Service]
 Type=oneshot

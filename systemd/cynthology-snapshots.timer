@@ -1,5 +1,5 @@
 [Unit]
-Description=Hourly check for due Cynthology snapshots
+Description=Hourly check for due Cairnstone snapshots
 
 [Timer]
 OnCalendar=hourly

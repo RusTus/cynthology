@@ -1,5 +1,5 @@
 [Unit]
-Description=Cynthology: start scheduled Microsoft 365 backups
+Description=Cairnstone: start scheduled Microsoft 365 backups
 
 [Service]
 Type=oneshot

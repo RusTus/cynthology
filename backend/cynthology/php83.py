@@ -31,7 +31,7 @@ def installed() -> bool:
 
 def render_pin() -> str:
     """Only php8.3* may come from sury.org (pure; unit tested)."""
-    return ("# Managed by Cynthology: only PHP 8.3 comes from packages.sury.org\n"
+    return ("# Managed by Cairnstone: only PHP 8.3 comes from packages.sury.org\n"
             "Package: *\nPin: origin packages.sury.org\nPin-Priority: -1\n\n"
             # (php-common: the shared PHP folders + session clean-up, from the same maintainer; 8.3 needs his newer one)
             "Package: php8.3 php8.3-* php-common\nPin: origin packages.sury.org\nPin-Priority: 500\n")
@@ -60,7 +60,7 @@ def install(extensions: list[str] | None = None) -> None:
             shutil.copy(key, KEYRING)
             os.chmod(KEYRING, 0o644)
     with open(SOURCES, "w") as f:
-        f.write(f"# Managed by Cynthology (PHP 8.3)\nTypes: deb\nURIs: https://packages.sury.org/php/\nSuites: {_codename()}\n"
+        f.write(f"# Managed by Cairnstone (PHP 8.3)\nTypes: deb\nURIs: https://packages.sury.org/php/\nSuites: {_codename()}\n"
                 f"Components: main\nSigned-By: {KEYRING}\n")
     write_atomic(PIN, render_pin())
     subprocess.run(["apt-get", "update", "-q"], capture_output=True, env=APT_ENV, timeout=600)

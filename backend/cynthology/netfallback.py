@@ -140,7 +140,7 @@ def rename_text(text: str, names: dict[str, str]) -> str:
 
 
 def rename_config(cfg: dict, names: dict[str, str]) -> dict:
-    """The same for Cynthology's saved network settings (pure; unit tested)."""
+    """The same for Cairnstone's saved network settings (pure; unit tested)."""
     def r(x: str) -> str:
         base, dot, rest = x.partition(".")
         return names.get(base, base) + dot + rest
@@ -247,7 +247,7 @@ def dns_fix(resolv: str, gateway: str) -> str | None:
     loses the one DHCP handed out): the router, which on a home or office network answers DNS. None = leave it."""
     if nameservers(resolv) or not gateway:
         return None
-    return ("# Managed by Cynthology: no DNS server was set, so the router (default gateway) is used.\n"
+    return ("# Managed by Cairnstone: no DNS server was set, so the router (default gateway) is used.\n"
             "# Change it in Control Panel > Network > General. 1.1.1.1 only answers when the router doesn't: some routers\n"
             "# drop the paired IPv4+IPv6 questions Docker asks, so app downloads failed with only the router.\n" +
             resolv.rstrip() + ("\n" if resolv.strip() else "") + f"nameserver {gateway}\nnameserver {FALLBACK_DNS}\n")
@@ -276,7 +276,7 @@ def ensure_dns() -> str:
     d = nameservers(new)[0]
     if not os.path.exists(RESOLV + ".head"):          # (dhcpcd rewrites resolv.conf: it keeps what's in .head)
         with open(RESOLV + ".head", "w") as f:
-            f.write("# Managed by Cynthology (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\n"
+            f.write("# Managed by Cairnstone (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\n"
                     f"nameserver {d}\nnameserver {FALLBACK_DNS}\n")
     return d
 

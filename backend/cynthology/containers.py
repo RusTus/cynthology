@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/containers", tags=["containers"])
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
 PROJECT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}\Z")
 IMAGE_RE = re.compile(r"^[a-z0-9][a-z0-9._/:@-]{0,254}\Z")
-RESERVED_PORTS = {22: "SSH", 139: "SMB", 445: "SMB", 2049: "NFS", 3493: "UPS server", 5000: "Cynthology", 5001: "Cynthology"}
+RESERVED_PORTS = {22: "SSH", 139: "SMB", 445: "SMB", 2049: "NFS", 3493: "UPS server", 5000: "Cairnstone", 5001: "Cairnstone"}
 
 
 def docker(*args: str, timeout: int = 60, check: bool = True) -> str:
@@ -58,7 +58,7 @@ JOB_DIR = os.path.join(STATE_DIR, "jobs")
 
 def start_job(title: str, cmd: list[str], cwd: str | None = None) -> str:
     """Run a long job (image pull, compose up, app install...) in its own systemd unit, so it keeps
-    going when the web interface restarts (e.g. during a Cynthology update). Output goes to a log
+    going when the web interface restarts (e.g. during a Cairnstone update). Output goes to a log
     file the page follows; the job can be found again after a restart."""
     jid = secrets.token_hex(4)
     os.makedirs(JOB_DIR, mode=0o700, exist_ok=True)
@@ -77,7 +77,7 @@ def start_job(title: str, cmd: list[str], cwd: str | None = None) -> str:
     else:
         # the unit writes the exit code next to the log, so the result survives too
         script = 'cd "$1" && shift; "$@" >> "$LOG" 2>&1; echo $? > "$LOG.rc"'
-        run(["systemd-run", f"--unit=cyn-job-{jid}", "--collect", f"--setenv=LOG={log}", "--description", f"Cynthology: {title}",
+        run(["systemd-run", f"--unit=cyn-job-{jid}", "--collect", f"--setenv=LOG={log}", "--description", f"Cairnstone: {title}",
              "sh", "-c", script, "sh", cwd or "/", *cmd])
     _clean_jobs()
     return jid
@@ -327,7 +327,7 @@ def remove_image(ref: str, _=Depends(require_admin)):
 def search(q: str, _=Depends(require_admin)):
     url = "https://hub.docker.com/v2/search/repositories/?" + urllib.parse.urlencode({"query": q, "page_size": 25})
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Cynthology"}), timeout=15) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Cairnstone"}), timeout=15) as r:
             data = json.loads(r.read())
     except Exception as e:
         raise HTTPException(502, f"Docker Hub search failed: {e}")

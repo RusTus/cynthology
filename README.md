@@ -1,8 +1,8 @@
-# Cynthology
+# Cairnstone
 
 **Website: <https://cynthology.github.io>** - features, screenshots, install, and the user guide in five languages.
 
-<p align="center"><a href="https://cynthology.github.io"><img src="https://cynthology.github.io/assets/img/files-1600.webp" alt="Cynthology's web desktop with File Station open" width="900"></a></p>
+<p align="center"><a href="https://cynthology.github.io"><img src="https://cynthology.github.io/assets/img/files-1600.webp" alt="Cairnstone's web desktop with File Station open" width="900"></a></p>
 
 <p align="center">
 <img src="https://cynthology.github.io/assets/img/storage-960.webp" alt="Storage Manager" width="290">
@@ -29,7 +29,7 @@ components. It runs on Debian 13.
 ## Install
 
 **New to this? Follow the step-by-step guide: [INSTALL.md](INSTALL.md).**
-Then the **[user guide](frontend/help/index.md)** (also in Cynthology: Main menu > Help) - getting started, your
+Then the **[user guide](frontend/help/index.md)** (also in Cairnstone: Main menu > Help) - getting started, your
 files on computers and phones, the apps, moving from a Synology, backups, drive failures, updates, security and
 troubleshooting. Also in [Deutsch](frontend/help/de/index.md), [Français](frontend/help/fr/index.md),
 [Español](frontend/help/es/index.md) and [Nederlands](frontend/help/nl/index.md) - Help shows the interface's language.
@@ -41,8 +41,8 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
    - At "Software selection", untick the desktop environment and tick only **SSH server**
      and **standard system utilities**.
    - Leave the root password empty, so the user you create gets `sudo`. That user
-     becomes the Cynthology administrator.
-   - Leave the data drives untouched. Cynthology's Storage Manager sets them up.
+     becomes the Cairnstone administrator.
+   - Leave the data drives untouched. Cairnstone's Storage Manager sets them up.
 2. Log in on the console (or over SSH) and run:
    ```bash
    wget -qO- https://raw.githubusercontent.com/RusTus/cynthology/main/get.sh | sudo bash
@@ -51,7 +51,7 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
    The browser warns once about the self-signed certificate, which is expected. A setup wizard
    then walks you through server name, time zone, HTTPS, and storage.
 
-**Updating:** Control Panel → Update → **Update now**, or `sudo cynthology update` on the NAS. Settings, shares and packages are kept.
+**Updating:** Control Panel → Update → **Update now**, or `sudo cairnstone update` on the NAS. Settings, shares and packages are kept.
 
 <details><summary>Other options</summary>
 
@@ -60,10 +60,10 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
 - Offline / manual: download `cynthology-install.tar.gz` from
   [Releases](https://github.com/RusTus/cynthology/releases), then
   `tar xzf cynthology-install.tar.gz && cd cynthology && sudo bash install.sh`
-- **All-in-one installer ISO** (Debian 13 + Cynthology in one go, BIOS + UEFI):
+- **All-in-one installer ISO** (Debian 13 + Cairnstone in one go, BIOS + UEFI):
   [cynthology-amd64.iso](https://github.com/RusTus/cynthology/releases/latest/download/cynthology-amd64.iso)
   ([sha256](https://github.com/RusTus/cynthology/releases/latest/download/cynthology-amd64.iso.sha256)).
-  Boot it, choose **Install Cynthology**, and pick your boot disk when asked where to install.
+  Boot it, choose **Install Cairnstone**, and pick your boot disk when asked where to install.
   It needs internet during install.
 
 </details>
@@ -83,7 +83,7 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
 | **Hot spare**: standby drive per pool; the kernel rebuilds onto it automatically when a drive fails (all SHR tiers) | ✅ verified on a real kernel incl. reboot |
 | Shared folders (Btrfs subvolumes), SMB + NFS export, recycle bin | ✅ |
 | Snapshots: on demand or hourly/daily/weekly with retention; **browse & restore files** (to original place or as a copy), restore a whole folder (with safety snapshot); Windows **Previous Versions** | ✅ |
-| **Snapshot replication** to another Cynthology NAS (btrfs send/receive over SSH, incremental), one-click failover of a replica to a writable shared folder | ✅ |
+| **Snapshot replication** to another Cairnstone NAS (btrfs send/receive over SSH, incremental), one-click failover of a replica to a writable shared folder | ✅ |
 | **External USB drives**: auto-mount on plug-in as shared folders `usbshare1…` (exFAT, NTFS, FAT32, ext4, Btrfs, XFS; HFS+ read-only), safe eject (refused while in use), format, never offered to Storage Manager; used by Backup | ✅ tested with hot-plugged USB in a VM |
 | File Station: browse, upload (drag & drop), download, new folder, rename, copy/move, delete to recycle bin, per-user share permissions | ✅ |
 | **Time Machine** for Macs over SMB (Bonjour-discovered, optional size limit); Apple SMB extensions on all shares | ✅ config, streams and Bonjour verified; ⚠️ not yet tried from a real Mac |
@@ -104,8 +104,8 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
 | **File previews**: thumbnails for photos (incl. iPhone HEIC, rotation respected), videos and PDFs; viewer with swipe/arrow keys for photos, video and music playback with seeking, PDF viewer (pdf.js from Debian, served by the NAS), text viewer/editor; photo thumbnails and lightbox on sharing-link pages too. Decoding runs as an unprivileged sandbox account with memory/CPU limits, never as root | ✅ tested on a VM |
 | **Hardware & Power**: drive hibernation (hd-idle; background health checks never wake sleeping drives), power schedule (scheduled shutdown that waits for backups/rebuilds; start-up via the board's clock where supported), Wake-on-LAN for the NAS and for other computers, temperatures and fans | ✅ tested on a VM |
 | **Works on phones**: windows fill the screen, side menus become a swipeable tab strip, File Station's folder tree slides in from ☰, tap opens folders, long-press opens the item menu, tables and dialogs fit the screen | ✅ tested at iPhone size |
-| **Security Advisor** (Control Panel): ~20 checks - 2-step sign-in for admins, accounts without passwords, firewall and auto-block, HTTPS redirect, certificate expiry and trust, SMB1, unencrypted WebDAV/rsync, wide NFS access, root SSH, Cynthology and Debian security updates, time sync, notifications, failed drives, backups, snapshots and locks, open sharing links - each with a Fix button; re-checks daily and notifies about new findings | ✅ tested on a VM |
-| **Backup to another Cynthology** (Backup Vault, restic REST server over HTTPS): one account per sending NAS, each in its own folder; **append-only** so a hacked or ransomware-hit sender can't delete its backup history; certificate pinned on first use. **Immutable snapshots**: lock each new snapshot for N days - nothing can delete it before then (button, retention, deleting the folder) | ✅ tested on a VM (deletes refused with 403, other accounts locked out, repository checks clean) |
+| **Security Advisor** (Control Panel): ~20 checks - 2-step sign-in for admins, accounts without passwords, firewall and auto-block, HTTPS redirect, certificate expiry and trust, SMB1, unencrypted WebDAV/rsync, wide NFS access, root SSH, Cairnstone and Debian security updates, time sync, notifications, failed drives, backups, snapshots and locks, open sharing links - each with a Fix button; re-checks daily and notifies about new findings | ✅ tested on a VM |
+| **Backup to another Cairnstone** (Backup Vault, restic REST server over HTTPS): one account per sending NAS, each in its own folder; **append-only** so a hacked or ransomware-hit sender can't delete its backup history; certificate pinned on first use. **Immutable snapshots**: lock each new snapshot for N days - nothing can delete it before then (button, retention, deleting the folder) | ✅ tested on a VM (deletes refused with 403, other accounts locked out, repository checks clean) |
 | **MariaDB 10 for packages**: packages that need Synology's MariaDB10 (ownCloud, WordPress, ...) get Debian's MariaDB on 127.0.0.1:3307 with Synology's socket and client paths; the root password is generated and filled into the packages' install questions (Info button shows it) | ✅ tested on a VM (database created by a package's installer) |
 | **Real PHP 8.3 on request** (Package Center → PHP 8.3 → Install): from packages.sury.org (Debian's PHP maintainer), key fingerprint checked, APT pinned to php8.3 + php-common only; packages that ask for PHP 8.3 get 8.3 pools, the rest stays on 8.4 | ✅ tested on a VM (ownCloud 11 installs and syncs) |
 | **Automatic updates** (Update & Restore): nightly or weekly at a chosen time, signature-checked, never while a backup/sync/scan/RAID rebuild/open SMB files are busy (retried hourly), optional Debian updates, notification afterwards | ✅ unit tested |
@@ -135,7 +135,7 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
 | **Log Center**: system log (journal, by service/priority/text), sign-in history (successes, failures, lockouts, auto-blocks), **SMB file access log** per shared folder (who opened, changed, renamed or deleted what), CSV export | ✅ tested on a VM |
 | **Firewall** (nftables): rules per service/port and source, default allow or deny, safe apply with automatic rollback, refuses rules that would lock you out; **auto-block** of addresses with repeated failed sign-ins | ✅ tested on a VM |
 | **External Access**: DDNS (DuckDNS, Cloudflare, No-IP, Dynu, any dyndns2) and free **Let's Encrypt** certificates with automatic renewal | DDNS ✅ · Let's Encrypt: deploy/renewal path tested, issuing needs a public name |
-| **SAN Manager (iSCSI)**: LUNs (thin with space reclaim, or thick; instant clone on Btrfs), **online LUN expansion**, **LUN snapshots** (scheduled, revert, clone a snapshot as a new LUN) and **LUN replication** to another Cynthology (incremental, failover to a LUN there) and targets with allowed initiators and CHAP; **VMware VAAI** block primitives (ATS, XCOPY, WRITE SAME, UNMAP) work with ESXi out of the box, no plugin | ✅ tested with an iSCSI initiator: VAAI pages, UNMAP reclaim, CHAP/ACLs, reboot |
+| **SAN Manager (iSCSI)**: LUNs (thin with space reclaim, or thick; instant clone on Btrfs), **online LUN expansion**, **LUN snapshots** (scheduled, revert, clone a snapshot as a new LUN) and **LUN replication** to another Cairnstone (incremental, failover to a LUN there) and targets with allowed initiators and CHAP; **VMware VAAI** block primitives (ATS, XCOPY, WRITE SAME, UNMAP) work with ESXi out of the box, no plugin | ✅ tested with an iSCSI initiator: VAAI pages, UNMAP reclaim, CHAP/ACLs, reboot |
 | **SSD cache** (LVM dm-cache): read-only (1-4 SSDs, mirrored by default or striped) or read-write (2 mirrored SSDs); hit rate, usage, safe removal (write-back flushed first) | ✅ tested: create, reboot, SSD failure, removal |
 | **File Station**: folder tree, back/forward, path bar, search, list/icon view, sortable columns, Create/Upload/Action menus, right-click menu, shortcuts, zip download of folders, Copy/Move to, folder upload | ✅ |
 | **Languages**: English, Deutsch, Français, Español, Nederlands, including help texts (Personal settings → Language) | ✅ |
@@ -163,7 +163,7 @@ scripted (`install_uifile.sh`) wizards, and a systemd unit per package. Small sh
 `synopkg`, `synoshare` and friends are in `rootfs/usr/lib/cynthology/syno-shims`.
 
 Packages that depend on Synology's own building blocks get **stand-ins** (`pkgweb.py`):
-WebStation (Cynthology's Web Station), PHP 8.2/8.3/8.4 (Debian's PHP 8.4), Apache 2.4,
+WebStation (Cairnstone's Web Station), PHP 8.2/8.3/8.4 (Debian's PHP 8.4), Apache 2.4,
 Perl, Node.js v20 (from Debian) and ContainerManager/Docker. They are installed automatically
 with the package and registered under `/var/packages/<name>` like on DSM. A package's
 `webservice` resource is published by Web Station at `http://<nas>/<alias>/`: static files
@@ -209,7 +209,7 @@ SSD cache · i18n.
 
 ## License
 
-Cynthology is free software: you can redistribute it and/or modify it under the terms of the
+Cairnstone is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License version 3](LICENSE) (GPL-3.0) as published by the Free Software Foundation.
-It comes with ABSOLUTELY NO WARRANTY. Synology and DSM are trademarks of Synology Inc.; Cynthology is not
+It comes with ABSOLUTELY NO WARRANTY. Synology and DSM are trademarks of Synology Inc.; Cairnstone is not
 affiliated with Synology.

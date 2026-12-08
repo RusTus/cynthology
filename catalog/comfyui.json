@@ -1,7 +1,7 @@
 {
   "id": "comfyui",
   "name": "ComfyUI (AI image generator)",
-  "description": "Make pictures from a text description, and change your photos by telling it what to do (\"put a cowboy hat on him\", \"make it snow\", \"restore this old photo\") - on this NAS, nothing is sent anywhere. Right-click a photo in File Station or Photos and choose Have fun with this photo; Cynthology fetches the free FLUX.2 klein model for it the first time (about 12 GB). With an NVIDIA graphics card a picture takes seconds to a minute; without one it still works, just slowly (several minutes). Uses the well-known community image yanwk/comfyui-boot.",
+  "description": "Make pictures from a text description, and change your photos by telling it what to do (\"put a cowboy hat on him\", \"make it snow\", \"restore this old photo\") - on this NAS, nothing is sent anywhere. Right-click a photo in File Station or Photos and choose Have fun with this photo; Cairnstone fetches the free FLUX.2 klein model for it the first time (about 12 GB). With an NVIDIA graphics card a picture takes seconds to a minute; without one it still works, just slowly (several minutes). Uses the well-known community image yanwk/comfyui-boot.",
   "port": 8188,
   "fields": [
     {

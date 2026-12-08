@@ -1,6 +1,6 @@
 #!/bin/bash
-# Cynthology alpha installer: turns a fresh minimal Debian 13 (trixie) or 12 (bookworm) x86-64
-# install into a Cynthology NAS. Run as root:   bash install.sh
+# Cairnstone alpha installer: turns a fresh minimal Debian 13 (trixie) or 12 (bookworm) x86-64
+# install into a Cairnstone NAS. Run as root:   bash install.sh
 # Web UI afterwards: http://<this-box>:5000  (log in with your Debian user that has sudo, or root)
 set -euo pipefail
 umask 022   # never inherit a permissive umask (files below hold secrets)
@@ -11,7 +11,7 @@ NOSYSTEMD="${CYN_NO_SYSTEMD:-0}"   # used by CI/container tests
 CHROOT="${CYN_CHROOT:-0}"         # set by the ISO installer (late_command): enable services, don't start them
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (sudo bash install.sh)"; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Cynthology supports x86-64 (amd64) only"; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Cairnstone supports x86-64 (amd64) only"; exit 1; }
 . /etc/os-release
 case "${ID}:${VERSION_ID:-}" in debian:12|debian:13) ;; *) echo "Warning: tested on Debian 12/13, you have $PRETTY_NAME - continuing" ;; esac
 
@@ -103,7 +103,7 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
     dpkg -s memtest86+ >/dev/null 2>&1 || { apt-get install -y -q --no-install-recommends memtest86+ >/dev/null 2>&1 && NEWGRUB=1; }
     if [ ! -e /etc/default/grub.d/50-cynthology.cfg ] && grep -qs "^GRUB_DEFAULT=0" /etc/default/grub; then
       mkdir -p /etc/default/grub.d
-      printf '# Cynthology: lets "Test memory" start memtest86+ once (grub-reboot)\nGRUB_DEFAULT=saved\n' > /etc/default/grub.d/50-cynthology.cfg
+      printf '# Cairnstone: lets "Test memory" start memtest86+ once (grub-reboot)\nGRUB_DEFAULT=saved\n' > /etc/default/grub.d/50-cynthology.cfg
       NEWGRUB=1
     fi
     [ -z "$NEWGRUB" ] || update-grub >/dev/null 2>&1 || true
@@ -133,7 +133,7 @@ if [ -f "$IFC" ] && [ -z "$SET_UP" ]; then
   done
 fi
 
-echo "==> Installing Cynthology to $DEST"
+echo "==> Installing Cairnstone to $DEST"
 mkdir -p "$DEST" /var/lib/cynthology /etc/exports.d
 # state (keys, passwords, configs): only root can list it; nginx may pass through to acme/
 chmod 711 /var/lib/cynthology && chown root:root /var/lib/cynthology
@@ -152,7 +152,7 @@ fi
   t="/${d#./}"
   if [ -d "$t" ] && [ ! -L "$t" ] && [ "$(stat -c %u "$t")" != 0 ]; then chown root:root "$t" && echo "fixed owner of $t"; fi
 done
-install -m 755 "$SRC/get.sh" /usr/lib/cynthology/get.sh   # used by "cynthology update" and the Update page
+install -m 755 "$SRC/get.sh" /usr/lib/cynthology/get.sh   # used by "cairnstone update" and the Update page
 # The update-channel switcher's own copy (rootfs/usr/lib/cynthology/channel): a branch made before channels
 # existed replaces get.sh with an older one but doesn't know this file - so the way back always works.
 if grep -q 'CYN_BRANCH' "$SRC/get.sh"; then install -m 755 "$SRC/get.sh" /usr/lib/cynthology/channel-get.sh; fi
@@ -163,25 +163,25 @@ apt-get clean || true   # (downloaded .deb files: 90cynthology stops keeping the
 echo "==> Configuring services"
 getent group cynthology-admin >/dev/null || groupadd cynthology-admin
 getent group synocommunity >/dev/null || groupadd -r synocommunity
-# the installing user (or, from the ISO, the first user created) becomes a Cynthology admin
-# Who becomes the Cynthology administrator: the user who ran sudo - or, when the installer runs as root
+# the installing user (or, from the ISO, the first user created) becomes a Cairnstone admin
+# Who becomes the Cairnstone administrator: the user who ran sudo - or, when the installer runs as root
 # (root password set during the Debian install, then `su`), the first regular account on the system.
 ADMIN_USER="${SUDO_USER:-}"
 if [ -z "$ADMIN_USER" ] || [ "$ADMIN_USER" = root ]; then
   ADMIN_USER=$(awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1; exit}' /etc/passwd)
 fi
 if [ -n "$ADMIN_USER" ]; then usermod -aG cynthology-admin,users,sudo "$ADMIN_USER"; fi
-# Samba: include the share file Cynthology manages
+# Samba: include the share file Cairnstone manages
 touch /etc/samba/cyn-shares.conf
 # Global options go right after [global]; the include must be the LAST line, otherwise any
 # [global] lines after it would be parsed as options of the last share in the included file.
-sed -i -e '/^\s*include = \/etc\/samba\/cyn-shares.conf/d' -e '/^\s*# Cynthology:/d' \
+sed -i -e '/^\s*include = \/etc\/samba\/cyn-shares.conf/d' -e '/^\s*# Cairnstone:/d' -e '/^\s*# Cynthology:/d' \
        -e '/^\s*server min protocol = SMB2_10$/d' -e '/^\s*vfs objects = btrfs$/d' -e '/^\s*map to guest = never$/d' /etc/samba/smb.conf
 sed -i -e '/^\s*vfs objects = catia fruit streams_xattr$/d' -e '/^\s*fruit:metadata = stream$/d' -e '/^\s*fruit:model = MacSamba$/d' /etc/samba/smb.conf
 # Apple SMB extensions must be on for every share (incl. Debian's [homes]/[printers]) once Time Machine uses them
-sed -i '/^\[global\]/a \   # Cynthology: global options\n   server min protocol = SMB2_10\n   vfs objects = catia fruit streams_xattr\n   fruit:metadata = stream\n   fruit:model = MacSamba' /etc/samba/smb.conf
+sed -i '/^\[global\]/a \   # Cairnstone: global options\n   server min protocol = SMB2_10\n   vfs objects = catia fruit streams_xattr\n   fruit:metadata = stream\n   fruit:model = MacSamba' /etc/samba/smb.conf
 sed -i 's/^\(\s*\)map to guest = .*/\1map to guest = never/' /etc/samba/smb.conf   # no anonymous fallback
-printf '\n# Cynthology: shared folders (keep this the last line)\ninclude = /etc/samba/cyn-shares.conf\n' >> /etc/samba/smb.conf
+printf '\n# Cairnstone: shared folders (keep this the last line)\ninclude = /etc/samba/cyn-shares.conf\n' >> /etc/samba/smb.conf
 sed -i '/^\[homes\]/,/^\[/{s/^\(\s*browseable\s*=\s*\).*/\1no/}' /etc/samba/smb.conf || true
 touch /etc/exports.d/cyn.exports
 # UPS: NUT runs its event hook as user "nut"; allow exactly that one root helper, nothing else
@@ -201,7 +201,7 @@ visudo -cqf /etc/sudoers.d/cynthology-repl || rm -f /etc/sudoers.d/cynthology-re
 # /etc/issue shows the web address(es) on the console (refreshed at boot and after network changes)
 /usr/lib/cynthology/update-issue || true
 cp "$SRC"/systemd/cynthology-* "$SRC"/systemd/cyn-usb* "$SRC"/systemd/cyn-cam@.service /etc/systemd/system/
-cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cynthology dev" > /etc/cynthology-release
+cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cairnstone dev" > /etc/cynthology-release
 # channel, branch and commit of this build (written by get.sh; comes back with a rollback)
 [ -f "$SRC/BUILD" ] && install -m 644 "$SRC/BUILD" /etc/cynthology-build.json
 
@@ -243,7 +243,7 @@ if [ -f "$SRC/VERSION" ]; then
 fi
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
-echo "Cynthology installed.  Open  https://${IP:-<this-box>}:5001  (or http://${IP:-<this-box>}:5000)"
+echo "Cairnstone installed.  Open  https://${IP:-<this-box>}:5001  (or http://${IP:-<this-box>}:5000)"
 if [ -n "$ADMIN_USER" ]; then
   echo "Sign in as '$ADMIN_USER' (administrator). The browser warns once about the self-signed certificate - that is expected."
 else

@@ -66,7 +66,7 @@ def _remove(sid: str) -> None:
 
 def render_exports(lst: list[dict]) -> str:
     """One export per session, to that ESXi host's address only (pure; unit tested)."""
-    out = ["# Managed by Cynthology (VMware Backup > Instant recovery) - rewritten as recoveries start and end"]
+    out = ["# Managed by Cairnstone (VMware Backup > Instant recovery) - rewritten as recoveries start and end"]
     for s in lst:
         if s.get("path") and s.get("host_ip") and s.get("fsid"):
             path = s["path"].replace("\\", "\\\\").replace('"', "")

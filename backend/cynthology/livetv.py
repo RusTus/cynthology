@@ -204,7 +204,7 @@ def tuner_url(text: str) -> str:
 
 
 def _get(url: str, limit: int = 2_000_000, method: str = "GET", timeout: float = 5):
-    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Cynthology"})
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Cairnstone"})
     with _OPENER.open(req, timeout=timeout) as r:
         body = r.read(limit + 1)
     if len(body) > limit:
@@ -419,7 +419,7 @@ def _jellyfin_dir() -> str:
 
 
 def recordings_mounted() -> bool | None:
-    """True / False; None when Jellyfin isn't a Cynthology app (installed another way)."""
+    """True / False; None when Jellyfin isn't a Cairnstone app (installed another way)."""
     if DEV:
         return _dev_jf.get("mounted", False)
     d = _jellyfin_dir()
