@@ -829,6 +829,7 @@ async function cpHardware(p, tab = "general") {
             if (r?.job) followJob(r.job, nvOut, nvDone);
           } }, nv.installing ? t("Installing…") : t("Install NVIDIA driver")))),
       nvOut) : null) : null;
+  if (nv?.installing) followJob(nv.installing, nvOut, nvDone);    // (came back while it runs: show its log again)
 
   const mem = d.memtest ? card(h("b", {}, "Memory test"),
     h("div", { class: "muted", style: "font-size:13px" }, "Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem."),
