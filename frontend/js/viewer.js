@@ -66,8 +66,9 @@ function openViewer(items, index) {
   const prevB = h("button", { class: "viewer-nav prev", title: "Previous", onclick: (e) => { e.stopPropagation(); go(-1); } }, "‹");
   const nextB = h("button", { class: "viewer-nav next", title: "Next", onclick: (e) => { e.stopPropagation(); go(1); } }, "›");
   const dl = h("button", { class: "btn", onclick: () => download(items[i]) }, "Download");
+  const fun = h("button", { class: "btn hidden", title: t("Change it by saying what to do - on this NAS"), onclick: () => photoFunDialog(items[i].path, items[i].name) }, "✨ " + t("Have fun"));
   const wrap = h("div", { class: "viewer", tabindex: 0 },
-    h("div", { class: "viewer-bar" }, title, count, h("span", { style: "flex:1" }), dl,
+    h("div", { class: "viewer-bar" }, title, count, h("span", { style: "flex:1" }), fun, dl,
       h("button", { class: "btn", title: "Close (Esc)", onclick: () => close() }, "✕")),
     stage, prevB, nextB);
   let cleanup = [];
@@ -100,6 +101,7 @@ function openViewer(items, index) {
     cleanup.forEach((f) => f()); cleanup = [];
     const it = items[i];
     title.textContent = it.name;
+    fun.classList.toggle("hidden", !(typeof FUN_EXT !== "undefined" && FUN_EXT.test(it.name) && it.writable !== false));
     count.textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
     prevB.style.visibility = i > 0 ? "visible" : "hidden";
     nextB.style.visibility = i < items.length - 1 ? "visible" : "hidden";

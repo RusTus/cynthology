@@ -1,3 +1,4 @@
+import subprocess
 import datetime
 import os
 
@@ -42,6 +43,24 @@ def test_graphics_and_nvidia_offer():
     st = hw.nvidia_state()
     assert st["cards"] == ["GeForce RTX 3060"] and st["driver"] is False
     assert "nvidia-ctk runtime configure --runtime=docker" in hw.NVIDIA_SCRIPT and "signed-by=" in hw.NVIDIA_SCRIPT
+    assert st["plan"] == "nvidia-open"
+
+
+def test_nvidia_driver_for_each_card():
+    from cynthology import hardware as hw
+    rtx2060, rtx3060, rtx4080, rtx5080, gtx1080 = 0x1F08, 0x2504, 0x2704, 0x2C02, 0x1B80
+    for cards in ([rtx2060], [rtx3060], [rtx5080], [rtx2060, rtx5080], [rtx4080]):
+        assert hw.driver_plan(cards) == "nvidia-open"                   # (one driver: swap cards freely)
+    assert hw.driver_plan([gtx1080]) == "debian"
+    open_s, deb_s = hw.nvidia_script("nvidia-open"), hw.nvidia_script("debian")
+    assert "repos/debian13/x86_64/cuda-keyring" in open_s and "install -y -q nvidia-open" in open_s
+    assert "Pin: version 620.*" in open_s and "nvidia-driver firmware-misc-nonfree" not in open_s
+    assert "nvidia-driver firmware-misc-nonfree" in deb_s and "cuda-keyring" not in deb_s
+    for sc in (open_s, deb_s):
+        assert sc.startswith("set -e") and sc.rstrip().endswith("Restart the NAS to start using the NVIDIA driver.'")
+        assert "nvidia-container-toolkit" in sc
+    r = subprocess.run(["bash", "-n", "-c", open_s], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
 
 
 def test_memtest_entry():

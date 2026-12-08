@@ -241,8 +241,8 @@ def video_accel() -> dict:
 def graphics() -> list[dict]:
     """Every graphics card: [{"slot", "vendor", "name", "driver"}] (driver: the kernel driver in use, or "")."""
     if DEV:
-        return [{"slot": "0000:00:02.0", "vendor": "intel", "name": "UHD Graphics 770", "driver": "i915"},
-                {"slot": "0000:01:00.0", "vendor": "nvidia", "name": "GeForce RTX 3060", "driver": "nouveau"}]
+        return [{"slot": "0000:00:02.0", "vendor": "intel", "name": "UHD Graphics 770", "driver": "i915", "device": 0x4680},
+                {"slot": "0000:01:00.0", "vendor": "nvidia", "name": "GeForce RTX 3060", "driver": "nouveau", "device": 0x2504}]
     out = []
     base = "/sys/bus/pci/devices"
     for slot in sorted(os.listdir(base)) if os.path.isdir(base) else []:
@@ -254,10 +254,14 @@ def graphics() -> list[dict]:
             continue
         drv = os.path.basename(os.path.realpath(f"{base}/{slot}/driver")) if os.path.exists(f"{base}/{slot}/driver") else ""
         try:
+            device = int(open(f"{base}/{slot}/device").read().strip(), 16)
+        except (OSError, ValueError):
+            device = 0
+        try:
             name = subprocess.run(["lspci", "-s", slot, "-mm"], capture_output=True, text=True, timeout=5).stdout.split('"')[5]
         except (OSError, IndexError, subprocess.SubprocessError):
             name = vendor
-        out.append({"slot": slot, "vendor": vendor, "name": name, "driver": drv})
+        out.append({"slot": slot, "vendor": vendor, "name": name, "driver": drv, "device": device})
     return out
 
 
@@ -277,13 +281,29 @@ def nvidia_state() -> dict | None:
     cards = [g for g in graphics() if g["vendor"] == "nvidia"]
     if not cards:
         return None
-    return {"cards": [c["name"] for c in cards], "driver": any(c["driver"] == "nvidia" for c in cards),
-            "driver_installed": DEV or os.path.exists("/usr/bin/nvidia-smi"),
+    plan = driver_plan([c.get("device", 0) for c in cards])
+    installed = DEV or os.path.exists("/usr/bin/nvidia-smi")
+    return {"cards": [c["name"] for c in cards], "driver": any(c["driver"] == "nvidia" for c in cards), "plan": plan,
+            "needs_newer": installed and plan == "nvidia-open" and not DEV and not os.path.exists(NVIDIA_PIN),
+            "driver_installed": installed,
             "toolkit": shutil.which("nvidia-ctk") is not None, "secure_boot": secure_boot(),
             "installing": _nvidia_job_running()}
 
 
 NVIDIA_JOB = os.path.join(STATE_DIR, "nvidia-job")
+NVIDIA_PIN = "/etc/apt/preferences.d/cynthology-nvidia"
+TURING = 0x1E00          # (PCI device ids from the GeForce 20 / GTX 16 series on; Blackwell - RTX 50 - starts at 0x2900)
+
+
+def driver_plan(devices: list[int]) -> str:
+    """Which driver: "nvidia-open" (NVIDIA's own repository, 620 series, open kernel modules) for the GeForce 20 /
+    GTX 16 series and newer - the only one that drives the RTX 50 series, and the same one for a 2060, 3060, 4080 or
+    5080, so swapping cards needs nothing reinstalled; "debian" (Debian's 550) only when a card is older than that
+    (the 620 series no longer supports the GTX 900 / 10 series). (pure; unit tested)"""
+    devs = [d for d in devices if d]
+    if devs and all(d >= TURING for d in devs):
+        return "nvidia-open"
+    return "debian" if devs else "nvidia-open"
 
 
 def _nvidia_job_running() -> str | None:
@@ -298,18 +318,34 @@ def _nvidia_job_running() -> str | None:
         return None
 
 
-# NVIDIA's driver from Debian (non-free; built for the kernel by DKMS) + NVIDIA's container toolkit
-# (from NVIDIA's own signed repository: Debian doesn't have it), so apps like Jellyfin and Immich
-# can use the card. A restart finishes it.
-NVIDIA_SCRIPT = r"""set -e
+# The driver (built for the kernel by DKMS) + NVIDIA's container toolkit (from NVIDIA's own signed repository: Debian
+# doesn't have it), so apps like Jellyfin, Immich, Speech to text and the Image generator can use the card. A restart
+# finishes it. Which driver: see driver_plan().
+NVIDIA_HEADERS = r"""set -e
 export DEBIAN_FRONTEND=noninteractive
-echo '==> Driver (Debian non-free: nvidia-driver, built for this kernel)'
-grep -rqs 'non-free' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo 'Debian non-free sources are not enabled'; exit 1; }
 apt-get update -q
 apt-get install -y -q linux-headers-amd64 "linux-headers-$(uname -r)" || apt-get install -y -q linux-headers-amd64
-apt-get install -y -q nvidia-driver firmware-misc-nonfree nvidia-smi
-echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
 install -d -m 755 /usr/share/keyrings
+"""
+NVIDIA_DEBIAN = r"""echo '==> Driver (Debian non-free: nvidia-driver 550, built for this kernel)'
+grep -rqs 'non-free' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo 'Debian non-free sources are not enabled'; exit 1; }
+apt-get install -y -q nvidia-driver firmware-misc-nonfree nvidia-smi
+"""
+NVIDIA_OPEN = r"""echo '==> Driver (NVIDIA repository for Debian 13: 620 series, open kernel modules - GeForce 20 series and newer)'
+curl -fsSL -o /tmp/cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb
+dpkg -i /tmp/cuda-keyring.deb
+rm -f /tmp/cuda-keyring.deb
+cat > /etc/apt/preferences.d/cynthology-nvidia <<'PIN'
+# Cynthology: stay on NVIDIA's 620 driver series (it drives the GeForce 20 series up to the RTX 50 series;
+# a later series might drop the older cards). Security and bug-fix updates within 620 still come in.
+Package: *nvidia* libcuda* libnv* libxnvctrl* xserver-xorg-video-nvidia
+Pin: version 620.*
+Pin-Priority: 900
+PIN
+apt-get update -q
+apt-get install -y -q nvidia-open nvidia-smi
+"""
+NVIDIA_TOOLKIT = r"""echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
 curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit.gpg
 curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list   | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit.gpg] https://#'   > /etc/apt/sources.list.d/nvidia-container-toolkit.list
 apt-get update -q
@@ -318,6 +354,13 @@ nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker || true
 echo '==> Done. Restart the NAS to start using the NVIDIA driver.'
 """
+
+
+def nvidia_script(plan: str) -> str:
+    return NVIDIA_HEADERS + (NVIDIA_OPEN if plan == "nvidia-open" else NVIDIA_DEBIAN) + NVIDIA_TOOLKIT
+
+
+NVIDIA_SCRIPT = nvidia_script("nvidia-open")
 
 
 @router.post("/nvidia/install")
@@ -330,7 +373,7 @@ def nvidia_install(_=Depends(require_admin)):
     if DEV:
         return {"job": None}
     from . import containers as ct
-    jid = ct.start_job("Install NVIDIA driver", ["bash", "-c", NVIDIA_SCRIPT])
+    jid = ct.start_job("Install NVIDIA driver", ["bash", "-c", nvidia_script(st["plan"])])
     with open(NVIDIA_JOB, "w") as f:
         f.write(jid)
     return {"job": jid}

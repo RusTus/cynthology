@@ -802,12 +802,20 @@ async function cpHardware(p, tab = "general") {
       h("td", { class: "muted", translate: "no" }, g.driver ? `${t("driver")}: ${g.driver}` : t("no driver"))))),
     h("div", { class: "muted", style: "font-size:12px" }, "Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance)."),
     nv ? h("div", { style: "display:grid;gap:8px;margin-top:6px" },
-      nv.driver ? h("div", {}, h("span", { class: "pill ok" }, "NVIDIA driver active"), nv.toolkit ? null : h("span", { class: "muted" }, " - " + t("apps can't use it yet: install again to add NVIDIA's container toolkit")))
+      nv.needs_newer && !nv.installing ? h("div", { style: "display:grid;gap:6px" },
+          h("div", { class: "note warn" }, t("This card needs NVIDIA's newer driver (620 series, from NVIDIA's own repository) - the one installed is Debian's 550, which doesn't drive the RTX 50 series. The newer one also drives the GeForce 20, 30 and 40 series, so you can swap cards later without reinstalling.")),
+          h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
+            e.target.disabled = true;
+            const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
+            if (r?.job) followJob(r.job, nvOut, () => reload());
+          } }, t("Install the newer NVIDIA driver"))))
+      : nv.driver ? h("div", {}, h("span", { class: "pill ok" }, "NVIDIA driver active"), nv.toolkit ? null : h("span", { class: "muted" }, " - " + t("apps can't use it yet: install again to add NVIDIA's container toolkit")))
       : nv.driver_installed ? h("div", { class: "note" }, "The NVIDIA driver is installed. Restart the NAS to start using it.",
           nv.secure_boot ? h("div", { style: "margin-top:4px" }, t("Secure Boot is on, so the driver only loads once its key is enrolled. Simplest: turn Secure Boot off in the BIOS. Or, at the console, run"), " ",
             h("code", { translate: "no" }, "sudo mokutil --import /var/lib/dkms/mok.pub"), " ", t("(choose a one-time password), restart, and on the blue MOK management screen choose Enroll MOK and enter that password.")) : null)
       : h("div", { style: "display:grid;gap:6px" },
-          h("div", { class: "muted", style: "font-size:13px" }, "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. GeForce GTX 900 series and newer, and recent Quadro/RTX cards. The NAS needs a restart afterwards."),
+          h("div", { class: "muted", style: "font-size:13px" }, nv.plan === "debian" ? "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This card is older than the GeForce 20 series, so it gets Debian's driver (550). The NAS needs a restart afterwards."
+            : "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This installs NVIDIA's 620 driver series from NVIDIA's own repository: it drives the GeForce 20, 30, 40 and 50 series, so you can swap one for another later without reinstalling. The NAS needs a restart afterwards."),
           nv.secure_boot ? h("div", { class: "note warn" }, "Secure Boot is on: the driver will also need its key enrolled once (explained after the installation), or Secure Boot turned off in the BIOS.") : null,
           h("div", {}, h("button", { class: "btn primary", disabled: !!nv.installing, onclick: async (e) => {
             e.target.disabled = true;

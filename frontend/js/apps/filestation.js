@@ -9,6 +9,9 @@ WM.register("files", {
       view: "list", sort: { key: "name", asc: true }, back: [], fwd: [], search: null };
     try { st.view = localStorage.getItem("cyn-fs-view") || "list"; } catch {}
     let isAdmin = false;
+    const funDone = (e) => { const r = e.detail && e.detail.result; if (r && st.path && r.slice(0, r.lastIndexOf("/")) === st.path) go(st.path, true); };
+    document.addEventListener("photofun-done", funDone);
+    if (win) win.cleanup.push(() => document.removeEventListener("photofun-done", funDone));
     API.get("/api/auth/me").then((m) => (isAdmin = !!m.admin)).catch(() => {});
 
     // ---------- layout ----------
@@ -24,7 +27,7 @@ WM.register("files", {
     const viewBtn = h("button", { class: "btn fs-nav", title: "List / icons", onclick: () => { st.view = st.view === "list" ? "grid" : "list"; try { localStorage.setItem("cyn-fs-view", st.view); } catch {} render(); } });
     const tasksBtn = h("button", { class: "btn", style: "display:none", onclick: () => tasksDialog() });
     const cmd = h("div", { class: "fs-cmd" },
-      menuBtn("Create", () => [["New folder", newFolder, !rw()]]),
+      menuBtn("Create", () => [["New folder", newFolder, !rw()], ["✨ " + t("Make a picture from words…"), () => makePictureDialog(st.path), !rw()]]),
       menuBtn("Upload", () => [["Upload files…", () => fileInput.click(), !rw()], ["Upload a folder…", () => folderInput.click(), !rw()]]),
       menuBtn("Action", actionItems),
       h("button", { class: "btn", onclick: () => sharedLinks() }, "Shared links"),
@@ -280,6 +283,8 @@ WM.register("files", {
           [`${t("Extract to")} “${archiveStem(one.name)}/”`, () => extract(one, true), !rw()],
           [t("Extract here"), () => extract(one, false), !rw()],
           [t("Extract to…"), () => extract(one, true, true), false]] : []),
+        ...(one && !one.dir && FUN_EXT.test(one.name) ? [null,
+          ["✨ " + t("Have fun with this photo…"), () => photoFunDialog(itemPath(one), one.name), !canWrite]] : []),
         ...(isAdmin && one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [null,
           [t("Enhance video…"), () => enhanceDialog(one), !canWrite]] : []),
         ...(n && !st.search ? [null,
