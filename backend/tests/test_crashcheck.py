@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import crashcheck as cc  # noqa: E402
+from cairnstone import crashcheck as cc  # noqa: E402
 
 REAL = """2026-12-01T20:41:43-06:00 FAGIN kernel: BTRFS info (device dm-0): use zstd compression, level 3
 2026-12-01T20:50:12-06:00 FAGIN kernel: show_signal: 96 callbacks suppressed

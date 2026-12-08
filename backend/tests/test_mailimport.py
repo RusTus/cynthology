@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import mailimport as mi  # noqa: E402
+from cairnstone import mailimport as mi  # noqa: E402
 
 
 def test_parse_list_and_names():

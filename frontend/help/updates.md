@@ -20,8 +20,8 @@ Before every update, the NAS saves a **rollback point** of the system (not your 
 - **Automatically**: if the web interface doesn't come back after an update, the NAS goes back to the rollback point
   by itself and tells you.
 - **By hand**: Control Panel > Update & Restore > **Go back to an earlier version**. Or, if you can't reach the web
-  interface, at the NAS's console: `sudo /usr/lib/cynthology/rollback list`, then
-  `sudo /usr/lib/cynthology/rollback restore <point>`.
+  interface, at the NAS's console: `sudo /usr/lib/cairnstone/rollback list`, then
+  `sudo /usr/lib/cairnstone/rollback restore <point>`.
 
 The two most recent rollback points are kept.
 
@@ -56,5 +56,5 @@ sudo cairnstone update                  # install the newest build of the channe
 ```
 
 A branch made before update channels existed doesn't show the channel choice in its Update page. The commands
-above still work there (`sudo cynthology-channel stable` and `sudo cynthology-channel update` too), so the way back
+above still work there (`sudo cairnstone-channel stable` and `sudo cairnstone-channel update` too), so the way back
 to stable is always open.

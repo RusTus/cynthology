@@ -1,0 +1,8 @@
+[Unit]
+Description=Cairnstone: start a scheduled antivirus scan
+
+[Service]
+Type=oneshot
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.antivirus due

@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from cynthology.pcbackup import DEFAULT_PATHS, render_script
+from cairnstone.pcbackup import DEFAULT_PATHS, render_script
 
 AGENT = {"version": "0.20.0", "files": {p: {"sha256": c * 64} for p, c in
                                         (("windows-amd64", "a"), ("darwin-arm64", "b"), ("darwin-amd64", "c"), ("linux-amd64", "d"), ("linux-arm64", "e"))}}

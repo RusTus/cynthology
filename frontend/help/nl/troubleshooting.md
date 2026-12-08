@@ -32,7 +32,7 @@ Gebruik een van de back-upcodes die u hebt bewaard toen u het inschakelde. Ander
 **2-staps resetten** drukken (Configuratiescherm > Gebruikers en groepen). Als u de enige beheerder bent, op de console van de
 NAS:
 ```
-sudo python3 -c "import json,sys; p='/var/lib/cynthology/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
+sudo python3 -c "import json,sys; p='/var/lib/cairnstone/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
 ```
 
 ## Een gedeelde map is "locked"

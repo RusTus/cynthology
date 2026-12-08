@@ -1,0 +1,17 @@
+[Unit]
+Description=Cairnstone log forwarding (Log Center > Send logs; only when switched on there)
+After=network-online.target systemd-journald.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.logfwd run
+Restart=always
+RestartSec=15
+MemoryMax=128M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -17,7 +17,7 @@ const logWhen = (t) => new Date(t * 1000).toLocaleString(undefined, { dateStyle:
 async function logExport(kind) {
   const r = await fetch(`/api/logs/export?kind=${kind}`, { headers: { Authorization: `Bearer ${API.token}` } });
   if (!r.ok) return toast("Export failed");
-  const a = h("a", { href: URL.createObjectURL(await r.blob()), download: `cynthology-${kind}-log.csv` });
+  const a = h("a", { href: URL.createObjectURL(await r.blob()), download: `cairnstone-${kind}-log.csv` });
   document.body.append(a); a.click(); a.remove();
 }
 
@@ -139,8 +139,8 @@ async function logForward(p) {
     h("p", { class: "muted", style: "font-size:13px;margin:6px 0" },
       t("Choose the JSON format and TCP. On the Logstash server use the ready-made pipeline; then import the dashboards in Kibana (Stack Management › Saved Objects › Import): system health, storage and backups, security (sign-ins, connected devices), file access.")),
     h("div", { class: "toolbar" },
-      h("button", { class: "btn", onclick: () => logDownload(`/api/logs/forward/logstash?port=${f.port || 5514}`, "cynthology.conf") }, t("Download Logstash pipeline")),
-      h("button", { class: "btn", onclick: () => logDownload("/api/logs/forward/kibana", "cynthology-kibana-dashboards.ndjson") }, t("Download Kibana dashboards"))));
+      h("button", { class: "btn", onclick: () => logDownload(`/api/logs/forward/logstash?port=${f.port || 5514}`, "cairnstone.conf") }, t("Download Logstash pipeline")),
+      h("button", { class: "btn", onclick: () => logDownload("/api/logs/forward/kibana", "cairnstone-kibana-dashboards.ndjson") }, t("Download Kibana dashboards"))));
   p.append(h("h2", {}, "Send logs"),
     h("p", { class: "muted" }, t("Send the NAS's logs to a syslog server or an ELK stack, as they happen: the system log, sign-ins, alerts, backup results, file access, and once a minute CPU, memory, temperature, network, space per volume and which devices are connected.")),
     stateNote,

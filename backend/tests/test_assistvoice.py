@@ -9,8 +9,8 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import assistant, assistvoice as av  # noqa: E402
-from cynthology.auth import current_user  # noqa: E402
+from cairnstone import assistant, assistvoice as av  # noqa: E402
+from cairnstone.auth import current_user  # noqa: E402
 
 VOICES = ["af_heart", "am_michael", "bf_emma", "ef_dora", "ff_siwis"]
 

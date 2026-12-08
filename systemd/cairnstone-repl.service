@@ -1,0 +1,8 @@
+[Unit]
+Description=Cairnstone: start due snapshot replications
+
+[Service]
+Type=oneshot
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.repl due

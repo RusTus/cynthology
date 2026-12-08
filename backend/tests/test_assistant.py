@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import assistant as a  # noqa: E402
+from cairnstone import assistant as a  # noqa: E402
 
 USER = {"user": "alice", "admin": False}
 
@@ -19,7 +19,7 @@ def test_pick_model():
 
 
 def test_tools_respect_permissions(monkeypatch):
-    from cynthology import files
+    from cairnstone import files
     def resolve(user, path, write=False):
         raise HTTPException(403, "you don't have permission for this folder")
     monkeypatch.setattr(files, "resolve", resolve)
@@ -63,7 +63,7 @@ def test_chat_off_and_no_model(monkeypatch):
 
 
 def test_status_tool_hides_admin_details(monkeypatch):
-    from cynthology import health, storage
+    from cairnstone import health, storage
     monkeypatch.setattr(storage, "pools", lambda _=None: [{"label": "VOLUME1", "raid": "shr", "status": "healthy", "used": 1e12, "total": 4e12}])
     monkeypatch.setattr(health, "collect", lambda: {"x": {"level": "warning", "title": "t", "detail": "d"}})
     monkeypatch.setattr(storage, "list_disks", lambda: [])

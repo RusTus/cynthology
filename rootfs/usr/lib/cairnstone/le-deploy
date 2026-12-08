@@ -1,0 +1,13 @@
+#!/bin/sh
+# certbot deploy hook (first issue and every renewal): install the Let's Encrypt certificate for
+# the Cairnstone web interface (and Web Station), then restart/reload them.
+set -e
+LIVE=${RENEWED_LINEAGE:-/etc/letsencrypt/live/cynthology}
+install -d -m 700 /etc/cairnstone/tls
+install -m 644 "$LIVE/fullchain.pem" /etc/cairnstone/tls/cert.pem.new
+install -m 600 "$LIVE/privkey.pem" /etc/cairnstone/tls/key.pem.new
+mv /etc/cairnstone/tls/cert.pem.new /etc/cairnstone/tls/cert.pem
+mv /etc/cairnstone/tls/key.pem.new /etc/cairnstone/tls/key.pem
+echo letsencrypt > /etc/cairnstone/tls/kind
+systemctl is-active --quiet nginx && systemctl reload nginx || true
+systemd-run --on-active=3 --unit=cairnstone-ui-restart-le --collect systemctl restart cairnstone-ui || systemctl restart cairnstone-ui

@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology.tasks import on_calendar  # noqa: E402
+from cairnstone.tasks import on_calendar  # noqa: E402
 
 
 def test_calendars():

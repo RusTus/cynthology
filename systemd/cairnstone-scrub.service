@@ -1,0 +1,8 @@
+[Unit]
+Description=Cairnstone: start scheduled data scrubbing and drive self-tests
+
+[Service]
+Type=oneshot
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.storage scrub-due

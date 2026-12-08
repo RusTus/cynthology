@@ -1,6 +1,6 @@
 [Unit]
 Description=Cairnstone Surveillance: record camera %i
-After=network-online.target local-fs.target cynthology-unlock.service
+After=network-online.target local-fs.target cairnstone-unlock.service
 Wants=network-online.target
 
 [Service]
@@ -8,7 +8,7 @@ User=cyn-surveillance
 Group=cyn-surveillance
 UMask=0002
 Environment=CYN_STATE=/nonexistent
-ExecStart=/usr/lib/cynthology/cam-record %i
+ExecStart=/usr/lib/cairnstone/cam-record %i
 Restart=always
 RestartSec=10
 RuntimeDirectory=cyn-surveillance/%i

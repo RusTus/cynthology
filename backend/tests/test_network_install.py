@@ -8,8 +8,8 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import network as net  # noqa: E402
-from cynthology.network import Ipv4, NetConfig, Nic  # noqa: E402
+from cairnstone import network as net  # noqa: E402
+from cairnstone.network import Ipv4, NetConfig, Nic  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -68,7 +68,7 @@ def test_an_update_doesnt_add_them_again(tmp_path):
 
 
 def test_repeated_blocks_tidied():
-    from cynthology import netfallback as nf
+    from cairnstone import netfallback as nf
     head = "auto lo\niface lo inet loopback\n\nauto enp4s0\niface enp4s0 inet static\n    address 10.1.1.5/16\n\nauto enp6s0f0\niface enp6s0f0 inet dhcp\n"
     rep = "".join(f"\nallow-hotplug {p}\niface {p} inet dhcp\niface {p} inet6 auto\n" for p in ("enp4s0", "enp6s0f0", "enp9s0")) * 5
     assert nf.tidy_interfaces(head + rep) == head + "\nallow-hotplug enp9s0\niface enp9s0 inet dhcp\niface enp9s0 inet6 auto\n"
@@ -117,5 +117,5 @@ def test_dns_given_is_used_as_is(fake_net):
 
 
 def test_restore_clears_ports_before_bringing_them_up():
-    text = open(os.path.join(ROOT, "rootfs/usr/lib/cynthology/net-restart")).read()
+    text = open(os.path.join(ROOT, "rootfs/usr/lib/cairnstone/net-restart")).read()
     assert text.index("addr flush") < text.index("\nifup -a")

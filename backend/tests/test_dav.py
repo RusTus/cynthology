@@ -9,7 +9,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 pytest.importorskip("radicale")
-from cynthology import dav, ncsync  # noqa: E402
+from cairnstone import dav, ncsync  # noqa: E402
 
 who = {"user": "Bob", "admin": False}
 

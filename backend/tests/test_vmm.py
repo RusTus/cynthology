@@ -2,7 +2,7 @@ import os
 """VM definitions (libvirt XML) for Windows and Linux."""
 import xml.etree.ElementTree as ET
 
-from cynthology.vmm import VMSpec, render_xml
+from cairnstone.vmm import VMSpec, render_xml
 
 
 def test_linux_vm_on_the_lan():
@@ -32,7 +32,7 @@ def test_names_are_escaped_and_no_kvm_falls_back():
 
 
 def test_snapshot_names_never_collide(tmp_path, monkeypatch):
-    from cynthology import vmm
+    from cairnstone import vmm
     folder = tmp_path / "vm"
     (folder / ".snapshots").mkdir(parents=True)
     monkeypatch.setattr(vmm, "folder_of", lambda n: str(folder))
@@ -52,7 +52,7 @@ def test_quotes_in_attributes_are_escaped():
 
 
 def test_vm_follows_network_port():
-    from cynthology import vmm
+    from cairnstone import vmm
     xml = """<domain type='kvm'>
   <name>Sentora-Fagin</name>
   <metadata><cyn:vm xmlns:cyn="https://cynthology/vm"><cyn:os>linux</cyn:os><cyn:network>lan</cyn:network><cyn:port></cyn:port></cyn:vm></metadata>
@@ -75,7 +75,7 @@ def test_vm_follows_network_port():
 
 
 def test_boot_order_and_domstats():
-    from cynthology import vmm
+    from cairnstone import vmm
     xml = "<domain>\n  <os firmware='efi'>\n    <type arch='x86_64' machine='q35'>hvm</type>\n    <nvram>/x</nvram>\n    <boot dev='hd'/>\n    <boot dev='cdrom'/>\n    <bootmenu enable='yes'/>\n  </os>\n</domain>"
     cd = vmm.set_boot_order(xml, "cdrom")
     assert cd.index("dev='cdrom'") < cd.index("dev='hd'") and cd.count("<boot dev=") == 2 and "<nvram>/x</nvram>" in cd
@@ -85,14 +85,14 @@ def test_boot_order_and_domstats():
 
 
 def test_image_names():
-    from cynthology import vmm
+    from cairnstone import vmm
     assert vmm.IMAGE_RE.fullmatch("debian-13.2.0-amd64-netinst.iso") and vmm.IMAGE_RE.fullmatch("Win11_24H2 (x64).iso")
     for bad in ("../x.iso", "a/b.iso", ".hidden.iso", "x.exe", "x.iso\n"):
         assert not vmm.IMAGE_RE.fullmatch(bad)
 
 
 def test_clone_xml():
-    from cynthology.vmm import clone_xml
+    from cairnstone.vmm import clone_xml
     xml = """<domain type='kvm'>
   <name>web</name>
   <uuid>1b4e28ba-2fa1-11d2-883f-0016d3cca427</uuid>
@@ -113,7 +113,7 @@ def test_clone_xml():
 
 
 def test_protection_schedule_and_prune():
-    from cynthology.vmm import plan_due, to_prune
+    from cairnstone.vmm import plan_due, to_prune
     now = 1_000_000
     assert plan_due("hourly", None, now)
     assert not plan_due("off", None, now)
@@ -126,14 +126,14 @@ def test_protection_schedule_and_prune():
 
 
 def test_guests_conf():
-    from cynthology.vmm import guests_conf
+    from cairnstone.vmm import guests_conf
     t = guests_conf("shutdown", 300)
     assert "ON_BOOT=ignore\n" in t and "ON_SHUTDOWN=shutdown\n" in t and "SHUTDOWN_TIMEOUT=300\n" in t and "PARALLEL_SHUTDOWN=4" in t
     assert "PARALLEL_SHUTDOWN" not in guests_conf("suspend", 120)
 
 
 def test_vm_log_and_settings(tmp_path, monkeypatch):
-    from cynthology import vmm
+    from cairnstone import vmm
     monkeypatch.setattr(vmm, "LOG_FILE", str(tmp_path / "log.json"))
     monkeypatch.setattr(vmm, "GUESTS_CONF", str(tmp_path / "guests"))
     for i in range(vmm.LOG_MAX + 5):

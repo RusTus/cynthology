@@ -7,7 +7,7 @@ Only the person holding the secret key can make releases that NAS boxes accept.
 How it fits together:
 
 - `get.sh` holds the **public** key (`CYN_RELEASE_KEY`). It is installed on every NAS as
-  `/usr/lib/cynthology/get.sh` and is what `cairnstone update` and Control Panel → Update run.
+  `/usr/lib/cairnstone/get.sh` and is what `cairnstone update` and Control Panel → Update run.
 - The **secret** key lives only in the GitHub secret `MINISIGN_SECRET_KEY` (and in your own
   offline backup). The release workflow signs `cynthology-install.tar.gz` and the ISO with it
   and uploads the `.minisig` files next to them.

@@ -59,7 +59,7 @@ def test_installed_and_signed_in(api):
     assert api.get("/").status_code == 200
     me = api.get("/api/auth/me").json()
     assert me["user"] == USER and me["admin"]
-    assert "active" in ssh("systemctl is-active cynthology-ui smbd")
+    assert "active" in ssh("systemctl is-active cairnstone-ui smbd")
 
 
 def test_create_pool(api):
@@ -179,7 +179,7 @@ def test_every_page_opens_without_errors(api):
 def test_survives_reboot(api):
     ssh("sudo systemctl reboot", timeout=30)
     time.sleep(20)
-    wait(lambda: "active" in ssh("systemctl is-active cynthology-ui", timeout=20), timeout=600, step=10, what="reboot")
+    wait(lambda: "active" in ssh("systemctl is-active cairnstone-ui", timeout=20), timeout=600, step=10, what="reboot")
     c = httpx.Client(base_url=URL, verify=False, timeout=60)
     tok = wait(lambda: (lambda r: r.status_code == 200 and r.json()["token"])(
         c.post("/api/auth/login", json={"username": USER, "password": PASS})), timeout=300, what="sign-in after reboot")

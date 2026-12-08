@@ -8,7 +8,7 @@ os.environ["CYN_DEV"] = "1"
 
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import fileops, files, safepath  # noqa: E402
+from cairnstone import fileops, files, safepath  # noqa: E402
 
 USER = {"user": "alice", "admin": False}
 

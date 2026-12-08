@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import metrics  # noqa: E402
+from cairnstone import metrics  # noqa: E402
 
 
 def _fill(db, start, end, cpu=lambda ts: 50.0):

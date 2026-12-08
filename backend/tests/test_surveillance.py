@@ -2,8 +2,8 @@
 import os
 import time
 
-from cynthology import surveillance
-from cynthology.camargs import ffmpeg_args
+from cairnstone import surveillance
+from cairnstone.camargs import ffmpeg_args
 
 
 def test_ffmpeg_args_copy_and_segments():

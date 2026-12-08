@@ -1,6 +1,6 @@
 """Catalog apps that need HTTPS get nginx in front ("https"), published only on 127.0.0.1; ports are counted
 right (also 127.0.0.1:port:port lines), so a port clash is caught before installing."""
-from cynthology import apps
+from cairnstone import apps
 
 
 def test_catalog_https_apps():
@@ -10,7 +10,7 @@ def test_catalog_https_apps():
     assert apps.host_ports(vw) == {8222, 8223}
     site = apps.https_site(vw, ipv6=False)
     assert "listen 8222 ssl;" in site and "proxy_pass http://127.0.0.1:8223;" in site and "[::]" not in site
-    assert "/etc/cynthology/tls/key.pem" in site                   # (nginx holds the key, the app never sees it)
+    assert "/etc/cairnstone/tls/key.pem" in site                   # (nginx holds the key, the app never sees it)
     assert "docker compose" in " ".join(apps._start_cmd(vw)) and "nginx -t" in apps._start_cmd(vw)[4]
 
 

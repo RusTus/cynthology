@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from cynthology import assistant, assistmodels
-from cynthology.auth import require_admin
+from cairnstone import assistant, assistmodels
+from cairnstone.auth import require_admin
 
 
 def test_rating_for_a_12gb_card_and_46gb_of_memory():
@@ -102,7 +102,7 @@ def test_pull_rejects_odd_names(fake):
 
 
 def test_every_model_has_a_rating():
-    from cynthology import assistmodels as am
+    from cairnstone import assistmodels as am
     for m in am.LIBRARY:
         assert 1 <= am.SCORES[m[0]] <= 5, m[0]
     assert set(am.SCORES) == am.NAMES

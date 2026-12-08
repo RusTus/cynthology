@@ -87,7 +87,7 @@ server, or VM (VMware, Proxmox, Hyper-V, VirtualBox).
 | **External USB drives**: auto-mount on plug-in as shared folders `usbshare1…` (exFAT, NTFS, FAT32, ext4, Btrfs, XFS; HFS+ read-only), safe eject (refused while in use), format, never offered to Storage Manager; used by Backup | ✅ tested with hot-plugged USB in a VM |
 | File Station: browse, upload (drag & drop), download, new folder, rename, copy/move, delete to recycle bin, per-user share permissions | ✅ |
 | **Time Machine** for Macs over SMB (Bonjour-discovered, optional size limit); Apple SMB extensions on all shares | ✅ config, streams and Bonjour verified; ⚠️ not yet tried from a real Mac |
-| Users & groups (Linux + Samba passwords in sync), admin = `cynthology-admin`/`sudo` group | ✅ |
+| Users & groups (Linux + Samba passwords in sync), admin = `cairnstone-admin`/`sudo` group | ✅ |
 | Services: SMB, NFS, SSH, WS-Discovery, Bonjour, Docker, rsync | ✅ |
 | Resource Monitor (CPU, RAM, network, disk) | ✅ |
 | **Backup** (restic): encrypted, versioned backups of shared folders to a USB drive, another NAS/server (SFTP), S3-compatible cloud (Backblaze B2, Wasabi, AWS, MinIO) or a restic REST server; schedules, retention, integrity checks, browse & restore any version, email on failure | ✅ |
@@ -160,7 +160,7 @@ and reproduces the DSM 7 environment on Debian: `/var/packages/<pkg>` with
 `target/var/home/tmp/etc` on `/volume1/@app*`, a dedicated user per `conf/privilege`,
 `SYNOPKG_*` variables, `usr-local-linker`, `data-share` (shared folder + ACL), static and
 scripted (`install_uifile.sh`) wizards, and a systemd unit per package. Small shims for
-`synopkg`, `synoshare` and friends are in `rootfs/usr/lib/cynthology/syno-shims`.
+`synopkg`, `synoshare` and friends are in `rootfs/usr/lib/cairnstone/syno-shims`.
 
 Packages that depend on Synology's own building blocks get **stand-ins** (`pkgweb.py`):
 WebStation (Cairnstone's Web Station), PHP 8.2/8.3/8.4 (Debian's PHP 8.4), Apache 2.4,
@@ -179,7 +179,7 @@ Those show as "Not compatible". Packages built for ARM are refused.
 ```bash
 pip install fastapi uvicorn psutil pytest
 cd backend
-CYN_DEV=1 uvicorn cynthology.main:app --reload --port 5000   # log in as admin / admin, drives are mocked
+CYN_DEV=1 uvicorn cairnstone.main:app --reload --port 5000   # log in as admin / admin, drives are mocked
 python -m pytest tests
 ```
 

@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import settings, storage  # noqa: E402
+from cairnstone import settings, storage  # noqa: E402
 
 DAY = 86400
 

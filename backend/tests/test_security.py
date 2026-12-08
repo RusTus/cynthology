@@ -2,8 +2,8 @@
 import pytest
 from fastapi import HTTPException
 
-from cynthology import shares, webstation
-from cynthology.util import one_line, valid_nfs_clients
+from cairnstone import shares, webstation
+from cairnstone.util import one_line, valid_nfs_clients
 
 
 def test_one_line_strips_newlines():
@@ -38,7 +38,7 @@ def test_webstation_folder_ok():
 
 def test_tls_profiles():
     import ssl
-    from cynthology.tls import apply_profile
+    from cairnstone.tls import apply_profile
     for p, v in (("modern", ssl.TLSVersion.TLSv1_3), ("intermediate", ssl.TLSVersion.TLSv1_2), ("old", ssl.TLSVersion.TLSv1_2)):
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         apply_profile(ctx, p)
@@ -50,6 +50,6 @@ def test_tls_profiles():
 
 
 def test_cpu_vulnerabilities_shape():
-    from cynthology.tls import cpu_vulnerabilities
+    from cairnstone.tls import cpu_vulnerabilities
     for x in cpu_vulnerabilities():
         assert x["level"] in ("ok", "bad", "info") and x["name"] and x["state"]

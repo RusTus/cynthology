@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import mariadb10  # noqa: E402
+from cairnstone import mariadb10  # noqa: E402
 
 
 def test_password_and_wizard(tmp_path, monkeypatch):

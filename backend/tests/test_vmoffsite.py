@@ -7,7 +7,7 @@ import pytest
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import backup, vmoffsite, vmware  # noqa: E402
+from cairnstone import backup, vmoffsite, vmware  # noqa: E402
 from test_vmware import FakeVS, share  # noqa: E402,F401
 
 needs_restic = pytest.mark.skipif(not shutil.which("restic"), reason="restic isn't installed")

@@ -105,7 +105,7 @@ Boot the machine from the ISO and choose **Graphical install**. Answer the scree
 
 ## Help
 
-- Something not working? Run `sudo journalctl -u cynthology-ui -n 100` on the NAS and include the output when
+- Something not working? Run `sudo journalctl -u cairnstone-ui -n 100` on the NAS and include the output when
   you report it (GitHub → Issues).
 - Forgot your password? On the NAS screen: reboot, press `e` at the boot menu, add `init=/bin/bash` to the end of the
   line starting with `linux`, press Ctrl+X, then `mount -o remount,rw /`, `passwd <user>`, `exec /sbin/init`.

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Called by OpenVPN (route-up / route-pre-down) for Cairnstone's VPN client: the chosen apps' route.
+cd /opt/cairnstone/backend && CYN_STATE=/var/lib/cairnstone exec /usr/bin/python3 -m cairnstone.vpnclient tun-up

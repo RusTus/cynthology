@@ -4,7 +4,7 @@ import os
 import pytest
 from fastapi import HTTPException
 
-from cynthology import safepath
+from cairnstone import safepath
 
 
 @pytest.fixture

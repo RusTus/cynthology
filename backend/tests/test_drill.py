@@ -8,7 +8,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import backup, drill, shares  # noqa: E402
+from cairnstone import backup, drill, shares  # noqa: E402
 
 
 def node(path, size, mtime="2026-11-30T10:00:00.123456789Z"):

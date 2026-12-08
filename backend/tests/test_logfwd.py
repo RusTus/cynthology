@@ -10,9 +10,9 @@ os.environ["CYN_DEV"] = "1"
 
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import connections, kibana, logfwd  # noqa: E402
+from cairnstone import connections, kibana, logfwd  # noqa: E402
 
-OWN = {"_UID": "0", "_SYSTEMD_UNIT": "cynthology-ui.service"}         # (journald's own fields for the web service)
+OWN = {"_UID": "0", "_SYSTEMD_UNIT": "cairnstone-ui.service"}         # (journald's own fields for the web service)
 REC = {"__REALTIME_TIMESTAMP": "1765000000123456", "PRIORITY": "3", "SYSLOG_FACILITY": "3", "SYSLOG_IDENTIFIER": "smbd",
        "_PID": "812", "_SYSTEMD_UNIT": "smbd.service", "MESSAGE": "something broke\nsecond line", "__CURSOR": "c1"}
 
@@ -174,7 +174,7 @@ def test_forged_events_are_plain_log_lines():
     assert logfwd.to_event({**forged, **OWN, "CYN_TYPE": "type"})["type"] == "log"       # (unknown kinds: no)
     fake = {**REC, "SYSLOG_IDENTIFIER": "smbd_audit", "_EXE": "/usr/bin/python3", "MESSAGE": "bob|1.2.3.4|docs|unlinkat|ok|payroll.xlsx"}
     assert logfwd.to_event(fake)["type"] == "log"
-    assert logfwd.to_event({**REC, **OWN, "CYN_TYPE": "backup", "CYN_DATA": "{}", "_SYSTEMD_UNIT": "cynthology-backup.service"})["type"] == "backup"
+    assert logfwd.to_event({**REC, **OWN, "CYN_TYPE": "backup", "CYN_DATA": "{}", "_SYSTEMD_UNIT": "cairnstone-backup.service"})["type"] == "backup"
     assert logfwd.to_event({**REC, "SYSLOG_FACILITY": "999"})["facility"] == 23
 
 

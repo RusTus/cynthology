@@ -10,7 +10,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import fans  # noqa: E402
+from cairnstone import fans  # noqa: E402
 
 ADMIN = {"user": "chris", "admin": True}
 
@@ -148,7 +148,7 @@ def test_give_back_when_a_write_fails(board, monkeypatch):
 
 
 def test_unknown_drive_temperature_is_not_asleep(monkeypatch):
-    from cynthology import hardware, storage
+    from cairnstone import hardware, storage
     monkeypatch.setattr(hardware, "hard_drives", lambda: [{"name": "sda"}, {"name": "sdb"}, {"name": "sdc"}])
     monkeypatch.setattr(storage, "smart", lambda n, let_sleep: {"sda": {"asleep": True}, "sdb": {}}.get(n) or (_ for _ in ()).throw(RuntimeError()))
     d = fans.drive_temps()

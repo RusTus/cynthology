@@ -1,0 +1,13 @@
+[Unit]
+Description=Cairnstone: VMs "on your network" follow the NAS's network port (before libvirt starts them)
+After=network-online.target
+Wants=network-online.target
+Before=libvirtd.service virtqemud.service libvirt-guests.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.vmm follow-ports
+
+[Install]
+WantedBy=multi-user.target

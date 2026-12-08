@@ -32,7 +32,7 @@ Use one of the backup codes you saved when you turned it on. Otherwise another a
 **Reset 2-step** for your account (Control Panel > Users & Groups). If you're the only administrator, at the NAS's
 console:
 ```
-sudo python3 -c "import json,sys; p='/var/lib/cynthology/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
+sudo python3 -c "import json,sys; p='/var/lib/cairnstone/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
 ```
 
 ## A shared folder is "locked"

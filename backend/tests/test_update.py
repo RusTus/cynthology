@@ -1,7 +1,7 @@
 
 
 def test_version_order_with_prereleases():
-    from cynthology.update import vkey
+    from cairnstone.update import vkey
     order = ["0.52.0-alpha", "0.53.0", "1.0.0-beta.1", "1.0.0-beta.2", "1.0.0-beta.10", "1.0.0-rc.1", "1.0.0", "1.0.1"]
     assert sorted(order, key=vkey) == order
 
@@ -9,7 +9,7 @@ def test_version_order_with_prereleases():
 def test_changed_update_target_requires_new_confirmation(monkeypatch):
     import pytest
     from fastapi import HTTPException
-    from cynthology import update
+    from cairnstone import update
 
     monkeypatch.setattr(update, "DEV", False)
     monkeypatch.setattr(update, "channel", lambda action: {
@@ -25,7 +25,7 @@ def test_changed_update_target_requires_new_confirmation(monkeypatch):
 
 
 def test_non_admin_update_status_reuses_failed_check(monkeypatch):
-    from cynthology import update
+    from cairnstone import update
 
     calls = []
     monkeypatch.setattr(update, "DEV", True)

@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import clonezilla as cz  # noqa: E402
+from cairnstone import clonezilla as cz  # noqa: E402
 
 SF_MBR = """label: dos
 label-id: 0x711d3555
@@ -90,7 +90,7 @@ def test_rebuild_round_trip(tmp_path, monkeypatch):
     (img / "parts").write_text("sda1 sda2\n")
     (img / "clonezilla-img").write_text("")
     monkeypatch.setattr(cz, "_work_dir", lambda p: str(tmp_path))
-    import cynthology.vmbrowse as vb
+    import cairnstone.vmbrowse as vb
     monkeypatch.setattr(vb, "_udev_rule", lambda: None)
     entry = {"share": "backup", "rel": "img/2026-12-01-12-img", "path": str(img)}
     key = cz._key(entry, "sda")
@@ -110,7 +110,7 @@ def test_rebuild_round_trip(tmp_path, monkeypatch):
 
 def test_attach_mounts_each_file_system(monkeypatch):
     """_attach on a real NAS (system calls faked): a file system on the image is mounted under MNT/<id>/<n>."""
-    import cynthology.vmbrowse as vb
+    import cairnstone.vmbrowse as vb
     calls, mounted = [], []
     monkeypatch.setattr(vb, "_host_vgs", lambda: set())
     monkeypatch.setattr(vb, "_udev_rule", lambda: None)

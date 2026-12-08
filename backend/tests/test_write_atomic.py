@@ -3,7 +3,7 @@ import json
 import os
 import threading
 
-from cynthology.util import write_atomic, write_json
+from cairnstone.util import write_atomic, write_json
 
 
 def test_keeps_mode_and_replaces(tmp_path):
@@ -46,7 +46,7 @@ def test_text(tmp_path):
 
 
 def test_new_top_level_state_is_private(tmp_path, monkeypatch):
-    from cynthology import util
+    from cairnstone import util
 
     monkeypatch.setattr(util, "STATE_DIR", str(tmp_path))
     path = tmp_path / "credentials.json"

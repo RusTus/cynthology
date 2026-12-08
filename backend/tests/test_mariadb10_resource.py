@@ -1,7 +1,7 @@
 """conf/resource mariadb10-db -> SQL (MantisBT's resource as the example)."""
 import pytest
 
-from cynthology.mariadb10 import resource_sql
+from cairnstone.mariadb10 import resource_sql
 
 RES = {"admin-account-m10": "root", "admin-pw-m10": "{{wizard_mysql_password_root}}",
        "create-db": {"db-collision": "skip", "db-name": "mantisbt", "flag": "{{wizard_create_db}}"},

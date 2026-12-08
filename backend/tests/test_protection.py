@@ -4,7 +4,7 @@ import time
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import protection  # noqa: E402
+from cairnstone import protection  # noqa: E402
 
 SNAPS = {"supported": True, "schedule": "daily", "count": 7}
 NOW = time.time()
@@ -52,7 +52,7 @@ def test_fixes():
 
 
 def test_digest_lists_unprotected_folders(monkeypatch):
-    from cynthology import digest
+    from cairnstone import digest
     monkeypatch.setattr(protection, "overview", lambda: [
         {"share": "scans", "level": "exposed", "reasons": ["No backup: this data exists only on this NAS."]},
         {"share": "photos", "level": "good", "reasons": []}])
@@ -73,7 +73,7 @@ def test_destinations(tmp_path):
 
 
 def _overview(monkeypatch, tmp_path, tasks):
-    from cynthology import backup, shares as shares_mod
+    from cairnstone import backup, shares as shares_mod
     sh = [{"name": n, "path": str(tmp_path / n)} for n in ("BACKUPS", "downloads", "photos")]
     for s in sh:
         os.makedirs(s["path"], exist_ok=True)
@@ -106,7 +106,7 @@ def test_copy_and_skipped_levels(monkeypatch, tmp_path):
 
 
 def test_digest_skips_uncounted(monkeypatch):
-    from cynthology import digest
+    from cairnstone import digest
     monkeypatch.setattr(protection, "overview", lambda: [
         {"share": "BACKUPS", "level": "copy", "reasons": ["Holds backups"]},
         {"share": "downloads", "level": "skipped", "reasons": ["Marked"]},

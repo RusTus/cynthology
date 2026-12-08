@@ -1,0 +1,12 @@
+[Unit]
+Description=Cairnstone Photos: bring the index up to date
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=2G
+TimeoutStartSec=12h
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.photos index

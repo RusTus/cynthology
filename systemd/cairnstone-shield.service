@@ -1,0 +1,12 @@
+[Unit]
+Description=Cairnstone Ransomware Shield: look at what was written to the shared folders
+
+[Service]
+Type=oneshot
+Nice=5
+IOSchedulingClass=best-effort
+MemoryMax=512M
+TimeoutStartSec=15min
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.shield check

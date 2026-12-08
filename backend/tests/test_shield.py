@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import shares, shield, snapshots  # noqa: E402
+from cairnstone import shares, shield, snapshots  # noqa: E402
 
 RAND = os.urandom(8192)
 PDF = b"%PDF-1.7\n" + b"1 0 obj << /Type /Catalog >> endobj\n" * 100

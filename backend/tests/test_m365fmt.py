@@ -1,5 +1,5 @@
 """Calendars and contacts as .ics / .vcf (m365fmt)."""
-from cynthology import m365fmt as f
+from cairnstone import m365fmt as f
 
 
 def test_rrule():

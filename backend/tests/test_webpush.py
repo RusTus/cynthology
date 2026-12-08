@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: E402
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import notify, webpush as wp  # noqa: E402
+from cairnstone import notify, webpush as wp  # noqa: E402
 
 ADMIN = {"user": "chris", "admin": True}
 

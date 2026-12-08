@@ -1,6 +1,6 @@
 import pytest
 
-from cynthology.raidplan import MiB, plan
+from cairnstone.raidplan import MiB, plan
 
 TB = 10**12
 

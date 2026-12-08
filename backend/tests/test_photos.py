@@ -9,7 +9,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import files, photos, preview, shares  # noqa: E402
+from cairnstone import files, photos, preview, shares  # noqa: E402
 
 PIL = pytest.importorskip("PIL.Image")
 
@@ -136,7 +136,7 @@ def test_thumbnails_made_ahead_of_time(env):
 # ---------- places & people ----------
 
 def test_places_offline_lookup():
-    from cynthology import places
+    from cairnstone import places
     assert places.lookup(52.3725, 4.8836)["city"] == "Amsterdam"
     assert places.lookup(48.8566, 2.3522)["city"] == "Paris"          # (not one of its districts)
     assert places.lookup(48.80, 2.13)["city"] == "Versailles"         # (not Paris, 15 km away)
@@ -156,7 +156,7 @@ def _fake_faces(monkeypatch):
     """Stand-in for OpenCV: who is in which photo, by file name."""
     import base64
     import numpy as np
-    from cynthology import faces
+    from cairnstone import faces
     def vec(i):
         v = np.zeros(128, np.float32); v[i] = 1; v[i + 1] = 0.1
         return base64.b64encode((v / np.linalg.norm(v)).tobytes()).decode()
@@ -227,7 +227,7 @@ def test_people_merge_remove_and_turn_off(env, monkeypatch):
     # turned off: every face and person is gone
     c.app.dependency_overrides[photos.require_admin] = lambda: dict(who)
     assert c.put("/api/photos/settings", json={"shares": ["photo"], "personal": True, "faces": True}).status_code == 200
-    monkeypatch.setattr(__import__("cynthology.faces", fromlist=["x"]), "ready", lambda cfg: cfg.get("faces"))
+    monkeypatch.setattr(__import__("cairnstone.faces", fromlist=["x"]), "ready", lambda cfg: cfg.get("faces"))
     assert c.put("/api/photos/settings", json={"shares": ["photo"], "personal": True, "faces": False}).status_code == 200
     assert c.get("/api/photos/people", params={"hidden": True}).json() == []
 

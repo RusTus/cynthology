@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from cynthology import spk
+from cairnstone import spk
 
 
 def _stage(tmp_path, priv):

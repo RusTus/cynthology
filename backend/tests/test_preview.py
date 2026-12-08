@@ -8,7 +8,7 @@ import pytest  # noqa: E402
 PIL = pytest.importorskip("PIL")
 from PIL import Image  # noqa: E402
 
-from cynthology import preview  # noqa: E402
+from cairnstone import preview  # noqa: E402
 
 
 def test_kinds():

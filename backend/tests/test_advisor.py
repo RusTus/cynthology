@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import advisor, notify  # noqa: E402
+from cairnstone import advisor, notify  # noqa: E402
 
 
 def test_scan_shape_and_daily_only_reports_new(tmp_path, monkeypatch):
@@ -26,7 +26,7 @@ def test_scan_shape_and_daily_only_reports_new(tmp_path, monkeypatch):
 
 
 def test_data_protection_gaps(monkeypatch):
-    from cynthology import backup, settings, shares, storage
+    from cairnstone import backup, settings, shares, storage
     monkeypatch.setattr(shares, "load", lambda: [{"name": "photos", "path": "/volume1/photos"},
                                                  {"name": "docs", "path": "/volume1/docs"},
                                                  {"name": "usbdisk", "path": "/volumeUSB1/usbshare", "usb": True}])
@@ -42,7 +42,7 @@ def test_data_protection_gaps(monkeypatch):
 
 
 def test_smart_tests_scheduled(monkeypatch):
-    from cynthology import storage, tasks
+    from cairnstone import storage, tasks
     monkeypatch.setattr(tasks, "load", lambda: [])
     assert {x["id"]: x for x in advisor.data()}["smart-tests"]["status"] == "ok"        # (on by default)
     monkeypatch.setattr(storage, "smart_tests_on", lambda: False)

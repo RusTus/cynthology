@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import spk  # noqa: E402
+from cairnstone import spk  # noqa: E402
 
 
 def test_encrypted_synology_package_is_explained(tmp_path):

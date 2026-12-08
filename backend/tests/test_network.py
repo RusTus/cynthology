@@ -5,8 +5,8 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import network  # noqa: E402
-from cynthology.network import Bond, Ipv4, NetConfig, Nic, render, validate  # noqa: E402
+from cairnstone import network  # noqa: E402
+from cairnstone.network import Bond, Ipv4, NetConfig, Nic, render, validate  # noqa: E402
 
 NICS = ["ens33", "ens34", "ens35"]
 
@@ -61,7 +61,7 @@ def test_valid_config_passes():
 
 
 def test_vlans_render_and_validate():
-    from cynthology.network import Vlan
+    from cairnstone.network import Vlan
     c = cfg(vlans=[Vlan(parent="ens34", id=20, ipv4=Ipv4(mode="static", address="10.20.0.5/24")),
                    Vlan(parent="ens34", id=10)])
     validate(c, NICS)
@@ -77,7 +77,7 @@ def test_vlans_render_and_validate():
 
 
 def test_render_balance_xor():
-    from cynthology.network import Bond
+    from cairnstone.network import Bond
     c = cfg(nics=[Nic(name="ens33"), Nic(name="ens34")],
             bonds=[Bond(name="bond0", mode="balance-xor", members=["ens33", "ens34"], ipv4=Ipv4(mode="dhcp"))])
     out = render(c)
@@ -86,7 +86,7 @@ def test_render_balance_xor():
 
 
 def test_static_routes_render_and_validate():
-    from cynthology.network import Route
+    from cairnstone.network import Route
     c = cfg(routes=[Route(dest="10.20.5.0/16", gateway="192.168.1.254", dev="ens33"),
                     Route(dest="172.16.0.0/12", gateway="10.0.0.1", dev="ens34", enabled=False)])
     validate(c, NICS)
@@ -106,7 +106,7 @@ def test_static_routes_render_and_validate():
 
 
 def test_reset_to_dhcp(tmp_path, monkeypatch):
-    from cynthology import network
+    from cairnstone import network
     monkeypatch.setattr(network, "IFACES", str(tmp_path / "interfaces"))
     monkeypatch.setattr(network, "BACKUP", str(tmp_path / "interfaces.cyn-previous"))
     monkeypatch.setattr(network, "CFG", str(tmp_path / "network.json"))
@@ -120,7 +120,7 @@ def test_reset_to_dhcp(tmp_path, monkeypatch):
 
 
 def test_ports_not_in_the_settings_are_listed():
-    from cynthology import network as nw
+    from cairnstone import network as nw
     cfg = {"nics": [{"name": "enp3s0", "enabled": True, "mtu": 1500, "ipv4": {"mode": "static", "address": "10.1.1.5/16", "gateway": ""}}], "bonds": []}
     out = nw.with_all_ports(cfg, ["enp4s0", "enp6s0f0"])
     assert [n["name"] for n in out["nics"]] == ["enp3s0", "enp4s0", "enp6s0f0"] and not out["nics"][1]["enabled"]

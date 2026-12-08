@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology.logcenter import parse_audit  # noqa: E402
+from cairnstone.logcenter import parse_audit  # noqa: E402
 
 
 def test_parse_audit():

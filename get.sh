@@ -10,7 +10,7 @@
 #   CYN_BRANCH=main            install development code from a branch of RusTus/cynthology (NOT signed -
 #                              experimental; pinned to the branch's newest commit, or CYN_COMMIT=<sha>)
 #   CYN_CHANNEL=main           (older name for CYN_BRANCH=main)
-# What was installed is recorded in /etc/cynthology-build.json (channel, branch, commit, signed).
+# What was installed is recorded in /etc/cairnstone-build.json (channel, branch, commit, signed).
 set -euo pipefail
 
 REPO="RusTus/cynthology"
@@ -31,7 +31,7 @@ older() { [ "$(vkey "$1")" \< "$(vkey "$2")" ]; }
 
 [ "$(id -u)" = 0 ] || die "run as root:  wget -qO- https://raw.githubusercontent.com/$REPO/main/get.sh | sudo bash"
 # The matching rollback script reuses this descriptor for nested save/restore calls.
-UPDATE_LOCK=/run/cynthology-update.lock
+UPDATE_LOCK=/run/cairnstone-update.lock
 if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
   exec 9>>"$UPDATE_LOCK"
   flock -n 9 || die "another Cairnstone install or rollback is running"
@@ -42,8 +42,8 @@ if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
   echo "Cairnstone is built for a clean Debian 13 (trixie) install. This system is: ${PRETTY_NAME:-unknown}."
   [ "${CYN_FORCE:-0}" = 1 ] || die "set CYN_FORCE=1 to try anyway."
 fi
-if [ -e /etc/cynthology-release ]; then
-  echo "Cairnstone $(cat /etc/cynthology-release) is already installed - upgrading in place."
+if [ -e /etc/cairnstone-release ]; then
+  echo "Cairnstone $(cat /etc/cairnstone-release) is already installed - upgrading in place."
 fi
 # a desktop environment would fight over ports, networking and power management
 if dpkg -l 2>/dev/null | grep -qE '^ii\s+(gnome-shell|plasma-desktop|xfce4-session|lxqt-session|cinnamon) '; then
@@ -114,7 +114,7 @@ if [ -n "$CYN_RELEASE_KEY" ] && [ -z "$BRANCH" ]; then
   if [ -n "${CYN_VERSION:-}" ] && [ "${CYN_VERSION#v}" != "$SIGNED" ]; then
     die "asked for $CYN_VERSION but the signed file is version $SIGNED"
   fi
-  CUR=$(cat /etc/cynthology-release 2>/dev/null || true)
+  CUR=$(cat /etc/cairnstone-release 2>/dev/null || true)
   case "$CUR" in [0-9]*) ;; *) CUR="" ;; esac           # (development installs have no version number)
   if [ -n "$CUR" ] && [ "$CUR" != "$SIGNED" ] && older "$SIGNED" "$CUR" \
      && [ "${CYN_ALLOW_DOWNGRADE:-0}" != 1 ]; then
@@ -152,10 +152,14 @@ ADMIN="${SUDO_USER:-}"
 # Rollback point: the installed release and its settings are saved first (the newest 2 are kept). If the
 # new version doesn't come up, the previous one is put back by itself; the Update page can also go back.
 POINT=""
-if [ -x /usr/lib/cynthology/rollback ] && [ "${CYN_NO_ROLLBACK:-0}" != 1 ] && [ -e /etc/cynthology-release ]; then
-  POINT=$(/usr/lib/cynthology/rollback save "${SIGNED:-new}" | tee -a /dev/stderr | sed -n 's/^POINT=//p') || POINT=""
+if [ -x /usr/lib/cairnstone/rollback ] && [ "${CYN_NO_ROLLBACK:-0}" != 1 ] && [ -e /etc/cairnstone-release ]; then
+  POINT=$(/usr/lib/cairnstone/rollback save "${SIGNED:-new}" | tee -a /dev/stderr | sed -n 's/^POINT=//p') || POINT=""
 fi
 rc=0
+# (a release from before the rename only knows the old names: move this system back to them first)
+if grep -q '^DEST=/opt/cynthology' "$TMP/src/install.sh" && [ -d /opt/cairnstone ] && [ ! -L /opt/cairnstone ]; then
+  python3 /usr/lib/cairnstone/rename-migrate back "$TMP/src"
+fi
 SUDO_USER="$ADMIN" bash "$TMP/src/install.sh" 9>&- || rc=$?
 if [ -n "$POINT" ]; then
   up=0
@@ -169,12 +173,13 @@ if [ -n "$POINT" ]; then
   fi
   if [ $up != 1 ]; then
     echo "==> The new version didn't start properly (install rc=$rc) - going back to the previous one"
-    echo "rolled-back" > /var/lib/cynthology/update-result      # (read when the web UI starts again)
-    /usr/lib/cynthology/rollback restore "$(basename "$POINT")" \
-      || { rm -f /var/lib/cynthology/update-result; die "rolling back failed too - see this log"; }
+    echo "rolled-back" > /var/lib/cairnstone/update-result      # (read when the web UI starts again)
+    /usr/lib/cairnstone/rollback restore "$(basename "$POINT")" \
+      || { rm -f /var/lib/cairnstone/update-result; die "rolling back failed too - see this log"; }
     exit 1
   fi
 fi
 # (also when the branch's own install.sh doesn't know BUILD yet)
-printf '%s\n' "$BUILD_JSON" > /etc/cynthology-build.json
-echo "==> Installed: $(cat /etc/cynthology-release 2>/dev/null)${BRANCH:+ (branch $BRANCH, commit ${SHA:0:12}, not signed)}"
+if [ -d /opt/cairnstone ]; then BUILDF=/etc/cairnstone-build.json; else BUILDF=/etc/cynthology-build.json; fi   # (went back to a release from before the rename)
+printf '%s\n' "$BUILD_JSON" > "$BUILDF"
+echo "==> Installed: $(cat /etc/cairnstone-release 2>/dev/null)${BRANCH:+ (branch $BRANCH, commit ${SHA:0:12}, not signed)}"

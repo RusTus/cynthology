@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import php83  # noqa: E402
+from cairnstone import php83  # noqa: E402
 
 
 def test_pin_only_php83():

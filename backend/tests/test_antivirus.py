@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import antivirus, shares  # noqa: E402
+from cairnstone import antivirus, shares  # noqa: E402
 
 
 @pytest.fixture

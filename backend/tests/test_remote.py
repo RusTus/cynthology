@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from cynthology import firewall as fw
-from cynthology import remote
+from cairnstone import firewall as fw
+from cairnstone import remote
 
 KEY = os.path.join(os.path.dirname(__file__), "data", "tailscale-archive-keyring.gpg")
 

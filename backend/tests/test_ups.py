@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import ups  # noqa: E402
+from cairnstone import ups  # noqa: E402
 
 
 def cfg(**kw):

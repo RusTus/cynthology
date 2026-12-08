@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import firewall as fw  # noqa: E402
+from cairnstone import firewall as fw  # noqa: E402
 
 
 def cfg(**kw):
@@ -54,7 +54,7 @@ def test_validation():
 
 
 def test_block_list():
-    from cynthology.firewall import Config, _allowed, needed, render, validate
+    from cairnstone.firewall import Config, _allowed, needed, render, validate
     cfg = Config(autoblock={"enabled": False, "denied": ["203.0.113.7", "198.51.100.0/24", "2001:db8::/32"]})
     validate(cfg)
     d = cfg.model_dump()

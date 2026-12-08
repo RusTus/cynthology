@@ -1,0 +1,10 @@
+[Unit]
+Description=Cairnstone DDNS update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cairnstone/backend
+Environment=CYN_STATE=/var/lib/cairnstone
+ExecStart=/usr/bin/python3 -m cairnstone.ddns

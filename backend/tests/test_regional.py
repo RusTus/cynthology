@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import setup  # noqa: E402
+from cairnstone import setup  # noqa: E402
 
 
 def test_time_server_config():

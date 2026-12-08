@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import diskerrors, storage  # noqa: E402
+from cairnstone import diskerrors, storage  # noqa: E402
 
 STATS = """[/dev/md2].write_io_errs    0
 [/dev/md2].read_io_errs     3

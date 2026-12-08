@@ -6,7 +6,7 @@ from fastapi import HTTPException
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import space  # noqa: E402
+from cairnstone import space  # noqa: E402
 
 MB = 1 << 20
 
@@ -62,7 +62,7 @@ def test_delete_keeps_one_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(space, "DIR", str(tmp_path / "state"))
     share = {"name": "data", "path": root, "recycle_bin": True}
     monkeypatch.setattr(space.shares_mod, "load", lambda: [share])
-    from cynthology import files
+    from cairnstone import files
     monkeypatch.setattr(files.shares_mod, "load", lambda: [share])
     res = space.scan_folder(root)
     space._write(space.result_path("data"), res)

@@ -1,8 +1,0 @@
-[Unit]
-Description=Cairnstone Surveillance: delete recordings past their retention
-
-[Service]
-Type=oneshot
-Environment=CYN_STATE=/var/lib/cynthology
-WorkingDirectory=/opt/cynthology/backend
-ExecStart=/usr/bin/python3 -m cynthology.surveillance enforce

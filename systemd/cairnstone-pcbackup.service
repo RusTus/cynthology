@@ -1,0 +1,10 @@
+[Unit]
+Description=Cairnstone Active Backup: remove old versions, report computers that stopped backing up
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.pcbackup maintain

@@ -6,9 +6,9 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, fileservices, privileges, shares  # noqa: E402
+from cairnstone import auth, fileservices, privileges, shares  # noqa: E402
 
-GROUPS = {"alice": {"users", "sales"}, "bob": {"users"}, "boss": {"users", "sales", "cynthology-admin"}}
+GROUPS = {"alice": {"users", "sales"}, "bob": {"users"}, "boss": {"users", "sales", "cairnstone-admin"}}
 
 
 @pytest.fixture

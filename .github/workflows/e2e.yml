@@ -106,7 +106,7 @@ jobs:
           cp /tmp/e2e/serial.log e2e-artifacts/ 2>/dev/null || true
           if [ -f /tmp/e2e/env ]; then
             . /tmp/e2e/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cynthology-ui --no-pager -n 300; sudo tail -n 60 /run/cyn-pkg/*.log; sudo tail -n 30 /var/log/apache2/error.log' > e2e-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cairnstone-ui --no-pager -n 300; sudo tail -n 60 /run/cyn-pkg/*.log; sudo tail -n 30 /var/log/apache2/error.log' > e2e-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4
@@ -162,7 +162,7 @@ jobs:
           cp /tmp/e2e-storage/serial.log storage-artifacts/ 2>/dev/null || true
           if [ -f /tmp/e2e-storage/env ]; then
             . /tmp/e2e-storage/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /proc/mdstat; sudo mdadm --detail --scan; grep ARRAY /etc/mdadm/mdadm.conf; sudo cat /var/lib/cynthology/assemble.log; sudo journalctl -b -u cynthology-unlock --no-pager; for d in /dev/sd?1 /dev/sd?2; do echo == $d; sudo mdadm --examine $d 2>&1 | grep -E "UUID|Events|Raid Devices|Device Role|Array State|Update Time"; done; sudo journalctl -b --no-pager | grep -iE "md[0-9]|mdadm" | tail -60; sudo journalctl -u cynthology-ui --no-pager -n 100' > storage-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /proc/mdstat; sudo mdadm --detail --scan; grep ARRAY /etc/mdadm/mdadm.conf; sudo cat /var/lib/cairnstone/assemble.log; sudo journalctl -b -u cairnstone-unlock --no-pager; for d in /dev/sd?1 /dev/sd?2; do echo == $d; sudo mdadm --examine $d 2>&1 | grep -E "UUID|Events|Raid Devices|Device Role|Array State|Update Time"; done; sudo journalctl -b --no-pager | grep -iE "md[0-9]|mdadm" | tail -60; sudo journalctl -u cairnstone-ui --no-pager -n 100' > storage-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4
@@ -211,8 +211,10 @@ jobs:
           . /tmp/e2e-upgrade/env
           E2E_DIR=/tmp/e2e-upgrade CYN_E2E_PHASE=before pytest -q tests/e2e/test_upgrade.py -x
 
-      - name: Upgrade to this commit
+      - name: Upgrade to this commit (with the installed version's own updater)
         run: tests/e2e/install-checkout.sh /tmp/e2e-upgrade 2223
+        env:
+          E2E_VIA_UPDATER: "1"
 
       - name: Check that everything survived
         run: |
@@ -225,7 +227,7 @@ jobs:
           mkdir -p upgrade-artifacts
           if [ -f /tmp/e2e-upgrade/env ]; then
             . /tmp/e2e-upgrade/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cynthology-ui --no-pager -n 300' > upgrade-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/install.log; sudo journalctl -u cairnstone-ui --no-pager -n 300' > upgrade-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4
@@ -280,7 +282,7 @@ jobs:
           mkdir -p rollback-artifacts
           if [ -f /tmp/e2e-rollback/env ]; then
             . /tmp/e2e-rollback/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/update.log; sudo cat /var/lib/cynthology/update.log; sudo ls -la /var/lib/cynthology-rollback; sudo journalctl -u cynthology-ui --no-pager -n 200' > rollback-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'cat /tmp/update.log; sudo cat /var/lib/cairnstone/update.log; sudo ls -la /var/lib/cairnstone-rollback; sudo journalctl -u cairnstone-ui --no-pager -n 200' > rollback-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4
@@ -346,7 +348,7 @@ jobs:
           mkdir -p e2e-artifacts
           if [ -f /tmp/e2e/env ]; then
             . /tmp/e2e/env
-            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'sudo journalctl -u cynthology-ui --no-pager -n 500; systemctl --failed' > e2e-artifacts/vm-logs.txt 2>&1 || true
+            $CYN_E2E_SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null 'sudo journalctl -u cairnstone-ui --no-pager -n 500; systemctl --failed' > e2e-artifacts/vm-logs.txt 2>&1 || true
           fi
 
       - uses: actions/upload-artifact@v4

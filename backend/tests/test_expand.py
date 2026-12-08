@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology.storage import ALIGN, MIN_GROW, plan_expand  # noqa: E402
+from cairnstone.storage import ALIGN, MIN_GROW, plan_expand  # noqa: E402
 
 G = 1 << 21          # 1 GiB in sectors
 
@@ -66,7 +66,7 @@ def test_interrupted_expansion_is_finished():
 
 
 def test_mdadm_conf_lines_clean_and_stable():
-    from cynthology.storage import mdadm_conf_lines
+    from cairnstone.storage import mdadm_conf_lines
     scan = ('mdadm: Value "cyntest:cyn1t3" cannot be set as devname. Reason: Not POSIX compatible. Value ignored.\n'
             "ARRAY /dev/md/cyn1t1 metadata=1.2 UUID=aa\n"
             "ARRAY /dev/md/cyntest:cyn1t3 metadata=1.2 UUID=bb\n"
@@ -81,7 +81,7 @@ def test_mdadm_conf_lines_clean_and_stable():
 
 
 def test_mdadm_conf_lines_one_per_array_no_spare_count():
-    from cynthology.storage import mdadm_conf_lines
+    from cairnstone.storage import mdadm_conf_lines
     scan = ("ARRAY /dev/md/cyn1t1 metadata=1.2 spares=1 UUID=aa\n"
             "ARRAY /dev/md/host:cyn1t1 metadata=1.2 spares=1 UUID=aa\n")
     assert mdadm_conf_lines(scan) == ["ARRAY /dev/md/cyn1t1 metadata=1.2 UUID=aa"]

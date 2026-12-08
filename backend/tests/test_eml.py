@@ -4,7 +4,7 @@ from email.message import EmailMessage
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import files, preview  # noqa: E402
+from cairnstone import files, preview  # noqa: E402
 
 
 def _msg(tmp_path):
@@ -43,7 +43,7 @@ def test_message_is_shown_safely(tmp_path, monkeypatch):
 
 
 def test_sanitizer_drops_everything_active():
-    from cynthology import emlworker
+    from cairnstone import emlworker
     evil = ('<me<meta>ta http-equiv=refresh content="0;url=https://evil/t"><ba<base>se href=https://evil/>'
             '<link rel="dns-prefetch" href="//rcpt.track.evil"><script>alert(1)</script>'
             '<a href="https://evil.example/" rel="opener" style="position:fixed">View invoice</a>'
@@ -73,5 +73,5 @@ def test_mime_bomb_is_refused_quickly(tmp_path, monkeypatch):
 
 
 def preview_cap():
-    from cynthology import emlworker
+    from cairnstone import emlworker
     return emlworker.MAX_PARTS

@@ -3,6 +3,6 @@ Description=Cairnstone: a card went in or out of card reader %I
 
 [Service]
 Type=oneshot
-Environment=CYN_STATE=/var/lib/cynthology
-WorkingDirectory=/opt/cynthology/backend
-ExecStart=/usr/bin/python3 -m cynthology.usb change %I
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.usb change %I

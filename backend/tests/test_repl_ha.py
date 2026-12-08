@@ -3,7 +3,7 @@ import time
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import repl  # noqa: E402
+from cairnstone import repl  # noqa: E402
 
 
 def test_watch_alerts(tmp_path, monkeypatch):
@@ -32,7 +32,7 @@ def test_replace_live_keeps_old(tmp_path, monkeypatch):
     (replica / "new.txt").write_text("from primary")
     monkeypatch.setattr(repl.shares_mod, "load", lambda: [{"name": "docs", "path": str(live)}])
     monkeypatch.setattr(repl.shares_mod, "write_configs", lambda s: None)
-    import cynthology.notify as nt
+    import cairnstone.notify as nt
     monkeypatch.setattr(nt, "notify", lambda *a, **k: None)
     r = repl._replace_live({"name": "docs", "path": str(live)}, str(replica), repl.Failover(source="nas1", share="docs", snapshot="x", new_name="docs", replace=True))
     assert (live / "new.txt").read_text() == "from primary" and not (live / "old.txt").exists()

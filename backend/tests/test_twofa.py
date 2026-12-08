@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import auth, settings, twofa  # noqa: E402
+from cairnstone import auth, settings, twofa  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +60,7 @@ def test_backup_codes_single_use():
 
 def client():
     from fastapi.testclient import TestClient
-    from cynthology.main import app
+    from cairnstone.main import app
     return TestClient(app)
 
 

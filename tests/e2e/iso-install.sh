@@ -42,11 +42,11 @@ done
 SSH="sshpass -p Passw0rd!iso ssh -p 2223 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 nasadmin@127.0.0.1"
 if ! { [ "${code:-}" = 200 ] || [ "${code:-}" = 302 ] || [ "${code:-}" = 307 ]; }; then
   echo "Cairnstone isn't answering - the install log from the VM:"
-  $SSH "echo 'Passw0rd!iso' | sudo -S sh -c 'cat /var/log/cynthology-install.log; echo ---- installer syslog; grep -iE \"in-target|late_command|cynthology\" /var/log/installer/syslog | tail -80'" > "$W/cynthology-install.log" 2>&1 || true
+  $SSH "echo 'Passw0rd!iso' | sudo -S sh -c 'cat /var/log/cairnstone-install.log; echo ---- installer syslog; grep -iE \"in-target|late_command|cynthology\" /var/log/installer/syslog | tail -80'" > "$W/cynthology-install.log" 2>&1 || true
   tail -120 "$W/cynthology-install.log"; echo "--- /etc/issue"; $SSH cat /etc/issue || true
   exit 1
 fi
-$SSH 'grep -q "Cairnstone installed" /var/log/cynthology-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cynthology-ui' \
-  || { $SSH 'sudo -S tail -60 /var/log/cynthology-install.log' <<< 'Passw0rd!iso' || true; exit 1; }
+$SSH 'grep -q "Cairnstone installed" /var/log/cairnstone-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cairnstone-ui' \
+  || { $SSH 'sudo -S tail -60 /var/log/cairnstone-install.log' <<< 'Passw0rd!iso' || true; exit 1; }
 echo "==> ISO install OK"
 kill "$(cat "$W/qemu.pid")" 2>/dev/null || true

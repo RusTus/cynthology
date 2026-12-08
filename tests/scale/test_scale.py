@@ -101,7 +101,7 @@ def test_snapshot_of_big_share(api):
 
 
 def test_memory_stays_reasonable(api):
-    mem = int(ssh("systemctl show -p MemoryCurrent --value cynthology-ui").strip() or 0)
+    mem = int(ssh("systemctl show -p MemoryCurrent --value cairnstone-ui").strip() or 0)
     RESULTS["ui_memory_mb"] = mem >> 20
     print(f"  ui_memory_mb: {mem >> 20}")
     assert mem < 600 << 20, f"the web service uses {mem >> 20} MB"

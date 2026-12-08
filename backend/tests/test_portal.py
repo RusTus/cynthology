@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, portal, settings, tls  # noqa: E402
+from cairnstone import auth, portal, settings, tls  # noqa: E402
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ def test_hsts_needs_domain_and_trusted_cert(c, monkeypatch):
 
 
 def test_sharelinks_prefer_domain(c):
-    from cynthology import sharelinks
+    from cairnstone import sharelinks
     c.put("/api/portal/settings", json={"domain": "nas.example.com", "external_port": 443})
     assert sharelinks.addresses(None)["preferred"] == "https://nas.example.com"
     c.put("/api/portal/settings", json={"domain": "nas.example.com"})
@@ -61,8 +61,8 @@ def test_sharelinks_prefer_domain(c):
 
 def test_app_urls_and_alias(monkeypatch):
     from fastapi.testclient import TestClient
-    from cynthology import portal
-    from cynthology.main import app
+    from cairnstone import portal
+    from cairnstone.main import app
     monkeypatch.setattr(portal, "installed_apps", lambda: [
         {"id": "jellyfin", "name": "Jellyfin", "port": 8096, "path": None, "scheme": None, "running": True, "project": "app-jellyfin"},
         {"id": "vaultwarden", "name": "Vaultwarden", "port": 8222, "path": "/", "scheme": "https", "running": True, "project": "app-vaultwarden"},
@@ -83,7 +83,7 @@ def test_app_urls_and_alias(monkeypatch):
 
 
 def test_packages_with_web_pages(monkeypatch):
-    from cynthology import portal, spk
+    from cairnstone import portal, spk
     monkeypatch.setattr(spk, "installed_list", lambda: [
         {"package": "qbittorrent", "dname": "qBittorrent", "running": True, "standin": False, "url": {"protocol": "http", "port": "8095", "path": "/"}},
         {"package": "jellyfin", "dname": "Jellyfin", "running": False, "standin": False, "url": {"protocol": "http", "port": 8096, "path": "/web/"}},
@@ -96,7 +96,7 @@ def test_packages_with_web_pages(monkeypatch):
 
 
 def test_menu_launchers_for_admins_and_users(monkeypatch):
-    from cynthology import portal
+    from cairnstone import portal
     monkeypatch.setattr(portal, "installed_apps", lambda: [
         {"id": "openwebui", "name": "Open WebUI", "port": 3000, "path": "/", "scheme": "https", "running": True,
          "status": "running", "project": "app-openwebui"}])

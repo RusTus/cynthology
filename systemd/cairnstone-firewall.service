@@ -1,0 +1,16 @@
+[Unit]
+Description=Cairnstone firewall rules (nftables)
+DefaultDependencies=no
+Before=network-pre.target cairnstone-ui.service
+Wants=network-pre.target
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/cairnstone/backend
+Environment=CYN_STATE=/var/lib/cairnstone
+ExecStart=/usr/bin/python3 -m cairnstone.firewall
+
+[Install]
+WantedBy=multi-user.target

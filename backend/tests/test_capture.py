@@ -9,7 +9,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import capture, capworker  # noqa: E402
+from cairnstone import capture, capworker  # noqa: E402
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 
@@ -100,7 +100,7 @@ def test_recorder_runs_confined():
 
 def test_dev_flow(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "HOME", str(tmp_path))
-    from cynthology import shares
+    from cairnstone import shares
     monkeypatch.setattr(shares, "load", lambda: [{"name": "video", "path": "/volume1/video"}])
     v = capture.get_capture(None)
     assert v["devices"][0]["audio"] and v["default_share"] == "video" and v["status"]["state"] == "idle"
@@ -311,7 +311,7 @@ def test_queue_moves_one_at_a_time(tmp_path, monkeypatch):
 
 def test_enhance_from_file_station(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "HOME", str(tmp_path))
-    from cynthology import files
+    from cairnstone import files
     vid = tmp_path / "share" / "Tapes" / "Wedding.mp4"
     vid.parent.mkdir(parents=True)
     vid.write_bytes(b"x")
@@ -523,7 +523,7 @@ def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
     compose.write_text("services:\n  whisper:\n    environment:\n      - ASR_MODEL=small\n")
     monkeypatch.setattr(capture, "_speech_dir", lambda: str(app))
     monkeypatch.setattr(capture, "speech_installed", lambda: True)
-    from cynthology import apps
+    from cairnstone import apps
     monkeypatch.setattr(apps, "_app_dir", lambda *a, **k: str(app))
     calls = []
     real_run = subprocess.run

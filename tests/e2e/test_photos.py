@@ -59,7 +59,7 @@ def reindex(admin: httpx.Client) -> dict:
         if s.get("updated", 0) != before and not s["indexing"]:
             return s
         time.sleep(3)
-    raise AssertionError("indexing timed out: " + ssh("sudo journalctl -u cynthology-photos -n 20 --no-pager"))
+    raise AssertionError("indexing timed out: " + ssh("sudo journalctl -u cairnstone-photos -n 20 --no-pager"))
 
 
 @pytest.fixture(scope="module")

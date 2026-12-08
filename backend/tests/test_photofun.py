@@ -11,7 +11,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, files, photofun, shares  # noqa: E402
+from cairnstone import auth, files, photofun, shares  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"made by the fake" * 10
 

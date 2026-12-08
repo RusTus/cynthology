@@ -70,4 +70,4 @@ Already installed an older version? Run the same command again - it upgrades in 
 | 54 | Bigger drives | Storage → pool → Drives → Replace (pick a bigger free drive) → wait → repeat for a second drive → Expand | Pool stays "rebuilding" but protected; old drives end up free; capacity grows after Expand |
 | 19 | Synology alternatives | Package Center → Synology alternatives → MariaDB → Install, then phpMyAdmin → Install → Open (server: NAS IP, user root, password from Info) | phpMyAdmin logs in |
 
-Logs if something breaks: `sudo journalctl -u cynthology-ui -n 100`
+Logs if something breaks: `sudo journalctl -u cairnstone-ui -n 100`

@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import vpnclient as v  # noqa: E402
+from cairnstone import vpnclient as v  # noqa: E402
 
 PROVIDER = """client
 dev tun
@@ -42,7 +42,7 @@ def test_sanitize_ovpn_drops_commands():
     assert "<ca>\n-----BEGIN CERTIFICATE-----" in conf and "cipher AES-256-CBC" in conf
     assert remotes == [("dal-c38.ipvanish.com", 443, "udp")]
     final = v.ovpn_final(conf, {"mode": "all"})
-    assert "dev cynvpn" in final and "redirect-gateway def1" in final and "route-up /usr/lib/cynthology/vpnclient-up" in final
+    assert "dev cynvpn" in final and "redirect-gateway def1" in final and "route-up /usr/lib/cairnstone/vpnclient-up" in final
     sel = v.ovpn_final(conf, {"mode": "selected"})
     assert "route-nopull" in sel and 'pull-filter ignore "redirect-gateway"' in sel and "redirect-gateway def1" not in sel
 

@@ -7,7 +7,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import hardware as hw  # noqa: E402
+from cairnstone import hardware as hw  # noqa: E402
 
 
 def test_hdidle_config():
@@ -37,7 +37,7 @@ def test_magic_packet():
 
 
 def test_graphics_and_nvidia_offer():
-    from cynthology import hardware as hw
+    from cairnstone import hardware as hw
     g = hw.graphics()
     assert {x["vendor"] for x in g} == {"intel", "nvidia"}
     st = hw.nvidia_state()
@@ -47,7 +47,7 @@ def test_graphics_and_nvidia_offer():
 
 
 def test_nvidia_driver_for_each_card():
-    from cynthology import hardware as hw
+    from cairnstone import hardware as hw
     rtx2060, rtx3060, rtx4080, rtx5080, gtx1080 = 0x1F08, 0x2504, 0x2704, 0x2C02, 0x1B80
     for cards in ([rtx2060], [rtx3060], [rtx5080], [rtx2060, rtx5080], [rtx4080]):
         assert hw.driver_plan(cards) == "nvidia-open"                   # (one driver: swap cards freely)
@@ -66,7 +66,7 @@ def test_nvidia_driver_for_each_card():
 
 
 def test_memtest_entry():
-    from cynthology import hardware as hw
+    from cairnstone import hardware as hw
     cfg = """menuentry 'Debian GNU/Linux' --class debian {
 }
 menuentry 'Memory test (memtest86+x64.efi)' --class memtest $menuentry_id_option 'memtest86+-efi' {
@@ -82,7 +82,7 @@ menuentry 'Memory test (memtest86+x64.bin)' {
 
 
 def test_memory_compression_toggle(tmp_path, monkeypatch):
-    from cynthology import hardware
+    from cairnstone import hardware
     conf = tmp_path / "zram-generator.conf"
     monkeypatch.setattr(hardware, "ZRAM_CONF", str(conf))
     assert not hardware.zram_state()["on"]
@@ -99,7 +99,7 @@ def test_memory_compression_toggle(tmp_path, monkeypatch):
 
 
 def test_install_checks_the_internet_names_first():
-    from cynthology import hardware as hw
+    from cairnstone import hardware as hw
 
     def resolve(host, port):
         if host == "deb.debian.org":

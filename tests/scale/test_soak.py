@@ -24,7 +24,7 @@ USER = os.environ.get("CYN_E2E_USER", "nasadmin")
 PASS = os.environ.get("CYN_E2E_PASS", "")
 MINUTES = int(os.environ.get("CYN_SOAK_MINUTES", "60"))
 REBOOT_EVERY = int(os.environ.get("CYN_SOAK_REBOOT_EVERY", "4"))
-SERVICES = ["cynthology-ui", "smbd", "ssh"]
+SERVICES = ["cairnstone-ui", "smbd", "ssh"]
 
 pytestmark = pytest.mark.skipif(not PASS, reason="needs an e2e VM (CYN_E2E_PASS)")
 
@@ -53,7 +53,7 @@ def login() -> httpx.Client | None:
 def wait_up(timeout=900) -> httpx.Client:
     end = time.time() + timeout
     while time.time() < end:
-        if "active" == ssh("systemctl is-active cynthology-ui", timeout=20).strip():
+        if "active" == ssh("systemctl is-active cairnstone-ui", timeout=20).strip():
             c = login()
             if c:
                 return c
@@ -87,11 +87,11 @@ def check(c: httpx.Client, where: str, problems: list) -> None:
         if st != "active":
             problems.append(f"{where}: {s} is {st}")
     failed = ssh("systemctl --failed --no-legend --plain | awk '{print $1}'").split()
-    failed = [u for u in failed if u.startswith(("cynthology", "cyn-", "smbd", "nmbd", "ssh", "docker", "mdmonitor"))
+    failed = [u for u in failed if u.startswith(("cairnstone", "cynthology", "cyn-", "smbd", "nmbd", "ssh", "docker", "mdmonitor"))
               and not u.startswith("cyn-task-")]          # (users' own scheduled tasks may fail - their business)
     if failed:
         problems.append(f"{where}: failed units {failed}")
-    tb = ssh("sudo journalctl -u cynthology-ui -b --no-pager | grep -c Traceback").strip()
+    tb = ssh("sudo journalctl -u cairnstone-ui -b --no-pager | grep -c Traceback").strip()
     if tb and tb != "0":
         problems.append(f"{where}: {tb} Python traceback(s) in the web service's log since boot")
 
@@ -105,7 +105,7 @@ def test_soak():
         round_of_activity(c, n)
         time.sleep(20)
         check(c, f"round {n}", problems)
-        mem.append((boots, int(ssh("systemctl show -p MemoryCurrent --value cynthology-ui").strip() or 0) >> 20))
+        mem.append((boots, int(ssh("systemctl show -p MemoryCurrent --value cairnstone-ui").strip() or 0) >> 20))
         print(f"round {n} (boot {boots}): ui {mem[-1][1]} MB, problems so far {len(problems)}", flush=True)
         n += 1
         if REBOOT_EVERY and n % REBOOT_EVERY == 0 and time.time() < end - 300:

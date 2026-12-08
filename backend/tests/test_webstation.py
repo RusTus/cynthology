@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import webstation as ws  # noqa: E402
+from cairnstone import webstation as ws  # noqa: E402
 
 
 def site(**kw):

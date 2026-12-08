@@ -20,8 +20,8 @@ Antes de cada actualización, el NAS guarda un **punto de reversión** del siste
 - **Automáticamente**: si la interfaz web no vuelve después de una actualización, el NAS vuelve al punto de reversión
   por sí solo y se lo comunica.
 - **A mano**: Panel de control > Actualizar y restaurar > **Volver a una versión anterior**. O, si no puede acceder a la interfaz
-  web, en la consola del NAS: `sudo /usr/lib/cynthology/rollback list` y luego
-  `sudo /usr/lib/cynthology/rollback restore <point>`.
+  web, en la consola del NAS: `sudo /usr/lib/cairnstone/rollback list` y luego
+  `sudo /usr/lib/cairnstone/rollback restore <point>`.
 
 Se conservan los dos puntos de reversión más recientes.
 
@@ -57,5 +57,5 @@ sudo cairnstone update                  # install the newest build of the channe
 ```
 
 Una rama creada antes de que existieran los canales no muestra la elección de canal en su página de actualización. Los
-comandos de arriba funcionan igualmente (también `sudo cynthology-channel stable` y `sudo cynthology-channel update`),
+comandos de arriba funcionan igualmente (también `sudo cairnstone-channel stable` y `sudo cairnstone-channel update`),
 así que la vuelta a estable siempre es posible.

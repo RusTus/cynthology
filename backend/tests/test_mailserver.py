@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import mailserver as m  # noqa: E402
+from cairnstone import mailserver as m  # noqa: E402
 
 C = {**m.DEFAULTS, "enabled": True, "domain": "example.com", "hostname": "mail.example.com", "pool_id": 1,
      "aliases": {"info": ["alice", "bob"], "admin": ["alice"], "ghost": ["nobody"]}, "db_password": "pw'x"}

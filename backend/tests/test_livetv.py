@@ -10,7 +10,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import livetv  # noqa: E402
+from cairnstone import livetv  # noqa: E402
 
 
 def reply(tags: bytes, ptype=livetv.T_DISCOVER_RPY) -> bytes:
@@ -65,7 +65,7 @@ def test_tuner_status():
 
 
 def test_recordings_folder_added_to_jellyfins_compose():
-    from cynthology import apps
+    from cairnstone import apps
     compose = apps.fill(apps.catalog()["jellyfin"]["compose"], "s", lambda n: "/volume1/" + n)
     new = livetv.add_recordings_volume(compose, "/volume1/tv-recordings")
     assert "      - /volume1/tv-recordings:/media/recordings\n" in new
@@ -203,7 +203,7 @@ def real(tmp_path, monkeypatch):
     tcalls, jcalls = [], []
     jstate = {"livetv": {"TunerHosts": [], "ListingProviders": [], "RecordingPath": "", "OtherSetting": 7}}
     tuner, jf = _Srv(tuner_handler(tcalls)), _Srv(jellyfin_handler(jstate, jcalls))
-    from cynthology import wall
+    from cairnstone import wall
     monkeypatch.setattr(wall, "load", lambda: {**wall.DEFAULTS, "jellyfin_url": jf.url, "jellyfin_key": "k3y"})
     monkeypatch.setattr(livetv, "_mount_recordings", lambda cfg: None)
     yield {"tuner": tuner, "jf": jf, "tcalls": tcalls, "jcalls": jcalls, "jstate": jstate}
@@ -255,7 +255,7 @@ def test_scan_and_refusals(real):
 
 
 def test_wrong_key_says_so(real, monkeypatch):
-    from cynthology import wall
+    from cairnstone import wall
     monkeypatch.setattr(wall, "load", lambda: {**wall.DEFAULTS, "jellyfin_url": real["jf"].url, "jellyfin_key": "nope"})
     view = livetv.get_livetv(None)
     assert not view["jellyfin"]["connected"] and "API key" in view["jellyfin"]["error"]

@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import instant, vmverify, vmware  # noqa: E402
+from cairnstone import instant, vmverify, vmware  # noqa: E402
 from test_instant import env  # noqa: E402,F401
 from test_vmware import FakeVS, _cfg  # noqa: E402
 

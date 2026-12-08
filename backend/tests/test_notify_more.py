@@ -9,7 +9,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import digest, notify, settings  # noqa: E402
+from cairnstone import digest, notify, settings  # noqa: E402
 
 
 def test_webhook_json_signed():

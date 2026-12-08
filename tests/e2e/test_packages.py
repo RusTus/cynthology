@@ -101,7 +101,7 @@ def test_package_needing_mariadb10(api):
 
 
 def test_web_folders_kept_apart(api):
-    root = "/var/lib/cynthology/web_packages"
+    root = "/var/lib/cairnstone/web_packages"
     denied = ssh(f"sudo -u sc-adminer cat {root}/ariang/index.html >/dev/null 2>&1 && echo READABLE || echo denied")
     assert "denied" in denied, "one package's account could read another package's web folder"
     assert "ok" in ssh(f"sudo -u www-data test -r {root}/adminer/index.php && echo ok")

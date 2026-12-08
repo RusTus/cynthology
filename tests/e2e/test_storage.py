@@ -88,7 +88,7 @@ def checksums_settle(c, timeout=300) -> None:
     try:
         wait(lambda: checksums_ok(c), timeout=timeout, step=10, what="checksums")
     except AssertionError:
-        diag = ssh("mount | grep -i volume; ls -la /volume*/ 2>&1 | head -30; sudo journalctl -b -u cynthology-ui --no-pager | tail -20")
+        diag = ssh("mount | grep -i volume; ls -la /volume*/ 2>&1 | head -30; sudo journalctl -b -u cairnstone-ui --no-pager | tail -20")
         raise AssertionError(f"data differs after the reboot: {BAD}\n{diag}")
 
 

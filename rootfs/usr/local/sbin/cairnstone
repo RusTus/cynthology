@@ -4,13 +4,13 @@
 #   cairnstone check          is something newer available on the selected channel?
 #   cairnstone update         install the newest build of the selected channel (keeps settings and data)
 #   cairnstone update vX.Y.Z  install a specific stable release
-#   cairnstone channel ...    update channel: status | branches | stable | branch <name>   (see cynthology-channel)
+#   cairnstone channel ...    update channel: status | branches | stable | branch <name>   (see cairnstone-channel)
 #   cairnstone status         service status and web address
 #   cairnstone reset-password USER   new password for a user (e.g. a forgotten admin password)
 #   cairnstone reset-2fa USER        turn off 2-step verification for a user (lost phone)
 #   cairnstone reset-network         every network port back on DHCP (a network change locked you out)
 REPO=RusTus/cynthology
-current() { cat /etc/cynthology-release 2>/dev/null || echo dev; }
+current() { cat /etc/cairnstone-release 2>/dev/null || echo dev; }
 latest() {   # GitHub's /releases/latest redirect names the newest tag (no API rate limit)
   URL="https://github.com/$REPO/releases/latest"
   if command -v curl >/dev/null; then
@@ -21,36 +21,36 @@ latest() {   # GitHub's /releases/latest redirect names the newest tag (no API r
 }
 case "${1:-}" in
   version) current ;;
-  channel) shift; exec /usr/local/sbin/cynthology-channel "$@" ;;
+  channel) shift; exec /usr/local/sbin/cairnstone-channel "$@" ;;
   check)
-    [ -x /usr/lib/cynthology/channel ] && exec /usr/local/sbin/cynthology-channel status
+    [ -x /usr/lib/cairnstone/channel ] && exec /usr/local/sbin/cairnstone-channel status
     L=$(latest); [ -n "$L" ] || { echo "Could not reach GitHub."; exit 1; }
     C=$(current)
     if [ "v$C" = "$L" ] || [ "$C" = "$L" ]; then echo "Cairnstone $C is up to date."; else echo "Update available: $C -> ${L#v}   (run: sudo cairnstone update)"; fi ;;
   update)
     [ "$(id -u)" = 0 ] || { echo "Run with sudo: sudo cairnstone update"; exit 1; }
-    if [ -z "${2:-}" ] && [ -x /usr/lib/cynthology/channel ]; then exec /usr/lib/cynthology/channel update; fi
+    if [ -z "${2:-}" ] && [ -x /usr/lib/cairnstone/channel ]; then exec /usr/lib/cairnstone/channel update; fi
     TAG="${2:-$(latest)}"; [ -n "$TAG" ] || { echo "Could not reach GitHub."; exit 1; }
     echo "Updating Cairnstone $(current) -> ${TAG#v} ..."
-    CYN_VERSION="$TAG" exec /usr/lib/cynthology/get.sh ;;
+    CYN_VERSION="$TAG" exec /usr/lib/cairnstone/get.sh ;;
   status)
     echo "Cairnstone $(current)"
-    systemctl is-active --quiet cynthology-ui && echo "Web interface: running" || echo "Web interface: NOT running (sudo systemctl restart cynthology-ui)"
+    systemctl is-active --quiet cairnstone-ui && echo "Web interface: running" || echo "Web interface: NOT running (sudo systemctl restart cairnstone-ui)"
     for a in $(ip -4 -o addr show scope global | awk '{print $2, $4}' | grep -vE '^(docker|br-|veth)' | awk '{split($2,x,"/"); print x[1]}'); do
       echo "  https://$a:5001"
     done ;;
   reset-password|reset-2fa|reset-network)
     [ "$(id -u)" = 0 ] || { echo "Run with sudo: sudo cairnstone $1 ..."; exit 1; }
-    cd /opt/cynthology/backend || exit 1
-    export CYN_STATE=/var/lib/cynthology
+    cd /opt/cairnstone/backend || exit 1
+    export CYN_STATE=/var/lib/cairnstone
     case "$1" in
       reset-password) [ -n "${2:-}" ] || { echo "usage: sudo cairnstone reset-password USER"; exit 1; }
-                      exec python3 -m cynthology.users reset-password "$2" ;;
+                      exec python3 -m cairnstone.users reset-password "$2" ;;
       reset-2fa)      [ -n "${2:-}" ] || { echo "usage: sudo cairnstone reset-2fa USER"; exit 1; }
-                      exec python3 -m cynthology.twofa reset "$2" ;;
+                      exec python3 -m cairnstone.twofa reset "$2" ;;
       reset-network)  printf "Put every network port back on DHCP (bonds, VLANs, fixed addresses and static routes are removed)? [y/N] "
                       read -r a; [ "$a" = y ] || [ "$a" = Y ] || exit 1
-                      exec python3 -m cynthology.network reset-dhcp ;;
+                      exec python3 -m cairnstone.network reset-dhcp ;;
     esac ;;
   *) echo "usage: cairnstone {version|check|update [vX.Y.Z]|channel ...|status|reset-password USER|reset-2fa USER|reset-network}"; exit 1 ;;
 esac

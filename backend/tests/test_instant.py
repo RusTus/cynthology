@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import instant, shares, vmware  # noqa: E402
+from cairnstone import instant, shares, vmware  # noqa: E402
 from test_vmware import FakeVS, _cfg  # noqa: E402,F401
 
 

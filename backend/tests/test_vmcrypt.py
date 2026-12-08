@@ -7,7 +7,7 @@ import pytest
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import backup, vmcrypt, vmoffsite, vmware  # noqa: E402
+from cairnstone import backup, vmcrypt, vmoffsite, vmware  # noqa: E402
 from test_vmware import FakeVS, share  # noqa: E402,F401
 
 PW = "a long enough password"
@@ -141,7 +141,7 @@ def test_offsite_copy_of_encrypted_backups_onto_a_new_nas(share, tmp_path, monke
 
 
 def test_disk_images_from_encrypted_backups(share):  # noqa: F811
-    from cynthology import vmbrowse
+    from cairnstone import vmbrowse
     _cfg()
     _api().post("/api/vmware/encryption", json={"password": PW})
     disk = os.urandom(vmware.CHUNK) + bytes(vmware.CHUNK) + os.urandom(999)

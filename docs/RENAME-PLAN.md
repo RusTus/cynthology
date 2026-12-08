@@ -1,6 +1,7 @@
 # Plan: Cynthology becomes Cairnstone
 
-Status: **stage 1 done** (1.21.66: everything you see says Cairnstone; `cairnstone` command). Stage 2 next.
+Status: **stages 1 and 2 done** (1.21.66: everything you see; 1.21.67: the system underneath). Stage 3 (the other two
+projects) and stage 4 (repository, website, download file names) are next.
 
 The family:
 
@@ -52,6 +53,27 @@ installed systems and existing data rely on. Renaming those carelessly would los
 - Group `cynthology-admin` → `cairnstone-admin` via `groupmod -n` (the group ID is unchanged), and every share config that names it is rewritten.
 - Before migrating: the usual pre-update system snapshot. Rollback brings back both the old paths and the old units.
 - Check: the CI **upgrade test** (previous release → this one) must pass on a system with shares, users, a backup task, an app, a VM and a schedule. Then FAGIN gets it through a normal update.
+
+### What stage 2 did (1.21.67)
+
+The update runs `rootfs/usr/lib/cairnstone/rename-migrate` on a system installed under the old name:
+
+- old services are stopped (the storage-pool unit without its stop command, so pools are never released;
+  jobs that are running finish), renamed together with their "enabled" links, and started under the new name
+- `/var/lib/cynthology`, `-releases`, `-rollback`, `/etc/cynthology`, `/etc/cynthology-release`, `-build.json`
+  are moved (same file system: nothing copied); a link stays at each old path, as it does for `/opt`, `/usr/lib`,
+  `/usr/share` and the `cynthology` command
+- files the NAS wrote under the old name (nginx sites, drop-ins, apt sources, udev rules, sudoers, scheduled tasks)
+  are renamed and the old paths, unit names, module names and group name inside them rewritten
+- `groupmod -n cynthology-admin cairnstone-admin` (same group ID); shares, config backups and pools from before
+  name `@cynthology-admin` and are read as `@cairnstone-admin`
+- going back to a release from before (rollback, or an older version by hand) runs it in reverse first
+
+Kept on purpose (other systems or existing data know these names): the markers on the data volumes,
+`iqn.2000-01.org.cynthology` (iSCSI initiators), `cynthology@pbs` (Proxmox), the Let's Encrypt certificate name,
+the firewall/nftables table names, the encrypted-VMware-backup key labels, the VM metadata namespace,
+the log fields `cynthology.*` and the Kibana index `cynthology-*`, the names on PCs set up by Active Backup,
+the signature's trusted comment, and (until stage 4) the repository and release file names.
 
 ## Stage 3: the other two projects
 

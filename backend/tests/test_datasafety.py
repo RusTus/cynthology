@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import files  # noqa: E402
+from cairnstone import files  # noqa: E402
 
 ADMIN = {"user": "admin", "admin": True}
 
@@ -42,7 +42,7 @@ def test_renaming_and_moving_a_link_moves_the_link(share):
 
 def test_recycle_bin_counts_from_when_it_went_in(tmp_path):
     import time
-    from cynthology import tasks
+    from cairnstone import tasks
     share = tmp_path / "s"
     (share / "Photos 2019").mkdir(parents=True)
     old = share / "Photos 2019" / "beach.jpg"
@@ -67,7 +67,7 @@ def test_recycle_bin_counts_from_when_it_went_in(tmp_path):
 
 
 def test_recycle_bin_never_follows_links(tmp_path):
-    from cynthology import tasks
+    from cairnstone import tasks
     keep = tmp_path / "elsewhere"
     keep.mkdir()
     (keep / "file").write_bytes(b"z")
@@ -85,7 +85,7 @@ def test_recycle_bin_never_follows_links(tmp_path):
 
 def test_revert_refused_for_homes(tmp_path, monkeypatch):
     from fastapi import HTTPException
-    from cynthology import snapshots
+    from cairnstone import snapshots
     (tmp_path / "alice").mkdir()
     (tmp_path / "alice" / "thesis.odt").write_bytes(b"years of work")
     import contextlib
@@ -105,7 +105,7 @@ def test_revert_refused_when_subvolumes_inside():
     import subprocess
     import uuid
     from fastapi import HTTPException
-    from cynthology import snapshots
+    from cairnstone import snapshots
     root = os.path.join(os.environ["CYN_BTRFS_TEST"], f"rv-{uuid.uuid4().hex[:6]}")
     subprocess.run(["btrfs", "subvolume", "create", root], check=True, capture_output=True)
     subprocess.run(["btrfs", "subvolume", "create", os.path.join(root, "alice")], check=True, capture_output=True)
@@ -123,7 +123,7 @@ def test_revert_refused_when_subvolumes_inside():
 
 
 def test_pool_in_use_by_data_outside_shared_folders(tmp_path, monkeypatch):
-    from cynthology import storage
+    from cairnstone import storage
     m = tmp_path / "volume1"
     (m / "Media").mkdir(parents=True)
     (m / "Media" / "film.mkv").write_bytes(b"x")
@@ -132,7 +132,7 @@ def test_pool_in_use_by_data_outside_shared_folders(tmp_path, monkeypatch):
     (m / ".cynthology-work").mkdir()
     (m / ".cynthology-work" / "tmp").write_bytes(b"scratch")
     monkeypatch.setattr(storage, "DEV", True)
-    from cynthology import shares
+    from cairnstone import shares
     monkeypatch.setattr(shares, "load", lambda: [{"name": "Media", "path": str(m / "Media")}])
     pool = {"id": 1, "mount": str(m)}
     assert storage.pool_users(pool) == ["shared folder Media"]
@@ -154,7 +154,7 @@ def _age(db, days):
 
 def test_recycle_bin_path_folders_dont_hold_old_files_back(tmp_path):
     import time
-    from cynthology import tasks
+    from cairnstone import tasks
     db = str(tmp_path / "seen.db")
     bin_ = tmp_path / "#recycle"
     (bin_ / "docs").mkdir(parents=True)                       # (the bin keeps the path: #recycle/docs/...)
@@ -169,7 +169,7 @@ def test_recycle_bin_path_folders_dont_hold_old_files_back(tmp_path):
 
 def test_recycle_bin_forgets_what_it_removed(tmp_path):
     import sqlite3
-    from cynthology import tasks
+    from cairnstone import tasks
     db = str(tmp_path / "seen.db")
     bin_ = tmp_path / "#recycle"
     bin_.mkdir()

@@ -7,7 +7,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, configbackup, settingshistory as sh  # noqa: E402
+from cairnstone import auth, configbackup, settingshistory as sh  # noqa: E402
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def st(tmp_path, monkeypatch):
     for k, v in {"STATE_DIR": d, "DIR": h, "BLOBS": h / "blobs", "INDEX": h / "index.json", "LOG": h / "log.jsonl"}.items():
         monkeypatch.setattr(sh, k, str(v))
     monkeypatch.setattr(configbackup, "_reapply", lambda report: report.append("reapplied"))
-    from cynthology import shares
+    from cairnstone import shares
     monkeypatch.setattr(shares, "write_configs", lambda s: None)
     return d
 
@@ -256,7 +256,7 @@ def test_stale_request_does_not_block_recording(st, monkeypatch):
 
 
 def test_undo_reapplies_services(st, monkeypatch):
-    from cynthology import privileges, settings, snmp, tasks
+    from cairnstone import privileges, settings, snmp, tasks
     calls = []
     monkeypatch.setattr(sh, "DEV", False)
     monkeypatch.setattr(sh, "run", lambda cmd, **k: calls.append(" ".join(cmd)))
@@ -265,7 +265,7 @@ def test_undo_reapplies_services(st, monkeypatch):
     monkeypatch.setattr(snmp, "apply", lambda s, old: calls.append(("snmp", s["enabled"], old.get("enabled"))))
     monkeypatch.setattr(tasks, "load", lambda: json.loads((st / "tasks/tasks.json").read_text()))
     monkeypatch.setattr(tasks, "remove_units", lambda t: calls.append(("rm", t["id"])))
-    from cynthology import fileservices
+    from cairnstone import fileservices
     monkeypatch.setattr(fileservices, "load", lambda: json.loads((st / "fileservices.json").read_text()))
     put(st, "privileges.json", {"ssh": ["admin"]})
     put(st, "settings.json", {"snmp": {"enabled": False}})
@@ -284,7 +284,7 @@ def test_undo_reapplies_services(st, monkeypatch):
 
 
 def test_one_failing_service_does_not_stop_the_rest(st, monkeypatch):
-    from cynthology import firewall, privileges
+    from cairnstone import firewall, privileges
     monkeypatch.setattr(firewall, "_load_rules", lambda text: (_ for _ in ()).throw(RuntimeError("nft missing")))
     seen = []
     monkeypatch.setattr(privileges, "apply", lambda: seen.append(1))
@@ -299,7 +299,7 @@ def test_one_failing_service_does_not_stop_the_rest(st, monkeypatch):
 
 
 def test_undo_never_brings_back_a_replaced_wall_link(st, monkeypatch):
-    from cynthology import wall
+    from cairnstone import wall
     monkeypatch.setattr(wall, "start", lambda: None)
     put(st, "wall.json", {"enabled": True, "token": "old-link", "title": "A"})
     sh.record("system", "")

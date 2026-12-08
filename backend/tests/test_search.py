@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from cynthology import search
+from cairnstone import search
 
 
 def test_fts_query_is_safe():

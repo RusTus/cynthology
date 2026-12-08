@@ -3,7 +3,7 @@ import time
 import pytest
 from fastapi import HTTPException
 
-from cynthology import auth, pamauth, util
+from cairnstone import auth, pamauth, util
 
 
 def test_inactive_account_session_is_revoked(monkeypatch):

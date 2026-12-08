@@ -156,7 +156,7 @@ async function shareEdit(s, pools, usage, done) {
   const perm = {};
   for (const e of s.write_users || []) perm[e] = "rw";
   for (const e of s.read_users || []) perm[e] ||= "ro";
-  const principals = [...groups.filter((g) => ["users", "cynthology-admin"].includes(g.name) || g.members.length).map((g) => ({ id: "@" + g.name, label: g.name, group: true })),
+  const principals = [...groups.filter((g) => ["users", "cairnstone-admin"].includes(g.name) || g.members.length).map((g) => ({ id: "@" + g.name, label: g.name, group: true })),
     ...users.map((u) => ({ id: u.name, label: u.name, group: false }))];
   for (const id of Object.keys(perm)) if (!principals.some((x) => x.id === id)) principals.push({ id, label: id.replace(/^@/, ""), group: id.startsWith("@"), other: true });
   const permsBefore = JSON.stringify(perm);
@@ -400,9 +400,9 @@ async function cpUsers(p, tab = "user") {
       h("label", {}, u ? t("New password (leave empty to keep it)") : t("Password"), inp("password", { type: "password", autocomplete: "new-password" }), note(rules())),
       h("label", {}, t("Password again"), inp("password2", { type: "password", autocomplete: "new-password" })),
       h("div", {}, h("b", {}, t("Groups")), h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px" },
-        groups.filter((g) => g.name !== "users").map((g) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: g.name === "cynthology-admin" ? f.admin : f.groups.has(g.name),
-          onchange: (e) => { if (g.name === "cynthology-admin") f.admin = e.target.checked; else (e.target.checked ? f.groups.add(g.name) : f.groups.delete(g.name)); } }),
-          h("span", { translate: "no" }, g.name === "cynthology-admin" ? `${g.name} (${t("administrators")})` : g.name))))),
+        groups.filter((g) => g.name !== "users").map((g) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: g.name === "cairnstone-admin" ? f.admin : f.groups.has(g.name),
+          onchange: (e) => { if (g.name === "cairnstone-admin") f.admin = e.target.checked; else (e.target.checked ? f.groups.add(g.name) : f.groups.delete(g.name)); } }),
+          h("span", { translate: "no" }, g.name === "cairnstone-admin" ? `${g.name} (${t("administrators")})` : g.name))))),
       u ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.disabled, onchange: (e) => (f.disabled = e.target.checked) }),
         t("Disable this account (it can't sign in anywhere; files and settings stay)")) : null,
       err);
@@ -415,8 +415,8 @@ async function cpUsers(p, tab = "user") {
           const c = await API.post("/api/users/policy/check", { password: f.password, name: f.name });
           if (c.problems.length) return (err.textContent = t("The password needs") + " " + c.problems.map((x) => t(x)).join(", "));
         }
-        const gs = [...f.groups].filter((g) => g !== "cynthology-admin");
-        if (f.admin) gs.push("cynthology-admin");
+        const gs = [...f.groups].filter((g) => g !== "cairnstone-admin");
+        if (f.admin) gs.push("cairnstone-admin");
         if (!u) {
           await API.post("/api/users", { name: f.name.trim(), full_name: f.full_name, password: f.password, admin: f.admin });
           await API.put(`/api/users/${encodeURIComponent(f.name.trim())}`, { email: f.email, groups: gs });
@@ -1778,7 +1778,7 @@ function configBackupCard() {
       body: JSON.stringify({ password: exportPw.value, folder_keys: withKeys.checked }) });
     if (!res.ok) return toast("Error: " + ((await res.json().catch(() => ({}))).detail || res.statusText));
     const blob = await res.blob();
-    const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "cynthology.cyncfg";
+    const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "cairnstone.cyncfg";
     const a = h("a", { href: URL.createObjectURL(blob), download: name });
     document.body.append(a); a.click(); a.remove();
     toast("Configuration saved - keep the file and its password somewhere safe");
@@ -2563,7 +2563,7 @@ async function permsDialog(s, done) {
   const wTa = h("textarea", { rows: 4, class: "mono", style: "font-size:13px", oninput: (e) => (v.write = e.target.value) }, v.write);
   const rTa = h("textarea", { rows: 3, class: "mono", style: "font-size:13px", oninput: (e) => (v.read = e.target.value) }, v.read);
   const add = (ta, key, name) => { const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean); if (!lines.includes(name)) lines.push(name); ta.value = v[key] = lines.join("\n"); };
-  const names = [...groups.filter((g) => ["users", "cynthology-admin"].includes(g.name) || g.members.length).map((g) => "@" + g.name), ...users.map((u) => u.name)];
+  const names = [...groups.filter((g) => ["users", "cairnstone-admin"].includes(g.name) || g.members.length).map((g) => "@" + g.name), ...users.map((u) => u.name)];
   const chips = (ta, key) => h("div", { style: "display:flex;gap:4px;flex-wrap:wrap" },
     names.map((n) => h("button", { class: "btn", type: "button", translate: "no", style: "padding:1px 8px;font-size:12px", onclick: () => add(ta, key, n) }, "+ " + n)));
   const close = modal(`Permissions: ${s.name}`, h("div", { class: "form", style: "padding:0" },
@@ -2870,9 +2870,9 @@ async function cpPrivileges(p) {
       h("div", { class: "disk-pick" }, [["all", "Everyone"], ["allow", "Only the users and groups below"], ["deny", "Everyone except the users and groups below"]].map(([v, l]) =>
         h("label", {}, h("input", { type: "radio", name: "privmode", checked: r.mode === v, onchange: () => { r.mode = v; draw(); } }), l))),
       r.mode !== "all" ? h("div", {}, h("div", { style: "font-size:13px;color:var(--muted);margin:4px 0" }, t("Users")),
-        pickList(users.filter((u) => !u.groups.includes("cynthology-admin")).map((u) => u.name), "users")) : null,
+        pickList(users.filter((u) => !u.groups.includes("cairnstone-admin")).map((u) => u.name), "users")) : null,
       r.mode !== "all" ? h("div", {}, h("div", { style: "font-size:13px;color:var(--muted);margin:4px 0" }, t("Groups")),
-        pickList(groups.map((g) => g.name).filter((g) => g !== "cynthology-admin" && !users.some((u) => u.name === g)), "groups")) : null,
+        pickList(groups.map((g) => g.name).filter((g) => g !== "cairnstone-admin" && !users.some((u) => u.name === g)), "groups")) : null,
       h("label", {}, "Only from these networks (one per line; empty = from anywhere)", nets),
       app === "smb" ? h("div", { class: "note warn" }, "For SMB, a network limit applies to every account, administrators included - keep your own network in the list.") : null,
       app === "sftp" ? h("div", { class: "muted", style: "font-size:12px" }, "SFTP rules apply when SFTP for users is on (Control Panel > File Services).") : null);

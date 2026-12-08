@@ -4,7 +4,7 @@ import os
 import subprocess
 import time
 
-from cynthology import spk
+from cairnstone import spk
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 
@@ -25,14 +25,14 @@ def test_generator(tmp_path):
     fstab = tmp_path / "fstab"
     fstab.write_text("UUID=1 / ext4 defaults 0 1\nUUID=2 /volume1 btrfs defaults,nofail 0 0\n"
                      "# UUID=3 /volume9 btrfs defaults 0 0\nUUID=4 /volume2 btrfs defaults,nofail 0 0\n/dev/sdz1 /volumeUSB1 vfat defaults 0 0\n")
-    script = open(os.path.join(ROOT, "rootfs/etc/systemd/system-generators/cynthology-volumes")).read().replace("/etc/fstab", str(fstab))
+    script = open(os.path.join(ROOT, "rootfs/etc/systemd/system-generators/cairnstone-volumes")).read().replace("/etc/fstab", str(fstab))
     gen = tmp_path / "gen"
     gen.write_text(script)
     out = tmp_path / "out"
     subprocess.run(["sh", str(gen), str(out)], check=True)
-    conf = (out / "cynthology-volumes.service.d" / "50-pools.conf").read_text()
+    conf = (out / "cairnstone-volumes.service.d" / "50-pools.conf").read_text()
     assert conf.splitlines() == ["[Unit]", "After=volume1.mount", "After=volume2.mount"]
-    assert "After=blk-availability.service" in (out / "volume1.mount.d" / "50-cynthology.conf").read_text()
+    assert "After=blk-availability.service" in (out / "volume1.mount.d" / "50-cairnstone.conf").read_text()
     assert not (out / "volume9.mount.d").exists()
 
 
@@ -42,7 +42,7 @@ def _fake_statvfs(total_gb, free_gb):
 
 
 def test_system_disk(monkeypatch):
-    from cynthology import health
+    from cairnstone import health
     monkeypatch.setattr(health, "_docker_on_system_disk", lambda: True)
     monkeypatch.setattr(health.os, "statvfs", _fake_statvfs(32, 10))
     assert health.system_disk_issues() == {}
@@ -56,12 +56,12 @@ def test_system_disk(monkeypatch):
 
 
 def test_svcgssd_dropin_skips_without_nfs_key():
-    conf = open(os.path.join(ROOT, "rootfs/etc/systemd/system/rpc-svcgssd.service.d/cynthology.conf")).read()
+    conf = open(os.path.join(ROOT, "rootfs/etc/systemd/system/rpc-svcgssd.service.d/cairnstone.conf")).read()
     assert "ExecCondition=" in conf and "nfs/" in conf
 
 
 def test_smb_visibility():
-    from cynthology import shares
+    from cairnstone import shares
     base = {"name": "VMX", "path": "/volume1/VMX", "read_users": [], "write_users": ["@users"], "description": ""}
     plain = shares.smb_block(base)
     assert "browseable = yes" in plain and "hide unreadable" not in plain and "access based share enum" not in plain

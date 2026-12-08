@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import apps, hardware  # noqa: E402
+from cairnstone import apps, hardware  # noqa: E402
 
 COMPOSE = "services:\n  jf:\n    image: x\n    restart: unless-stopped\n    ${GPU}\n    network_mode: host\n"
 

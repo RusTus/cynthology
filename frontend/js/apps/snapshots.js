@@ -170,7 +170,7 @@ async function replicationReceive(pane) {
     h("details", { open: !senders.length }, h("summary", {}, "Allow a NAS"),
       h("div", { class: "form", style: "margin-top:8px" },
         h("label", {}, "Name for the sending NAS", h("input", { placeholder: "nas1", oninput: (e) => (nf.source = e.target.value) })),
-        h("label", {}, "Its replication key (Snapshots → Replication → + Replicate on that NAS)", h("textarea", { placeholder: "ssh-ed25519 AAAA… cynthology-replication@nas1", oninput: (e) => (nf.public_key = e.target.value) })),
+        h("label", {}, "Its replication key (Snapshots → Replication → + Replicate on that NAS)", h("textarea", { placeholder: "ssh-ed25519 AAAA… cairnstone-replication@nas1", oninput: (e) => (nf.public_key = e.target.value) })),
         h("div", {}, h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/replication/senders", nf), "NAS allowed"); redraw(); } }, "Allow")),
         h("div", { class: "muted" }, "The key can only deliver replicas: no login, no shell, nothing outside the replica area."))),
     h("h3", { class: "pc-group", style: "margin-top:20px" }, "Replicas stored on this NAS"),

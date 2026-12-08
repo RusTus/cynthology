@@ -8,7 +8,7 @@ os.environ["CYN_DEV"] = "1"
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import wall  # noqa: E402
+from cairnstone import wall  # noqa: E402
 
 REAL_START = wall.start
 
@@ -190,7 +190,7 @@ def test_posters_and_stills_only_for_whats_playing(conf):
 
 
 def test_jellyfin_paths_map_to_the_nas(tmp_path, monkeypatch):
-    from cynthology import apps
+    from cairnstone import apps
     (tmp_path / "compose.yaml").write_text("services:\n  jellyfin:\n    volumes:\n      - ./config:/config\n"
                                            "      - /volume1/video:/media/video:ro\n      - /volume2/music:/media/music:ro\n")
     monkeypatch.setattr(apps, "_app_dir", lambda app_id: str(tmp_path))
@@ -215,7 +215,7 @@ def test_still_taken_at_the_viewers_position(tmp_path):
     for at in ("1", "6"):
         fd = os.open(v, os.O_RDONLY)
         try:
-            r = subprocess.run([sys.executable, "-m", "cynthology.thumbworker", "video", "320", str(fd), at], capture_output=True,
+            r = subprocess.run([sys.executable, "-m", "cairnstone.thumbworker", "video", "320", str(fd), at], capture_output=True,
                                pass_fds=(fd,), cwd=backend, env={**os.environ, "PYTHONPATH": backend}, timeout=60)
         finally:
             os.close(fd)
@@ -255,7 +255,7 @@ def test_cameras_photos_recent_and_screen_settings(conf):
 
 
 def test_albums_are_the_saving_admins_own(conf, monkeypatch):
-    from cynthology import photos
+    from cairnstone import photos
     monkeypatch.setattr(photos, "albums", lambda user: [{"id": 7}] if user["user"] == "ann" else [{"id": 9}])
     ann, ben = {"user": "ann", "admin": True}, {"user": "ben", "admin": True}
     wall.put_wall(wall.Wall(photo_frame=True, photo_albums=[7]), user=ann)

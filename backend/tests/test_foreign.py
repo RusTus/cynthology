@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import storage  # noqa: E402
+from cairnstone import storage  # noqa: E402
 
 
 def a(level, devices=4):
@@ -32,7 +32,7 @@ def test_vg_names():
 def _syno_api(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from cynthology import shares
+    from cairnstone import shares
     monkeypatch.setenv("CYN_MOCK_FOREIGN", "1")
     monkeypatch.setattr(storage, "POOLS_FILE", str(tmp_path / "pools.json"))
     monkeypatch.setattr(storage, "STATE_DIR", str(tmp_path))
@@ -95,4 +95,4 @@ def test_settings_file_on_foreign_drives_is_ignored(tmp_path, monkeypatch):
     r = c.post(f"/api/storage/other/{v['id']}/import", json={"shares": ["Users", "homes"], "confirm": "TAKE OVER"}).json()
     assert r["shares"] == ["Users"]                                           # ("homes": a reserved name - never adopted)
     s = saved[0]
-    assert not s.get("homes") and s["write_users"] == ["@cynthology-admin"]
+    assert not s.get("homes") and s["write_users"] == ["@cairnstone-admin"]

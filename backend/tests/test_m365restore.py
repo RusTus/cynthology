@@ -5,7 +5,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import m365, m365restore  # noqa: E402
+from cairnstone import m365, m365restore  # noqa: E402
 from test_m365 import FakeTenant, env  # noqa: E402,F401
 
 EML = (b"From: Pat Example <pat@example.com>\r\nTo: Alice <alice@contoso.com>\r\nSubject: Q4 numbers\r\n"

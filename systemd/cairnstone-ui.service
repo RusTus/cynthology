@@ -1,0 +1,15 @@
+[Unit]
+Description=Cairnstone web management (HTTP 5000, HTTPS 5001)
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+# (no core dumps: memory with passwords and keys never goes to disk)
+LimitCORE=0
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.serve
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

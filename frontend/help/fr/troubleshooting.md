@@ -32,7 +32,7 @@ Utilisez l'un des codes de secours que vous avez enregistrés en l'activant. Sin
 **Réinitialiser la validation en 2 étapes** pour votre compte (Panneau de configuration > Utilisateurs et groupes). Si vous êtes le seul administrateur, sur la console
 du NAS :
 ```
-sudo python3 -c "import json,sys; p='/var/lib/cynthology/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
+sudo python3 -c "import json,sys; p='/var/lib/cairnstone/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
 ```
 
 ## Un dossier partagé est « verrouillé »

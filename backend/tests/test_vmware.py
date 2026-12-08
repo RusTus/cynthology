@@ -10,7 +10,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import shares, vmware  # noqa: E402
+from cairnstone import shares, vmware  # noqa: E402
 
 VCSIM = os.environ.get("CYN_VCSIM", "")
 
@@ -513,7 +513,7 @@ def _qemu_chain(tmp, share):
 
 @needs_qemu
 def test_snapshot_chain_merged_on_the_nas(share, tmp_path, monkeypatch):
-    from cynthology import vmbrowse
+    from cairnstone import vmbrowse
     repo, m, expect = _qemu_chain(tmp_path, share)
     img = vmbrowse.flatten(repo, m, m["disks"][0], "restore/t.img")
     assert open(img, "rb").read() == expect                                      # (the delta's writes on top of the base)
@@ -580,7 +580,7 @@ def _sesparse(capacity: int, grains: dict[int, bytes], zeroed=(), unmapped=(), r
 
 
 def test_sesparse_chain_merged_here(share):
-    from cynthology import vmbrowse
+    from cairnstone import vmbrowse
     cap = 40 << 20                                   # (3 grain tables' worth)
     base = os.urandom(cap)
     d1 = {5: b"A" * 4096, 6: b"B" * 4096, 7: b"C" * 4096, 5000: b"D" * 4096}
@@ -621,7 +621,7 @@ def test_sesparse_chain_merged_here(share):
 
 
 def test_hostile_descriptors_and_pieces_refused(share):
-    from cynthology import vmbrowse
+    from cairnstone import vmbrowse
     with pytest.raises(RuntimeError, match="isn't part of the backup"):
         vmbrowse.chain_descriptor('RW 8 FLAT "/dev/md0" 0\n', {"web-flat.vmdk": "0-web-flat.vmdk"}, None)
     with pytest.raises(RuntimeError, match="isn't part of the backup"):
@@ -648,7 +648,7 @@ def test_hostile_descriptors_and_pieces_refused(share):
 
 
 def test_sesparse_cannot_write_past_the_disk(tmp_path):
-    from cynthology import vmbrowse
+    from cairnstone import vmbrowse
     cap = 40 << 20                                        # (its last grain table covers 32-48 MiB: 40-48 is outside)
     delta = _sesparse(cap, {}, zeroed=[(45 << 20) // 4096])
     src, out = tmp_path / "d", tmp_path / "o"
@@ -743,7 +743,7 @@ def test_attach_disk_against_vcsim(sim):
 def test_boot_test_api_remembers_the_host(share, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from cynthology import vmverify
+    from cairnstone import vmverify
     seen = []
     monkeypatch.setattr(vmverify, "run_checks", lambda what, job=None, **k: seen.append((what, job)) or {})
     app = FastAPI()

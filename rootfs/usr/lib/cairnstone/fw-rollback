@@ -1,0 +1,3 @@
+#!/bin/sh
+# Restore the previous firewall rules when a change wasn't confirmed in time (see firewall.py).
+cd /opt/cairnstone/backend && CYN_STATE=/var/lib/cairnstone exec /usr/bin/python3 -m cairnstone.firewall rollback

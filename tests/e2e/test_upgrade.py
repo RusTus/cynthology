@@ -73,7 +73,8 @@ def test_before_upgrade():
     link = c.post("/api/sharelinks", json={"path": "/keep/f0.bin"}).json()
     st["link"] = link["id"]
     c.put("/api/portal/settings", json={"title": "Upgrade Test", "message": "hello"}).raise_for_status()
-    st["services"] = ssh("systemctl is-active cynthology-ui smbd").split()
+    st["services"] = ssh("systemctl is-active smbd").split()
+    st["old_name"] = ssh("test -d /opt/cynthology && ! test -L /opt/cynthology && echo yes || true").strip() == "yes"
     with open(STATE, "w") as f:
         json.dump(st, f)
 
@@ -98,6 +99,13 @@ def test_after_upgrade():
     pub = httpx.Client(base_url=URL, verify=False, timeout=60)
     assert hashlib.sha256(pub.get(f"/s/{st['link']}/dl").content).hexdigest() == st["sums"]["f0.bin"]
     assert pub.get("/api/portal").json()["title"] == "Upgrade Test"
-    assert ssh("systemctl is-active cynthology-ui smbd").split() == ["active", "active"]
+    assert ssh("systemctl is-active cairnstone-ui smbd").split() == ["active", "active"]
+    if st.get("old_name"):                    # (installed before the rename: moved to the new names, nothing lost)
+        assert ssh("readlink /var/lib/cynthology; readlink /opt/cynthology").split() == ["/var/lib/cairnstone", "/opt/cairnstone"]
+        assert ssh("ls /etc/systemd/system | grep -c '^cynthology-' || true").strip() == "0"
+        assert not ssh("getent group cynthology-admin || true").strip()
+        assert USER in ssh("getent group cairnstone-admin").split(":")[-1].split(","), "the administrator lost the admin group"
+        assert c.get("/api/auth/me").json().get("admin") is True
+        assert ssh("systemctl is-enabled cairnstone-snapshots.timer cairnstone-volumes").split() == ["enabled", "enabled"]
     failed = ssh("systemctl list-units --failed --no-legend --plain | grep -i cyn || true").strip()
     assert not failed, f"failed units after the upgrade: {failed}"

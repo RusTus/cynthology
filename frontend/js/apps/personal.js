@@ -205,7 +205,7 @@ async function personalSecurity(p) {
 
 // ---------- desktop preferences (stored on the NAS: they follow the user to every browser) ----------
 const WALLPAPERS = {
-  default: 'center / cover no-repeat url("/static/img/wallpapers/cynthology.svg"), #0b1f33',   // (the cairn on the ridge)
+  default: 'center / cover no-repeat url("/static/img/wallpapers/cairnstone.svg"), #0b1f33',   // (the cairn on the ridge)
   classic: null,
   ocean: "linear-gradient(135deg, #0f2f4a, #1b6f8f)",
   dusk: "linear-gradient(135deg, #2b1840, #8a3d5c 60%, #d0844f)",
@@ -342,7 +342,7 @@ function backupCodesBox(codes) {
     h("div", { class: "toolbar" },
       h("button", { class: "btn", onclick: () => navigator.clipboard?.writeText(text).then(() => toast("Copied")) }, "Copy"),
       h("button", { class: "btn", onclick: () => {
-        const a = h("a", { href: URL.createObjectURL(new Blob([`Cairnstone backup codes for ${location.hostname}\n\n${text}\n`], { type: "text/plain" })), download: `cynthology-backup-codes-${location.hostname}.txt` });
+        const a = h("a", { href: URL.createObjectURL(new Blob([`Cairnstone backup codes for ${location.hostname}\n\n${text}\n`], { type: "text/plain" })), download: `cairnstone-backup-codes-${location.hostname}.txt` });
         document.body.append(a); a.click(); a.remove();
       } }, "Download")));
 }

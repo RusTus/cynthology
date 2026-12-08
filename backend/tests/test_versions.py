@@ -7,7 +7,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, files, shares, versions  # noqa: E402
+from cairnstone import auth, files, shares, versions  # noqa: E402
 
 S1, S2, S3 = "@GMT-2026.11.01-10.00.00", "@GMT-2026.11.02-10.00.00", "@GMT-2026.11.03-10.00.00"
 

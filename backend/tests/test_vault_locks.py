@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import backup, snapshots, vault  # noqa: E402
+from cairnstone import backup, snapshots, vault  # noqa: E402
 
 
 def test_snapshot_lock_blocks_delete_and_prune(tmp_path, monkeypatch):

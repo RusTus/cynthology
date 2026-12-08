@@ -7,7 +7,7 @@ import os
 import pytest
 
 HERE = os.path.dirname(__file__)
-SWITCHER = os.path.join(HERE, "..", "..", "rootfs", "usr", "lib", "cynthology", "channel")
+SWITCHER = os.path.join(HERE, "..", "..", "rootfs", "usr", "lib", "cairnstone", "channel")
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ def test_update_runs_installer_for_the_selected_channel_only(ch, monkeypatch):
 
 
 def test_version_order_dev_builds_below_their_release():
-    from cynthology.update import vkey
+    from cairnstone.update import vkey
     assert vkey("1.6.0-dev.6a2b93a") < vkey("1.6.0") < vkey("1.6.1-dev.0000000") < vkey("1.6.1")
 
 
@@ -114,7 +114,7 @@ def test_stale_build_record_is_ignored(ch):
 
 
 def test_automatic_updates_never_install_development_builds(monkeypatch):
-    from cynthology import update
+    from cairnstone import update
     started, saved = [], {}
     monkeypatch.setattr(update, "auto_due", lambda: True)
     monkeypatch.setattr(update, "busy", lambda: "")
@@ -155,7 +155,7 @@ def test_legacy_metadata_does_not_claim_signature_verification(ch):
 
 def test_other_pages_still_get_the_update_status(monkeypatch):
     # Security Advisor, Info Center and the digest call update.status() directly (no signed-in user)
-    from cynthology import advisor, update
+    from cairnstone import advisor, update
     monkeypatch.setattr(update, "_STATUS_CACHE", {"until": 0, "data": None})
     monkeypatch.setattr(advisor, "_out", lambda *a, **k: "")          # (no real apt/system commands)
     assert "current" in update.status(refresh=False, user=None)

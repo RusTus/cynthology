@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import netfallback as nf  # noqa: E402
+from cairnstone import netfallback as nf  # noqa: E402
 
 
 def test_configured_names():
@@ -80,7 +80,7 @@ iface enp4s0 inet manual
 
 
 def test_settings_move_to_the_renamed_card(tmp_path, monkeypatch):
-    from cynthology import network
+    from cairnstone import network
     ifaces = tmp_path / "interfaces"
     ifaces.write_text("auto enp3s0\niface enp3s0 inet static\n    address 192.168.1.50/24\n    gateway 192.168.1.1\n")
     (tmp_path / "network.json").write_text('{"nics": [{"name": "enp3s0"}]}')
@@ -97,7 +97,7 @@ def test_settings_move_to_the_renamed_card(tmp_path, monkeypatch):
     assert nf.follow_renamed_cards(["enp4s0", "enp5s0"]) == {"enp3s0": "enp4s0"}
     assert "iface enp4s0 inet static" in ifaces.read_text() and "enp3s0" in (tmp_path / "interfaces.cyn-previous").read_text()
     assert '"enp4s0"' in (tmp_path / "network.json").read_text()
-    assert nf._known() == {"enp4s0": A} and ran == [["/usr/lib/cynthology/net-restart"]]
+    assert nf._known() == {"enp4s0": A} and ran == [["/usr/lib/cairnstone/net-restart"]]
     assert nf.follow_renamed_cards(["enp4s0", "enp5s0"]) == {}                       # and only once
 
 

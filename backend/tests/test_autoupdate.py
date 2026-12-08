@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import settings, update  # noqa: E402
+from cairnstone import settings, update  # noqa: E402
 
 
 def test_window_and_once(tmp_path, monkeypatch):

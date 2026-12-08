@@ -3,7 +3,7 @@ import time
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import repl  # noqa: E402
+from cairnstone import repl  # noqa: E402
 
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG63examplekeyexamplekeyexamplekeyexampl"
 
@@ -19,10 +19,10 @@ def test_due(monkeypatch):
 
 def test_authorized_keys_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(repl, "AUTH_KEYS", str(tmp_path / "authorized_keys"))
-    repl._write_auth_keys([{"source": "nas1", "key": KEY, "comment": "cynthology-replication@nas1"}])
+    repl._write_auth_keys([{"source": "nas1", "key": KEY, "comment": "cairnstone-replication@nas1"}])
     line = open(tmp_path / "authorized_keys").read()
-    assert line.startswith('command="sudo -n /usr/lib/cynthology/repl-receive nas1 \\"$SSH_ORIGINAL_COMMAND\\"",restrict ')
-    assert repl._read_auth_keys() == [{"source": "nas1", "key": KEY, "comment": "cynthology-replication@nas1"}]
+    assert line.startswith('command="sudo -n /usr/lib/cairnstone/repl-receive nas1 \\"$SSH_ORIGINAL_COMMAND\\"",restrict ')
+    assert repl._read_auth_keys() == [{"source": "nas1", "key": KEY, "comment": "cairnstone-replication@nas1"}]
 
 
 def test_replacing_a_sender_drops_its_old_key(tmp_path, monkeypatch):

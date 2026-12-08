@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import vpn  # noqa: E402
+from cairnstone import vpn  # noqa: E402
 
 
 def conf():
@@ -17,7 +17,7 @@ def test_server_conf():
     assert "Address = 10.8.0.1/24" in t and "ListenPort = 51820" in t and "PrivateKey = SPRIV=" in t
     assert "PublicKey = PPUB=" in t and "AllowedIPs = 10.8.0.2/32" in t and "PresharedKey = PSK=" in t
     assert "OLD=" not in t                                  # disabled device
-    assert "PostUp = /usr/lib/cynthology/vpn-route up %i 10.8.0.0/24" in t
+    assert "PostUp = /usr/lib/cairnstone/vpn-route up %i 10.8.0.0/24" in t
 
 
 def test_client_conf(monkeypatch):

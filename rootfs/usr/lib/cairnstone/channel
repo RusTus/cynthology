@@ -1,0 +1,254 @@
+#!/usr/bin/python3 -I
+"""Cairnstone update channel: stable signed releases (the default) or a development branch of RusTus/cynthology.
+
+Standalone on purpose (no Cairnstone imports): it keeps working whatever branch is installed - also one made
+before channels existed - so there is always a way back to stable.
+
+    channel status              what is installed and which channel is selected (JSON)
+    channel branches            the repository's branches (JSON)
+    channel select stable       follow stable signed releases (the default)
+    channel select <branch>     follow a development branch (experimental, NOT signed)
+    channel check               is there something newer on the selected channel? (JSON; by commit for branches)
+    channel update              install the newest build of the selected channel (keeps settings and data;
+                                a rollback point is saved first, and a failed start goes back by itself)
+
+Selected channel: /etc/cairnstone/update-channel.json (kept across updates, rollbacks and reboots).
+Installed build:  /etc/cairnstone-build.json (written by get.sh: channel, branch, commit, version, signed).
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REPO = "RusTus/cynthology"
+PREF = "/etc/cairnstone/update-channel.json"
+BUILD = "/etc/cairnstone-build.json"
+RELEASE = "/etc/cairnstone-release"
+CACHE = "/var/lib/cairnstone/channel-cache.json"
+BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
+ALWAYS = ("main", "spk-compatibility")          # (listed even if GitHub can't be asked)
+
+
+def valid_branch(b: str) -> bool:
+    return bool(BRANCH_RE.fullmatch(b)) and ".." not in b and "//" not in b and not b.endswith(("/", ".lock"))
+
+
+def _read(path: str) -> dict | None:
+    try:
+        with open(path) as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def selected() -> dict:
+    p = _read(PREF) or {}
+    if p.get("channel") == "branch" and valid_branch(str(p.get("branch") or "")):
+        return {"channel": "branch", "branch": p["branch"]}
+    return {"channel": "stable", "branch": None}
+
+
+def installed() -> dict:
+    try:
+        version = open(RELEASE).read().strip()
+    except OSError:
+        version = ""
+    b = _read(BUILD)
+    if b and version and b.get("version") and b["version"] != version:
+        b = None     # (stale: something that doesn't record builds - an older branch's own updater - installed since)
+    if b and b.get("channel") in ("stable", "branch"):
+        commit = b.get("commit") if isinstance(b.get("commit"), str) and re.fullmatch(r"[0-9a-f]{40}", b.get("commit") or "") else None
+        return {"channel": b["channel"], "branch": b.get("branch") if b["channel"] == "branch" else None,
+                "commit": commit, "version": version or b.get("version") or "", "signed": bool(b.get("signed")),
+                "time": b.get("time")}
+    # A legacy version identifies the release channel but carries no signature verification record.
+    rel = bool(re.match(r"^\d+\.\d+", version)) and "-dev." not in version
+    m = re.search(r"-dev\.([0-9a-f]{7,40})$", version)
+    return {"channel": "stable" if rel else "unknown", "branch": None, "commit": None, "version": version,
+            "signed": False, "time": None, **({"commit_prefix": m.group(1)} if m else {})}
+
+
+def _get(url: str, accept: str = "application/vnd.github+json", method: str = "GET"):
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Cairnstone-updater", "Accept": accept})
+    return urllib.request.urlopen(req, timeout=20)
+
+
+class NoBranch(Exception):
+    pass
+
+
+def _heads() -> dict[str, str]:
+    """Every branch and its newest commit, from git's own smart-HTTP endpoint - no API rate limit, no git needed."""
+    with _get(f"https://github.com/{REPO}.git/info/refs?service=git-upload-pack", accept="*/*") as r:
+        data = r.read(4 << 20).decode("latin-1")
+    return {m.group(2): m.group(1) for m in re.finditer(r"([0-9a-f]{40}) refs/heads/([^\s\x00]+)", data)}
+
+
+def branches(force: bool = False) -> list[dict]:
+    """Branches of the repository (old release-* maintenance branches left out), cached for 10 minutes."""
+    c = _read(CACHE) or {}
+    if not force and time.time() - c.get("t", 0) < 600 and isinstance(c.get("branches"), list):
+        return c["branches"]
+    out = [{"name": n, "commit": sha} for n, sha in _heads().items() if valid_branch(n) and not n.startswith("release-")]
+    out.sort(key=lambda x: (x["name"] != "main", x["name"].lower()))
+    try:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        with open(CACHE + ".tmp", "w") as f:
+            json.dump({"t": time.time(), "branches": out}, f)
+        os.replace(CACHE + ".tmp", CACHE)
+    except OSError:
+        pass
+    return out
+
+
+def branch_head(branch: str) -> dict:
+    """The newest commit of a branch (always fresh), and - when GitHub's API answers - its date and message."""
+    sha = _heads().get(branch)
+    if not sha:
+        raise NoBranch(branch)
+    out = {"commit": sha, "date": None, "message": "", "url": f"https://github.com/{REPO}/commit/{sha}"}
+    try:        # (the API allows 60 calls an hour per address: details only, never needed)
+        with _get(f"https://api.github.com/repos/{REPO}/commits/{sha}") as r:
+            c = json.loads(r.read())
+        out.update(date=c.get("commit", {}).get("committer", {}).get("date"),
+                   message=(c.get("commit", {}).get("message") or "").split("\n")[0][:200])
+    except Exception:
+        pass
+    return out
+
+
+def latest_release() -> dict:
+    with _get(f"https://github.com/{REPO}/releases/latest", method="HEAD") as r:
+        tag = r.geturl().rstrip("/").rsplit("/", 1)[-1]
+    if not tag.startswith("v"):
+        raise RuntimeError("no release found")
+    return {"version": tag[1:], "tag": tag, "url": f"https://github.com/{REPO}/releases/tag/{tag}"}
+
+
+def vkey(v: str) -> tuple:
+    main, _, pre = v.lstrip("v").partition("-")
+    nums = tuple(int(n) for n in re.findall(r"\d+", main))
+    if not pre:
+        return nums + (3, 0)
+    rank = 0 if pre.startswith(("alpha", "dev")) else 1 if pre.startswith("beta") else 2 if pre.startswith("rc") else 0
+    n = re.findall(r"\d+", pre) if not pre.startswith("dev") else []
+    return nums + (rank, int(n[0]) if n else 0)
+
+
+def check() -> dict:
+    sel, inst = selected(), installed()
+    out = {"selected": sel, "installed": inst}
+    try:
+        if sel["channel"] == "stable":
+            lat = latest_release()
+            out["latest"] = lat
+            out["update_available"] = inst["channel"] != "stable" or not inst["version"] or vkey(lat["version"]) > vkey(inst["version"])
+            out["switch"] = inst["channel"] != "stable"
+        else:
+            head = branch_head(sel["branch"])
+            out["latest"] = {**head, "branch": sel["branch"]}
+            same = inst["channel"] == "branch" and inst["branch"] == sel["branch"]
+            out["update_available"] = not same or inst["commit"] != head["commit"]     # (by commit, not version)
+            out["switch"] = not same
+    except NoBranch:
+        out["error"] = f"the branch '{sel['branch']}' no longer exists on GitHub - choose another channel"
+    except urllib.error.HTTPError as e:
+        out["error"] = f"GitHub answered {e.code}"
+    except Exception as e:
+        out["error"] = f"could not reach GitHub: {e}"
+    return out
+
+
+def select(target: str) -> dict:
+    if target == "stable":
+        pref = {"channel": "stable"}
+    else:
+        if not valid_branch(target):
+            raise SystemExit(f"not a valid branch name: {target}")
+        try:
+            names = {b["name"] for b in branches(force=True)}
+        except Exception as e:
+            raise SystemExit(f"could not list the branches on GitHub: {e}")
+        if target not in names:
+            raise SystemExit(f"{REPO} has no branch '{target}'")
+        pref = {"channel": "branch", "branch": target}
+    os.makedirs(os.path.dirname(PREF), exist_ok=True)
+    with open(PREF + ".tmp", "w") as f:
+        json.dump({**pref, "since": int(time.time())}, f)
+    os.chmod(PREF + ".tmp", 0o644)
+    os.replace(PREF + ".tmp", PREF)
+    return selected()
+
+
+def update() -> None:
+    """Resolve the selected target once for a CLI update."""
+    if os.geteuid() != 0:
+        raise SystemExit("run as root (sudo)")
+    c = check()
+    if c.get("error"):
+        raise SystemExit(c["error"])
+    sel, lat = c["selected"], c["latest"]
+    ref = lat["commit"] if sel["channel"] == "branch" else lat["tag"]
+    update_pinned(sel["channel"], sel["branch"] or "", ref)
+
+
+def update_pinned(kind: str, branch: str, ref: str) -> None:
+    """Pass the approved target to the installer without another network lookup."""
+    if os.geteuid() != 0:
+        raise SystemExit("run as root (sudo)")
+    if kind == "stable":
+        valid = not branch and re.fullmatch(r"v[0-9][0-9A-Za-z.+-]{0,63}", ref)
+    else:
+        valid = kind == "branch" and valid_branch(branch) and re.fullmatch(r"[0-9a-f]{40}", ref)
+    if not valid:
+        raise SystemExit("invalid pinned update target")
+    inst = installed()
+    getter = "/usr/lib/cairnstone/channel-get.sh"
+    if not os.path.exists(getter):
+        getter = "/usr/lib/cairnstone/get.sh"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CYN_")}
+    if kind == "stable":
+        env["CYN_VERSION"] = ref
+        if inst["channel"] != "stable":
+            env["CYN_ALLOW_DOWNGRADE"] = "1"            # (back from a development build to the release it's based on)
+        print(f"==> Channel: stable signed releases - installing {ref}", flush=True)
+    else:
+        env["CYN_BRANCH"] = branch
+        env["CYN_COMMIT"] = ref
+        print(f"==> Channel: development branch {branch} - installing commit {ref}", flush=True)
+        print("    EXPERIMENTAL and NOT signed with the Cairnstone release key.", flush=True)
+    os.execve("/bin/bash", ["bash", getter], env)
+
+
+def main(argv: list[str]) -> None:
+    cmd = argv[0] if argv else "status"
+    if cmd == "status":
+        print(json.dumps({"selected": selected(), "installed": installed()}))
+    elif cmd == "branches":
+        bs = branches(force="--refresh" in argv)
+        if "--text" in argv:
+            for b in bs:
+                print(f"{b['name']:32} {b['commit'][:12]}")
+        else:
+            print(json.dumps(bs))
+    elif cmd == "check":
+        print(json.dumps(check()))
+    elif cmd == "select" and len(argv) == 2:
+        if os.geteuid() != 0:
+            raise SystemExit("run as root (sudo)")
+        print(json.dumps(select(argv[1])))
+    elif cmd == "update":
+        update()
+    elif cmd == "update-pinned" and len(argv) == 4:
+        update_pinned(*argv[1:])
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

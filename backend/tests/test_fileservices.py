@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
-from cynthology import fileservices, shares, webdav  # noqa: E402
+from cairnstone import fileservices, shares, webdav  # noqa: E402
 
 
 def test_rsyncd_modules_follow_permissions():
@@ -15,7 +15,7 @@ def test_rsyncd_modules_follow_permissions():
         {"name": "usb1", "path": "/media/usb1", "usb": True, "read_users": [], "write_users": ["@users"]},
         {"name": "vault", "path": "/volume1/vault", "encrypted": True, "_unlocked": False, "read_users": [], "write_users": ["@users"]},
     ], "/volume1/homes")
-    assert "[family]" in conf and "auth users = @cynthology-admin:rw, alice:rw, @kids:ro" in conf
+    assert "[family]" in conf and "auth users = @cairnstone-admin:rw, alice:rw, @kids:ro" in conf
     assert "CORP" not in conf and "\ny = z" not in conf
     assert "[usb1]" not in conf and "[vault]" not in conf
     assert "uid = %RSYNC_USER_NAME%" in conf and "use chroot = yes" in conf
@@ -25,7 +25,7 @@ def test_rsyncd_modules_follow_permissions():
 def test_sshd_sftp_only_for_users():
     assert "ForceCommand" not in fileservices.render_sshd(False, "/volume1")
     on = fileservices.render_sshd(True, "/volume1")
-    assert "Match User *,!root Group *,!cynthology-admin" in on and "ForceCommand internal-sftp -d /volume1" in on
+    assert "Match User *,!root Group *,!cairnstone-admin" in on and "ForceCommand internal-sftp -d /volume1" in on
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def test_webdav_refuses_escape_and_bad_login(dav):
 
 
 def test_sshd_git_users_get_no_forced_sftp_and_no_forwarding():
-    from cynthology.fileservices import render_sshd
+    from cairnstone.fileservices import render_sshd
     conf = render_sshd(True, "/volume1", git_users=["alice", "bob"])
     git = conf.index("Match User alice,bob")
     assert git < conf.index("ForceCommand internal-sftp")          # (the first Match that sets a keyword wins)
@@ -80,7 +80,7 @@ def test_sshd_git_users_get_no_forced_sftp_and_no_forwarding():
 
 def test_git_login_shell_allows_only_git(tmp_path):
     import subprocess
-    sh = os.path.join(os.path.dirname(__file__), "..", "..", "rootfs", "usr", "lib", "cynthology", "git-login")
+    sh = os.path.join(os.path.dirname(__file__), "..", "..", "rootfs", "usr", "lib", "cairnstone", "git-login")
     def run(*args):
         return subprocess.run(["sh", sh, *args], capture_output=True, text=True)
     assert run().returncode == 1                                      # (an interactive login)

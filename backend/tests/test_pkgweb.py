@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import pkgweb  # noqa: E402
+from cairnstone import pkgweb  # noqa: E402
 
 ADMINER = {"webservice": {
     "services": [{"service": "adminer", "display_name": "Adminer", "type": "apache_php", "root": "adminer", "backend": 2,

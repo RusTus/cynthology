@@ -8,7 +8,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, files, ncsync, passkeys, privileges, shares, twofa, webdav  # noqa: E402
+from cairnstone import auth, files, ncsync, passkeys, privileges, shares, twofa, webdav  # noqa: E402
 
 
 @pytest.fixture
@@ -127,7 +127,7 @@ def test_stale_client_cannot_overwrite_newer_version(env):
 
 
 def test_overwriting_move_keeps_the_old_one_until_done(env, monkeypatch):
-    from cynthology import safepath
+    from cairnstone import safepath
     c, docs = env
     H = basic("alice", ncsync.new_app_password("alice", "test"))
     (docs / "a.txt").write_bytes(b"new")
@@ -177,7 +177,7 @@ def test_expired_flow_is_unavailable_on_all_flow_endpoints(env):
 
 
 def test_locked_folder_stays_listed(env, monkeypatch):
-    from cynthology import shares
+    from cairnstone import shares
     c, docs = env
     H = basic("alice", ncsync.new_app_password("alice", "test"))
     base = shares.load()[0]
@@ -192,7 +192,7 @@ def test_locked_folder_stays_listed(env, monkeypatch):
 
 def test_cross_volume_move_failing_halfway_restores_the_old_one(env, monkeypatch):
     import errno
-    from cynthology import safepath
+    from cairnstone import safepath
     c, docs = env
     H = basic("alice", ncsync.new_app_password("alice", "test"))
     (docs / "a.txt").write_bytes(b"new")

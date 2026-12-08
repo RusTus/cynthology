@@ -1,0 +1,354 @@
+#!/usr/bin/python3
+"""Cynthology -> Cairnstone: move an installed system to the new names, and back (docs/RENAME-PLAN.md, stage 2).
+
+  rename-migrate before <new source dir>   (install.sh, before the new files are copied - only on a system
+                                            installed under the old name)
+  rename-migrate after                     (install.sh, after the new files are copied)
+  rename-migrate back <old source dir>     (rollback, before an older release from before the rename is installed)
+
+What moves:
+- state and settings: /var/lib/cynthology(-releases, -rollback), /etc/cynthology, /etc/cynthology-release,
+  /etc/cynthology-build.json - moved (same file system, so nothing is copied), a link is left at the old path
+- program files: /opt, /usr/lib, /usr/share - the new release brings its own; the old folder becomes a link
+- services: the old units are stopped (never in a way that releases the storage pools - see volumes below) and
+  renamed; their "enabled" links are renamed with them, so the new units are enabled exactly where the old were
+- files this system wrote under the old name (nginx sites, drop-ins, apt sources, udev rules, sudoers ...)
+  are renamed, and the old paths, unit names, module names and group name inside them are rewritten
+- the group cynthology-admin is renamed (groupmod -n: same group ID, so file permissions don't change)
+What stays: anything on the data volumes (@cynthology/config, .cynthology-work, .cynthology-shares.json ...),
+and names other systems know (iSCSI names, the Let's Encrypt certificate, the firewall table).
+
+CYN_MIGRATE_ROOT=<dir> works on a copy under <dir> and runs no system commands (tests).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.environ.get("CYN_MIGRATE_ROOT", "")
+SYSTEM = not ROOT
+STATE_NOTE = "/run/cairnstone-rename.json"
+
+UNIT_NAMES = ("admin volumes ui-restart-le ui-restart ui channel releases release build backup-failed backup-codes "
+              "backup webdav update rollback apt-upgrade unlock snapshots repl replication firewall scrub "
+              "photos-faces photos web ups shield health vmware sury-php surveillance src search-index search power "
+              "pcbackup migrate m365 issue fans ddns cloudsync autoupdate vmports pkgupdate nvidia-no-nouveau nvidia "
+              "nocore netfallback mariadb10 logfwd ixgbe antivirus webstation-install vmm-install vmbrowse usb ts "
+              "timemachine sftp serve retries procs pbs office download-install domain dav-install data-root app "
+              "watchdog nas md sata kibana-dashboards").split()
+UNIT_NAMES.sort(key=len, reverse=True)
+
+# where this system keeps files it wrote itself (searched for names to rename / text to rewrite)
+NAME_DIRS = ["/etc/systemd", "/etc/nginx/sites-enabled", "/etc/nginx/sites-available", "/etc/nginx/conf.d", "/etc/apt",
+             "/usr/share/keyrings", "/etc/chrony", "/etc/avahi/services", "/etc/udev/rules.d", "/etc/ssh/sshd_config.d",
+             "/etc/sysctl.d", "/etc/modules-load.d", "/etc/modprobe.d", "/etc/default/grub.d", "/etc/sudoers.d",
+             "/etc/php", "/etc/mysql", "/etc/logrotate.d", "/etc/cron.d", "/etc/exports.d"]
+TEXT_SKIP = ("/etc/libvirt/qemu", "/etc/letsencrypt", "/etc/ssl", "/etc/cairnstone", "/etc/cynthology", "/etc/alternatives")
+ACCOUNT_FILES = {"group", "gshadow", "passwd", "shadow", "subuid", "subgid"}
+TEXT_EXTRA = ["/var/lib/cynrepl/.ssh/authorized_keys"]
+STATE_JSON_SKIP = {"web_packages", "thumbs", "thumbnails", "media", "jobs", "cache", "spk-staging", "root"}
+
+
+def P(path: str) -> str:
+    return ROOT + path
+
+
+def log(msg: str) -> None:
+    print(f"    rename: {msg}", flush=True)
+
+
+def sh(*cmd, check=False) -> subprocess.CompletedProcess:
+    if not SYSTEM:
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    return subprocess.run(cmd, capture_output=True, text=True, check=check)
+
+
+def modules(src_backend_pkg: str) -> list[str]:
+    try:
+        return sorted(f[:-3] for f in os.listdir(src_backend_pkg) if f.endswith(".py")) + ["data"]
+    except OSError:
+        return []
+
+
+def rewriter(old: str, new: str, mods: list[str]):
+    rules = [
+        (re.compile(r"(/opt|/usr/lib|/usr/share|/usr/local/sbin|/run|/etc|/var/lib|/var/log)/" + old), r"\1/" + new),
+        (re.compile(old + r"-(" + "|".join(map(re.escape, UNIT_NAMES)) + r")(?![\w])"), new + r"-\1"),
+        (re.compile(r"\b(\d+)" + old + r"\b"), r"\1" + new),
+        (re.compile(r"(?<![\w.@/-])" + old + r"\.(conf|cfg|rules|ini|cnf|sources)\b"), new + r".\1"),
+        (re.compile(r"-" + old + r"\.(conf|cfg|rules|ini|cnf|sources)\b"), "-" + new + r".\1"),
+    ]
+    if mods:
+        rules.append((re.compile(r"(?<![\w.@/-])" + old + r"\.(" + "|".join(mods) + r")\b"), new + r".\1"))
+
+    def run(text: str) -> str:
+        for rx, rep in rules:
+            text = rx.sub(rep, text)
+        return text
+    return run
+
+
+def new_name(base: str, old: str, new: str) -> str:
+    return base.replace(old, new)
+
+
+# ---------- services ----------
+def unit_files(name: str) -> list[str]:
+    d = P("/etc/systemd/system")
+    try:
+        return sorted(f for f in os.listdir(d) if f.startswith(name + "-") and f.endswith((".service", ".timer"))
+                      and os.path.isfile(os.path.join(d, f)) and not os.path.islink(os.path.join(d, f)))
+    except OSError:
+        return []
+
+
+def stop_units(name: str) -> list[str]:
+    """Stop the units installed under <name>-*. Returns the services that were running (to start again under the
+    new name). Jobs still running (a backup ...) are left to finish. The volumes unit is stopped without its
+    stop command: that command releases the storage pools, which only happens at shutdown."""
+    units = unit_files(name)
+    if not SYSTEM:
+        return []
+    running = []
+    vol = f"{name}-volumes.service"
+    if vol in units and sh("systemctl", "is-active", "--quiet", vol).returncode == 0:
+        f = P(f"/etc/systemd/system/{vol}")
+        txt = open(f).read()
+        open(f, "w").write("".join(ln for ln in txt.splitlines(True) if not ln.startswith("ExecStop")))
+        sh("systemctl", "daemon-reload")
+    for u in sorted(units, key=lambda u: not u.endswith(".timer")):         # (timers first: nothing new starts)
+        st = sh("systemctl", "show", "-p", "ActiveState", "--value", u).stdout.strip()
+        if st == "activating":
+            log(f"{u} is busy - it finishes on its own")
+            continue
+        if st in ("active", "reloading"):
+            if u.endswith(".service") and u not in (vol,):
+                running.append(u)
+            sh("systemctl", "stop", u)
+    return running
+
+
+# ---------- files ----------
+def rename_tree(old: str, new: str, rw) -> int:
+    """Rename files/links named <old> in NAME_DIRS (deepest first), including links' targets."""
+    n = 0
+    for top in NAME_DIRS:
+        base = P(top)
+        if not os.path.isdir(base):
+            continue
+        for d, dirs, files in os.walk(base, topdown=False):
+            for f in files + dirs:
+                p = os.path.join(d, f)
+                if old not in f and not (os.path.islink(p) and old in os.readlink(p)):
+                    continue
+                q = os.path.join(d, new_name(f, old, new))
+                if os.path.islink(p):
+                    t = rw(os.readlink(p)) if old in os.readlink(p) else os.readlink(p)
+                    if os.path.lexists(q) and q != p:
+                        os.unlink(p)
+                    else:
+                        os.unlink(p)
+                        os.symlink(t, q)
+                    n += 1
+                elif q != p:
+                    if os.path.isdir(p) and os.path.isdir(q):        # (both: the new one wins, old content moves in)
+                        for c in os.listdir(p):
+                            if not os.path.lexists(os.path.join(q, c)):
+                                os.rename(os.path.join(p, c), os.path.join(q, c))
+                        shutil.rmtree(p, ignore_errors=True)
+                    elif os.path.lexists(q):
+                        if os.path.isdir(p):
+                            shutil.rmtree(p, ignore_errors=True)
+                        else:
+                            os.unlink(p)
+                    else:
+                        os.rename(p, q)
+                    n += 1
+    return n
+
+
+def rewrite_text(path: str, old: str, rw) -> bool:
+    try:
+        st = os.lstat(path)
+        if not os.path.isfile(path) or os.path.islink(path) or st.st_size > 2 << 20:
+            return False
+        data = open(path, "rb").read()
+    except OSError:
+        return False
+    if old.encode() not in data or b"\0" in data[:8192]:
+        return False
+    try:
+        txt = data.decode()
+    except UnicodeDecodeError:
+        return False
+    out = rw(txt)
+    if out == txt:
+        return False
+    tmp = path + ".cyn-rename"
+    with open(tmp, "w") as f:
+        f.write(out)
+    shutil.copystat(path, tmp)
+    if SYSTEM:
+        os.chown(tmp, st.st_uid, st.st_gid)
+    os.replace(tmp, path)
+    return True
+
+
+def rewrite_etc(old: str, rw) -> int:
+    n = 0
+    for d, dirs, files in os.walk(P("/etc")):
+        rel = d[len(ROOT):] if ROOT else d
+        if rel.startswith(TEXT_SKIP):
+            dirs[:] = []
+            continue
+        for f in files:
+            if rel == "/etc" and f.rstrip("-") in ACCOUNT_FILES:     # (groupmod's job, not ours)
+                continue
+            n += rewrite_text(os.path.join(d, f), old, rw)
+    for f in TEXT_EXTRA:
+        n += rewrite_text(P(f), old, rw)
+    return n
+
+
+def move(src: str, dst: str, link: bool = True) -> None:
+    """Move src to dst and (link) leave a link at src. When src can't be moved (another file system, a mount),
+    dst becomes the link instead."""
+    s, d = P(src), P(dst)
+    if os.path.islink(s) or not os.path.lexists(s):
+        return
+    if os.path.lexists(d):
+        if os.path.islink(d) and os.path.realpath(d) == os.path.realpath(s):
+            os.unlink(d)
+        elif os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+        else:
+            log(f"{dst} is there already - {src} left as it is")
+            return
+    try:
+        os.rename(s, d)
+    except OSError as e:
+        log(f"{src} can't be moved ({e.strerror}) - {dst} points to it instead")
+        os.symlink(src, d)
+        return
+    if link:
+        os.symlink(dst, s)
+
+
+def replace_with_link(old: str, new: str) -> None:
+    """A program folder the new release brought itself: the old one goes, a link stays."""
+    o = P(old)
+    if os.path.lexists(o) and not os.path.islink(o) and os.path.exists(P(new)):
+        if os.path.isdir(o):
+            shutil.rmtree(o, ignore_errors=True)
+        else:
+            os.unlink(o)
+    if not os.path.lexists(o) and os.path.exists(P(new)):
+        os.symlink(new, o)
+
+
+def unlink_if_link(path: str) -> None:
+    if os.path.islink(P(path)):
+        os.unlink(P(path))
+
+
+def state_json(state: str, old_grp: str, new_grp: str) -> int:
+    n = 0
+    base = P(state)
+    for d, dirs, files in os.walk(base):
+        depth = d[len(base):].count(os.sep)
+        dirs[:] = [x for x in dirs if x not in STATE_JSON_SKIP and depth < 2]
+        for f in files:
+            if f.endswith(".json"):
+                p = os.path.join(d, f)
+                n += rewrite_text(p, old_grp, lambda t: t.replace(f'"@{old_grp}"', f'"@{new_grp}"').replace(f'"{old_grp}"', f'"{new_grp}"'))
+    return n
+
+
+def rename_group(old: str, new: str) -> None:
+    if not SYSTEM:
+        return
+    have = lambda g: sh("getent", "group", g).returncode == 0     # noqa: E731
+    if have(old) and not have(new):
+        r = sh("groupmod", "-n", new, old)
+        log(f"group {old} is now {new}" if r.returncode == 0 else f"could not rename group {old}: {r.stderr.strip()}")
+
+
+STATE_MOVES = [("/var/lib/{o}", "/var/lib/{n}"), ("/var/lib/{o}-releases", "/var/lib/{n}-releases"),
+               ("/var/lib/{o}-rollback", "/var/lib/{n}-rollback"), ("/etc/{o}", "/etc/{n}"),
+               ("/etc/{o}-release", "/etc/{n}-release"), ("/etc/{o}-build.json", "/etc/{n}-build.json")]
+PROGRAM_DIRS = ["/opt/{x}", "/usr/lib/{x}", "/usr/share/{x}"]
+
+
+def forward_before(src: str) -> None:
+    o, n = "cynthology", "cairnstone"
+    log("moving this NAS from its old name (Cynthology) to Cairnstone")
+    running = stop_units(o)
+    if SYSTEM:
+        os.makedirs(os.path.dirname(STATE_NOTE), exist_ok=True)
+        json.dump({"start": [u.replace(o, n, 1) for u in running]}, open(STATE_NOTE, "w"))
+    for a, b in STATE_MOVES:
+        move(a.format(o=o), b.format(n=n))
+    if os.path.lexists(P("/var/log/cynthology-install.log")) and not os.path.lexists(P("/var/log/cairnstone-install.log")):
+        os.rename(P("/var/log/cynthology-install.log"), P("/var/log/cairnstone-install.log"))
+    rename_group(f"{o}-admin", f"{n}-admin")
+    rw = rewriter(o, n, modules(os.path.join(src, "backend", n)))
+    log(f"{rename_tree(o, n, rw)} files renamed, {rewrite_etc(o, rw)} rewritten")
+    log(f"{state_json(f'/var/lib/{n}', f'{o}-admin', f'{n}-admin')} settings files name the group anew")
+    sh("systemctl", "daemon-reload")
+
+
+def forward_after() -> None:
+    o, n = "cynthology", "cairnstone"
+    for x in PROGRAM_DIRS:
+        replace_with_link(x.format(x=o), x.format(x=n))
+    for c in ("", "-channel"):                         # (the command's old name keeps working)
+        if not os.path.lexists(P(f"/usr/local/sbin/{o}{c}")) or not os.path.islink(P(f"/usr/local/sbin/{o}{c}")):
+            if os.path.lexists(P(f"/usr/local/sbin/{o}{c}")):
+                os.unlink(P(f"/usr/local/sbin/{o}{c}"))
+            os.symlink(f"{n}{c}", P(f"/usr/local/sbin/{o}{c}"))
+    try:
+        start = json.load(open(STATE_NOTE)).get("start", []) if SYSTEM else []
+    except (OSError, ValueError):
+        start = []
+    sh("systemctl", "daemon-reload")
+    for u in start:
+        sh("systemctl", "start", "--no-block", u)
+    if SYSTEM and os.path.exists(STATE_NOTE):
+        os.unlink(STATE_NOTE)
+    log("done")
+
+
+def back(old_src: str) -> None:
+    """Undo, for installing a release from before the rename (its install.sh only knows the old names)."""
+    o, n = "cairnstone", "cynthology"
+    log("going back to the old name (Cynthology) for the older release")
+    mods = modules(P("/opt/cairnstone/backend/cairnstone"))
+    stop_units(o)
+    for x in PROGRAM_DIRS:                                # (the links to the new folders go; the old release brings its own)
+        unlink_if_link(x.format(x=n))
+    for c in ("", "-channel"):
+        unlink_if_link(f"/usr/local/sbin/{n}{c}")
+    for a, b in STATE_MOVES:
+        old_path, new_path = b.format(n=o), a.format(o=n)
+        unlink_if_link(new_path)
+        move(old_path, new_path, link=False)
+    move("/opt/cairnstone", "/opt/cynthology", link=False)
+    rename_group(f"{o}-admin", f"{n}-admin")
+    rw = rewriter(o, n, mods)
+    log(f"{rename_tree(o, n, rw)} files renamed back, {rewrite_etc(o, rw)} rewritten")
+    state_json(f"/var/lib/{n}", f"{o}-admin", f"{n}-admin")
+    sh("systemctl", "daemon-reload")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "before" and len(sys.argv) == 3:
+        forward_before(sys.argv[2])
+    elif cmd == "after":
+        forward_after()
+    elif cmd == "back" and len(sys.argv) == 3:
+        back(sys.argv[2])
+    else:
+        sys.exit(__doc__)

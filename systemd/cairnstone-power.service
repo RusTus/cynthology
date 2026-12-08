@@ -1,0 +1,14 @@
+[Unit]
+Description=Cairnstone hardware settings at boot (Wake-on-LAN, drive hibernation, next scheduled start-up)
+After=local-fs.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStartPre=/usr/lib/cairnstone/wait-volumes
+ExecStart=/usr/bin/python3 -m cairnstone.hardware boot
+
+[Install]
+WantedBy=multi-user.target

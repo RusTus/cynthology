@@ -13,7 +13,7 @@ os.environ["CYN_DEV"] = "1"
 
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import archive, files  # noqa: E402
+from cairnstone import archive, files  # noqa: E402
 
 USER = {"user": "alice", "admin": False}
 need7z = pytest.mark.skipif(not (shutil.which("7z") or shutil.which("7zz")), reason="needs 7-Zip")

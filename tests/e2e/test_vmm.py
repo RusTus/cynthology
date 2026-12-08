@@ -62,7 +62,7 @@ def test_install(api):
     if not status(api).get("installed"):
         assert api.post("/api/vms/install").status_code == 200
         wait(lambda: (lambda s: s.get("installed") and not s.get("installing"))(status(api)), what="install")
-    assert api.get("/api/vms").json()["installed"], ssh("sudo tail -20 /var/lib/cynthology/vmm-install.log")
+    assert api.get("/api/vms").json()["installed"], ssh("sudo tail -20 /var/lib/cairnstone/vmm-install.log")
     assert "active" in ssh("systemctl is-active libvirtd")
 
 
@@ -148,7 +148,7 @@ def test_clone_export_import(api):
 
 def test_protection_and_settings(api):
     assert api.put(f"/api/vms/{VM}/protection", json={"schedule": "daily", "keep": 2}).status_code == 200
-    ssh("sudo systemctl start cynthology-snapshots.service", timeout=300)
+    ssh("sudo systemctl start cairnstone-snapshots.service", timeout=300)
     p = next(v for v in api.get("/api/vms/protection").json() if v["name"] == VM)
     assert p["schedule"] == "daily" and p["scheduled"] == 1, p
     assert api.put(f"/api/vms/{VM}/protection", json={"schedule": "off"}).status_code == 200

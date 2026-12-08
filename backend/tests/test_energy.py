@@ -8,7 +8,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
-from cynthology import energy  # noqa: E402
+from cairnstone import energy  # noqa: E402
 
 ADMIN = {"user": "chris", "admin": True}
 CFG = {"price": 0.25, "currency": "€", "base_watts": 18, "source": "estimate"}
@@ -85,7 +85,7 @@ def test_old_minutes_go(db):
 
 
 def test_ups_watts(monkeypatch):
-    from cynthology import ups
+    from cairnstone import ups
     for st, want in [({"connected": True, "realpower": 61.0}, 61.0),
                      ({"connected": True, "load": 10.0, "realpower_nominal": 900.0}, 90.0),
                      ({"connected": True, "load": 10.0, "power_nominal": 1500.0}, 90.0),

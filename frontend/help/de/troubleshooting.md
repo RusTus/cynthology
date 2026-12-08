@@ -32,7 +32,7 @@ Verwenden Sie einen der Backup-Codes, die Sie beim Einschalten gespeichert haben
 **2-Schritt zurücksetzen** wählen (Systemsteuerung > Benutzer & Gruppen). Wenn Sie der einzige Administrator sind, an der Konsole
 des NAS:
 ```
-sudo python3 -c "import json,sys; p='/var/lib/cynthology/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
+sudo python3 -c "import json,sys; p='/var/lib/cairnstone/2fa.json'; d=json.load(open(p)); d.pop(sys.argv[1], None); json.dump(d, open(p,'w'))" <your-user>
 ```
 
 ## Ein freigegebener Ordner ist "gesperrt"

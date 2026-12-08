@@ -2,7 +2,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import forecast  # noqa: E402
+from cairnstone import forecast  # noqa: E402
 
 DAY = 86400
 GB = 10 ** 9

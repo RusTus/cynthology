@@ -20,8 +20,8 @@ Vóór elke update slaat de NAS een **herstelpunt** van het systeem op (niet van
 - **Automatisch**: als de webinterface na een update niet terugkomt, gaat de NAS uit zichzelf terug naar het herstelpunt
   en laat u dat weten.
 - **Met de hand**: Configuratiescherm > Bijwerken en herstellen > **Terug naar een eerdere versie**. Of, als u de webinterface
-  niet kunt bereiken, op de console van de NAS: `sudo /usr/lib/cynthology/rollback list`, daarna
-  `sudo /usr/lib/cynthology/rollback restore <point>`.
+  niet kunt bereiken, op de console van de NAS: `sudo /usr/lib/cairnstone/rollback list`, daarna
+  `sudo /usr/lib/cairnstone/rollback restore <point>`.
 
 De twee meest recente herstelpunten worden bewaard.
 
@@ -56,5 +56,5 @@ sudo cairnstone update                  # install the newest build of the channe
 ```
 
 Een branch die is gemaakt voordat er updatekanalen waren, toont de kanaalkeuze niet op zijn updatepagina. De
-opdrachten hierboven werken daar toch (ook `sudo cynthology-channel stable` en `sudo cynthology-channel update`), dus
+opdrachten hierboven werken daar toch (ook `sudo cairnstone-channel stable` en `sudo cairnstone-channel update`), dus
 de weg terug naar stabiel blijft altijd open.

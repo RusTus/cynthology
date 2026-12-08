@@ -5,7 +5,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import configbackup as cb, shares  # noqa: E402
+from cairnstone import configbackup as cb, shares  # noqa: E402
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def auto(monkeypatch, tmp_path):
         p.mkdir()
     monkeypatch.setattr(cb, "_pool_mounts", lambda: [str(p) for p in pools])
     sent = []
-    import cynthology.notify as notify
+    import cairnstone.notify as notify
     monkeypatch.setattr(notify, "notify", lambda *a, **k: sent.append(a))
     return pools, sent
 

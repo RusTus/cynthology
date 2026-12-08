@@ -69,7 +69,7 @@ def archive(ver: str, broken: bool = False) -> bytes:
     with tarfile.open(fileobj=io.BytesIO(raw)) as src, tarfile.open(fileobj=out, mode="w:gz") as dst:
         for m in src.getmembers():
             data = src.extractfile(m).read() if m.isfile() else None
-            if broken and m.name == "cynthology/backend/cynthology/main.py":
+            if broken and m.name == "cynthology/backend/cairnstone/main.py":
                 data += b"\nraise SystemExit('broken on purpose (rollback test)')\n"
                 m.size = len(data)
             dst.addfile(m, io.BytesIO(data) if data is not None else None)
@@ -82,7 +82,7 @@ def archive(ver: str, broken: bool = False) -> bytes:
 
 def update_from(data: bytes) -> subprocess.CompletedProcess:
     assert ssh("cat > /tmp/update.tar.gz", stdin=data).returncode == 0
-    return ssh("sudo CYN_FROM_FILE=/tmp/update.tar.gz bash /usr/lib/cynthology/get.sh > /tmp/update.log 2>&1; rc=$?; cat /tmp/update.log; exit $rc")
+    return ssh("sudo CYN_FROM_FILE=/tmp/update.tar.gz bash /usr/lib/cairnstone/get.sh > /tmp/update.log 2>&1; rc=$?; cat /tmp/update.log; exit $rc")
 
 
 def test_broken_update_goes_back_by_itself():
@@ -113,4 +113,4 @@ def test_good_update_then_go_back_by_hand():
     c = wait(lambda: (lambda x: version(x) == "1.0.0-test.1" and x)(client()), timeout=1200, step=15, what="rollback by hand")
     wait(lambda: not c.get("/api/update/log").json()["running"], timeout=300, what="rollback to finish")
     assert title() == "Before Update"
-    assert "active" in ssh("systemctl is-active cynthology-ui").stdout.decode()
+    assert "active" in ssh("systemctl is-active cairnstone-ui").stdout.decode()

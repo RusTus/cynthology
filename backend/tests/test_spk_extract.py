@@ -3,7 +3,7 @@ import io
 import os
 import tarfile
 
-from cynthology import spk
+from cairnstone import spk
 
 
 def test_payload_keeps_executables_and_internal_links(tmp_path):

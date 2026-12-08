@@ -3,7 +3,7 @@ import os
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import snapshots  # noqa: E402
+from cairnstone import snapshots  # noqa: E402
 
 UTC = datetime.timezone.utc
 
@@ -61,7 +61,7 @@ def test_one_failing_share_doesnt_stop_the_rest(tmp_path, monkeypatch):
     monkeypatch.setattr(snapshots.shares_mod, "load", lambda: shares)
     real, sent = snapshots.take, []
     monkeypatch.setattr(snapshots, "take", lambda s: (_ for _ in ()).throw(OSError("no space")) if s["name"] == "a" else real(s))
-    from cynthology import notify
+    from cairnstone import notify
     monkeypatch.setattr(notify, "notify", lambda *a, **k: sent.append(a))
     assert snapshots.run_due() == ["b"]
     assert sent and "a: no space" in sent[0][2]
@@ -112,7 +112,7 @@ def test_prune_smart_and_locked(tmp_path, monkeypatch):
 
 
 def test_enable_all(tmp_path, monkeypatch):
-    from cynthology import protection
+    from cairnstone import protection
     shares = [{"name": n, "path": str(tmp_path / n)} for n in ("docs", "downloads", "already")]
     shares[2]["snap_schedule"] = "daily"
     for s in shares:

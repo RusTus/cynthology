@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 
 os.environ["CYN_DEV"] = "1"
 
-from cynthology import migrate  # noqa: E402
+from cairnstone import migrate  # noqa: E402
 
 OUT = """@@SHARES
 /volume1/photo/

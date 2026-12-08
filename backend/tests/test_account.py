@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import account, auth, health, logcenter, users  # noqa: E402
+from cairnstone import account, auth, health, logcenter, users  # noqa: E402
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ def test_prefs_and_wallpaper(c, tmp_path, monkeypatch):
 
 
 def test_storage_lists_only_accessible_shares(c, tmp_path, monkeypatch):
-    from cynthology import files, shares
+    from cairnstone import files, shares
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     monkeypatch.setattr(shares, "homes_share", lambda: None)

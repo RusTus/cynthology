@@ -20,8 +20,8 @@ Avant chaque mise à jour, le NAS enregistre un **point de restauration** du sys
 - **Automatiquement** : si l'interface web ne revient pas après une mise à jour, le NAS revient de lui-même au point de restauration
   et vous en informe.
 - **À la main** : Panneau de configuration > Mise à jour et restauration > **Revenir à une version précédente**. Ou, si vous ne pouvez pas atteindre l'interface
-  web, sur la console du NAS : `sudo /usr/lib/cynthology/rollback list`, puis
-  `sudo /usr/lib/cynthology/rollback restore <point>`.
+  web, sur la console du NAS : `sudo /usr/lib/cairnstone/rollback list`, puis
+  `sudo /usr/lib/cairnstone/rollback restore <point>`.
 
 Les deux points de restauration les plus récents sont conservés.
 
@@ -58,5 +58,5 @@ sudo cairnstone update                  # install the newest build of the channe
 ```
 
 Une branche créée avant l'existence des canaux n'affiche pas le choix du canal dans sa page de mise à jour. Les
-commandes ci-dessus y fonctionnent quand même (ainsi que `sudo cynthology-channel stable` et
-`sudo cynthology-channel update`) : le retour au stable reste toujours possible.
+commandes ci-dessus y fonctionnent quand même (ainsi que `sudo cairnstone-channel stable` et
+`sudo cairnstone-channel update`) : le retour au stable reste toujours possible.

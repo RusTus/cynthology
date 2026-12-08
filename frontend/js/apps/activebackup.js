@@ -80,7 +80,7 @@ WM.register("activebackup", {
       const r = await fetch(`/api/pcbackup/devices/${encodeURIComponent(dev.name)}/script?host=${encodeURIComponent(location.hostname)}`,
         { headers: { Authorization: "Bearer " + API.token } });
       if (!r.ok) return toast(t("Error") + ": " + ((await r.json().catch(() => ({}))).detail || r.status));
-      const fn = `cynthology-backup-${dev.name}.${dev.os === "windows" ? "ps1" : "sh"}`;
+      const fn = `cairnstone-backup-${dev.name}.${dev.os === "windows" ? "ps1" : "sh"}`;
       const a = h("a", { href: URL.createObjectURL(await r.blob()), download: fn });
       document.body.append(a); a.click(); a.remove();
       modal(t("Setup script"), h("div", { class: "form" },

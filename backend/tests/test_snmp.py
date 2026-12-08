@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, settings, snmp  # noqa: E402
+from cairnstone import auth, settings, snmp  # noqa: E402
 
 
 @pytest.fixture

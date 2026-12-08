@@ -5,10 +5,10 @@ import shutil
 import pytest
 from fastapi import HTTPException
 
-from cynthology import pcbackup
+from cairnstone import pcbackup
 
 HERE = os.path.dirname(__file__)
-KEY = os.path.join(HERE, "..", "..", "rootfs", "usr", "share", "cynthology", "restic-release.gpg")
+KEY = os.path.join(HERE, "..", "..", "rootfs", "usr", "share", "cairnstone", "restic-release.gpg")
 pytestmark = pytest.mark.skipif(not shutil.which("gpgv"), reason="needs gpgv")
 
 

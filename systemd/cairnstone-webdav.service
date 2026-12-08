@@ -1,0 +1,13 @@
+[Unit]
+Description=Cairnstone WebDAV server (HTTP 5005, HTTPS 5006 by default)
+After=network-online.target local-fs.target cairnstone-ui.service
+Wants=network-online.target
+
+[Service]
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.webdav
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

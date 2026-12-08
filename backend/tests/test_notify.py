@@ -7,7 +7,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import notify  # noqa: E402
+from cairnstone import notify  # noqa: E402
 
 
 def test_build_payloads():

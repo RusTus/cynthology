@@ -5,7 +5,7 @@ import tarfile
 import pytest
 from fastapi import HTTPException
 
-from cynthology import spk
+from cairnstone import spk
 
 
 def _archive(path, version, arch="x86_64"):

@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CYN_DEV", "1")
-from cynthology import usb  # noqa: E402
+from cairnstone import usb  # noqa: E402
 
 
 def _setup(monkeypatch, states):
@@ -38,7 +38,7 @@ def test_card_without_a_known_filesystem_is_left_alone(monkeypatch):
 
 
 def test_udev_rule_watches_card_readers():
-    rules = open(os.path.join(os.path.dirname(__file__), "..", "..", "rootfs", "etc", "udev", "rules.d", "90-cynthology-usb.rules")).read()
+    rules = open(os.path.join(os.path.dirname(__file__), "..", "..", "rootfs", "etc", "udev", "rules.d", "90-cairnstone-usb.rules")).read()
     assert 'ATTR{events_poll_msecs}="2000"' in rules and "DISK_MEDIA_CHANGE" in rules and "cyn-usb-media@%k.service" in rules
     unit = open(os.path.join(os.path.dirname(__file__), "..", "..", "systemd", "cyn-usb-media@.service")).read()
-    assert "cynthology.usb change %I" in unit
+    assert "cairnstone.usb change %I" in unit

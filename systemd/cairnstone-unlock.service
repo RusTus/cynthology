@@ -1,0 +1,17 @@
+[Unit]
+Description=Cairnstone: unlock encrypted shared folders whose key is stored on the NAS
+After=local-fs.target
+Before=smbd.service nfs-server.service cairnstone-ui.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cairnstone/backend
+Environment=CYN_STATE=/var/lib/cairnstone
+RemainAfterExit=yes
+ExecStartPre=/usr/bin/python3 -m cairnstone.storage assemble-at-boot
+ExecStartPre=/usr/lib/cairnstone/wait-volumes
+ExecStart=/usr/bin/python3 -m cairnstone.shares unlock-at-boot
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

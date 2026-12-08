@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 
 import pytest  # noqa: E402
 
-from cynthology import health, notify, storage  # noqa: E402
+from cairnstone import health, notify, storage  # noqa: E402
 
 
 @pytest.fixture
@@ -91,11 +91,11 @@ def test_deliver_reports_failure(monkeypatch):
 
 
 def test_failed_services():
-    from cynthology import health
-    out = ("● cynthology-backup.service loaded failed failed Cairnstone backup\n"
+    from cairnstone import health
+    out = ("● cairnstone-backup.service loaded failed failed Cairnstone backup\n"
            "smbd.service loaded failed failed Samba SMB Daemon\n")
     i = health.failed_services(out)
-    assert set(i) == {"service-cynthology-backup-failed", "service-smbd-failed"}
+    assert set(i) == {"service-cairnstone-backup-failed", "service-smbd-failed"}
     assert health.failed_services("") == {}
 
 
@@ -114,7 +114,7 @@ def test_hot_drive(st, monkeypatch):
 
 
 def test_antivirus_fatal_error_only_for_engine_failures(tmp_path):
-    from cynthology import antivirus
+    from cairnstone import antivirus
     log = tmp_path / "scan.log"
     log.write_text("/volume1/a/locked.db: Can't open file or directory ERROR\n")
     assert antivirus._fatal_error(str(log)) == ""                       # (one unreadable file: the scan still ran)

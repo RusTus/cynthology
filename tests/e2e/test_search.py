@@ -34,7 +34,7 @@ def login(user: str, pw: str) -> httpx.Client:
 def test_index_and_find():
     admin = login(USER, PASS)
     admin.post("/api/shares", json={"name": "private", "pool_id": admin.get("/api/storage/pools").json()[0]["id"],
-                                    "write_users": ["@cynthology-admin"]})
+                                    "write_users": ["@cairnstone-admin"]})
     ssh("echo 'Quarterly figures for the Rotterdam branch' | sudo tee \"$(ls -d /volume*/e2e | head -1)/report-q3.txt\" >/dev/null; "
         "echo 'Salary review: Rotterdam team' | sudo tee \"$(ls -d /volume*/private | head -1)/salaries.txt\" >/dev/null")
     before = admin.get("/api/search/status").json().get("updated", 0)

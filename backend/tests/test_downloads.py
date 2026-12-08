@@ -1,6 +1,6 @@
 """Download Station: aria2's configuration and service are locked down."""
-from cynthology.downloads import DEFAULTS, render_conf, render_unit
-from cynthology import downloads
+from cairnstone.downloads import DEFAULTS, render_conf, render_unit
+from cairnstone import downloads
 
 
 def test_conf():

@@ -85,7 +85,7 @@ def test_browse_and_restore(api):
 
 def test_computer_cannot_delete_its_backups(api):
     snap = api.get(f"/api/pcbackup/devices/{PC}/versions").json()[0]["id"]
-    ssh("sudo sh -c 'D=/opt/cynthology-backup; export RESTIC_REPOSITORY_FILE=$D/repository.txt RESTIC_PASSWORD_FILE=$D/password.txt; "
+    ssh("sudo sh -c 'D=/opt/cairnstone-backup; export RESTIC_REPOSITORY_FILE=$D/repository.txt RESTIC_PASSWORD_FILE=$D/password.txt; "
         f"$D/restic --cacert $D/nas.pem forget {snap} --prune'")
     assert snap in [v["id"] for v in api.get(f"/api/pcbackup/devices/{PC}/versions").json()], "append-only didn't hold"
 
@@ -93,4 +93,4 @@ def test_computer_cannot_delete_its_backups(api):
 def test_remove(api):
     assert api.delete(f"/api/pcbackup/devices/{PC}", params={"delete_backups": True}).status_code == 200
     assert PC not in [d["name"] for d in api.get("/api/pcbackup").json()["devices"]]
-    ssh("sudo systemctl disable --now cynthology-backup.timer")
+    ssh("sudo systemctl disable --now cairnstone-backup.timer")

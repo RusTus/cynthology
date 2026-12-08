@@ -9,7 +9,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import assistactions as aa, assistant as a, auth, configbackup, settingshistory as sh, shares  # noqa: E402
+from cairnstone import assistactions as aa, assistant as a, auth, configbackup, settingshistory as sh, shares  # noqa: E402
 
 ADMIN = {"user": "chris", "admin": True}
 USER = {"user": "alice", "admin": False}

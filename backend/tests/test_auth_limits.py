@@ -1,5 +1,5 @@
 """Sign-in limits: IPv6 counted per /64, account limit only for unknown addresses, no unbounded growth."""
-from cynthology import auth
+from cairnstone import auth
 
 
 def test_client_key_groups_ipv6_by_64():
@@ -23,13 +23,13 @@ def test_checking_creates_no_entries():
 
 def test_long_usernames_refused():
     from fastapi.testclient import TestClient
-    from cynthology.main import app
+    from cairnstone.main import app
     r = TestClient(app).post("/api/auth/login", json={"username": "x" * 5000, "password": "y"})
     assert r.status_code == 422
 
 
 def test_webdav_forgets_cached_password_after_change(tmp_path, monkeypatch):
-    from cynthology import webdav
+    from cairnstone import webdav
     monkeypatch.setattr(webdav, "CHANGED", str(tmp_path / "changed.json"))
     webdav._cache.clear()
     hit = {"user": "alice", "admin": False}

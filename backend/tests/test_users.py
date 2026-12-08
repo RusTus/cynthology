@@ -6,7 +6,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import users  # noqa: E402
+from cairnstone import users  # noqa: E402
 
 
 def pol(**kw):
@@ -52,7 +52,7 @@ def test_shadow_status_and_expiry():
 def test_put_policy_validates(monkeypatch):
     saved = {}
     monkeypatch.setattr(users, "policy", lambda: pol())
-    from cynthology import settings
+    from cairnstone import settings
     monkeypatch.setattr(settings, "update", lambda **kw: saved.update(kw))
     out = users.put_policy({"min_length": "12", "digit": 1, "max_age_days": 90}, None)
     assert out["min_length"] == 12 and out["digit"] is True and saved["password_policy"]["max_age_days"] == 90
@@ -71,7 +71,7 @@ def test_groups_and_edit_dev():
     with pytest.raises(HTTPException):
         users.edit_group("family", users.GroupBody(members=["ghost"]), admin)
     with pytest.raises(HTTPException):
-        users.edit_group("cynthology-admin", users.GroupBody(members=["alice"]), admin)   # (removing yourself)
+        users.edit_group("cairnstone-admin", users.GroupBody(members=["alice"]), admin)   # (removing yourself)
     with pytest.raises(HTTPException):
         users.delete_group("users", None)
     users.edit_user("alice", users.UserEdit(groups=["family"], admin=True, disabled=True), admin)

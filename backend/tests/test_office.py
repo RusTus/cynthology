@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from cynthology import office
+from cairnstone import office
 
 
 def test_jwt_roundtrip_and_tamper():

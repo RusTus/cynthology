@@ -10,7 +10,7 @@ os.environ["CYN_DEV"] = "1"
 
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import backup, buddy, vault  # noqa: E402
+from cairnstone import backup, buddy, vault  # noqa: E402
 
 FP = ":".join(["AB"] * 32)
 
@@ -99,7 +99,7 @@ def test_invite_pause_remove(tmp_path, monkeypatch):
     issues = buddy.health_issues()
     assert "buddy-alex-quota" in issues and "buddy-alex-quiet" in issues
     # far over (the vault has no per-account limit): paused, until given more space and resumed
-    from cynthology import notify
+    from cairnstone import notify
     sent = []
     monkeypatch.setattr(notify, "push", lambda *a: sent.append(a))
     monkeypatch.setattr(vault, "repo_sizes", lambda cfg: {"buddy-alex": 700 * 10 ** 9})

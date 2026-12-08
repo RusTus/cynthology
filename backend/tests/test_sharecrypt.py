@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from cynthology import sharecrypt as sc
+from cairnstone import sharecrypt as sc
 
 
 def test_refuses_plain_folder_as_target(tmp_path):
@@ -41,8 +41,8 @@ def test_differences(tmp_path):
 
 
 def test_encrypted_thumbnails_not_cached(tmp_path, monkeypatch):
-    from cynthology import preview
-    from cynthology import shares as shares_mod
+    from cairnstone import preview
+    from cairnstone import shares as shares_mod
     enc, plain = tmp_path / "secret", tmp_path / "public"
     enc.mkdir(); plain.mkdir()
     monkeypatch.setattr(shares_mod, "load", lambda: [{"name": "secret", "path": str(enc), "encrypted": True},

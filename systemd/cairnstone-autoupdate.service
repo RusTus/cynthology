@@ -1,0 +1,9 @@
+[Unit]
+Description=Cairnstone: automatic updates (when switched on)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=CYN_STATE=/var/lib/cairnstone
+WorkingDirectory=/opt/cairnstone/backend
+ExecStart=/usr/bin/python3 -m cairnstone.update auto

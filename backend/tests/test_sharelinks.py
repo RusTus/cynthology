@@ -7,7 +7,7 @@ import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cynthology import auth, files, sharelinks, shares  # noqa: E402
+from cairnstone import auth, files, sharelinks, shares  # noqa: E402
 
 USER = {"user": "alice", "admin": False}
 

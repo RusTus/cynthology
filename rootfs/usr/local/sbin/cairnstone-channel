@@ -1,0 +1,51 @@
+#!/bin/sh
+# Cairnstone update channel (also: "cairnstone channel ..."). Kept as its own command on purpose: a development
+# branch made before update channels existed replaces "cynthology" with an older one - this stays, so the way
+# back to stable signed releases always works:   sudo cairnstone-channel stable && sudo cairnstone-channel update
+CH=/usr/lib/cairnstone/channel
+[ -x "$CH" ] || { echo "update channels are not installed (update Cairnstone first)"; exit 1; }
+show() {   # pretty-print the JSON of "channel check|status"
+  python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+i, s = d["installed"], d["selected"]
+print("Installed:  Cairnstone", i.get("version") or "?")
+if i["channel"] == "branch":
+    print("            development branch", i["branch"], "- commit", i.get("commit") or "?", "(NOT signed)")
+elif i["channel"] == "stable":
+    print("            stable release", "(signature verified)" if i.get("signed") else "(signature not recorded)",
+          ("- commit " + i["commit"]) if i.get("commit") else "")
+else:
+    print("            (a development install from before channels were recorded)")
+print("Channel:   ", "stable signed releases" if s["channel"] == "stable" else "development branch " + s["branch"] + " (experimental, NOT signed)")
+if "error" in d:
+    print("Check:      " + d["error"]); sys.exit(1)
+l = d.get("latest")
+if l:
+    if s["channel"] == "stable":
+        print("Newest:     Cairnstone", l["version"])
+    else:
+        print("Newest:     commit", l["commit"], "-", (l.get("date") or "")[:10], l.get("message") or "")
+    print("Update:    ", "available - run: sudo cairnstone update" if d.get("update_available") else "up to date")
+'
+}
+case "${1:-status}" in
+  status) "$CH" check | show ;;
+  branches) "$CH" branches --refresh --text ;;
+  stable)
+    [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
+    "$CH" select stable >/dev/null && echo "Channel: stable signed releases. Install with: sudo cairnstone update" ;;
+  branch)
+    [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
+    [ -n "${2:-}" ] || { echo "usage: cairnstone-channel branch <name>   (see: cairnstone-channel branches)"; exit 1; }
+    "$CH" select "$2" >/dev/null || exit 1
+    echo "Channel: development branch $2."
+    echo "WARNING: development builds are experimental and NOT signed with the Cairnstone release key - they are"
+    echo "fetched over HTTPS from GitHub and checked to be the right commit, nothing more. Settings, packages,"
+    echo "storage and data are kept; a rollback point is saved before each update."
+    echo "Install with: sudo cairnstone update" ;;
+  update)
+    [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
+    exec "$CH" update ;;
+  *) echo "usage: cairnstone-channel {status|branches|stable|branch <name>|update}"; exit 1 ;;
+esac

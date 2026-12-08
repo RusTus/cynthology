@@ -7,7 +7,7 @@ os.environ["CYN_DEV"] = "1"
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
-from cynthology import indexing  # noqa: E402
+from cairnstone import indexing  # noqa: E402
 
 T = datetime.time.fromisoformat
 
