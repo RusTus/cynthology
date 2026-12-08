@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3308 entries.
+// Generated from the English UI strings (see i18n.js). 3324 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3307,5 +3307,21 @@ i18nAdd("es", {
 "a steadier picture (shaky camcorder footage)": "una imagen más estable (grabaciones movidas de videocámara)",
 "less tape hiss": "menos siseo de cinta",
 "The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "El vídeo limpio ocupa el lugar de este (como MP4). Este se guarda intacto en una carpeta Originals al lado. Tarda unas horas para una cinta de 2 horas: sígalo en Captura de cintas.",
-"On its way - follow it in Tape Capture": "En marcha: sígalo en Captura de cintas"
+"On its way - follow it in Tape Capture": "En marcha: sígalo en Captura de cintas",
+"Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.": "60 fotogramas por segundo fluidos, menos ruido, una imagen más estable, menos siseo de cinta y un capítulo en cada escena. Se ejecuta en segundo plano después de la cinta: puede grabar la siguiente mientras tanto. La grabación intacta se guarda en una carpeta Originals.",
+"Finding the scenes": "Buscando las escenas",
+"Writing down what was said (subtitles)": "Escribiendo lo que se dijo (subtítulos)",
+"scenes": "escenas",
+"subtitles": "subtítulos",
+"Subtitles": "Subtítulos",
+"Scenes": "Escenas",
+"Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.": "¿También subtítulos, para buscar lo que se dijo? Añada la aplicación gratuita Speech to text (se ejecuta en el NAS: no se envía nada a ningún sitio). Los vídeos limpiados después tendrán subtítulos.",
+"Share with family": "Compartir con la familia",
+"Makes a link anyone can open in a web browser to watch this video - with its subtitles and scenes - or download it. No account needed.": "Crea un enlace que cualquiera puede abrir en un navegador para ver este vídeo, con sus subtítulos y escenas, o descargarlo. No hace falta cuenta.",
+"after a year": "después de un año",
+"This address only works in your home network. For family elsewhere, set up External Access (DDNS + Let's Encrypt) first.": "Esta dirección solo funciona en su red doméstica. Para familiares en otro lugar, configure antes el acceso externo (DDNS + Let's Encrypt).",
+"Send it by text or email. You can switch it off any time in File Station > Shared links.": "Envíelo por SMS o correo. Puede desactivarlo cuando quiera en File Station > Enlaces compartidos.",
+"e.g. fishing trip": "p. ej. excursión de pesca",
+"Search what was said": "Buscar en lo que se dijo",
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Su navegador no puede reproducir este vídeo aquí: descárguelo y reprodúzcalo con un reproductor como VLC."
 });

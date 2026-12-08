@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 import os
+import subprocess
 import secrets
 import threading
 import time
@@ -354,16 +355,72 @@ def download(lid: str, request: Request, p: str = "", inline: bool = False):
     if not _unlocked(request, link):
         raise HTTPException(403, "enter the password first")
     root, full, sroot = _target(link, p)
-    with _lock:                                # count (and enforce the limit) atomically
-        items = load()
-        cur = next((x for x in items if x["id"] == lid), None)
-        if not cur or state(cur) != "active":
-            raise HTTPException(410, "this link has reached its download limit")
-        cur["downloads"] = cur.get("downloads", 0) + 1
-        cur["last_access"] = int(time.time())
-        save(items)
+    rng = (request.headers.get("range") or "").replace(" ", "")
+    if inline and rng and not rng.startswith("bytes=0-") and _playing(link):
+        pass            # (a jump forward or back in a video that's already playing - not another download)
+    else:
+        with _lock:                                # count (and enforce the limit) atomically
+            items = load()
+            cur = next((x for x in items if x["id"] == lid), None)
+            if not cur or state(cur) != "active":
+                raise HTTPException(410, "this link has reached its download limit")
+            cur["downloads"] = cur.get("downloads", 0) + 1
+            cur["last_access"] = int(time.time())
+            save(items)
     name = os.path.basename(full) or link["name"]
     if os.path.isdir(full):
         return StreamingResponse(files.zip_stream([(full, name)], root=sroot), media_type="application/zip",
                                  headers=files._disposition(name + ".zip"))
     return files.file_response(sroot, full, headers=files._disposition(name, inline))
+
+
+def _playing(link: dict) -> bool:
+    """Started playing (counted) in the last 12 hours - jumps in the video carry on even when that used the last download."""
+    return bool(link.get("last_access")) and time.time() - link["last_access"] < 12 * 3600 and link.get("enabled", True)
+
+
+VIDEO = (".mp4", ".m4v", ".webm", ".mov", ".mkv")
+
+
+@public.get("/{lid}/media")
+def media(lid: str, request: Request, p: str = ""):
+    """For playing a shared video on the link's page: are there subtitles, and where do the scenes start."""
+    link = _get(lid)
+    if not _unlocked(request, link):
+        raise HTTPException(403, "enter the password first")
+    root, full, sroot = _target(link, p)
+    if not os.path.isfile(full) or not full.lower().endswith(VIDEO):
+        raise HTTPException(404, "not a video")
+    srt = os.path.splitext(full)[0] + ".srt"
+    return {"subs": os.path.isfile(srt) and not os.path.islink(srt), "chapters": _chapters(sroot, full)}
+
+
+def _chapters(sroot: str, full: str) -> list[dict]:
+    from . import safepath
+    try:
+        fd = safepath.open_file(sroot, full, os.O_RDONLY | os.O_NONBLOCK)
+    except (OSError, HTTPException):
+        return []
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-of", "json", f"/proc/self/fd/{fd}"],
+                           capture_output=True, text=True, timeout=15, pass_fds=(fd,))
+        ch = json.loads(r.stdout or "{}").get("chapters", [])
+        return [{"t": float(c.get("start_time") or 0), "title": str((c.get("tags") or {}).get("title") or "")[:80]} for c in ch[:200]]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    finally:
+        os.close(fd)
+
+
+@public.get("/{lid}/subs.vtt")
+def subs(lid: str, request: Request, p: str = ""):
+    from fastapi.responses import Response
+    from .preview import SANDBOX, srt_to_vtt
+    link = _get(lid)
+    if not _unlocked(request, link):
+        raise HTTPException(403, "enter the password first")
+    root, full, sroot = _target(link, p)
+    srt = os.path.splitext(full)[0] + ".srt"
+    if not full.lower().endswith(VIDEO) or not os.path.isfile(srt):
+        raise HTTPException(404, "no subtitles")
+    return Response(srt_to_vtt(sroot, srt), media_type="text/vtt; charset=utf-8", headers={**SANDBOX, "Cache-Control": "no-store"})

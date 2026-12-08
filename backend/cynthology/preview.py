@@ -12,6 +12,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import stat
 import resource
 import secrets
 import subprocess
@@ -188,7 +189,34 @@ def stream_link(body: StreamReq, user=Depends(FILES_USER)):
     share, full = files.resolve(user, body.path)
     if not os.path.isfile(full) or kind_of(full) not in ("video", "audio", "pdf", "image"):
         raise HTTPException(415, "this file can't be played in the browser")
-    return {"url": new_stream(os.path.realpath(share["path"]), full)}
+    root = os.path.realpath(share["path"])
+    out = {"url": new_stream(root, full)}
+    srt = os.path.splitext(full)[0] + ".srt"            # (subtitles next to a video: Tape Capture writes them)
+    if kind_of(full) == "video" and os.path.isfile(srt) and not os.path.islink(srt):
+        out["subs"] = new_stream(root, srt).replace("/api/preview/s/", "/api/preview/vtt/", 1)
+    return out
+
+
+@router.get("/vtt/{tok}/{name}")
+def stream_vtt(tok: str, name: str):
+    """A video's .srt subtitles, as WebVTT for the browser's player."""
+    exp, root, full = _streams.get(tok, (0, "", ""))
+    if exp < time.time() or not full.endswith(".srt"):
+        raise HTTPException(403, "this preview link has expired - open the file again")
+    return Response(srt_to_vtt(root, full), media_type="text/vtt; charset=utf-8", headers={**SANDBOX, "Cache-Control": "no-store"})
+
+
+def srt_to_vtt(root: str, full: str) -> str:
+    from . import safepath
+    from .capworker import parse_srt, to_vtt
+    fd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise HTTPException(404, "not a file")
+        data = os.read(fd, 20_000_000)
+    finally:
+        os.close(fd)
+    return to_vtt(parse_srt(data.decode("utf-8", "replace")))
 
 
 def new_stream(root: str, full: str) -> str:

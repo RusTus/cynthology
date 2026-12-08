@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3273 entries.
+// Generated from the English UI strings (see i18n.js). 3289 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3272,5 +3272,21 @@ i18nAdd("de", {
 "a steadier picture (shaky camcorder footage)": "ein ruhigeres Bild (verwackelte Camcorder-Aufnahmen)",
 "less tape hiss": "weniger Bandrauschen",
 "The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "Das aufbereitete Video ersetzt dieses (als MP4). Dieses bleibt unverändert in einem Ordner „Originals“ daneben erhalten. Bei einem 2-Stunden-Band dauert es einige Stunden - den Fortschritt sehen Sie in der Band-Aufnahme.",
-"On its way - follow it in Tape Capture": "Läuft - den Fortschritt sehen Sie in der Band-Aufnahme"
+"On its way - follow it in Tape Capture": "Läuft - den Fortschritt sehen Sie in der Band-Aufnahme",
+"Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.": "Flüssige 60 Bilder pro Sekunde, weniger Rauschen, ein ruhigeres Bild, weniger Bandrauschen und ein Kapitel für jede Szene. Läuft nach dem Band im Hintergrund - Sie können währenddessen das nächste aufnehmen. Die unveränderte Aufnahme bleibt in einem Ordner „Originals“ erhalten.",
+"Finding the scenes": "Szenen werden gesucht",
+"Writing down what was said (subtitles)": "Gesprochenes wird aufgeschrieben (Untertitel)",
+"scenes": "Szenen",
+"subtitles": "Untertitel",
+"Subtitles": "Untertitel",
+"Scenes": "Szenen",
+"Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.": "Auch Untertitel, damit Sie durchsuchen können, was gesagt wurde? Installieren Sie die kostenlose App „Speech to text“ (läuft auf dem NAS - nichts wird irgendwohin gesendet). Danach aufbereitete Videos erhalten Untertitel.",
+"Share with family": "Mit der Familie teilen",
+"Makes a link anyone can open in a web browser to watch this video - with its subtitles and scenes - or download it. No account needed.": "Erstellt einen Link, den jeder im Webbrowser öffnen kann, um dieses Video anzusehen - mit Untertiteln und Szenen - oder es herunterzuladen. Kein Konto nötig.",
+"after a year": "nach einem Jahr",
+"This address only works in your home network. For family elsewhere, set up External Access (DDNS + Let's Encrypt) first.": "Diese Adresse funktioniert nur im Heimnetz. Für Familie anderswo richten Sie zuerst den externen Zugriff ein (DDNS + Let's Encrypt).",
+"Send it by text or email. You can switch it off any time in File Station > Shared links.": "Per SMS oder E-Mail verschicken. Sie können ihn jederzeit in File Station > Geteilte Links abschalten.",
+"e.g. fishing trip": "z. B. Angelausflug",
+"Search what was said": "Gesprochenes durchsuchen",
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Ihr Browser kann dieses Video hier nicht abspielen - laden Sie es herunter und spielen Sie es mit einem Player wie VLC ab."
 });

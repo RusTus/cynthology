@@ -4,7 +4,7 @@ WM.register("capture", {
   open(body, win) {
     const pane = h("div", { class: "pane" });
     body.append(pane);
-    let timer = null, picTimer = null, keepAlive = null, url = null, src = null, form = null;
+    let timer = null, picTimer = null, keepAlive = null, url = null, src = null, form = null, lastState = null, saidEl = null;
     win.cleanup.push(() => { clearTimeout(timer); clearInterval(picTimer); clearInterval(keepAlive); if (url) URL.revokeObjectURL(url); });
     const dur = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
     const img = h("img", { alt: "", class: "cap-pic" });
@@ -37,17 +37,21 @@ WM.register("capture", {
           h("p", { style: "margin:0" }, t("Plug a USB video capture stick (the kind with yellow, red and white plugs) into the NAS, connect the VCR's video and audio outputs to it, then open this window again.")),
           h("p", { class: "muted", style: "margin:0" }, t("Most sticks work without installing anything. If yours doesn't show up, it may need a driver Linux doesn't have.")),
           d.ffmpeg ? null : h("div", { class: "note warn" }, t("ffmpeg isn't installed on this NAS."))),
-          enhanceCard(d), historyCard(d));
+          enhanceCard(d), saidCard(d), historyCard(d));
       }
       if (!picTimer) { picTimer = setInterval(refreshPic, 1000); refreshPic(); }
       if (!src) src = { device: d.devices[0].device, standard: "NTSC", channel: null, deinterlace: true, trim_edges: true };
       if (!rec && !keepAlive) { preview(); keepAlive = setInterval(preview, 25000); }
       if (rec && keepAlive) { clearInterval(keepAlive); keepAlive = null; }
+      // (someone typing a title or a search, or choosing in a list: don't pull the page out from under them)
+      const ae = document.activeElement, typing = ae && pane.contains(ae) && ["INPUT", "SELECT", "TEXTAREA"].includes(ae.tagName);
+      if (typing && st.state === lastState) return;
+      lastState = st.state;
       const left = h("div", { style: "display:grid;gap:8px;align-content:start" }, pic, pills);
       const right = rec ? recordingCard(st) : (form = form || setupForm(d));
       pane.replaceChildren(head(), st.state === "done" && st.finished > Date.now() / 1000 - 3600 ? doneNote(st) : null,
         st.state === "failed" ? h("div", { class: "note warn" }, t("The recording failed"), ": ", h("span", { class: "mono" }, st.error || "")) : null,
-        h("div", { class: "cap-grid" }, left, right), enhanceCard(d), historyCard(d));
+        h("div", { class: "cap-grid" }, left, right), enhanceCard(d), saidCard(d), historyCard(d));
     }
 
     const head = () => h("div", { class: "toolbar", style: "align-items:center" }, h("h2", { style: "margin:0;flex:1" }, "Tape Capture"));
@@ -93,7 +97,7 @@ WM.register("capture", {
         h("label", { class: "check" }, auto, t("Stop by itself at the end of the tape")),
         h("label", { class: "check" }, split, t("Split into separate files at blank gaps (several recordings on one tape)")),
         h("label", { class: "check", style: "align-items:flex-start" }, clean, h("span", {}, t("Clean up picture and sound afterwards"),
-          h("div", { class: "muted", style: "font-size:12px" }, t("Smooth 60 frames a second, less noise, a steadier picture, less tape hiss. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.")))),
+          h("div", { class: "muted", style: "font-size:12px" }, t("Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.")))),
         h("label", {}, t("Stop after at most"), hours),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("Press play on the VCR when the picture looks right, then Record. Start a little before the part you want - the blank start is cut off.")),
         h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
@@ -109,8 +113,10 @@ WM.register("capture", {
     function enhanceCard(d) {
       const en = d.enhance || {}, cur = en.current, waiting = en.waiting || [], recent = (en.recent || []).filter((x) => x.finished > Date.now() / 1000 - 7 * 86400);
       if (!cur && !waiting.length && !recent.length) return null;
-      const step = { looking: "Getting ready", steadying: "Steadying the picture", cleaning: "Cleaning up picture and sound" };
-      const what = (x) => [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss")].filter(Boolean).join(" · ");
+      const step = { looking: "Getting ready", steadying: "Steadying the picture", scenes: "Finding the scenes", cleaning: "Cleaning up picture and sound",
+        subtitles: "Writing down what was said (subtitles)" };
+      const what = (x) => [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
+        x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null].filter(Boolean).join(" · ");
       return h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Clean-up")),
         cur ? h("div", { style: "display:grid;gap:6px" },
           h("div", { class: "lt-row" }, h("b", { translate: "no", style: "flex:1" }, cur.title || ""),
@@ -125,8 +131,58 @@ WM.register("capture", {
           h("button", { class: "btn small", title: t("Take it off the list"), onclick: async () => { await act(() => API.del(`/api/capture/enhance/${x.id}`), "Removed"); draw(); } }, "✕"))),
         ...recent.map((x) => h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
           x.state === "done" ? h("span", { class: "muted" }, "✓ " + what(x)) :
-            h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")))),
+            h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")),
+          x.state === "done" && x.path ? shareBtn(x.path, x.title) : null)),
+        d.speech ? null : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
+          h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.")),
+          h("button", { class: "btn small", onclick: () => WM.open("appcenter") }, t("Open Package Center"))),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.")));
+    }
+
+    function shareBtn(path, title) {
+      return h("button", { class: "btn small", title: t("Share with family"), onclick: () => familyShare(path, title) }, "🔗 " + t("Share"));
+    }
+
+    async function familyShare(path, title) {
+      let days = 0;
+      const close = modal(`${t("Share with family")}: ${title}`, h("div", { class: "form", style: "max-width:460px" },
+        h("p", { style: "margin:0" }, t("Makes a link anyone can open in a web browser to watch this video - with its subtitles and scenes - or download it. No account needed.")),
+        h("label", {}, t("Link expires"), h("select", { onchange: (e) => (days = +e.target.value) },
+          [[0, "never"], [365, "after a year"], [90, "after 90 days"], [30, "after 30 days"]].map(([v, l]) => h("option", { value: v }, t(l)))))),
+      [["Cancel", null, ""], [t("Create link"), async () => {
+        const link = await act(() => API.post("/api/sharelinks", { path, expires_days: days, password: "", max_downloads: 0 }));
+        const a = await API.get("/api/sharelinks/addresses").catch(() => ({ names: [] }));
+        const base = a.preferred || location.origin;
+        close();
+        const url = h("input", { readonly: true, value: base + link.url, style: "width:100%", onfocus: (e) => e.target.select() });
+        const local = /:\/\/(192\.168\.|10\.|172\.|localhost)/.test(base);
+        modal(`${t("Link for")} ${title}`, h("div", { class: "form", style: "max-width:520px" }, url,
+          h("div", {}, h("button", { class: "btn primary", onclick: async () => {
+            try { await navigator.clipboard.writeText(url.value); toast(t("Link copied")); } catch { url.select(); document.execCommand("copy"); toast(t("Link copied")); }
+          } }, t("Copy link"))),
+          h("div", { class: "muted", style: "font-size:12px" }, local
+            ? t("This address only works in your home network. For family elsewhere, set up External Access (DDNS + Let's Encrypt) first.")
+            : t("Send it by text or email. You can switch it off any time in File Station > Shared links."))));
+      }, "primary"]]);
+    }
+
+    let saidRes = null;
+    function saidCard(d) {
+      const recent = (d.enhance || {}).recent || [];
+      if (!d.speech && !recent.some((x) => x.said)) return null;
+      if (saidEl) return saidEl;
+      const out = h("div", { style: "display:grid;gap:4px" });
+      const paint = () => out.replaceChildren(...(saidRes === null ? [] : !saidRes.length ? [h("div", { class: "muted" }, t("Nothing found."))] :
+        saidRes.map((r) => h("a", { href: "#", class: "lt-row", style: "text-decoration:none;color:inherit", onclick: (e) => {
+          e.preventDefault();
+          if (r.path) openViewer([{ name: r.path.split("/").pop(), path: r.path, t: r.t }], 0);
+        } }, h("b", { translate: "no", style: "min-width:160px" }, r.title), h("span", { class: "muted mono" }, dur(r.t)), h("span", { style: "flex:1" }, `“${r.text}”`)))));
+      const q = h("input", { placeholder: t("e.g. fishing trip"), style: "flex:1" });
+      const go = async () => { const v = q.value.trim(); if (!v) { saidRes = null; return paint(); } saidRes = (await API.get(`/api/capture/said?q=${encodeURIComponent(v)}`)).results; paint(); };
+      q.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      paint();
+      return saidEl = h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Search what was said")),
+        h("div", { style: "display:flex;gap:8px" }, q, h("button", { class: "btn", onclick: go }, t("Search"))), out);
     }
 
     function historyCard(d) {
@@ -134,7 +190,8 @@ WM.register("capture", {
       return h("div", { class: "card", style: "display:grid;gap:6px" }, h("b", {}, t("Recorded tapes")),
         ...d.history.map((x) => h("div", { class: "lt-row" }, h("b", { translate: "no", style: "flex:1" }, x.title),
           h("span", { class: "muted", translate: "no" }, `${x.folder} · ${(x.files || []).length > 1 ? `${x.files.length} ${t("parts")} · ` : ""}${dur(x.seconds)} · ${fmtBytes(x.size || 0)} · ${new Date(x.finished * 1000).toLocaleDateString()}`),
-          x.error ? h("span", { class: "pill warn", title: x.error }, "MKV") : null)));
+          x.error ? h("span", { class: "pill warn", title: x.error }, "MKV") : null,
+          x.share_dir && (x.files || []).length === 1 && !x.error ? shareBtn(`${x.share_dir}/${x.files[0]}`, x.title) : null)));
     }
 
     draw();

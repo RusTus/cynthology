@@ -328,3 +328,106 @@ def test_enhance_from_file_station(tmp_path, monkeypatch):
     capture.delete_enhance("current", None)
     with pytest.raises(HTTPException):
         capture.delete_enhance("../x", None)
+
+
+# ---------- chapters, subtitles, "what was said" ----------
+
+def test_chapters_from_the_strongest_cuts():
+    lines = ["[scdet @ 0x1] lavfi.scd.score: 21.4, lavfi.scd.time: 130.2", "lavfi.scd.score: 9.0, lavfi.scd.time: 300",
+             "lavfi.scd.score: 30.0, lavfi.scd.time: 160", "lavfi.scd.score: 15.5, lavfi.scd.time: 400.5",
+             "lavfi.scd.score: 40.0, lavfi.scd.time: 20"]
+    sc = capworker.parse_scenes(lines)
+    assert sc[0] == (130.2, 21.4)
+    # 160 (strongest) wins over 130.2 (too close); 300 is too weak; 20 is too close to the start
+    assert capworker.plan_chapters(sc, 600) == [0.0, 160.0, 400.5]
+    assert capworker.plan_chapters([], 600) == []
+    meta = capworker.chapters_meta([0.0, 160.0], 300)
+    assert "START=160000\nEND=300000\ntitle=Scene 2" in meta and meta.startswith(";FFMETADATA1")
+
+
+def test_subtitles_read_written_and_tidied():
+    srt = ("1\r\n00:00:01,000 --> 00:00:02,500\r\nOkay everybody,\r\nsay cheese!\r\n\r\n2\n00:01:00,000 --> 00:01:03,000\nThanks for watching!\n\n"
+           "3\n00:01:05,000 --> 00:01:06,000\nyou\n\n4\n01:02:03,250 --> 01:02:04,000\nThe fishing trip.\n\n"
+           "5\n01:02:04,500 --> 01:02:05,000\nThe fishing trip.\n")
+    cues = capworker.parse_srt(srt)
+    assert cues[0] == (1.0, 2.5, "Okay everybody, say cheese!") and len(cues) == 5
+    clean = capworker.clean_cues(cues)
+    assert [c[2] for c in clean] == ["Okay everybody, say cheese!", "The fishing trip."]
+    out = capworker.write_srt(clean)
+    assert "2\n01:02:03,250 --> 01:02:04,000\nThe fishing trip.\n" in out and capworker.parse_srt(out) == clean
+    assert capworker.to_vtt(clean).startswith("WEBVTT\n\n00:00:01.000 --> 00:00:02.500\n")
+
+
+def _fake_speech_app():
+    """A stand-in for the Speech to text app: answers /asr with subtitles (and one made-up line it 'hears' in silence)."""
+    import http.server
+    import threading
+    got = {}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got["path"] = self.path
+            got["size"] = len(self.rfile.read(int(self.headers["Content-Length"])))
+            body = ("1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n\n"
+                    "2\n00:00:05,000 --> 00:00:06,000\nThanks for watching!\n\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, got
+
+
+@needs_ffmpeg
+def test_cleanup_adds_chapters_and_subtitles(tmp_path):
+    src = tmp_path / "Party.mp4"
+    seg = "s=320x240:r=30:d=4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"testsrc2={seg}[a];color=c=red:{seg}[b];smptebars={seg}[c];[a][b][c]concat=n=3[out0]",
+                    "-f", "lavfi", "-i", "sine=f=440:r=48000:d=12", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)], check=True)
+    old = tmp_path / "Party.srt"
+    old.write_text("1\n00:00:00,000 --> 00:00:01,000\nan older one\n")
+    srv, got = _fake_speech_app()
+    try:
+        item = {"src": str(src), "crf": 30, "chapter_min": 3, "asr_url": f"http://127.0.0.1:{srv.server_port}", "share_dir": "video/Tapes"}
+        st = capworker.enhance(item, str(tmp_path / "enhance.json"))
+    finally:
+        srv.shutdown()
+    assert st["state"] == "done" and st["chapters"] == 3 and st["said"] == 1 and not st.get("subs_error"), st
+    assert "output=srt" in got["path"] and "vad_filter=true" in got["path"] and got["size"] > 1000
+    ch = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-of", "json", str(src)], capture_output=True, text=True).stdout)["chapters"]
+    assert [c["tags"]["title"] for c in ch] == ["Scene 1", "Scene 2", "Scene 3"] and abs(float(ch[1]["start_time"]) - 4) < 0.6
+    assert capworker.parse_srt(old.read_text()) == [(0.5, 2.0, "Happy birthday to you!")]          # (the made-up line is gone)
+    assert (tmp_path / "Originals" / "Party.srt").read_text().endswith("an older one\n")            # (the older one: kept)
+    assert st["path"] == "video/Tapes/Party.mp4"
+    assert not (tmp_path / "chapters.txt").exists() and not (tmp_path / "speech.mp3").exists()
+
+
+@needs_ffmpeg
+def test_no_speech_app_still_cleans_up(tmp_path):
+    src = tmp_path / "Quiet.mp4"
+    _interlaced_tape(src, 3)
+    st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": "http://127.0.0.1:9"}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "done" and st.get("subs_error") and not (tmp_path / "Quiet.srt").exists()
+
+
+def test_search_what_was_said(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    monkeypatch.setattr(capture, "DEV", False)
+    a = tmp_path / "a.srt"
+    a.write_text(capworker.write_srt([(10, 12, "Grandpa, tell them about the fishing trip."), (1312.5, 1315, "Happy birthday!")]))
+    with open(tmp_path / "enhance-history.jsonl", "w") as f:
+        for x in ({"title": "Birthday 1991", "state": "done", "subs": str(a), "path": "video/Birthday 1991.mp4"},
+                  {"title": "Gone", "state": "done", "subs": str(tmp_path / "gone.srt")},
+                  {"title": "Sneaky", "state": "done", "subs": "/etc/passwd"},
+                  {"title": "Birthday 1991", "state": "done", "subs": str(a), "path": "video/Birthday 1991.mp4"}):
+            f.write(json.dumps(x) + "\n")
+    r = capture.search_said("FISHING grandpa")
+    assert r == [{"title": "Birthday 1991", "path": "video/Birthday 1991.mp4", "t": 10.0,
+                  "text": "Grandpa, tell them about the fishing trip.", "folder_label": ""}]
+    assert capture.search_said("root") == [] and capture.search_said("  ") == []
+    assert capture.search_said("birthday")[0]["t"] == 1312.5

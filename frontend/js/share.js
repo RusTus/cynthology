@@ -35,6 +35,24 @@
     document.body.append(box); show();
   }
   let path = "";
+  const VIDEO = new Set("mp4 m4v webm mov mkv".split(" "));
+  const clock = (s) => { s = Math.floor(s); return (s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0"); };
+  // a video plays right on the page, with its subtitles and a list of scenes to jump to
+  function player(p, name) {
+    const q = p ? "&p=" + encodeURIComponent(p) : "";
+    const v = el("video", { controls: "", playsinline: "", preload: "metadata", class: "player", src: `${base}/dl?inline=true${q}` });
+    v.addEventListener("error", () => v.replaceWith(el("p", { class: "muted" }, t("Your browser can't play this video here - use Download and play it with a player like VLC."))));
+    const scenes = el("div", { class: "scenes" });
+    fetch(`${base}/media${p ? "?p=" + encodeURIComponent(p) : ""}`, { credentials: "same-origin" }).then((r) => r.ok ? r.json() : null).then((m) => {
+      if (!m) return;
+      if (m.subs) v.append(el("track", { kind: "subtitles", src: `${base}/subs.vtt${p ? "?p=" + encodeURIComponent(p) : ""}`, default: "", label: t("Subtitles") }));
+      if (m.chapters && m.chapters.length > 1) {
+        scenes.append(el("div", { class: "muted" }, t("Scenes")), ...m.chapters.map((c, i) => el("button", { class: "scene", onclick: () => { v.currentTime = c.t; v.play(); } },
+          el("b", {}, String(i + 1)), " " + clock(c.t))));
+      }
+    }).catch(() => {});
+    return el("div", { class: "play" }, v, scenes, name ? el("div", { class: "muted" }, name) : null);
+  }
 
   async function load() {
     let r;
@@ -49,6 +67,7 @@
     if (!d.unlocked) return app.replaceChildren(head, passwordForm());
     if (d.used_up) return app.replaceChildren(head, el("p", { class: "err" }, t("This link has reached its download limit.")));
     if (!d.is_dir) {
+      if (VIDEO.has(ext(d.name))) return app.replaceChildren(head, player("", ""), el("p", {}, size(d.size)), el("a", { class: "btn ghost", href: dlUrl("") }, t("Download")));
       const pic = THUMB.has(ext(d.name)) ? el("img", { src: thumbUrl("", 1600), class: "single-preview", alt: "" }) : null;
       if (pic) pic.onerror = () => pic.remove();
       return app.replaceChildren(head, pic, el("p", {}, size(d.size)), el("a", { class: "btn", href: dlUrl("") }, t("Download")));
@@ -72,7 +91,8 @@
       const isPhoto = photos.includes(p);
       return el("li", {}, icon,
         el("span", { class: "n" }, it.dir ? el("a", { onclick: () => go(p) }, it.name)
-          : isPhoto ? el("a", { onclick: () => lightbox(photos, photos.indexOf(p)) }, it.name) : it.name),
+          : isPhoto ? el("a", { onclick: () => lightbox(photos, photos.indexOf(p)) }, it.name)
+          : VIDEO.has(ext(it.name)) ? el("a", { onclick: () => app.replaceChildren(head, el("div", { class: "crumbs" }, el("a", { onclick: () => load() }, "‹ " + t("Back"))), player(p, it.name)) }, "▶ " + it.name) : it.name),
         el("span", { class: "s" }, it.dir ? "" : size(it.size)),
         el("a", { class: "dl", href: dlUrl(p) }, it.dir ? t("Download as zip") : t("Download")));
     }) : el("li", { class: "muted" }, t("This folder is empty.")));

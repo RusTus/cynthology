@@ -1,0 +1,22 @@
+{
+  "id": "whisper",
+  "name": "Speech to text (Whisper)",
+  "description": "Turns speech into text on this NAS - nothing is sent anywhere. Tape Capture uses it to write subtitles for every tape it cleans up (and to make them searchable: \"which tape has Grandpa's fishing story?\"). Uses OpenAI's open Whisper model through the well-known community image onerahmet/openai-whisper-asr-webservice. On a processor, a 2-hour tape takes about one to two hours with the 'small' model; an NVIDIA graphics card makes it minutes.",
+  "port": 9007,
+  "fields": [
+    {
+      "key": "variant",
+      "label": "Hardware: latest (no graphics card), latest-gpu (NVIDIA graphics card, driver installed in Hardware & Power)",
+      "default": "latest",
+      "pattern": "^(latest|latest-gpu)$"
+    },
+    {
+      "key": "model",
+      "label": "Model: base (fast, rougher), small (good - recommended), medium (better, about 3x slower), large-v3 (best, needs a graphics card)",
+      "default": "small",
+      "pattern": "^(base|small|medium|large-v3)$"
+    }
+  ],
+  "notes": "Nothing to set up: Tape Capture finds it by itself, and every video it cleans up from now on gets subtitles (a .srt file next to the video, which Jellyfin shows). The model (${F:model}) downloads the first time it's used. It only listens on the NAS itself (127.0.0.1:9007), not on your network.",
+  "compose": "services:\n  whisper:\n    image: onerahmet/openai-whisper-asr-webservice:${F:variant}\n    restart: unless-stopped\n    ${GPU}\n    ports:\n      - \"127.0.0.1:9007:9000\"\n    environment:\n      - ASR_ENGINE=faster_whisper\n      - ASR_MODEL=${F:model}\n    volumes:\n      - ./cache:/root/.cache\n"
+}

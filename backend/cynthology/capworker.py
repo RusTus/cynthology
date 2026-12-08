@@ -300,7 +300,7 @@ def record(job: dict, status_path: str) -> dict:
     try:
         with open(os.path.join(os.path.dirname(status_path), "history.jsonl"), "a") as f:
             f.write(json.dumps({k: st[k] for k in ("title", "started", "finished", "seconds", "files", "size", "why", "error")}
-                               | {"folder": job.get("folder_label", "")}) + "\n")
+                               | {"folder": job.get("folder_label", ""), "share_dir": job.get("share_dir", "")}) + "\n")
     except OSError:
         pass
     return st
@@ -316,7 +316,7 @@ def queue_cleanup(qdir: str, files: list[str], job: dict) -> int:
             _write(os.path.join(qdir, f"{time.time_ns()}-{i}.json"),
                    {"src": p, "title": os.path.splitext(os.path.basename(p))[0], "source": "tape", "height": h,
                     "trim_edges": job.get("trim_edges", True), "crf": int(job.get("crf", 20)),
-                    "folder_label": job.get("folder_label", ""), "added": time.time()})
+                    "folder_label": job.get("folder_label", ""), "share_dir": job.get("share_dir", ""), "added": time.time()})
             n += 1
     except OSError:
         pass
@@ -363,13 +363,16 @@ def enhance_chain(item: dict, parity: str | None, stab: str = "") -> str:
     return ",".join(x for x in f if x)
 
 
-def enhance_args(item: dict, src: str, out: str, parity: str | None, audio: bool, trf: str | None, step: str) -> list[str]:
-    """step: 'detect' (stabilising, pass 1 of 2) or 'encode'."""
+def enhance_args(item: dict, src: str, out: str, parity: str | None, audio: bool, trf: str | None, step: str,
+                 chapters: str | None = None) -> list[str]:
+    """step: 'detect' (pass 1: where the scenes change, and how the picture shakes) or 'encode'."""
     head = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "info", "-stats_period", "1", "-y", "-i", src]
     if step == "detect":
-        vf = enhance_chain(item, parity, f"vidstabdetect=shakiness=5:accuracy=15:result={trf}")
+        vf = enhance_chain(item, parity, "scdet=threshold=8" + (f",vidstabdetect=shakiness=5:accuracy=15:result={trf}" if trf else ""))
         return [*head, "-map", "0:v:0", "-vf", vf, "-f", "null", "-"]
     stab = f"vidstabtransform=input={trf}:smoothing=20:optzoom=1:interpol=bicubic,{SHARPEN}" if trf else ""
+    if chapters:
+        head += ["-f", "ffmetadata", "-i", chapters, "-map_chapters", "1"]
     return [*head, "-map", "0:v:0", *(["-map", "0:a:0"] if audio else []),
             "-vf", enhance_chain(item, parity, stab) + ",format=yuv420p",
             "-c:v", "libx264", "-preset", "medium", "-crf", str(int(item.get("crf", 20))),
@@ -384,6 +387,104 @@ def _probe(src: str) -> tuple[float, bool]:
     return float(j.get("format", {}).get("duration") or 0), any(x.get("codec_type") == "audio" for x in j.get("streams", []))
 
 
+# ---------- chapters (where the camcorder was stopped and started) and subtitles ----------
+
+SCENE_MIN = 12.0                                  # scdet score that counts as a new scene (a cut, not a pan)
+
+
+def parse_scenes(lines: list[str]) -> list[tuple[float, float]]:
+    out = []
+    for s in lines:
+        if m := re.search(r"lavfi\.scd\.score: " + _NUM + r", lavfi\.scd\.time: " + _NUM, s):
+            out.append((float(m.group(2)), float(m.group(1))))
+    return out
+
+
+def plan_chapters(scenes: list[tuple[float, float]], dur: float, min_len: float = 60.0, max_n: int = 60) -> list[float]:
+    """Chapter starts: the strongest cuts first, none closer than min_len to another (or to the start/end)."""
+    starts = [0.0]
+    for t, score in sorted(scenes, key=lambda x: -x[1]):
+        if score < SCENE_MIN or len(starts) >= max_n:
+            continue
+        if t < min_len or dur - t < min_len / 2 or any(abs(t - x) < min_len for x in starts):
+            continue
+        starts.append(t)
+    starts.sort()
+    return starts if len(starts) > 1 else []
+
+
+def chapters_meta(starts: list[float], dur: float) -> str:
+    out = [";FFMETADATA1"]
+    for i, a in enumerate(starts):
+        b = starts[i + 1] if i + 1 < len(starts) else dur
+        out += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(a * 1000)}", f"END={int(b * 1000)}", f"title=Scene {i + 1}"]
+    return "\n".join(out) + "\n"
+
+
+def _ts(t: str) -> float:
+    h, m, rest = t.replace(",", ".").split(":")
+    return int(h) * 3600 + int(m) * 60 + float(rest)
+
+
+def parse_srt(text: str) -> list[tuple[float, float, str]]:
+    out = []
+    for block in re.split(r"\n\s*\n", text.replace("\r", "").strip()):
+        lines = block.strip().split("\n")
+        for i, ln in enumerate(lines):
+            if m := re.match(r"\s*(\d+:\d\d:\d\d[,.]\d+)\s*-->\s*(\d+:\d\d:\d\d[,.]\d+)", ln):
+                txt = " ".join(x.strip() for x in lines[i + 1:] if x.strip())
+                if txt:
+                    out.append((_ts(m.group(1)), _ts(m.group(2)), txt))
+                break
+    return out
+
+
+def _fmt(t: float, sep: str = ",") -> str:
+    ms = int(round(t * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}{sep}{ms % 1000:03d}"
+
+
+def write_srt(cues: list[tuple[float, float, str]]) -> str:
+    return "".join(f"{i + 1}\n{_fmt(a)} --> {_fmt(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(cues))
+
+
+def to_vtt(cues: list[tuple[float, float, str]]) -> str:
+    return "WEBVTT\n\n" + "".join(f"{_fmt(a, '.')} --> {_fmt(b, '.')}\n{t}\n\n" for a, b, t in cues)
+
+
+# what speech recognition is known to "hear" in silence and music (from training on online videos)
+_JUNK = re.compile(r"^(you|thank you\.?|thanks for watching.*|thank you for watching.*|please subscribe.*|"
+                   r"(like and )?subscribe.*|subtitles by.*|transcribed by.*|.*amara\.org.*|\[?music\]?|\(?music\)?|♪+)$", re.I)
+
+
+def clean_cues(cues: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:
+    out = []
+    for a, b, t in cues:
+        tt = t.strip().strip(".!? ").strip()
+        if not tt or _JUNK.match(tt) or _JUNK.match(t.strip()):
+            continue
+        if out and out[-1][2] == t and a - out[-1][1] < 2:      # (the same line over and over: a loop, keep one)
+            continue
+        out.append((a, b, t))
+    return out
+
+
+def transcribe(asr: str, audio: str, timeout: float = 6 * 3600) -> str:
+    """Ask the speech-to-text app (Whisper, on this NAS) for subtitles. Returns SRT text."""
+    import urllib.request
+    import uuid
+    boundary = uuid.uuid4().hex
+    with open(audio, "rb") as f:
+        data = f.read()
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"audio_file\"; filename=\"audio.mp3\"\r\n"
+            f"Content-Type: audio/mpeg\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(asr.rstrip("/") + "/asr?encode=true&task=transcribe&output=srt&vad_filter=true", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))     # (it's on this NAS: never via a proxy)
+    with opener.open(req, timeout=timeout) as r:
+        return r.read(50_000_000).decode("utf-8", "replace")
+
+
 def enhance(item: dict, status_path: str, cancel: threading.Event | None = None) -> dict:
     """Clean up one video. The result takes the video's place (as .mp4); the video itself moves, untouched, to an
     'Originals' folder next to it (which Jellyfin is told to skip). Fails or is cancelled: nothing changes."""
@@ -396,6 +497,8 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
           "step": "", "error": "", "folder_label": item.get("folder_label", "")}
     _write(status_path, st)
     cur: dict = {"proc": None}
+
+    scd: list[str] = []
 
     def run_step(cmd: list[str], done: float, span: float, total: float) -> None:
         if cancel.is_set():
@@ -413,7 +516,9 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
             for raw in lines:
                 s = raw.decode("utf-8", "replace")
                 w.line(s)
-                if s.strip() and "time=" not in s:
+                if "lavfi.scd.score" in s:
+                    scd.append(s)
+                elif s.strip() and "time=" not in s:
                     tail.append(s.strip())
                     del tail[:-8]
             if time.time() - last >= 2:
@@ -451,15 +556,60 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                             "-i", src, "-an", "-vf", "idet", "-f", "null", "-"], capture_output=True, text=True)
         parity = parse_idet(r.stderr)
         stab = has_vidstab() and re.fullmatch(r"[\w./ -]+", trf) is not None
-        total = dur * (2 if stab else 1)
-        if stab:
-            st["step"] = "steadying"
-            run_step(enhance_args(item, src, tmp, parity, audio, trf, "detect"), 0, dur, total)
+        total = dur * 2
+        st["step"] = "steadying" if stab else "scenes"
+        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "detect"), 0, dur, total)
+        starts = plan_chapters(parse_scenes(scd), dur, min_len=float(item.get("chapter_min", 60)))
+        meta = None
+        if starts:
+            meta = os.path.join(os.path.dirname(status_path), "chapters.txt")
+            with open(meta, "w") as f:
+                f.write(chapters_meta(starts, dur))
         st["step"] = "cleaning"
-        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "encode"), dur if stab else 0, dur, total)
+        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "encode", meta), dur, dur, total)
         got, _a = _probe(tmp)
         if abs(got - dur) > max(2.0, dur * 0.02):
             raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
+        srt = None
+        if audio and item.get("asr_url") and not cancel.is_set():
+            st.update(step="subtitles", progress=99)
+            _write(status_path, st)
+            try:
+                speech = os.path.join(os.path.dirname(status_path), "speech.mp3")
+                r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", src, "-vn",
+                                    "-af", HISS, "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k", speech],
+                                   capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise RuntimeError(r.stderr.strip()[-200:] or "couldn't take the sound out")
+                res: dict = {}
+
+                def ask():
+                    try:
+                        res["srt"] = transcribe(item["asr_url"], speech)
+                    except Exception as e:  # noqa: BLE001
+                        res["err"] = e
+                th = threading.Thread(target=ask, daemon=True)
+                th.start()
+                while th.is_alive():
+                    th.join(1)
+                    if cancel.is_set():
+                        raise InterruptedError          # (stopped: don't wait for the answer)
+                if "err" in res:
+                    raise res["err"]
+                cues = clean_cues(parse_srt(res.get("srt", "")))
+                srt = write_srt(cues) if cues else None
+                st["said"] = len(cues)
+            except InterruptedError:
+                raise
+            except Exception as e:  # noqa: BLE001 - subtitles are a bonus: the clean-up still counts
+                st["subs_error"] = str(e)[:200]
+            finally:
+                try:
+                    os.unlink(os.path.join(os.path.dirname(status_path), "speech.mp3"))
+                except OSError:
+                    pass
+        if cancel.is_set():
+            raise InterruptedError
         # the original into Originals/, the cleaned-up video in its place
         odir = os.path.join(folder, "Originals")
         if os.path.lexists(odir) and (os.path.islink(odir) or not os.path.isdir(odir)):
@@ -476,14 +626,28 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         except OSError:
             os.rename(keep, src)
             raise
-        st.update(state="done", progress=100, file=target, original=keep, smooth=bool(parity), steady=stab)
+        if srt:
+            sub = os.path.splitext(target)[0] + ".srt"
+            if os.path.lexists(sub) and not os.path.islink(sub):
+                try:
+                    os.rename(sub, _unique(os.path.join(odir, os.path.basename(sub))))      # (an older one: kept)
+                except OSError:
+                    pass
+            if not os.path.lexists(sub):
+                with open(sub, "w", encoding="utf-8") as f:
+                    f.write(srt)
+                st["subs"] = sub
+        if item.get("share_dir"):
+            st["path"] = item["share_dir"].rstrip("/") + "/" + os.path.basename(target)
+        st.update(state="done", progress=100, file=target, original=keep, smooth=bool(parity), steady=stab,
+                  chapters=len(starts))
     except InterruptedError:
         st.update(state="cancelled")
     except Exception as e:  # noqa: BLE001 - the original is untouched; say what happened
         st.update(state="failed", error=str(e)[:400])
     finally:
-        for p in (tmp, trf):
-            if st["state"] != "done" or p == trf:
+        for p in (tmp, trf, os.path.join(os.path.dirname(status_path), "chapters.txt")):
+            if st["state"] != "done" or p != tmp:
                 try:
                     os.unlink(p)
                 except OSError:
@@ -493,7 +657,8 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     try:
         with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
             f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
-                                                         "smooth", "steady")}) + "\n")
+                                                         "smooth", "steady", "chapters", "said", "subs", "subs_error",
+                                                         "file", "path")}) + "\n")
     except OSError:
         pass
     return st

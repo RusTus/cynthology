@@ -3382,5 +3382,21 @@
 "a steadier picture (shaky camcorder footage)": "une image plus stable (vidéos de caméscope tremblantes)",
 "less tape hiss": "moins de souffle de bande",
 "The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "La vidéo nettoyée prend la place de celle-ci (en MP4). Celle-ci est conservée intacte dans un dossier Originals à côté. Comptez quelques heures pour une cassette de 2 heures - suivez l'avancement dans Capture de cassettes.",
-"On its way - follow it in Tape Capture": "C'est parti - suivez l'avancement dans Capture de cassettes"
+"On its way - follow it in Tape Capture": "C'est parti - suivez l'avancement dans Capture de cassettes",
+"Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.": "60 images par seconde fluides, moins de bruit, une image plus stable, moins de souffle et un chapitre à chaque scène. Tourne en arrière-plan après la cassette - vous pouvez enregistrer la suivante en attendant. L'enregistrement intact est conservé dans un dossier Originals.",
+"Finding the scenes": "Recherche des scènes",
+"Writing down what was said (subtitles)": "Transcription des paroles (sous-titres)",
+"scenes": "scènes",
+"subtitles": "sous-titres",
+"Subtitles": "Sous-titres",
+"Scenes": "Scènes",
+"Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.": "Des sous-titres aussi, pour chercher ce qui a été dit ? Ajoutez l'application gratuite Speech to text (elle tourne sur le NAS - rien n'est envoyé ailleurs). Les vidéos nettoyées ensuite auront des sous-titres.",
+"Share with family": "Partager avec la famille",
+"Makes a link anyone can open in a web browser to watch this video - with its subtitles and scenes - or download it. No account needed.": "Crée un lien que n'importe qui peut ouvrir dans un navigateur pour regarder cette vidéo - avec ses sous-titres et ses scènes - ou la télécharger. Aucun compte nécessaire.",
+"after a year": "après un an",
+"This address only works in your home network. For family elsewhere, set up External Access (DDNS + Let's Encrypt) first.": "Cette adresse ne fonctionne que sur votre réseau domestique. Pour la famille ailleurs, configurez d'abord l'accès externe (DDNS + Let's Encrypt).",
+"Send it by text or email. You can switch it off any time in File Station > Shared links.": "Envoyez-le par SMS ou e-mail. Vous pouvez le désactiver à tout moment dans File Station > Liens partagés.",
+"e.g. fishing trip": "p. ex. partie de pêche",
+"Search what was said": "Chercher dans ce qui a été dit",
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Votre navigateur ne peut pas lire cette vidéo ici - téléchargez-la et lisez-la avec un lecteur comme VLC."
 }

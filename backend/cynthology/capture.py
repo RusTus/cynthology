@@ -294,6 +294,7 @@ def get_capture(_=Depends(require_admin)):
         _told["enhanced"] = en["recent"][0]["finished"]
         threading.Thread(target=_tell_jellyfin, daemon=True).start()
     return {"devices": devices(), "status": st, "history": history(), "shares": vshares, "enhance": en,
+            "speech": speech_installed(),
             "default_share": next((n for n in ("video", "Video", "videos", "media") if n in vshares), vshares[0] if vshares else ""),
             "ffmpeg": DEV or bool(shutil.which("ffmpeg"))}
 
@@ -363,7 +364,8 @@ def post_record(body: RecordBody, _=Depends(require_admin)):
                 time.sleep(0.2)
         job.update(title=title, folder=folder, folder_label=f"{body.share} / {sub}" if sub else body.share,
                    crf={"best": 17, "good": 20, "small": 24}[body.quality], auto_stop=body.auto_stop, split=body.split,
-                   max_seconds=int(body.max_hours * 3600), end_blank=30, enhance=body.cleanup)
+                   max_seconds=int(body.max_hours * 3600), end_blank=30, enhance=body.cleanup,
+                   share_dir=f"{body.share}/{sub}" if sub else body.share)
         if DEV:
             _dev.update(state="recording", since=time.time(), job=job)
             return {"ok": True}
@@ -458,8 +460,21 @@ def pump() -> None:
                 pass
             continue
         it["tries"] = tries
+        if speech_installed():
+            it["asr_url"] = ASR_URL
         _start(ENHANCE_UNIT, "enhance", it, [HOME, os.path.dirname(src)], path=path)
         return
+
+
+ASR_URL = "http://127.0.0.1:9007"           # the Speech to text app (catalog/whisper.json), on the NAS only
+
+
+def speech_installed() -> bool:
+    try:
+        from . import apps
+        return apps._install_meta("whisper") is not None
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _loop() -> None:
@@ -511,7 +526,8 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
         rel = body.path.strip("/")
         _write_json(os.path.join(_qdir(), f"{time.time_ns()}.json"),
                     {"src": full, "title": os.path.splitext(os.path.basename(full))[0], "source": "file", "crf": 20,
-                     "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel, "added": time.time()})
+                     "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel,
+                     "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time()})
         if not DEV:
             run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
     threading.Thread(target=pump, daemon=True).start()
@@ -541,7 +557,70 @@ def delete_enhance(qid: str, _=Depends(require_admin)):
     return {"ok": True}
 
 
+# ---------- "which tape has ...?": searching what was said ----------
+
+def _subtitled() -> list[dict]:
+    """Every cleaned-up video that got subtitles (newest first, each video once)."""
+    if DEV:
+        return _dev_said()
+    seen, out = set(), []
+    try:
+        lines = open(os.path.join(HOME, "enhance-history.jsonl")).read().splitlines()
+    except OSError:
+        return []
+    for line in reversed(lines[-5000:]):
+        try:
+            x = json.loads(line)
+        except ValueError:
+            continue
+        if x.get("state") == "done" and x.get("subs") and x["subs"] not in seen:
+            seen.add(x["subs"])
+            out.append(x)
+    return out
+
+
+def search_said(q: str, limit: int = 60) -> list[dict]:
+    from .capworker import parse_srt
+    words = [w for w in re.findall(r"\w+", q.lower()) if w]
+    if not words:
+        return []
+    out = []
+    for x in _subtitled():
+        p = x["subs"]
+        try:
+            if not p.endswith(".srt") or os.path.islink(p) or os.path.getsize(p) > 20_000_000:
+                continue
+            cues = parse_srt(open(p, encoding="utf-8", errors="replace").read())
+        except OSError:
+            continue                                        # (moved or deleted since)
+        for a, _b, text in cues:
+            low = text.lower()
+            if all(w in low for w in words):
+                out.append({"title": x.get("title") or "", "path": x.get("path") or "", "t": a, "text": text,
+                            "folder_label": x.get("folder_label", "")})
+                if len(out) >= limit:
+                    return out
+    return out
+
+
+@router.get("/said")
+def get_said(q: str = "", _=Depends(require_admin)):
+    return {"results": search_said(q[:200])}
+
+
 # ---------- development: a pretend stick ----------
+
+def _dev_said() -> list[dict]:
+    p = os.path.join(HOME, "dev-said.srt")
+    if not os.path.exists(p):
+        os.makedirs(HOME, exist_ok=True)
+        from .capworker import write_srt
+        open(p, "w").write(write_srt([(62.0, 65.5, "Okay everybody, say happy birthday!"), (65.5, 69.0, "Happy birthday!"),
+                                      (1312.4, 1318.0, "Grandpa, tell them about the fishing trip on the lake."),
+                                      (1318.5, 1325.0, "Well, it was nineteen sixty-two, and the boat had a hole in it...")]))
+    return [{"title": "Birthday 1991", "state": "done", "subs": p, "path": "Photos/Home Videos/Wedding 1989.mp4",
+             "folder_label": "video / Home Videos"}]
+
 
 def _dev_enhance() -> dict:
     q = [{"id": i, "title": it.get("title", ""), "folder_label": it.get("folder_label", "")} for i, it in _queue()]
@@ -552,7 +631,7 @@ def _dev_enhance() -> dict:
         q = q[1:]
     return {"current": cur, "waiting": q,
             "recent": [{"title": "Birthday 1991", "state": "done", "finished": time.time() - 3600, "smooth": True, "steady": True,
-                        "folder_label": "video / Home Videos"}]}
+                        "chapters": 14, "said": 812, "folder_label": "video / Home Videos", "path": "Photos/Home Videos/Wedding 1989.mp4"}]}
 
 
 def _dev_status() -> dict:

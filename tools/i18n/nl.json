@@ -3382,5 +3382,21 @@
 "a steadier picture (shaky camcorder footage)": "een stabieler beeld (bibberende camcorderbeelden)",
 "less tape hiss": "minder bandruis",
 "The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "De opgeschoonde video neemt de plaats van deze in (als MP4). Deze blijft onaangeroerd bewaard in een map Originals ernaast. Voor een band van 2 uur duurt het een paar uur - volg het in Banden opnemen.",
-"On its way - follow it in Tape Capture": "Onderweg - volg het in Banden opnemen"
+"On its way - follow it in Tape Capture": "Onderweg - volg het in Banden opnemen",
+"Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.": "Vloeiend 60 beelden per seconde, minder ruis, een stabieler beeld, minder bandruis en een hoofdstuk bij elke scène. Loopt na de band op de achtergrond - u kunt intussen de volgende opnemen. De onaangeroerde opname blijft bewaard in een map Originals.",
+"Finding the scenes": "Scènes zoeken",
+"Writing down what was said (subtitles)": "Uitschrijven wat er gezegd werd (ondertitels)",
+"scenes": "scènes",
+"subtitles": "ondertitels",
+"Subtitles": "Ondertitels",
+"Scenes": "Scènes",
+"Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.": "Ook ondertitels, zodat u kunt zoeken wat er gezegd werd? Voeg de gratis app Speech to text toe (draait op de NAS - er wordt niets verstuurd). Video's die daarna worden opgeschoond krijgen ondertitels.",
+"Share with family": "Delen met familie",
+"Makes a link anyone can open in a web browser to watch this video - with its subtitles and scenes - or download it. No account needed.": "Maakt een link die iedereen in een webbrowser kan openen om deze video te bekijken - met ondertitels en scènes - of te downloaden. Geen account nodig.",
+"after a year": "na een jaar",
+"This address only works in your home network. For family elsewhere, set up External Access (DDNS + Let's Encrypt) first.": "Dit adres werkt alleen in uw thuisnetwerk. Voor familie elders stelt u eerst externe toegang in (DDNS + Let's Encrypt).",
+"Send it by text or email. You can switch it off any time in File Station > Shared links.": "Stuur het per sms of e-mail. U kunt het altijd uitschakelen in File Station > Gedeelde links.",
+"e.g. fishing trip": "bijv. visuitje",
+"Search what was said": "Zoeken in wat er gezegd werd",
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Uw browser kan deze video hier niet afspelen - download hem en speel hem af met een speler zoals VLC."
 }
