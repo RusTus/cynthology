@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3129 entries.
+// Generated from the English UI strings (see i18n.js). 3130 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3128,5 +3128,6 @@ i18nAdd("fr", {
 "Albums chosen by:": "Albums choisis par :",
 "Alerts and night": "Alertes et nuit",
 "When something serious happens (a drive or volume problem, a failed backup, a power cut, the ransomware shield), fill the whole screen for a minute, then keep a red banner until it's fixed": "Quand quelque chose de grave arrive (problème de disque ou de volume, sauvegarde échouée, coupure de courant, bouclier anti-rançongiciel), remplir tout l'écran pendant une minute, puis garder un bandeau rouge jusqu'à la résolution",
-"Dim the screen at night": "Assombrir l'écran la nuit"
+"Dim the screen at night": "Assombrir l'écran la nuit",
+"Just copied a lot on? This settles by itself after about a week of normal use.": "Vous venez de copier beaucoup de données ? Cela se corrige tout seul après environ une semaine d'utilisation normale."
 });

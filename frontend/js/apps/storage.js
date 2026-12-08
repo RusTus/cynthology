@@ -151,8 +151,10 @@ function fcWhen(v) {
   if (v.full_at) {
     const d = new Date(v.full_at * 1000);
     const when = v.days_left < 60 ? `${Math.round(v.days_left)} ${t("days")}` : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-    return h("div", { class: "fc-line " + (v.days_left < 14 ? "bad" : v.days_left < 60 ? "warn" : "") },
-      "📈 ", t("Full in about"), " ", h("b", {}, when), ` · ${t("growing")} ${fmtBytes(v.per_day)}/${t("day")}`);
+    const young = (v.days_of_history || 0) < 14;     // (forecast.SETTLED_DAYS: maybe just the first big copy)
+    return h("div", { class: "fc-line " + (v.days_left < 14 && !young ? "bad" : v.days_left < 60 ? "warn" : "") },
+      "📈 ", t("Full in about"), " ", h("b", {}, when), ` · ${t("growing")} ${fmtBytes(v.per_day)}/${t("day")}`,
+      young && v.days_left < 60 ? h("div", { class: "fc-hint" }, t("Just copied a lot on? This settles by itself after about a week of normal use.")) : null);
   }
   return h("div", { class: "fc-line muted" }, "📈 ", v.note === "not filling up" ? t("Steady - not filling up") + (v.per_day ? ` (${fmtBytes(Math.max(v.per_day, 0))}/${t("day")})` : "")
     : `${t("Forecast after a week of history")} (${v.days_of_history} ${t("days so far")})`);

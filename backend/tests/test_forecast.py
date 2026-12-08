@@ -87,3 +87,13 @@ def test_record_and_health_issues(tmp_path, monkeypatch):
     issues = forecast.health_issues(now=NOW)
     assert issues["forecast-VOLUME1-full"]["level"] == "warning" and "20 days" in issues["forecast-VOLUME1-full"]["title"]
     assert issues["forecast-disk-ZL0TEST-reallocated"]["title"] == "Drive sdc: reallocated sectors are rising"
+
+
+def test_young_volume_warns_yellow_not_red(monkeypatch):
+    v = {"name": "VOLUME1", "label": "Volume 1", "days_left": 5.0, "full_at": NOW + 5 * DAY, "per_day": 2000 * GB}
+    monkeypatch.setattr(forecast, "DB", "/nonexistent/d.db")
+    monkeypatch.setattr(forecast, "volume_forecasts", lambda now=None: [dict(v, days_of_history=6)])
+    i = forecast.health_issues(now=NOW)["forecast-VOLUME1-full"]
+    assert i["level"] == "warning" and "settles by itself" in i["detail"]       # (just the first big copy, likely)
+    monkeypatch.setattr(forecast, "volume_forecasts", lambda now=None: [dict(v, days_of_history=20)])
+    assert forecast.health_issues(now=NOW)["forecast-VOLUME1-full"]["level"] == "critical"

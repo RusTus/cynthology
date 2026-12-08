@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3119 entries.
+// Generated from the English UI strings (see i18n.js). 3120 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3118,5 +3118,6 @@ i18nAdd("nl", {
 "Albums chosen by:": "Albums gekozen door:",
 "Alerts and night": "Waarschuwingen en nacht",
 "When something serious happens (a drive or volume problem, a failed backup, a power cut, the ransomware shield), fill the whole screen for a minute, then keep a red banner until it's fixed": "Als er iets ernstigs gebeurt (een probleem met een schijf of volume, een mislukte back-up, een stroomstoring, het ransomwareschild), een minuut lang het hele scherm vullen en daarna een rode balk tonen tot het is opgelost",
-"Dim the screen at night": "Het scherm 's nachts dimmen"
+"Dim the screen at night": "Het scherm 's nachts dimmen",
+"Just copied a lot on? This settles by itself after about a week of normal use.": "Net veel gekopieerd? Dit trekt na ongeveer een week normaal gebruik vanzelf bij."
 });

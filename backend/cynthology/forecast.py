@@ -29,6 +29,7 @@ DB = os.path.join(STATE_DIR, "drive-history.db")
 DAY = 86400
 WARN_DAYS = 60            # a volume full within this many days: warning
 CRIT_DAYS = 14
+SETTLED_DAYS = 14         # less history than this: the pace may just be the first big copy onto a new volume
 SECTOR_COUNTERS = ("reallocated", "pending", "offline_uncorrectable", "reported_uncorrect", "media_errors")
 
 
@@ -188,11 +189,15 @@ def health_issues(now: float | None = None) -> dict:
             if dl is None or dl > WARN_DAYS:
                 continue
             when = time.strftime("%d %B %Y", time.localtime(v["full_at"]))
+            young = (v.get("days_of_history") or 0) < SETTLED_DAYS
+            # (a young volume still warns - it might really be filling that fast - but yellow, not red: on a new
+            # NAS the pace is usually just the first big copy, and it settles once normal days outnumber it)
             issues[f"forecast-{v['name']}-full"] = {
-                "level": "critical" if dl <= CRIT_DAYS else "warning",
+                "level": "critical" if dl <= CRIT_DAYS and not young else "warning",
                 "title": f"{v['label']} will be full in about {int(dl)} days",
                 "detail": f"At the pace of the last weeks ({_fmt(v['per_day'])} a day) {v['label']} fills up around {when}. "
-                          "Free up space, add a drive, or move data elsewhere."}
+                          "Free up space, add a drive, or move data elsewhere. If you've just been copying a lot of "
+                          "data on, this settles by itself after about a week of normal use."}
     except Exception:  # noqa: BLE001
         pass
     try:
