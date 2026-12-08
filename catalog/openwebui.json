@@ -3,6 +3,7 @@
   "name": "Open WebUI + Ollama (AI chat)",
   "description": "A ChatGPT-style assistant that runs entirely on this NAS - nothing is sent to the cloud. Ask questions, write and summarize, and chat with documents you add to its Knowledge collections. Runs on the processor (a 7-8B model needs about 8 GB of memory and answers a few words per second; an NVIDIA graphics card makes it 5-10 times faster). It has its own user accounts and only knows the documents you give it.",
   "port": 3000,
+  "scheme": "https",
   "https": {
     "port": 3000,
     "upstream": 3001

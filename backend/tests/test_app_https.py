@@ -44,3 +44,9 @@ def test_open_webui_sends_nothing_home():
     ow = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "openwebui.json")))
     for v in ("ANONYMIZED_TELEMETRY=false", "DO_NOT_TRACK=true", "SCARF_NO_ANALYTICS=true", "ENABLE_COMMUNITY_SHARING=false", "ENABLE_VERSION_UPDATE_CHECK=false"):
         assert v in ow["compose"], v
+
+
+def test_apps_behind_https_link_with_https():
+    for meta in apps.catalog().values():                            # Login Portal, /go and Open use "scheme"
+        if meta.get("https"):
+            assert meta.get("scheme") == "https", meta["id"]

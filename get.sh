@@ -89,7 +89,8 @@ fi
 
 if [ -z "${CYN_FROM_FILE:-}" ]; then
 echo "==> Downloading $URL"
-curl -fL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz" "$URL"
+if [ -t 2 ]; then PROG=--progress-bar; else PROG=-sS; fi   # (a log, like the web page, gets no progress table)
+curl -fL $PROG --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz" "$URL"
 if [ -z "$BRANCH" ]; then
   curl -fsL --proto =https --proto-redir =https --retry 3 -o "$TMP/cyn.tar.gz.sha256" "$URL.sha256" \
     && (cd "$TMP" && sed 's/cynthology-install.tar.gz/cyn.tar.gz/' cyn.tar.gz.sha256 | sha256sum -c --quiet -) \
