@@ -93,3 +93,26 @@ def test_packages_with_web_pages(monkeypatch):
     assert set(got) == {"qbittorrent", "jellyfin"}
     assert got["qbittorrent"]["port"] == 8095 and got["jellyfin"]["path"] == "/web/" and not got["jellyfin"]["running"]
     assert portal.app_url(got["jellyfin"], "fagin") == "http://fagin:8096/web/"
+
+
+def test_menu_launchers_for_admins_and_users(monkeypatch):
+    from cynthology import portal
+    monkeypatch.setattr(portal, "installed_apps", lambda: [
+        {"id": "openwebui", "name": "Open WebUI", "port": 3000, "path": "/", "scheme": "https", "running": True,
+         "status": "running", "project": "app-openwebui"}])
+    monkeypatch.setattr(portal, "installed_packages", lambda: [
+        {"id": "qbittorrent", "name": "qBittorrent", "port": 8095, "path": "/", "scheme": "http", "running": False,
+         "status": "stopped", "project": None, "kind": "package", "package": "qbittorrent"}])
+    app = FastAPI()
+    app.include_router(portal.router)
+    for admin in (True, False):
+        app.dependency_overrides[auth.current_user] = lambda admin=admin: {"user": "x", "admin": admin}
+        r = TestClient(app).get("/api/portal/launchers").json()
+        got = {a["id"]: a for a in r["apps"]}
+        assert r["admin"] is admin
+        assert got["openwebui"]["url"] == "https://testserver:3000/" and got["openwebui"]["kind"] == "app"
+        assert got["qbittorrent"]["kind"] == "package" and not got["qbittorrent"]["running"]
+        if admin:
+            assert got["openwebui"]["project"] == "app-openwebui" and got["qbittorrent"]["package"] == "qbittorrent"
+        else:                                                   # (users can open apps, not run them)
+            assert "project" not in got["openwebui"] and "package" not in got["qbittorrent"]

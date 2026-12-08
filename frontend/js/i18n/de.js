@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3504 entries.
+// Generated from the English UI strings (see i18n.js). 3512 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3503,5 +3503,13 @@ i18nAdd("de", {
 "Tinkering, when other models are too cautious": "Zum Herumprobieren, wenn andere Modelle zu vorsichtig sind",
 "Tiny and very fast at describing photos": "Winzig und sehr schnell beim Beschreiben von Fotos",
 "Work documents: summaries, answers from your files, emails": "Arbeitsdokumente: Zusammenfassungen, Antworten aus Ihren Dateien, E-Mails",
-"less known, much liked - from smaller labs and companies": "weniger bekannt, sehr beliebt - von kleineren Laboren und Unternehmen"
+"less known, much liked - from smaller labs and companies": "weniger bekannt, sehr beliebt - von kleineren Laboren und Unternehmen",
+"This app is no longer installed.": "Diese App ist nicht mehr installiert.",
+"Stopping…": "Wird gestoppt…",
+"One-click app (container)": "Ein-Klick-App (Container)",
+"This app has no web page.": "Diese App hat keine Webseite.",
+"It's stopped - an administrator can start it.": "Sie ist gestoppt - ein Administrator kann sie starten.",
+"Open the app directly from the menu next time (in this browser)": "Die App beim nächsten Mal direkt aus dem Menü öffnen (in diesem Browser)",
+"Manage:": "Verwalten:",
+"Package Center": "Paket-Zentrum"
 });

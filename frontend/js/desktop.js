@@ -161,9 +161,13 @@ function startDesktop(me) {
   document.getElementById("search-btn").onclick = () => WM.open("search");
   document.getElementById("icons").append(...DESKTOP_APPS.map(launcher));
   document.getElementById("menu").append(...Object.keys(WM.apps).map(launcher));
+  AppLaunch.refresh();                                   // installed apps and packages, after the built-in ones
 
   const toggle = (id) => (e) => { e.stopPropagation(); document.getElementById(id).classList.toggle("hidden"); };
-  document.getElementById("menu-btn").onclick = (e) => { toggle("menu")(e); fitMenu(); };
+  document.getElementById("menu-btn").onclick = (e) => {
+    toggle("menu")(e); fitMenu();
+    if (!document.getElementById("menu").classList.contains("hidden")) AppLaunch.refresh();   // (installed since)
+  };
   window.addEventListener("resize", fitMenu);
   document.getElementById("user-btn").onclick = toggle("user-menu");
   document.addEventListener("click", () => document.querySelectorAll(".menu").forEach((m) => m.classList.add("hidden")));

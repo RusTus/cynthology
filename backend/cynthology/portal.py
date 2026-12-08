@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import settings
-from .auth import require_admin
+from .auth import current_user, require_admin
 from .util import STATE_DIR
 
 router = APIRouter(prefix="/api/portal", tags=["portal"])
@@ -176,7 +176,8 @@ def installed_packages() -> list[dict]:
             continue
         out.append({"id": alias, "name": p["dname"], "port": int(u["port"]), "path": u.get("path") or "/",
                     "scheme": u.get("protocol") or "http", "running": bool(p.get("running")),
-                    "status": "running" if p.get("running") else "stopped", "project": None, "kind": "package"})
+                    "status": "running" if p.get("running") else "stopped", "project": None, "kind": "package",
+                    "package": p["package"]})
     return out
 
 
@@ -239,6 +240,18 @@ def applications(request: Request, _=Depends(require_admin)):
         a["alias"] = f"/go/{a['id']}"
     return {"nas": {"http_port": s["http_port"], "https_port": s["https_port"]},
             "apps": apps, "containers": other_containers({a["project"] for a in apps if a.get("project")})}
+
+
+@router.get("/launchers")
+def launchers(request: Request, user=Depends(current_user)):
+    """Installed apps and packages for the main menu: each opens a small window (Open, Start/Stop, Info)."""
+    host = request.url.hostname or "localhost"
+    out = []
+    for a in all_apps():
+        out.append({"id": a["id"], "name": a["name"], "kind": a.get("kind") or "app", "url": app_url(a, host),
+                    "running": bool(a.get("running")), "status": a.get("status") or "",
+                    **({"project": a.get("project"), "package": a.get("package")} if user.get("admin") else {})})
+    return {"admin": bool(user.get("admin")), "apps": out}
 
 
 @go.get("/go/{app_id}")

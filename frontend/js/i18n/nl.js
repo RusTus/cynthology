@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3481 entries.
+// Generated from the English UI strings (see i18n.js). 3489 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3480,5 +3480,13 @@ i18nAdd("nl", {
 "Tinkering, when other models are too cautious": "Om mee te experimenteren, als andere modellen te voorzichtig zijn",
 "Tiny and very fast at describing photos": "Piepklein en erg snel in het beschrijven van foto's",
 "Work documents: summaries, answers from your files, emails": "Werkdocumenten: samenvattingen, antwoorden uit uw bestanden, e-mails",
-"less known, much liked - from smaller labs and companies": "minder bekend, zeer geliefd - van kleinere labs en bedrijven"
+"less known, much liked - from smaller labs and companies": "minder bekend, zeer geliefd - van kleinere labs en bedrijven",
+"This app is no longer installed.": "Deze app is niet meer geïnstalleerd.",
+"Stopping…": "Stoppen…",
+"One-click app (container)": "Eén-klik-app (container)",
+"This app has no web page.": "Deze app heeft geen webpagina.",
+"It's stopped - an administrator can start it.": "Hij is gestopt - een beheerder kan hem starten.",
+"Open the app directly from the menu next time (in this browser)": "De app de volgende keer direct vanuit het menu openen (in deze browser)",
+"Manage:": "Beheren:",
+"Package Center": "Pakketcentrum"
 });
