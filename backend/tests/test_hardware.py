@@ -54,6 +54,7 @@ def test_nvidia_driver_for_each_card():
     assert hw.driver_plan([gtx1080]) == "debian"
     open_s, deb_s = hw.nvidia_script("nvidia-open"), hw.nvidia_script("debian")
     assert "repos/debian13/x86_64/cuda-keyring" in open_s and "install -y -q nvidia-open" in open_s
+    assert "nvidia-open nvidia-smi" not in open_s       # (NVIDIA's nvidia-driver-cuda brings nvidia-smi and conflicts with Debian's)
     assert "Pin: version 620.*" in open_s and "nvidia-driver firmware-misc-nonfree" not in open_s
     assert "nvidia-driver firmware-misc-nonfree" in deb_s and "cuda-keyring" not in deb_s
     for sc in (open_s, deb_s):

@@ -343,7 +343,8 @@ Pin: version 620.*
 Pin-Priority: 900
 PIN
 apt-get update -q
-apt-get install -y -q nvidia-open nvidia-smi
+# (nvidia-smi comes with nvidia-open, in NVIDIA's nvidia-driver-cuda: Debian's nvidia-smi package conflicts with it)
+apt-get install -y -q nvidia-open
 """
 NVIDIA_TOOLKIT = r"""echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
 curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit.gpg
