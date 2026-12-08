@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3329 entries.
+// Generated from the English UI strings (see i18n.js). 3352 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3328,5 +3328,28 @@ i18nAdd("fr", {
 "Install the newer NVIDIA driver": "Installer le pilote NVIDIA plus récent",
 "This card needs NVIDIA's newer driver (620 series, from NVIDIA's own repository) - the one installed is Debian's 550, which doesn't drive the RTX 50 series. The newer one also drives the GeForce 20, 30 and 40 series, so you can swap cards later without reinstalling.": "Cette carte a besoin du pilote NVIDIA plus récent (série 620, du dépôt de NVIDIA) - celui installé est le 550 de Debian, qui ne gère pas la série RTX 50. Le plus récent gère aussi les GeForce 20, 30 et 40 : vous pourrez changer de carte plus tard sans réinstaller.",
 "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This card is older than the GeForce 20 series, so it gets Debian's driver (550). The NAS needs a restart afterwards.": "Les cartes NVIDIA ont besoin du pilote de NVIDIA (compilé pour le noyau du système) et de sa boîte à outils pour conteneurs pour que les apps les utilisent. Cette carte est antérieure à la série GeForce 20 : elle reçoit le pilote de Debian (550). Le NAS doit ensuite redémarrer.",
-"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This installs NVIDIA's 620 driver series from NVIDIA's own repository: it drives the GeForce 20, 30, 40 and 50 series, so you can swap one for another later without reinstalling. The NAS needs a restart afterwards.": "Les cartes NVIDIA ont besoin du pilote de NVIDIA (compilé pour le noyau du système) et de sa boîte à outils pour conteneurs pour que les apps les utilisent. Ceci installe la série de pilotes 620 depuis le dépôt de NVIDIA : elle gère les GeForce 20, 30, 40 et 50, vous pourrez donc changer de carte plus tard sans réinstaller. Le NAS doit ensuite redémarrer."
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This installs NVIDIA's 620 driver series from NVIDIA's own repository: it drives the GeForce 20, 30, 40 and 50 series, so you can swap one for another later without reinstalling. The NAS needs a restart afterwards.": "Les cartes NVIDIA ont besoin du pilote de NVIDIA (compilé pour le noyau du système) et de sa boîte à outils pour conteneurs pour que les apps les utilisent. Ceci installe la série de pilotes 620 depuis le dépôt de NVIDIA : elle gère les GeForce 20, 30, 40 et 50, vous pourrez donc changer de carte plus tard sans réinstaller. Le NAS doit ensuite redémarrer.",
+"Talk - hands-free, back and forth": "Parler - mains libres, à tour de rôle",
+"Talking needs the secure address": "Parler nécessite l'adresse sécurisée",
+"Browsers only let a page use the microphone over HTTPS. Open the NAS at its https:// address and try again:": "Les navigateurs n'autorisent le micro qu'en HTTPS. Ouvrez le NAS à son adresse https:// et réessayez :",
+"Talking needs the Speech to text app": "Parler nécessite l'application Parole en texte",
+"To understand what you say, the Assistant uses the Speech to text (Whisper) app - it runs on this NAS, nothing is sent anywhere. For a natural voice answering back, add the Voice (Kokoro) app too.": "Pour comprendre ce que vous dites, l'Assistant utilise l'application Parole en texte (Whisper) - elle tourne sur ce NAS, rien n'est envoyé ailleurs. Pour une voix naturelle qui répond, ajoutez aussi l'application Voix (Kokoro).",
+"The microphone isn't available": "Le micro n'est pas disponible",
+"Tap to interrupt": "Touchez pour interrompre",
+"Stop talking": "Arrêter de parler",
+"Listening… just talk": "J'écoute… parlez simplement",
+"Hearing you…": "Je vous entends…",
+"Writing down what you said…": "Je note ce que vous avez dit…",
+"Thinking…": "Je réfléchis…",
+"Sorry, that didn't work.": "Désolé, cela n'a pas marché.",
+"I've suggested a change - it's on the screen.": "J'ai proposé une modification - elle est à l'écran.",
+"Speaking… tap the circle to interrupt": "Je parle… touchez le cercle pour interrompre",
+"Hello! This is how I sound. Ask me anything about your NAS.": "Bonjour ! Voici ma voix. Posez-moi toute question sur votre NAS.",
+"Try it": "Essayer",
+"Voice": "Voix",
+"For a natural voice, add the Voice (Kokoro) app in Package Center. Until then answers are read with this computer's own voice.": "Pour une voix naturelle, ajoutez l'application Voix (Kokoro) dans le Centre de paquets. D'ici là, les réponses sont lues avec la voix de cet ordinateur.",
+"Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.": "Appuyez sur 🎙 et parlez : il écoute, répond et lit la réponse, à tour de rôle. Touchez le cercle pour interrompre ; dites \"stop\" ou appuyez sur Arrêter de parler pour finir. Tout reste sur ce NAS.",
+"Talking also needs the Speech to text (Whisper) app on this NAS.": "Parler nécessite aussi l'application Parole en texte (Whisper) sur ce NAS.",
+"How the Assistant talks": "Comment parle l'Assistant",
+"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "L'installation s'est arrêtée avant la fin - les dernières lignes ci-dessus disent pourquoi. Vous pourrez appuyer à nouveau sur Installer une fois le problème réglé."
 });

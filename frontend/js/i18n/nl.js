@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3318 entries.
+// Generated from the English UI strings (see i18n.js). 3341 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3317,5 +3317,28 @@ i18nAdd("nl", {
 "Install the newer NVIDIA driver": "Nieuwere NVIDIA-driver installeren",
 "This card needs NVIDIA's newer driver (620 series, from NVIDIA's own repository) - the one installed is Debian's 550, which doesn't drive the RTX 50 series. The newer one also drives the GeForce 20, 30 and 40 series, so you can swap cards later without reinstalling.": "Deze kaart heeft de nieuwere NVIDIA-driver nodig (620-serie, uit NVIDIA's eigen repository) - de geïnstalleerde is Debians 550, die de RTX 50-serie niet aanstuurt. De nieuwere stuurt ook de GeForce 20, 30 en 40-serie aan, zodat u later van kaart kunt wisselen zonder opnieuw te installeren.",
 "NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This card is older than the GeForce 20 series, so it gets Debian's driver (550). The NAS needs a restart afterwards.": "NVIDIA-kaarten hebben NVIDIA's eigen driver nodig (gebouwd voor de kernel van het systeem) en NVIDIA's container-toolkit zodat apps ze kunnen gebruiken. Deze kaart is ouder dan de GeForce 20-serie en krijgt dus Debians driver (550). Daarna moet de NAS opnieuw opstarten.",
-"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This installs NVIDIA's 620 driver series from NVIDIA's own repository: it drives the GeForce 20, 30, 40 and 50 series, so you can swap one for another later without reinstalling. The NAS needs a restart afterwards.": "NVIDIA-kaarten hebben NVIDIA's eigen driver nodig (gebouwd voor de kernel van het systeem) en NVIDIA's container-toolkit zodat apps ze kunnen gebruiken. Dit installeert NVIDIA's 620-driverserie uit NVIDIA's eigen repository: die stuurt de GeForce 20, 30, 40 en 50-serie aan, zodat u later van kaart kunt wisselen zonder opnieuw te installeren. Daarna moet de NAS opnieuw opstarten."
+"NVIDIA cards need NVIDIA's own driver (built for the system's kernel) and NVIDIA's container toolkit so apps can use them. This installs NVIDIA's 620 driver series from NVIDIA's own repository: it drives the GeForce 20, 30, 40 and 50 series, so you can swap one for another later without reinstalling. The NAS needs a restart afterwards.": "NVIDIA-kaarten hebben NVIDIA's eigen driver nodig (gebouwd voor de kernel van het systeem) en NVIDIA's container-toolkit zodat apps ze kunnen gebruiken. Dit installeert NVIDIA's 620-driverserie uit NVIDIA's eigen repository: die stuurt de GeForce 20, 30, 40 en 50-serie aan, zodat u later van kaart kunt wisselen zonder opnieuw te installeren. Daarna moet de NAS opnieuw opstarten.",
+"Talk - hands-free, back and forth": "Praten - handsfree, heen en weer",
+"Talking needs the secure address": "Praten heeft het beveiligde adres nodig",
+"Browsers only let a page use the microphone over HTTPS. Open the NAS at its https:// address and try again:": "Browsers staan de microfoon alleen toe via HTTPS. Open de NAS op zijn https://-adres en probeer het opnieuw:",
+"Talking needs the Speech to text app": "Praten heeft de app Spraak naar tekst nodig",
+"To understand what you say, the Assistant uses the Speech to text (Whisper) app - it runs on this NAS, nothing is sent anywhere. For a natural voice answering back, add the Voice (Kokoro) app too.": "Om te verstaan wat u zegt, gebruikt de Assistent de app Spraak naar tekst (Whisper) - die draait op deze NAS, er wordt niets verstuurd. Voor een natuurlijke stem die terugpraat, voegt u ook de app Stem (Kokoro) toe.",
+"The microphone isn't available": "De microfoon is niet beschikbaar",
+"Tap to interrupt": "Tik om te onderbreken",
+"Stop talking": "Stoppen met praten",
+"Listening… just talk": "Ik luister… praat gewoon",
+"Hearing you…": "Ik hoor u…",
+"Writing down what you said…": "Opschrijven wat u zei…",
+"Thinking…": "Even denken…",
+"Sorry, that didn't work.": "Sorry, dat lukte niet.",
+"I've suggested a change - it's on the screen.": "Ik heb een wijziging voorgesteld - die staat op het scherm.",
+"Speaking… tap the circle to interrupt": "Aan het praten… tik op de cirkel om te onderbreken",
+"Hello! This is how I sound. Ask me anything about your NAS.": "Hallo! Zo klink ik. Vraag me alles over uw NAS.",
+"Try it": "Proberen",
+"Voice": "Stem",
+"For a natural voice, add the Voice (Kokoro) app in Package Center. Until then answers are read with this computer's own voice.": "Voor een natuurlijke stem voegt u de app Stem (Kokoro) toe in Pakketcentrum. Tot dan worden antwoorden voorgelezen met de stem van deze computer.",
+"Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.": "Druk op 🎙 en praat gewoon: hij luistert, antwoordt en leest het antwoord voor, heen en weer. Tik op de cirkel om te onderbreken; zeg \"stop\" of druk op Stoppen met praten. Alles blijft op deze NAS.",
+"Talking also needs the Speech to text (Whisper) app on this NAS.": "Praten heeft ook de app Spraak naar tekst (Whisper) op deze NAS nodig.",
+"How the Assistant talks": "Hoe de Assistent praat",
+"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "De installatie stopte voordat ze klaar was - de laatste regels hierboven zeggen waarom. U kunt opnieuw op Installeren drukken zodra dat is opgelost."
 });
