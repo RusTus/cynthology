@@ -47,6 +47,7 @@ def old_system(root):
     put(root, "/etc/libvirt/qemu/vm1.xml", '<cyn:vm xmlns:cyn="https://cynthology.org/vm"/> /var/lib/cynthology/x')
     put(root, "/var/lib/cynrepl/.ssh/authorized_keys", 'command="sudo /usr/lib/cynthology/repl-receive" ssh-ed25519 AAAA\n')
     put(root, "/var/log/cynthology-install.log", "log")
+    put(root, "/run/cynthology/foreign/marker", "")
 
 
 def test_forward_and_back(tmp_path):
@@ -80,6 +81,7 @@ def test_forward_and_back(tmp_path):
     assert "/usr/lib/cairnstone/repl-receive" in s.read_text() and (os.stat(s).st_mode & 0o777) == 0o440
     assert "/usr/lib/cairnstone/repl-receive" in (root / "var/lib/cynrepl/.ssh/authorized_keys").read_text()
     assert (root / "var/log/cairnstone-install.log").exists()
+    assert (root / "run/cairnstone/foreign/marker").exists()
 
     # the new release's files arrive (install.sh), then: old program folders become links, old command names stay
     put(root, "/opt/cairnstone/backend/cairnstone/main.py", "new")
@@ -98,6 +100,7 @@ def test_forward_and_back(tmp_path):
     assert (root / "etc/cynthology-release").read_text() == "1.21.66\n"
     assert (root / "opt/cynthology/backend/cairnstone/main.py").exists() and not os.path.lexists(root / "opt/cairnstone")
     assert not os.path.lexists(root / "usr/local/sbin/cynthology")
+    assert not os.path.lexists(root / "run/cairnstone")
     ui = (root / "etc/systemd/system/cynthology-ui.service").read_text()
     assert "/opt/cynthology/backend" in ui
     assert os.readlink(root / "etc/systemd/system/timers.target.wants/cynthology-backup.timer") == "/etc/systemd/system/cynthology-backup.timer"

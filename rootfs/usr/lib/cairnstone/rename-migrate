@@ -290,6 +290,10 @@ def forward_before(src: str) -> None:
         json.dump({"start": [u.replace(o, n, 1) for u in running]}, open(STATE_NOTE, "w"))
     for a, b in STATE_MOVES:
         move(a.format(o=o), b.format(n=n))
+    # (/run: things open right now - a look at drives from another NAS, a browsed backup disk - stay where they
+    #  are until the next restart; the new name points there)
+    if os.path.isdir(P("/run/cynthology")) and not os.path.lexists(P("/run/cairnstone")):
+        os.symlink("/run/cynthology", P("/run/cairnstone"))
     if os.path.lexists(P("/var/log/cynthology-install.log")) and not os.path.lexists(P("/var/log/cairnstone-install.log")):
         os.rename(P("/var/log/cynthology-install.log"), P("/var/log/cairnstone-install.log"))
     rename_group(f"{o}-admin", f"{n}-admin")
@@ -330,6 +334,7 @@ def back(old_src: str) -> None:
         unlink_if_link(x.format(x=n))
     for c in ("", "-channel"):
         unlink_if_link(f"/usr/local/sbin/{n}{c}")
+    unlink_if_link("/run/cairnstone")
     for a, b in STATE_MOVES:
         old_path, new_path = b.format(n=o), a.format(o=n)
         unlink_if_link(new_path)
