@@ -86,6 +86,7 @@
   <main>
     <div class="col">
       <div class="card" id="playing"></div>
+      <div class="card hide" id="livetv"></div>
       <div class="card grow" id="space"></div>
     </div>
     <div class="col">
@@ -258,6 +259,19 @@ function render(d) {
       if (p.frame) r.append(pic(p.frame, "frame"));
       return r; }))
     : empty("Nothing playing"));
+
+  // live TV: recording now and next (Jellyfin, through the HDHomeRun tuners)
+  const TV = d.livetv;
+  $("livetv").classList.toggle("hide", !TV);
+  if (TV) {
+    const hm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const rows = [...TV.recording.slice(0, 2).map((r) => el("div", "row", el("div", "main", el("div", "t", "● " + r.title),
+                    el("div", "s", [r.channel, "until " + hm(r.end)].filter(Boolean).join(" · "))), el("span", "tag out", "REC"))),
+                  ...TV.next.slice(0, TV.recording.length ? 1 : 2).map((r) => el("div", "row", el("div", "main", el("div", "t", r.title),
+                    el("div", "s", [r.channel, "at " + hm(r.start)].filter(Boolean).join(" · "))), el("span", "tag", "next")))];
+    card("livetv", "Live TV", TV.tuners_total ? el("b", "", `${TV.tuners_busy}/${TV.tuners_total} tuners`) : null,
+      rows.length ? el("div", "", ...rows) : empty("Nothing to record"));
+  }
 
   // space
   card("space", "Space", null, d.volumes.length ? el("div", "", ...d.volumes.map((v) => { const pct = v.size ? v.used * 100 / v.size : 0;

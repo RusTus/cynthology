@@ -633,3 +633,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .prot-tile .prot-n { font-size: 26px; font-weight: 700; }
 .prot-tile.ok .prot-n { color: var(--ok); } .prot-tile.warn .prot-n { color: var(--warn); } .prot-tile.bad .prot-n { color: var(--bad); }
 table.prot td { vertical-align: top; }
+
+/* Live TV */
+.lt-step { display: flex; gap: 10px; align-items: flex-start; }
+.lt-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--panel-2); color: var(--muted); }
+.lt-mark.ok { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+.lt-mark.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+.lt-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.lt-drm { color: var(--warn); }

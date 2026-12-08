@@ -46,6 +46,7 @@ AREAS = {
     "vm-protection.json": "Virtual Machines (protection)", "pkgweb.json": "Package Center", "profiles.json": "Profiles",
     "mariadb10.json": "MariaDB", "libvirt-guests": "Virtual Machines (settings)", "shield.json": "Ransomware Shield",
     "protection-exempt.json": "Protection overview", "logforward.json": "Log Center (send logs)", "wall.json": "Wall display",
+    "livetv.json": "Live TV",
 }
 DIRS = {"backup": "Backup", "repl": "Replication", "vault": "Backup Vault", "antivirus": "Antivirus", "mail": "Mail Server",
         "surveillance": "Surveillance", "cloudsync": "Cloud Sync", "pcbackup": "Active Backup for PCs", "downloads": "Download Station"}

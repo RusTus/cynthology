@@ -614,6 +614,7 @@ def snapshot(cfg: dict) -> dict:
          "recent": _safe(lambda: recent(cfg, slots), []), "cameras": _safe(lambda: cameras(cfg, slots), []),
          "photos": _safe(lambda: photo_frame(cfg, slots), []),
          "graphs": _cached("graphs", 60, _graphs, {}) if cfg.get("graphs") else {}, "power": _cached("power", 30, _power),
+         "livetv": _cached("livetv", 30, _livetv),
          "screen": {k: cfg.get(k) for k in ("takeover", "dim", "dim_from", "dim_to")},
          "downloads": _safe(_downloads, []), "jobs": _safe(_jobs, []), "backups": _safe(_backups, []),
          "devices": devices, "counts": conns.get("counts", {}), "security": _safe(lambda: _security(cfg["show_users"], conns), {"flags": [], "verdict": "ok"})}
@@ -621,6 +622,11 @@ def snapshot(cfg: dict) -> dict:
     with _lock:
         _cache.update(t=time.time(), v=v)
     return v
+
+
+def _livetv():
+    from . import livetv
+    return livetv.wall_info()
 
 
 # ---------- the page's own little server ----------
