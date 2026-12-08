@@ -230,8 +230,9 @@ WM.register("assistant", {
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), t("Assistant switched on")),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.everyone, onchange: (e) => (f.everyone = e.target.checked) }), t("For everyone (off: administrators only)")),
         h("label", {}, t("Model"), st.models.length ? h("select", { onchange: (e) => (f.model = e.target.value) }, st.models.map((m) => h("option", { value: m, selected: m === f.model, translate: "no" }, m)))
-          : h("div", { class: "muted" }, t("No models yet - they are downloaded in Open WebUI (Admin Panel > Settings > Models)."))),
-        h("div", { class: "muted", style: "font-size:12px" }, t("Models that are good at using tools work best: qwen2.5 (7b or 14b) or llama3.1. Bigger models answer better but more slowly.")));
+          : h("div", { class: "muted" }, t("No models yet."))),
+        h("div", { class: "muted", style: "font-size:12px" }, t("Models marked ✨ Assistant use its look-up tools best, e.g. qwen2.5 (7b or 14b). Bigger models answer better but more slowly.")),
+        h("div", {}, h("button", { class: "btn", onclick: () => AIModels.open(() => WM.open("assistant")) }, "⬇ " + t("Get more models…"))));
       const close = modal(t("Assistant settings"), content, [[t("Cancel")], [t("Save"), async () => {
         await act(() => API.put("/api/assistant/settings", f), t("Saved")); close(); WM.open("assistant");
       }, "primary"]]);
@@ -269,6 +270,7 @@ WM.register("assistant", {
       h("span", { style: "margin-left:auto;display:flex;gap:6px" },
         msgs.length ? h("button", { class: "btn", onclick: () => { msgs = []; save(); draw(); } }, t("New chat")) : null,
         h("button", { class: "btn", title: t("How the Assistant talks"), onclick: voiceSettings }, "🔊 " + t("Voice")),
+        st.admin ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null,
         st.admin ? h("button", { class: "btn", onclick: settings }, t("Settings")) : null));
     if (!st.enabled) {
       return body.replaceChildren(h("div", { class: "pane" }, head, h("div", { class: "card", style: "max-width:560px" },
@@ -277,9 +279,10 @@ WM.register("assistant", {
     if (!st.models.length) {
       return body.replaceChildren(h("div", { class: "pane" }, head, h("div", { class: "card", style: "max-width:600px;display:grid;gap:8px" },
         h("b", {}, t("No AI model on this NAS yet")),
-        h("p", { class: "muted", style: "margin:0" }, st.ollama ? t("The AI engine is running, but no model has been downloaded yet - the first one is still downloading, or add one in Open WebUI (Admin Panel > Settings > Models).")
+        h("p", { class: "muted", style: "margin:0" }, st.ollama ? t("The AI engine is running, but no model has been downloaded yet - the first one may still be downloading.")
           : t("The assistant uses the AI engine of the 'Open WebUI + Ollama' app. Install it in Package Center > Apps; its first model downloads by itself.")),
-        st.admin && !st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => WM.open("appcenter") }, t("Open Package Center"))) : null)));
+        st.admin && !st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => WM.open("appcenter") }, t("Open Package Center"))) : null,
+        st.admin && st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => AIModels.open(() => WM.open("assistant")) }, "⬇ " + t("Choose a model to download"))) : null)));
     }
     const bar = h("div", { class: "asst-bar" }, input, micBtn, sendBtn);
     body.replaceChildren(h("div", { class: "asst" }, head, log, bar));

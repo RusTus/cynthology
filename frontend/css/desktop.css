@@ -690,3 +690,30 @@ table.prot td { vertical-align: top; }
 @keyframes asst-breathe { 0%, 100% { transform: scale(.92); opacity: .8; } 50% { transform: scale(1); opacity: 1; } }
 @keyframes asst-pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, .55); } 100% { box-shadow: 0 0 0 16px rgba(139, 92, 246, 0); } }
 @keyframes asst-spin { to { transform: rotate(360deg); } }
+
+/* AI models for this NAS (aimodels.js) */
+.aim { display: grid; gap: 8px; max-height: min(64vh, 640px); overflow-y: auto; padding-right: 4px; }
+.aim-intro { font-size: 13px; line-height: 1.45; }
+.aim-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.aim-row .pill { margin-left: 4px; font-size: 11px; }
+.aim-main { display: grid; gap: 2px; min-width: 0; }
+.aim-good, .aim-bad { font-size: 12.5px; line-height: 1.35; }
+.aim-no { opacity: .55; }
+.aim-acts { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.aim-prog { display: grid; gap: 3px; min-width: 150px; font-size: 11.5px; }
+.aim-others { display: grid; gap: 6px; margin-top: 6px; }
+@media (max-width: 600px) { .aim-row { flex-direction: column; align-items: stretch; } }
+.aim-guide { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.aim-guide summary { cursor: pointer; font-weight: 600; }
+.aim-guide[open] { display: grid; gap: 10px; padding-bottom: 12px; }
+.aim-step { display: grid; gap: 3px; font-size: 13px; line-height: 1.45; }
+.aim-cmds { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 12px; }
+.aim-code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--panel-2); padding: 2px 6px; border-radius: 5px; user-select: all; white-space: nowrap; }
+@media (max-width: 700px) { .aim-cmds { grid-template-columns: 1fr; } .aim-code { white-space: normal; word-break: break-all; } }
+.aim-row > .btn { white-space: nowrap; flex-shrink: 0; }
+.aim-use { font-size: 13px; line-height: 1.4; }
+.aim-tasks { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); font-size: 13px; }
+.aim-task { display: grid; grid-template-columns: 1fr auto minmax(130px, auto); gap: 8px; align-items: baseline; }
+.aim-arrow { opacity: .5; }
+.aim-maker { font-size: 12px; }
+.aim-section { margin-top: 8px; font-size: 14px; }

@@ -207,10 +207,12 @@ WM.register("appcenter", {
 
     function containerActions(a, back) {
       if (!a.installed && a.blocked) return [h("span", { class: "pill warn", title: a.blocked }, "Needs newer Docker")];
-      if (!a.installed) return [h("button", { class: "pc-install", onclick: () => containerInstall(a, back) }, "Install")];
+      if (!a.installed) return [h("button", { class: "pc-install", onclick: () => containerInstall(a, back) }, "Install"),
+        a.id === "openwebui" ? h("button", { class: "btn", title: t("Which models suit this NAS - before you install"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null];
       return [
         a.running && appUrl(a) ? h("a", { class: "btn primary", href: appUrl(a), target: "_blank" }, "Open") : h("span", { class: "pill" + (a.running ? " ok" : "") }, a.running ? "Running" : (a.status || "Stopped")),
         a.notes ? h("button", { class: "btn", onclick: () => modal(a.name, notesView(a.notes)) }, "Info") : null,
+        a.id === "openwebui" ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null,
         h("button", { class: "btn danger", onclick: async () => {
           if (a.holds_data) {
             if (!confirm(`Stop ${a.name}?\n\nIts data lives inside its container and is kept; start it again in Container Manager → Projects → ${a.project}.`)) return;

@@ -37,3 +37,10 @@ def test_open_webui_presets_legacy_function_calling():
     import json, os
     ow = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "openwebui.json")))
     assert "'DEFAULT_MODEL_PARAMS={\"function_calling\":\"legacy\"}'" in ow["compose"]
+
+
+def test_open_webui_sends_nothing_home():
+    import json, os
+    ow = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "openwebui.json")))
+    for v in ("ANONYMIZED_TELEMETRY=false", "DO_NOT_TRACK=true", "SCARF_NO_ANALYTICS=true", "ENABLE_COMMUNITY_SHARING=false", "ENABLE_VERSION_UPDATE_CHECK=false"):
+        assert v in ow["compose"], v
