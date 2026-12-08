@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3248 entries.
+// Generated from the English UI strings (see i18n.js). 3273 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3247,5 +3247,30 @@ i18nAdd("de", {
 "Stop after at most": "Spätestens anhalten nach",
 "Press play on the VCR when the picture looks right, then Record. Start a little before the part you want - the blank start is cut off.": "Drücke Play am Videorekorder, wenn das Bild stimmt, dann Aufnehmen. Fang etwas vor der gewünschten Stelle an - der leere Anfang wird abgeschnitten.",
 "Recorded tapes": "Aufgenommene Bänder",
-"parts": "Teile"
+"parts": "Teile",
+"Clean up picture and sound afterwards": "Bild und Ton danach aufbereiten",
+"Smooth 60 frames a second, less noise, a steadier picture, less tape hiss. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.": "Flüssige 60 Bilder pro Sekunde, weniger Rauschen, ein ruhigeres Bild, weniger Bandrauschen. Läuft nach dem Band im Hintergrund - Sie können währenddessen das nächste aufnehmen. Die unveränderte Aufnahme bleibt in einem Ordner „Originals“ erhalten.",
+"it's ready to watch now; the cleaned-up version takes its place when it's done": "Sie können es jetzt ansehen; die aufbereitete Fassung ersetzt es, wenn sie fertig ist",
+"Clean-up": "Aufbereitung",
+"Getting ready": "Wird vorbereitet",
+"Steadying the picture": "Bild wird stabilisiert",
+"Cleaning up picture and sound": "Bild und Ton werden aufbereitet",
+"smooth motion": "flüssige Bewegung",
+"steadier": "ruhiger",
+"less noise and hiss": "weniger Rauschen",
+"Stop cleaning up this video? Nothing changes to it.": "Aufbereitung dieses Videos abbrechen? Am Video ändert sich nichts.",
+"Take it off the list": "Von der Liste nehmen",
+"stopped - unchanged": "abgebrochen - unverändert",
+"couldn't be cleaned up - unchanged": "konnte nicht aufbereitet werden - unverändert",
+"The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.": "Das aufbereitete Video ersetzt das Original; das Original bleibt unverändert in einem Ordner „Originals“ daneben erhalten (Jellyfin zeigt es nicht doppelt an). Um ein Video aufzubereiten, das schon auf dem NAS liegt, klicken Sie es in der File Station mit der rechten Maustaste an.",
+"Enhance video…": "Video aufbereiten…",
+"Enhance video": "Video aufbereiten",
+"Enhance": "Aufbereiten",
+"Cleans up an old video (a VHS tape, a camcorder) in the background:": "Bereitet ein altes Video (VHS-Band, Camcorder) im Hintergrund auf:",
+"smooth 60 frames a second, if the video still has both fields of the old TV picture": "flüssige 60 Bilder pro Sekunde, wenn das Video noch beide Halbbilder des alten Fernsehbilds enthält",
+"less noise in the picture": "weniger Bildrauschen",
+"a steadier picture (shaky camcorder footage)": "ein ruhigeres Bild (verwackelte Camcorder-Aufnahmen)",
+"less tape hiss": "weniger Bandrauschen",
+"The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "Das aufbereitete Video ersetzt dieses (als MP4). Dieses bleibt unverändert in einem Ordner „Originals“ daneben erhalten. Bei einem 2-Stunden-Band dauert es einige Stunden - den Fortschritt sehen Sie in der Band-Aufnahme.",
+"On its way - follow it in Tape Capture": "Läuft - den Fortschritt sehen Sie in der Band-Aufnahme"
 });

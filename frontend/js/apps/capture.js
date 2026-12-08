@@ -37,7 +37,7 @@ WM.register("capture", {
           h("p", { style: "margin:0" }, t("Plug a USB video capture stick (the kind with yellow, red and white plugs) into the NAS, connect the VCR's video and audio outputs to it, then open this window again.")),
           h("p", { class: "muted", style: "margin:0" }, t("Most sticks work without installing anything. If yours doesn't show up, it may need a driver Linux doesn't have.")),
           d.ffmpeg ? null : h("div", { class: "note warn" }, t("ffmpeg isn't installed on this NAS."))),
-          historyCard(d));
+          enhanceCard(d), historyCard(d));
       }
       if (!picTimer) { picTimer = setInterval(refreshPic, 1000); refreshPic(); }
       if (!src) src = { device: d.devices[0].device, standard: "NTSC", channel: null, deinterlace: true, trim_edges: true };
@@ -47,7 +47,7 @@ WM.register("capture", {
       const right = rec ? recordingCard(st) : (form = form || setupForm(d));
       pane.replaceChildren(head(), st.state === "done" && st.finished > Date.now() / 1000 - 3600 ? doneNote(st) : null,
         st.state === "failed" ? h("div", { class: "note warn" }, t("The recording failed"), ": ", h("span", { class: "mono" }, st.error || "")) : null,
-        h("div", { class: "cap-grid" }, left, right), historyCard(d));
+        h("div", { class: "cap-grid" }, left, right), enhanceCard(d), historyCard(d));
     }
 
     const head = () => h("div", { class: "toolbar", style: "align-items:center" }, h("h2", { style: "margin:0;flex:1" }, "Tape Capture"));
@@ -55,6 +55,7 @@ WM.register("capture", {
     function doneNote(st) {
       return h("div", { class: "note" + (st.error ? " warn" : "") }, "✓ ", `${t("Finished")}: `, h("b", { translate: "no" }, st.title || ""), ` · ${dur(st.seconds)} · ${fmtBytes(st.size || 0)}`,
         st.why === "end of tape" ? ` · ${t("stopped at the end of the tape")}` : "",
+        st.queued ? ` · ${t("it's ready to watch now; the cleaned-up version takes its place when it's done")}` : "",
         h("div", { class: "muted", translate: "no" }, (st.files || []).join(", ")), st.error ? h("div", {}, t(st.error)) : null);
     }
 
@@ -80,6 +81,7 @@ WM.register("capture", {
       const folder = h("input", { value: "Home Videos" });
       const quality = h("select", {}, h("option", { value: "good" }, t("Good (about 1.5 GB an hour)")), h("option", { value: "best" }, t("Best (about 2.5 GB an hour)")), h("option", { value: "small" }, t("Smaller files (about 0.8 GB an hour)")));
       const auto = h("input", { type: "checkbox", checked: true }), split = h("input", { type: "checkbox" });
+      const clean = h("input", { type: "checkbox", checked: true });
       const hours = h("select", {}, ...[2, 3, 4, 6, 8].map((n) => h("option", { value: n, selected: n === 6 }, `${n} ${t("hours")}`)));
       const restart = async () => { await API.post("/api/capture/preview", src).catch(() => {}); };
       return h("div", { class: "card form", style: "align-content:start" },
@@ -90,16 +92,41 @@ WM.register("capture", {
         h("label", {}, t("Quality"), quality),
         h("label", { class: "check" }, auto, t("Stop by itself at the end of the tape")),
         h("label", { class: "check" }, split, t("Split into separate files at blank gaps (several recordings on one tape)")),
+        h("label", { class: "check", style: "align-items:flex-start" }, clean, h("span", {}, t("Clean up picture and sound afterwards"),
+          h("div", { class: "muted", style: "font-size:12px" }, t("Smooth 60 frames a second, less noise, a steadier picture, less tape hiss. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.")))),
         h("label", {}, t("Stop after at most"), hours),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("Press play on the VCR when the picture looks right, then Record. Start a little before the part you want - the blank start is cut off.")),
         h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
           e.target.disabled = true;
           try {
             await act(() => API.post("/api/capture/record", { ...src, title: title.value, share: share.value, folder: folder.value, quality: quality.value,
-              auto_stop: auto.checked, split: split.checked, max_hours: +hours.value }), "Recording");
+              auto_stop: auto.checked, split: split.checked, max_hours: +hours.value, cleanup: clean.checked }), "Recording");
             form = null; draw();
           } catch { e.target.disabled = false; }
         } }, "● " + t("Record"))));
+    }
+
+    function enhanceCard(d) {
+      const en = d.enhance || {}, cur = en.current, waiting = en.waiting || [], recent = (en.recent || []).filter((x) => x.finished > Date.now() / 1000 - 7 * 86400);
+      if (!cur && !waiting.length && !recent.length) return null;
+      const step = { looking: "Getting ready", steadying: "Steadying the picture", cleaning: "Cleaning up picture and sound" };
+      const what = (x) => [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss")].filter(Boolean).join(" · ");
+      return h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Clean-up")),
+        cur ? h("div", { style: "display:grid;gap:6px" },
+          h("div", { class: "lt-row" }, h("b", { translate: "no", style: "flex:1" }, cur.title || ""),
+            h("span", { class: "muted" }, `${t(step[cur.step] || "Cleaning up picture and sound")} · ${cur.progress || 0}%`),
+            h("button", { class: "btn small", onclick: async () => {
+              if (!confirm(t("Stop cleaning up this video? Nothing changes to it."))) return;
+              await act(() => API.del("/api/capture/enhance/current"), "Stopped"); draw();
+            } }, t("Stop"))),
+          h("div", { class: "bar" }, h("div", { style: `width:${cur.progress || 0}%` }))) : null,
+        ...waiting.map((x) => h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
+          h("span", { class: "muted" }, t("waiting")),
+          h("button", { class: "btn small", title: t("Take it off the list"), onclick: async () => { await act(() => API.del(`/api/capture/enhance/${x.id}`), "Removed"); draw(); } }, "✕"))),
+        ...recent.map((x) => h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
+          x.state === "done" ? h("span", { class: "muted" }, "✓ " + what(x)) :
+            h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")))),
+        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.")));
     }
 
     function historyCard(d) {

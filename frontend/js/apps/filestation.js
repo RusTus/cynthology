@@ -280,6 +280,8 @@ WM.register("files", {
           [`${t("Extract to")} “${archiveStem(one.name)}/”`, () => extract(one, true), !rw()],
           [t("Extract here"), () => extract(one, false), !rw()],
           [t("Extract to…"), () => extract(one, true, true), false]] : []),
+        ...(isAdmin && one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [null,
+          [t("Enhance video…"), () => enhanceDialog(one), !canWrite]] : []),
         ...(n && !st.search ? [null,
           [`${t("Compress to")} “${zipName(sel)}”`, () => compress(sel, { format: "zip" }), !rw()],
           [t("Compress…"), () => compressDialog(sel), false]] : []),
@@ -352,6 +354,19 @@ WM.register("files", {
       const base = sel.length === 1 ? (sel[0].dir ? sel[0].name : sel[0].name.replace(/\.[^.]+$/, "") || sel[0].name)
         : (st.path.split("/").filter(Boolean).pop() || "archive");
       return `${base.replace(/^\.+/, "") || "archive"}.${ext}`;
+    }
+    function enhanceDialog(one) {
+      const close = modal(`${t("Enhance video")}: ${one.name}`, h("div", { style: "display:grid;gap:10px;max-width:460px" },
+        h("p", { style: "margin:0" }, t("Cleans up an old video (a VHS tape, a camcorder) in the background:")),
+        h("ul", { style: "margin:0;padding-left:20px;display:grid;gap:4px" },
+          h("li", {}, t("smooth 60 frames a second, if the video still has both fields of the old TV picture")),
+          h("li", {}, t("less noise in the picture")), h("li", {}, t("a steadier picture (shaky camcorder footage)")), h("li", {}, t("less tape hiss"))),
+        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture."))),
+        [["Cancel", null, ""], [t("Enhance"), async () => {
+          close();
+          try { await API.post("/api/capture/enhance", { path: itemPath(one) }); toast(t("On its way - follow it in Tape Capture")); }
+          catch (e) { toast(e.message); }
+        }, "primary"]]);
     }
     function compressDialog(sel) {
       const f = { format: "zip", name: zipName(sel).replace(/\.zip$/, ""), password: "", dest: undefined };

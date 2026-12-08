@@ -186,3 +186,145 @@ def test_nothing_plugged_in_fails_clearly(tmp_path):
     job = {"device": str(tmp_path / "video9"), "folder": str(tmp_path), "title": "x", "preview": str(tmp_path / "p.jpg")}
     st = capworker.record(job, str(tmp_path / "status.json"))
     assert st["state"] == "failed" and st["error"] and os.listdir(tmp_path) == ["status.json"] or st["state"] == "failed"
+
+
+# ---------- the clean-up (enhance) ----------
+
+def test_idet_report_read():
+    assert capworker.parse_idet("[Parsed_idet_0] Multi frame detection: TFF:   812 BFF:     0 Progressive:    20 Undetermined: 8") == "tff"
+    assert capworker.parse_idet("Multi frame detection: TFF: 3 BFF: 400 Progressive: 2 Undetermined: 1") == "bff"
+    assert capworker.parse_idet("Multi frame detection: TFF: 2 BFF: 1 Progressive: 800 Undetermined: 1") is None
+    assert capworker.parse_idet("Multi frame detection: TFF: 68 BFF: 48 Progressive: 19 Undetermined: 0") is None
+    assert capworker.parse_idet("nothing") is None
+
+
+def test_cleanup_runs_in_the_background_without_devices():
+    p = capture.unit_props(["/var/lib/cyn-capture", "/volume1/video/Home Videos"], devices=False)
+    assert "DevicePolicy=closed" in p and not [x for x in p if x.startswith("DeviceAllow")]
+    assert "Nice=15" in p and "CPUWeight=20" in p and "SupplementaryGroups=video audio" not in p
+
+
+def _interlaced_tape(path, seconds=8):
+    # shaky, noisy, interlaced (both fields of every frame, like a capture stick's), with hiss
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"testsrc2=s=720x480:r=60000/1001:d={seconds},crop=704:470:'8+4*sin(t*9)':'5+3*cos(t*7)',scale=720:480,"
+                    "noise=alls=12:allf=t,tinterlace=mode=interleave_top,setfield=tff",
+                    "-f", "lavfi", "-i", f"sine=f=440:r=48000:d={seconds}",
+                    "-c:v", "libx264", "-flags", "+ildct+ilme", "-crf", "24", "-c:a", "aac", "-shortest", str(path)], check=True)
+
+
+def _rate(p) -> str:
+    return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(p)],
+                          capture_output=True, text=True).stdout.strip()
+
+
+@needs_ffmpeg
+def test_cleanup_makes_smooth_video_and_keeps_the_original(tmp_path):
+    folder = tmp_path / "Home Videos"
+    folder.mkdir()
+    src = folder / "Tape 4.mp4"
+    _interlaced_tape(src)
+    before = src.read_bytes()
+    st = capworker.enhance({"src": str(src), "title": "Tape 4", "height": 480, "trim_edges": True, "crf": 26}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "done" and st["smooth"], st
+    assert _rate(src) == "60000/1001"                                         # (both fields: twice the frames)
+    assert abs(_duration(str(src)) - 8) < 1
+    assert (folder / "Originals" / "Tape 4.mp4").read_bytes() == before          # untouched
+    assert (folder / "Originals" / ".ignore").exists()                          # (Jellyfin doesn't list it twice)
+    assert not [f for f in os.listdir(folder) if f.startswith(".enhancing")]
+    assert not (tmp_path / "steady.trf").exists()
+    assert json.loads(open(tmp_path / "enhance-history.jsonl").read().splitlines()[-1])["state"] == "done"
+
+
+@needs_ffmpeg
+def test_cleanup_of_a_progressive_video_keeps_its_frame_rate(tmp_path):
+    src = tmp_path / "Old clip.avi"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x480:r=30:d=5", "-c:v", "mpeg4", "-q:v", "5", str(src)], check=True)
+    st = capworker.enhance({"src": str(src), "crf": 28}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "done" and not st["smooth"], st
+    assert (tmp_path / "Old clip.mp4").exists() and (tmp_path / "Originals" / "Old clip.avi").exists() and not src.exists()
+    assert _rate(tmp_path / "Old clip.mp4") == "30/1"
+
+
+@needs_ffmpeg
+def test_a_failed_cleanup_changes_nothing(tmp_path, monkeypatch):
+    src = tmp_path / "Tape 5.mp4"
+    _interlaced_tape(src, 3)
+    before = src.read_bytes()
+    monkeypatch.setattr(capworker, "DENOISE", "nosuchfilter")
+    st = capworker.enhance({"src": str(src)}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "failed" and st["error"]
+    assert src.read_bytes() == before and sorted(os.listdir(tmp_path)) == ["Tape 5.mp4", "enhance-history.jsonl", "enhance.json"]
+
+
+@needs_ffmpeg
+def test_a_stopped_cleanup_changes_nothing(tmp_path):
+    import threading
+    src = tmp_path / "Tape 6.mp4"
+    _interlaced_tape(src, 3)
+    before = src.read_bytes()
+    ev = threading.Event()
+    ev.set()
+    st = capworker.enhance({"src": str(src)}, str(tmp_path / "enhance.json"), cancel=ev)
+    assert st["state"] == "cancelled" and src.read_bytes() == before and not (tmp_path / "Originals").exists()
+
+
+@needs_ffmpeg
+def test_recording_with_cleanup_queues_the_tape(tmp_path):
+    job = {"test_input": _tape("testsrc2=s=720x480:r=30:d=4", "sine=f=440:r=48000:d=4"), "folder": str(tmp_path),
+           "title": "Tape 7", "preview": str(tmp_path / "p.jpg"), "crf": 30, "enhance": True, "folder_label": "video / Home Videos"}
+    assert "+ildct+ilme" in capworker.record_args(job, "x.mkv", "p.jpg")
+    st = capworker.record(job, str(tmp_path / "status.json"))
+    assert st["state"] == "done" and st["queued"] == 1, st
+    (item,) = [json.load(open(tmp_path / "queue" / n)) for n in os.listdir(tmp_path / "queue")]
+    assert item["src"] == str(tmp_path / "Tape 7.mp4") and item["height"] == 480 and item["source"] == "tape"
+
+
+def test_queue_moves_one_at_a_time(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    monkeypatch.setattr(capture, "DEV", False)
+    monkeypatch.setattr(capture, "_active", lambda unit: False)
+    started = []
+    monkeypatch.setattr(capture, "_start", lambda unit, mode, job, rw, path=None: started.append((unit, mode, job, rw, path)))
+    q = tmp_path / "queue"
+    q.mkdir()
+    vid = tmp_path / "v" / "a.mp4"
+    vid.parent.mkdir()
+    vid.write_bytes(b"x")
+    (q / "1.json").write_text(json.dumps({"src": str(tmp_path / "gone.mp4"), "title": "gone"}))
+    (q / "2.json").write_text(json.dumps({"src": str(vid), "title": "a"}))
+    (q / "3.json").write_text(json.dumps({"src": str(vid), "title": "b"}))
+    capture.pump()
+    assert not (q / "1.json").exists()                                    # (the video went away: off the list)
+    assert len(started) == 1 and started[0][1] == "enhance" and started[0][3] == [str(tmp_path), str(vid.parent)]
+    assert started[0][2]["tries"] == 1
+    assert json.loads(open(tmp_path / "enhance-history.jsonl").read())["state"] == "failed"
+    started.clear()
+    monkeypatch.setattr(capture, "_active", lambda unit: unit == capture.UNIT)    # a tape is being recorded
+    capture.pump()
+    assert not started
+    monkeypatch.setattr(capture, "_active", lambda unit: False)
+    (q / "2.json").write_text(json.dumps({"src": str(vid), "title": "a", "tries": capture.MAX_TRIES}))
+    capture.pump()                                                         # (kept failing: dropped, next one)
+    assert not (q / "2.json").exists() and started[0][2]["title"] == "b"
+
+
+def test_enhance_from_file_station(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    from cynthology import files
+    vid = tmp_path / "share" / "Tapes" / "Wedding.mp4"
+    vid.parent.mkdir(parents=True)
+    vid.write_bytes(b"x")
+    (tmp_path / "share" / "notes.txt").write_text("x")
+    monkeypatch.setattr(files, "resolve", lambda user, path, write=False, entry=False: ({}, str(tmp_path / "share" / path.split("/", 1)[1])))
+    monkeypatch.setattr(capture, "pump", lambda: None)
+    admin = {"user": "admin", "admin": True}
+    with pytest.raises(HTTPException):
+        capture.post_enhance(capture.EnhanceBody(path="video/notes.txt"), admin)
+    assert capture.post_enhance(capture.EnhanceBody(path="video/Tapes/Wedding.mp4"), admin)["ok"]
+    assert capture.post_enhance(capture.EnhanceBody(path="video/Tapes/Wedding.mp4"), admin).get("already")
+    en = capture.enhance_state()
+    assert en["current"]["title"] == "Wedding" and en["current"]["folder_label"] == "video/Tapes"
+    capture.delete_enhance("current", None)
+    with pytest.raises(HTTPException):
+        capture.delete_enhance("../x", None)

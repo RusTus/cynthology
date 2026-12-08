@@ -5,6 +5,8 @@ can only read its job file and write to its folder.
 
     capworker.py record <job.json>    record until stopped (SIGINT), the end of the tape, or the time limit
     capworker.py preview <job.json>   just the live picture and "is there sound" (about 40 seconds)
+    capworker.py enhance <item.json>  clean up one finished video (smooth 60 frames a second, less noise, steadier,
+                                      less hiss); the original is kept in an Originals folder next to it
 
 While recording: the picture is de-interlaced (VHS is interlaced; without it every movement shows combing on a
 modern TV), the noisy edges are trimmed (the head-switching band at the bottom of a VHS picture), sound is kept in
@@ -56,13 +58,20 @@ def video_chain(job: dict) -> str:
 
 def record_args(job: dict, tmp: str, preview: str) -> list[str]:
     has_audio = bool(job.get("audio") or job.get("test_input"))
-    graph = (f"[0:v]{video_chain(job)},split=2[v0][p0];[v0]freezedetect=n=0.003:d={BLANK_DETECT}[v];"
-             f"[p0]fps=1,scale=480:-2[p]")
+    if job.get("enhance"):
+        # cleaned up afterwards: keep the picture exactly as it came in (both fields of every frame - that's what
+        # makes smooth 60 frames a second possible later); only the preview is de-interlaced
+        graph = (f"[0:v]setdar=4/3,format=yuv420p,split=2[v0][p0];[v0]freezedetect=n=0.003:d={BLANK_DETECT}[v];"
+                 f"[p0]{video_chain(job)},fps=1,scale=480:-2[p]")
+    else:
+        graph = (f"[0:v]{video_chain(job)},split=2[v0][p0];[v0]freezedetect=n=0.003:d={BLANK_DETECT}[v];"
+                 f"[p0]fps=1,scale=480:-2[p]")
     if has_audio:
         graph += f";[1:a]aresample=async=1000,silencedetect=n=-45dB:d={BLANK_DETECT}[a]"
     a = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "info", "-stats_period", "1", *input_args(job),
          "-filter_complex", graph, "-map", "[v]", *(["-map", "[a]"] if has_audio else []),
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(int(job.get("crf", 20))), "-g", "60",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(int(job.get("crf", 20)) - (2 if job.get("enhance") else 0)),
+         "-g", "60", *(["-flags", "+ildct+ilme"] if job.get("enhance") else []),
          *(["-c:a", "aac", "-b:a", "192k"] if has_audio else []),
          *(["-t", str(int(job["max_seconds"]))] if job.get("max_seconds") else []),
          "-f", "matroska", tmp,
@@ -283,6 +292,8 @@ def record(job: dict, status_path: str) -> dict:
         os.replace(tmp, keep)
         done = [keep]
         st["error"] = f"kept the recording as MKV: {e}"[:400]
+    if job.get("enhance") and not st["error"]:
+        st["queued"] = queue_cleanup(os.path.join(os.path.dirname(status_path), "queue"), done, job)
     st.update(state="done", files=[os.path.basename(p) for p in done], finished=time.time(),
               size=sum(os.path.getsize(p) for p in done))
     _write(status_path, st)
@@ -290,6 +301,199 @@ def record(job: dict, status_path: str) -> dict:
         with open(os.path.join(os.path.dirname(status_path), "history.jsonl"), "a") as f:
             f.write(json.dumps({k: st[k] for k in ("title", "started", "finished", "seconds", "files", "size", "why", "error")}
                                | {"folder": job.get("folder_label", "")}) + "\n")
+    except OSError:
+        pass
+    return st
+
+
+def queue_cleanup(qdir: str, files: list[str], job: dict) -> int:
+    """Hand the finished tape to the clean-up queue (run one at a time by the cyn-enhance unit)."""
+    h = 576 if (job.get("standard") or "").upper().startswith(("PAL", "SECAM")) else 480
+    n = 0
+    try:
+        os.makedirs(qdir, exist_ok=True)
+        for i, p in enumerate(files):
+            _write(os.path.join(qdir, f"{time.time_ns()}-{i}.json"),
+                   {"src": p, "title": os.path.splitext(os.path.basename(p))[0], "source": "tape", "height": h,
+                    "trim_edges": job.get("trim_edges", True), "crf": int(job.get("crf", 20)),
+                    "folder_label": job.get("folder_label", ""), "added": time.time()})
+            n += 1
+    except OSError:
+        pass
+    return n
+
+
+# ---------- cleaning up a video: smooth 60 frames a second, less noise, steadier, less hiss ----------
+
+DENOISE = "hqdn3d=2:1.5:3:2.25"                   # light: takes the fizz off, keeps the detail
+SHARPEN = "unsharp=5:5:0.5:3:3:0"                 # (a touch, after steadying - which softens a little)
+HISS = "afftdn=nf=-30:tn=1"                       # follows the tape's hiss and takes it out
+VIDEO_EXT = (".mp4", ".m4v", ".mkv", ".avi", ".mov", ".mpg", ".mpeg", ".vob", ".ts", ".m2ts", ".mts", ".wmv",
+             ".flv", ".webm", ".3gp", ".dv")
+_vidstab: list = []
+
+
+def has_vidstab() -> bool:
+    if not _vidstab:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True)
+        _vidstab.append(" vidstabtransform " in r.stdout)
+    return _vidstab[0]
+
+
+def parse_idet(text: str) -> str | None:
+    """ffmpeg's idet report -> 'tff' / 'bff' (interlaced, which field first) or None (progressive)."""
+    m = None
+    for m in re.finditer(r"Multi frame detection: TFF:\s*(\d+) BFF:\s*(\d+) Progressive:\s*(\d+)", text):
+        pass
+    if not m:
+        return None
+    tff, bff, prog = (int(x) for x in m.groups())
+    top, other = max(tff, bff), min(tff, bff) + prog
+    if top < 10 or top < 2 * other:               # (real interlaced video: one field order, clearly; a mix is
+        return None                               #  fast progressive movement fooling the detector)
+    return "tff" if tff >= bff else "bff"
+
+
+def enhance_chain(item: dict, parity: str | None, stab: str = "") -> str:
+    f = [f"bwdif=mode=send_field:parity={parity}:deint=all" if parity else None,
+         "crop=iw-16:ih-12:8:0" if item.get("trim_edges") else None,
+         DENOISE,
+         *([f"scale=720:{int(item['height'])}", "setdar=4/3"] if item.get("height") else []),
+         stab or None]
+    return ",".join(x for x in f if x)
+
+
+def enhance_args(item: dict, src: str, out: str, parity: str | None, audio: bool, trf: str | None, step: str) -> list[str]:
+    """step: 'detect' (stabilising, pass 1 of 2) or 'encode'."""
+    head = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "info", "-stats_period", "1", "-y", "-i", src]
+    if step == "detect":
+        vf = enhance_chain(item, parity, f"vidstabdetect=shakiness=5:accuracy=15:result={trf}")
+        return [*head, "-map", "0:v:0", "-vf", vf, "-f", "null", "-"]
+    stab = f"vidstabtransform=input={trf}:smoothing=20:optzoom=1:interpol=bicubic,{SHARPEN}" if trf else ""
+    return [*head, "-map", "0:v:0", *(["-map", "0:a:0"] if audio else []),
+            "-vf", enhance_chain(item, parity, stab) + ",format=yuv420p",
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(int(item.get("crf", 20))),
+            *(["-af", HISS, "-c:a", "aac", "-b:a", "192k"] if audio else []),
+            "-movflags", "+faststart", "-f", "mp4", out]
+
+
+def _probe(src: str) -> tuple[float, bool]:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", src],
+                       capture_output=True, text=True)
+    j = json.loads(r.stdout or "{}")
+    return float(j.get("format", {}).get("duration") or 0), any(x.get("codec_type") == "audio" for x in j.get("streams", []))
+
+
+def enhance(item: dict, status_path: str, cancel: threading.Event | None = None) -> dict:
+    """Clean up one video. The result takes the video's place (as .mp4); the video itself moves, untouched, to an
+    'Originals' folder next to it (which Jellyfin is told to skip). Fails or is cancelled: nothing changes."""
+    cancel = cancel or threading.Event()
+    src = item["src"]
+    folder, name = os.path.split(src)
+    tmp = os.path.join(folder, f".enhancing - {os.path.splitext(name)[0]}.mp4")
+    trf = os.path.join(os.path.dirname(status_path), "steady.trf")
+    st = {"state": "enhancing", "title": item.get("title") or name, "src": src, "started": time.time(), "progress": 0,
+          "step": "", "error": "", "folder_label": item.get("folder_label", "")}
+    _write(status_path, st)
+    cur: dict = {"proc": None}
+
+    def run_step(cmd: list[str], done: float, span: float, total: float) -> None:
+        if cancel.is_set():
+            raise InterruptedError
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        cur["proc"] = p
+        w, tail, buf, last = Watch(False), [], b"", 0.0
+        while True:
+            ch = p.stderr.read(4096)
+            if not ch:
+                break
+            buf += ch
+            lines = re.split(rb"[\r\n]", buf)
+            buf = lines.pop()
+            for raw in lines:
+                s = raw.decode("utf-8", "replace")
+                w.line(s)
+                if s.strip() and "time=" not in s:
+                    tail.append(s.strip())
+                    del tail[:-8]
+            if time.time() - last >= 2:
+                last = time.time()
+                st["progress"] = min(99, int(100 * (done + min(w.t, span)) / total))
+                _write(status_path, st)
+        rc = p.wait()
+        cur["proc"] = None
+        if cancel.is_set():
+            raise InterruptedError
+        if rc != 0:
+            raise RuntimeError("\n".join(tail[-4:]) or f"ffmpeg ended ({rc})")
+
+    def on_signal(*_):
+        cancel.set()
+        if cur["proc"]:
+            try:
+                cur["proc"].terminate()
+            except ProcessLookupError:
+                pass
+    try:
+        signal.signal(signal.SIGTERM, on_signal)
+        signal.signal(signal.SIGINT, on_signal)
+    except ValueError:
+        pass                                              # (not the main thread: tests)
+    try:
+        if os.path.islink(src) or not os.path.isfile(src):
+            raise RuntimeError("the video isn't there any more")
+        dur, audio = _probe(src)
+        if dur <= 0:
+            raise RuntimeError("couldn't read the video")
+        st["step"] = "looking"
+        _write(status_path, st)
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{min(dur * 0.1, 300):.1f}", "-t", "30",
+                            "-i", src, "-an", "-vf", "idet", "-f", "null", "-"], capture_output=True, text=True)
+        parity = parse_idet(r.stderr)
+        stab = has_vidstab() and re.fullmatch(r"[\w./ -]+", trf) is not None
+        total = dur * (2 if stab else 1)
+        if stab:
+            st["step"] = "steadying"
+            run_step(enhance_args(item, src, tmp, parity, audio, trf, "detect"), 0, dur, total)
+        st["step"] = "cleaning"
+        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "encode"), dur if stab else 0, dur, total)
+        got, _a = _probe(tmp)
+        if abs(got - dur) > max(2.0, dur * 0.02):
+            raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
+        # the original into Originals/, the cleaned-up video in its place
+        odir = os.path.join(folder, "Originals")
+        if os.path.lexists(odir) and (os.path.islink(odir) or not os.path.isdir(odir)):
+            raise RuntimeError("there's something called Originals here that isn't a folder")
+        os.makedirs(odir, exist_ok=True)
+        for marker in (".ignore", ".nomedia"):            # (Jellyfin and other players: don't list these twice)
+            if not os.path.lexists(os.path.join(odir, marker)):
+                open(os.path.join(odir, marker), "a").close()
+        keep = _unique(os.path.join(odir, name))
+        os.rename(src, keep)
+        target = _unique(os.path.splitext(src)[0] + ".mp4")
+        try:
+            os.rename(tmp, target)
+        except OSError:
+            os.rename(keep, src)
+            raise
+        st.update(state="done", progress=100, file=target, original=keep, smooth=bool(parity), steady=stab)
+    except InterruptedError:
+        st.update(state="cancelled")
+    except Exception as e:  # noqa: BLE001 - the original is untouched; say what happened
+        st.update(state="failed", error=str(e)[:400])
+    finally:
+        for p in (tmp, trf):
+            if st["state"] != "done" or p == trf:
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+    st["finished"] = time.time()
+    _write(status_path, st)
+    try:
+        with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
+            f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
+                                                         "smooth", "steady")}) + "\n")
     except OSError:
         pass
     return st
@@ -326,5 +530,12 @@ if __name__ == "__main__":
         record(job, status)
     elif mode == "preview":
         preview(job, status)
+    elif mode == "enhance":                     # <HOME>/queue/<item>.json
+        home = os.path.dirname(os.path.dirname(path))
+        enhance(job, os.path.join(home, "enhance.json"))
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
     else:
-        sys.exit("record or preview")
+        sys.exit("record, preview or enhance")

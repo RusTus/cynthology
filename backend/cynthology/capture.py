@@ -30,11 +30,13 @@ from .util import DEV, run
 router = APIRouter(prefix="/api/capture", tags=["capture"])
 ACCOUNT = "cyn-capture"
 HOME = "/var/lib/cyn-capture" if not DEV else os.path.abspath("./.cyn-state/capture")
-UNIT, PREVIEW_UNIT = "cyn-capture", "cyn-capture-preview"
+UNIT, PREVIEW_UNIT, ENHANCE_UNIT = "cyn-capture", "cyn-capture-preview", "cyn-enhance"
+BUSY = ("recording", "finishing")
 WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capworker.py")
 _lock = threading.Lock()
 _dev: dict = {"state": "idle", "since": 0.0, "job": None}
-_told: dict = {"finished": 0.0}
+_told: dict = {"finished": 0.0, "enhanced": 0.0}
+_loop_started = False
 
 # ---------- finding the capture sticks ----------
 
@@ -135,31 +137,38 @@ def _active(unit: str) -> bool:
     return subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0
 
 
-def unit_props(rw: list[str]) -> list[str]:
-    """The recorder's confinement (pure; unit tested): its own account, only its folder writable."""
-    p = [f"User={ACCOUNT}", f"Group={ACCOUNT}", "SupplementaryGroups=video audio", "UMask=0002",
+def unit_props(rw: list[str], devices: bool = True) -> list[str]:
+    """The recorder's confinement (pure; unit tested): its own account, only its folder writable. The clean-up
+    (devices=False) gets no devices at all and runs in the background, giving way to everything else."""
+    p = [f"User={ACCOUNT}", f"Group={ACCOUNT}", *(["SupplementaryGroups=video audio"] if devices else []), "UMask=0002",
          "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes",
          "ProtectKernelTunables=yes", "ProtectKernelModules=yes", "ProtectControlGroups=yes", "RestrictSUIDSGID=yes",
-         "CapabilityBoundingSet=", "DevicePolicy=closed", "DeviceAllow=char-video4linux rw", "DeviceAllow=char-alsa rw",
-         "Nice=5", f"ReadWritePaths={' '.join(rw)}"]
+         "CapabilityBoundingSet=", "DevicePolicy=closed",
+         *(["DeviceAllow=char-video4linux rw", "DeviceAllow=char-alsa rw", "Nice=5"] if devices else
+           ["Nice=15", "CPUWeight=20", "IOWeight=20"]),
+         f"ReadWritePaths={' '.join(rw)}"]
     out = []
     for x in p:
         out += ["-p", x]
     return out
 
 
-def _start(unit: str, mode: str, job: dict, rw: list[str]) -> None:
-    path = os.path.join(HOME, "job.json")
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(job, f)
-    os.replace(tmp, path)
+def _start(unit: str, mode: str, job: dict, rw: list[str], path: str | None = None) -> None:
+    path = path or os.path.join(HOME, "job.json")
+    _write_json(path, job)
     if DEV:
         return
     run(["chown", f"{ACCOUNT}:{ACCOUNT}", path])
     run(["systemctl", "reset-failed", unit], check=False)
     run(["systemd-run", f"--unit={unit}", "--collect", "--description", f"Cynthology: Tape Capture ({mode})",
-         *unit_props(rw), "/usr/bin/python3", "-I", WORKER, mode, path])
+         *unit_props(rw, devices=mode != "enhance"), "/usr/bin/python3", "-I", WORKER, mode, path])
+
+
+def _write_json(path: str, obj: dict) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f)
+    os.replace(tmp, path)
 
 
 def _stop(unit: str, signal_name: str = "INT") -> None:
@@ -174,7 +183,7 @@ def status() -> dict:
         st = json.load(open(os.path.join(HOME, "status.json")))
     except (OSError, ValueError):
         st = {"state": "idle"}
-    if st.get("state") in ("recording", "finishing") and not _active(UNIT):
+    if st.get("state") in BUSY and not _active(UNIT):
         st["state"] = "failed"
         st["error"] = st.get("error") or "the recorder stopped unexpectedly"
     if st.get("state") == "preview" and not _active(PREVIEW_UNIT):
@@ -261,6 +270,7 @@ class RecordBody(Source):
     auto_stop: bool = True
     split: bool = False
     max_hours: float = Field(6, ge=0.25, le=10)
+    cleanup: bool = True            # afterwards: smooth 60 frames a second, less noise, steadier, less hiss
 
 
 def _job(src: Source, devs: list[dict]) -> dict:
@@ -279,7 +289,11 @@ def get_capture(_=Depends(require_admin)):
         _told["finished"] = st["finished"]
         threading.Thread(target=_tell_jellyfin, daemon=True).start()
     vshares = [s["name"] for s in shares_mod.load() if not s.get("encrypted") or s.get("unlocked", True)]
-    return {"devices": devices(), "status": st, "history": history(), "shares": vshares,
+    en = enhance_state()
+    if en["recent"] and (en["recent"][0].get("finished") or 0) > _told["enhanced"] and en["recent"][0].get("state") == "done":
+        _told["enhanced"] = en["recent"][0]["finished"]
+        threading.Thread(target=_tell_jellyfin, daemon=True).start()
+    return {"devices": devices(), "status": st, "history": history(), "shares": vshares, "enhance": en,
             "default_share": next((n for n in ("video", "Video", "videos", "media") if n in vshares), vshares[0] if vshares else ""),
             "ffmpeg": DEV or bool(shutil.which("ffmpeg"))}
 
@@ -298,7 +312,7 @@ def post_preview(body: Source, _=Depends(require_admin)):
     """Start (or keep going) the live picture: about 40 seconds each time; the page asks again while it's open."""
     with _lock:
         st = status()
-        if st.get("state") in ("recording", "finishing"):
+        if st.get("state") in BUSY:
             return {"ok": True, "recording": True}
         if DEV:
             _dev.update(state="preview", since=time.time())
@@ -334,7 +348,7 @@ def post_record(body: RecordBody, _=Depends(require_admin)):
     title, sub = clean_title(body.title), clean_folder(body.folder)
     with _lock:
         st = status()
-        if st.get("state") in ("recording", "finishing"):
+        if st.get("state") in BUSY:
             raise HTTPException(409, "a tape is being recorded already")
         job = _job(body, devices())
         if not DEV and not shutil.which("ffmpeg"):
@@ -349,7 +363,7 @@ def post_record(body: RecordBody, _=Depends(require_admin)):
                 time.sleep(0.2)
         job.update(title=title, folder=folder, folder_label=f"{body.share} / {sub}" if sub else body.share,
                    crf={"best": 17, "good": 20, "small": 24}[body.quality], auto_stop=body.auto_stop, split=body.split,
-                   max_seconds=int(body.max_hours * 3600), end_blank=30)
+                   max_seconds=int(body.max_hours * 3600), end_blank=30, enhance=body.cleanup)
         if DEV:
             _dev.update(state="recording", since=time.time(), job=job)
             return {"ok": True}
@@ -362,12 +376,184 @@ def post_stop(_=Depends(require_admin)):
     if DEV:
         if _dev["state"] == "recording":
             _dev.update(state="done", since=time.time())
+            j = _dev.get("job") or {}
+            if j.get("enhance"):
+                os.makedirs(_qdir(), exist_ok=True)
+                _write_json(os.path.join(_qdir(), f"{time.time_ns()}.json"),
+                            {"src": os.path.join(j.get("folder", ""), j.get("title", "tape") + ".mp4"), "title": j.get("title", ""),
+                             "folder_label": j.get("folder_label", "")})
         return {"ok": True}
     _stop(UNIT, "INT")
     return {"ok": True}
 
 
+# ---------- cleaning up videos (one at a time, in the background) ----------
+
+MAX_TRIES = 3
+
+
+def _qdir() -> str:
+    return os.path.join(HOME, "queue")
+
+
+def _queue() -> list[tuple[str, dict]]:
+    QUEUE = _qdir()
+    out = []
+    for n in sorted(os.listdir(QUEUE) if os.path.isdir(QUEUE) else []):
+        if not n.endswith(".json"):
+            continue
+        try:
+            out.append((n[:-5], json.load(open(os.path.join(QUEUE, n)))))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def _enhance_history(limit: int = 5) -> list[dict]:
+    out = []
+    try:
+        with open(os.path.join(HOME, "enhance-history.jsonl")) as f:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return out[-limit:][::-1]
+
+
+def enhance_state() -> dict:
+    if DEV:
+        return _dev_enhance()
+    cur = None
+    if _active(ENHANCE_UNIT):
+        try:
+            cur = json.load(open(os.path.join(HOME, "enhance.json")))
+        except (OSError, ValueError):
+            cur = {"state": "enhancing", "progress": 0}
+    waiting = [{"id": i, "title": it.get("title") or os.path.basename(it.get("src", "")), "folder_label": it.get("folder_label", "")}
+               for i, it in _queue() if not (cur and it.get("src") == cur.get("src"))]
+    return {"current": cur, "waiting": waiting, "recent": _enhance_history()}
+
+
+def pump() -> None:
+    """Start the next clean-up if nothing is being cleaned up and no tape is being recorded (a tape gets the
+    computer first; a clean-up that's already going gives way by itself - it runs with a low priority)."""
+    if DEV or _active(ENHANCE_UNIT) or _active(UNIT):
+        return
+    for qid, it in _queue():
+        path = os.path.join(_qdir(), qid + ".json")
+        src = it.get("src") or ""
+        tries = int(it.get("tries", 0)) + 1
+        if tries > MAX_TRIES or not os.path.isfile(src) or os.path.islink(src):
+            try:
+                with open(os.path.join(HOME, "enhance-history.jsonl"), "a") as f:
+                    f.write(json.dumps({"title": it.get("title"), "state": "failed", "finished": time.time(),
+                                        "folder_label": it.get("folder_label", ""),
+                                        "error": "the video isn't there any more" if tries <= MAX_TRIES else
+                                        "the clean-up stopped unexpectedly several times"}) + "\n")
+                os.unlink(path)
+            except OSError:
+                pass
+            continue
+        it["tries"] = tries
+        _start(ENHANCE_UNIT, "enhance", it, [HOME, os.path.dirname(src)], path=path)
+        return
+
+
+def _loop() -> None:
+    while True:
+        try:
+            pump()
+        except Exception as e:  # noqa: BLE001
+            print("tape capture clean-up:", e)
+        time.sleep(20)
+
+
+def start() -> None:
+    """(main.py, at startup) Keep the clean-up queue moving - only when there's something in it."""
+    global _loop_started
+    if DEV or _loop_started:
+        return
+    _loop_started = True
+    threading.Thread(target=_loop, name="capture-enhance", daemon=True).start()
+
+
+class EnhanceBody(BaseModel):
+    path: str = Field(..., max_length=4096)
+
+
+@router.post("/enhance")
+def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
+    """File Station: clean up a video that's already on the NAS. The result takes its place; the video itself is
+    kept, untouched, in an Originals folder next to it."""
+    from . import files
+    from .capworker import VIDEO_EXT
+    _share, full = files.resolve(user, body.path, write=True, entry=True)
+    if not full.lower().endswith(VIDEO_EXT):
+        raise HTTPException(400, "that isn't a video file")
+    if os.path.islink(full) or not os.path.isfile(full):
+        raise HTTPException(400, "that isn't a video file")
+    if os.path.basename(os.path.dirname(full)) == "Originals":
+        raise HTTPException(400, "that's a kept original - clean up the video in the folder above instead")
+    if os.path.basename(full).startswith((".capturing - ", ".enhancing - ")):
+        raise HTTPException(400, "that video is still being made")
+    with _lock:
+        if any(it.get("src") == full for _i, it in _queue()):
+            return {"ok": True, "already": True}
+        _ensure_account()
+        if not DEV:
+            folder = os.path.dirname(full)
+            run(["setfacl", "-m", f"u:{ACCOUNT}:rwx,d:u:{ACCOUNT}:rwx", folder])
+            run(["setfacl", "-m", f"u:{ACCOUNT}:rw", full])
+        os.makedirs(_qdir(), exist_ok=True)
+        rel = body.path.strip("/")
+        _write_json(os.path.join(_qdir(), f"{time.time_ns()}.json"),
+                    {"src": full, "title": os.path.splitext(os.path.basename(full))[0], "source": "file", "crf": 20,
+                     "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel, "added": time.time()})
+        if not DEV:
+            run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
+    threading.Thread(target=pump, daemon=True).start()
+    return {"ok": True}
+
+
+@router.delete("/enhance/{qid}")
+def delete_enhance(qid: str, _=Depends(require_admin)):
+    """Take a video off the clean-up list; 'current' stops the one being cleaned up (nothing changes to it)."""
+    if qid == "current":
+        if DEV:
+            _dev["enhance"] = None
+        else:
+            _stop(ENHANCE_UNIT, "TERM")
+        return {"ok": True}
+    if not re.fullmatch(r"\d{1,25}(-\d{1,3})?", qid):
+        raise HTTPException(400, "bad id")
+    cur = enhance_state()["current"] or {}
+    p = os.path.join(_qdir(), qid + ".json")
+    try:
+        it = json.load(open(p))
+    except (OSError, ValueError):
+        raise HTTPException(404, "not on the list")
+    if cur.get("src") and it.get("src") == cur.get("src"):
+        raise HTTPException(409, "that one is being cleaned up now - stop it instead")
+    os.unlink(p)
+    return {"ok": True}
+
+
 # ---------- development: a pretend stick ----------
+
+def _dev_enhance() -> dict:
+    q = [{"id": i, "title": it.get("title", ""), "folder_label": it.get("folder_label", "")} for i, it in _queue()]
+    cur = None
+    if q:
+        cur = {"state": "enhancing", "title": q[0]["title"], "progress": min(99, int((time.time() % 600) / 6)), "step": "cleaning",
+               "folder_label": q[0]["folder_label"]}
+        q = q[1:]
+    return {"current": cur, "waiting": q,
+            "recent": [{"title": "Birthday 1991", "state": "done", "finished": time.time() - 3600, "smooth": True, "steady": True,
+                        "folder_label": "video / Home Videos"}]}
+
 
 def _dev_status() -> dict:
     j = _dev.get("job") or {}
