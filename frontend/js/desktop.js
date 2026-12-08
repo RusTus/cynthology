@@ -137,6 +137,18 @@ function launcher(id) {
     appTile(id, 48), a.name);
 }
 
+// The app menu grows sideways (more columns) rather than down past the bottom of the screen.
+function fitMenu() {
+  const m = document.getElementById("menu");
+  if (m.classList.contains("hidden")) return;
+  if (matchMedia("(max-width: 700px)").matches) { m.style.gridTemplateColumns = ""; return; }
+  const n = m.querySelectorAll(".launch").length;
+  const rowH = Math.max(80, ...[...m.querySelectorAll(".launch")].slice(0, 8).map((b) => b.offsetHeight)) + 8;
+  const rows = Math.max(1, Math.floor((window.innerHeight - 46 - 12 - 28 + 8) / rowH));
+  const most = Math.max(4, Math.floor((window.innerWidth - 12 - 28 + 8) / 104));
+  m.style.gridTemplateColumns = `repeat(${Math.min(most, Math.max(4, Math.ceil(n / rows)))}, 96px)`;
+}
+
 function startDesktop(me) {
   document.getElementById("login").classList.add("hidden");
   if (me.enroll_required) return requiredTwoFactor(me);
@@ -151,7 +163,8 @@ function startDesktop(me) {
   document.getElementById("menu").append(...Object.keys(WM.apps).map(launcher));
 
   const toggle = (id) => (e) => { e.stopPropagation(); document.getElementById(id).classList.toggle("hidden"); };
-  document.getElementById("menu-btn").onclick = toggle("menu");
+  document.getElementById("menu-btn").onclick = (e) => { toggle("menu")(e); fitMenu(); };
+  window.addEventListener("resize", fitMenu);
   document.getElementById("user-btn").onclick = toggle("user-menu");
   document.addEventListener("click", () => document.querySelectorAll(".menu").forEach((m) => m.classList.add("hidden")));
   document.getElementById("user-menu").onclick = async (e) => {

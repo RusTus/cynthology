@@ -36,7 +36,7 @@ input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); 
 .task { background: rgba(255,255,255,.06); border: 0; color: #fff; height: 32px; padding: 0 12px; border-radius: 6px; white-space: nowrap; }
 .task.active { background: rgba(255,255,255,.24); }
 .tb-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.menu { position: fixed; top: 46px; left: 6px; background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; z-index: 9001; display: grid; grid-template-columns: repeat(4, 96px); gap: 8px; }
+.menu { position: fixed; top: 46px; left: 6px; background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; z-index: 9001; display: grid; grid-template-columns: repeat(4, 96px); gap: 8px; max-height: calc(100vh - 58px); overflow-y: auto; }
 .menu-right { left: auto; right: 6px; grid-template-columns: 1fr; padding: 6px; }
 .menu-right button { background: none; border: 0; padding: 8px 18px; text-align: left; color: var(--text); border-radius: 6px; }
 .menu-right button:hover { background: var(--accent-2); }
