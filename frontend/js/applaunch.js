@@ -35,6 +35,7 @@ const AppLaunch = {
       menu.append(launcher(id));
     }
     if (typeof Pins !== "undefined") Pins.render();
+    if (typeof sortMenu === "function") sortMenu();
     if (typeof fitMenu === "function") fitMenu();
   },
 

@@ -177,13 +177,23 @@ const Pins = {
   },
 };
 
+// The app menu lists every app A-Z by the name shown (in the person's language), built-in and installed alike.
+function sortMenu() {
+  const m = document.getElementById("menu");
+  const coll = new Intl.Collator(document.documentElement.lang || undefined, { sensitivity: "base", numeric: true });
+  const items = [...m.querySelectorAll(":scope > .launch")];
+  const label = (b) => b.lastChild.textContent.trim();    // (the label, not the tile's letter)
+  const sorted = [...items].sort((a, b) => coll.compare(label(a), label(b)));
+  if (sorted.some((b, i) => b !== items[i])) m.append(...sorted);
+}
+
 // The app menu grows sideways (more columns) rather than down past the bottom of the screen.
 function fitMenu() {
   const m = document.getElementById("menu");
   if (m.classList.contains("hidden")) return;
   if (matchMedia("(max-width: 700px)").matches) { m.style.gridTemplateColumns = ""; return; }
   const n = m.querySelectorAll(".launch").length;
-  const rowH = Math.max(80, ...[...m.querySelectorAll(".launch")].slice(0, 8).map((b) => b.offsetHeight)) + 8;
+  const rowH = Math.max(80, ...[...m.querySelectorAll(".launch")].map((b) => b.offsetHeight)) + 8;   // (tallest label: 3 lines)
   const rows = Math.max(1, Math.floor((window.innerHeight - 46 - 12 - 28 + 8) / rowH));
   const most = Math.max(4, Math.floor((window.innerWidth - 12 - 28 + 8) / 104));
   m.style.gridTemplateColumns = `repeat(${Math.min(most, Math.max(4, Math.ceil(n / rows)))}, 96px)`;
@@ -200,6 +210,7 @@ function startDesktop(me) {
   document.getElementById("search-btn").replaceChildren(svgIcon("search", 18));
   document.getElementById("search-btn").onclick = () => WM.open("search");
   document.getElementById("menu").append(...Object.keys(WM.apps).map((id) => launcher(id)));
+  sortMenu();
   Pins.render();
   AppLaunch.refresh();                                   // installed apps and packages, after the built-in ones
   for (const where of ["menu", "icons", "pins"]) document.getElementById(where).addEventListener("contextmenu", (e) => Pins.menu(e));
