@@ -194,6 +194,9 @@ def stream_link(body: StreamReq, user=Depends(FILES_USER)):
     srt = os.path.splitext(full)[0] + ".srt"            # (subtitles next to a video: Tape Capture writes them)
     if kind_of(full) == "video" and os.path.isfile(srt) and not os.path.islink(srt):
         out["subs"] = new_stream(root, srt).replace("/api/preview/s/", "/api/preview/vtt/", 1)
+    en = os.path.splitext(full)[0] + ".en.srt"          # (and the English ones, for a tape in another language)
+    if kind_of(full) == "video" and os.path.isfile(en) and not os.path.islink(en):
+        out["subs_en"] = new_stream(root, en).replace("/api/preview/s/", "/api/preview/vtt/", 1)
     return out
 
 

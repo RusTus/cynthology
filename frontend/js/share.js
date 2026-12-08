@@ -46,6 +46,7 @@
     fetch(`${base}/media${p ? "?p=" + encodeURIComponent(p) : ""}`, { credentials: "same-origin" }).then((r) => r.ok ? r.json() : null).then((m) => {
       if (!m) return;
       if (m.subs) v.append(el("track", { kind: "subtitles", src: `${base}/subs.vtt${p ? "?p=" + encodeURIComponent(p) : ""}`, default: "", label: t("Subtitles") }));
+      if (m.subs_en) v.append(el("track", { kind: "subtitles", src: `${base}/subs.vtt?lang=en${p ? "&p=" + encodeURIComponent(p) : ""}`, srclang: "en", label: "English" }));
       if (m.chapters && m.chapters.length > 1) {
         scenes.append(el("div", { class: "muted" }, t("Scenes")), ...m.chapters.map((c, i) => el("button", { class: "scene", onclick: () => { v.currentTime = c.t; v.play(); } },
           el("b", {}, String(i + 1)), " " + clock(c.t))));

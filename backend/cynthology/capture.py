@@ -341,6 +341,8 @@ class RecordBody(Source):
     split: bool = False
     max_hours: float = Field(6, ge=0.25, le=10)
     cleanup: bool = True            # afterwards: smooth 60 frames a second, less noise, steadier, less hiss
+    language: str = Field("", pattern=r"^([a-z]{2,3})?$")     # (subtitles: "" = Whisper works it out)
+    english: bool = False           # also English subtitles (translated), when it isn't English
 
 
 def _job(src: Source, devs: list[dict]) -> dict:
@@ -434,7 +436,7 @@ def post_record(body: RecordBody, _=Depends(require_admin)):
                 time.sleep(0.2)
         job.update(title=title, folder=folder, folder_label=f"{body.share} / {sub}" if sub else body.share,
                    crf={"best": 17, "good": 20, "small": 24}[body.quality], auto_stop=body.auto_stop, split=body.split,
-                   max_seconds=int(body.max_hours * 3600), end_blank=30, enhance=body.cleanup,
+                   max_seconds=int(body.max_hours * 3600), end_blank=30, enhance=body.cleanup, language=body.language, english=body.english,
                    share_dir=f"{body.share}/{sub}" if sub else body.share)
         if DEV:
             _dev.update(state="recording", since=time.time(), job=job)
@@ -655,6 +657,8 @@ def start() -> None:
 
 class EnhanceBody(BaseModel):
     path: str = Field(..., max_length=4096)
+    language: str = Field("", pattern=r"^([a-z]{2,3})?$")
+    english: bool = False
 
 
 @router.post("/enhance")
@@ -685,7 +689,8 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
         _write_json(os.path.join(_qdir(), f"{time.time_ns()}.json"),
                     {"src": full, "title": os.path.splitext(os.path.basename(full))[0], "source": "file", "crf": 20,
                      "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel,
-                     "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time()})
+                     "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time(),
+                     "language": body.language, "english": body.english})
         if not DEV:
             run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
     threading.Thread(target=pump, daemon=True).start()
@@ -744,20 +749,23 @@ def search_said(q: str, limit: int = 60) -> list[dict]:
         return []
     out = []
     for x in _subtitled():
-        p = x["subs"]
-        try:
-            if not p.endswith(".srt") or os.path.islink(p) or os.path.getsize(p) > 20_000_000:
-                continue
-            cues = parse_srt(open(p, encoding="utf-8", errors="replace").read())
-        except OSError:
-            continue                                        # (moved or deleted since)
-        for a, _b, text in cues:
-            low = text.lower()
-            if all(w in low for w in words):
-                out.append({"title": x.get("title") or "", "path": x.get("path") or "", "t": a, "text": text,
-                            "folder_label": x.get("folder_label", "")})
-                if len(out) >= limit:
-                    return out
+        hits: list = []
+        for p in (x["subs"], x.get("subs_en")):              # (a Russian tape is found by its English words too)
+            try:
+                if not p or not p.endswith(".srt") or os.path.islink(p) or os.path.getsize(p) > 20_000_000:
+                    continue
+                cues = parse_srt(open(p, encoding="utf-8", errors="replace").read())
+            except OSError:
+                continue                                    # (moved or deleted since)
+            for a, _b, text in cues:
+                low = text.lower()
+                if all(w in low for w in words) and not any(abs(a - h["t"]) < 1 for h in hits):
+                    hits.append({"title": x.get("title") or "", "path": x.get("path") or "", "t": a, "text": text,
+                                 "folder_label": x.get("folder_label", "")})
+        for hit in sorted(hits, key=lambda h: h["t"]):
+            out.append(hit)
+            if len(out) >= limit:
+                return out
     return out
 
 

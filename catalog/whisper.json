@@ -12,7 +12,7 @@
     },
     {
       "key": "model",
-      "label": "Model: base (fast, rougher), small (good - recommended), medium (better, about 3x slower), large-v3 (best, needs a graphics card)",
+      "label": "Model: base (fast, rougher), small (good - recommended), medium (better, about 3x slower - worth it for Norwegian and other smaller languages), large-v3 (best, needs a graphics card)",
       "default": "small",
       "pattern": "^(base|small|medium|large-v3)$"
     }

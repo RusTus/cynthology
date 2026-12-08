@@ -325,7 +325,8 @@ def queue_cleanup(qdir: str, files: list[str], job: dict) -> int:
             _write(os.path.join(qdir, f"{time.time_ns()}-{i}.json"),
                    {"src": p, "title": os.path.splitext(os.path.basename(p))[0], "source": "tape", "height": h,
                     "trim_edges": job.get("trim_edges", True), "crf": int(job.get("crf", 20)),
-                    "folder_label": job.get("folder_label", ""), "share_dir": job.get("share_dir", ""), "added": time.time()})
+                    "folder_label": job.get("folder_label", ""), "share_dir": job.get("share_dir", ""), "added": time.time(),
+                    "language": job.get("language", ""), "english": bool(job.get("english"))})
             n += 1
     except OSError:
         pass
@@ -478,8 +479,10 @@ def clean_cues(cues: list[tuple[float, float, str]]) -> list[tuple[float, float,
     return out
 
 
-def transcribe(asr: str, audio: str, timeout: float = 6 * 3600) -> str:
-    """Ask the speech-to-text app (Whisper, on this NAS) for subtitles. Returns SRT text."""
+LANG = re.compile(r"^[a-z]{2,3}$")                # (Whisper's language codes: de, ru, no, haw ...)
+
+
+def _asr_post(asr: str, query: str, audio: str, timeout: float) -> str:
     import urllib.request
     import uuid
     boundary = uuid.uuid4().hex
@@ -487,11 +490,31 @@ def transcribe(asr: str, audio: str, timeout: float = 6 * 3600) -> str:
         data = f.read()
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"audio_file\"; filename=\"audio.mp3\"\r\n"
             f"Content-Type: audio/mpeg\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(asr.rstrip("/") + "/asr?encode=true&task=transcribe&output=srt&vad_filter=true", data=body,
+    req = urllib.request.Request(asr.rstrip("/") + query, data=body,
                                  headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, method="POST")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))     # (it's on this NAS: never via a proxy)
     with opener.open(req, timeout=timeout) as r:
         return r.read(50_000_000).decode("utf-8", "replace")
+
+
+def transcribe(asr: str, audio: str, timeout: float = 6 * 3600, task: str = "transcribe", language: str = "") -> str:
+    """Ask the speech-to-text app (Whisper, on this NAS) for subtitles. Returns SRT text. task "translate": in English,
+    whatever was spoken. language "": Whisper works it out from the first 30 seconds."""
+    if task not in ("transcribe", "translate"):
+        raise ValueError(task)
+    q = f"/asr?encode=true&task={task}&output=srt&vad_filter=true"
+    if language and LANG.match(language):
+        q += f"&language={language}"
+    return _asr_post(asr, q, audio, timeout)
+
+
+def detect_language(asr: str, audio: str, timeout: float = 1800) -> str:
+    """The language spoken at the start ("" if it can't tell)."""
+    try:
+        code = (json.loads(_asr_post(asr, "/detect-language?encode=true", audio, timeout)).get("language_code") or "").lower()
+    except ValueError:
+        return ""
+    return code if LANG.match(code) else ""
 
 
 def enhance(item: dict, status_path: str, cancel: threading.Event | None = None) -> dict:
@@ -579,7 +602,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         got, _a = _probe(tmp)
         if abs(got - dur) > max(2.0, dur * 0.02):
             raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
-        srt = None
+        srt = srt_en = None
         if audio and item.get("asr_url") and not cancel.is_set():
             st.update(step="subtitles", progress=99)
             _write(status_path, st)
@@ -590,24 +613,42 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                                    capture_output=True, text=True)
                 if r.returncode != 0:
                     raise RuntimeError(r.stderr.strip()[-200:] or "couldn't take the sound out")
-                res: dict = {}
+                lang = item.get("language") or ""
+                lang = lang if LANG.match(lang) else ""
 
-                def ask():
-                    try:
-                        res["srt"] = transcribe(item["asr_url"], speech)
-                    except Exception as e:  # noqa: BLE001
-                        res["err"] = e
-                th = threading.Thread(target=ask, daemon=True)
-                th.start()
-                while th.is_alive():
-                    th.join(1)
-                    if cancel.is_set():
-                        raise InterruptedError          # (stopped: don't wait for the answer)
-                if "err" in res:
-                    raise res["err"]
-                cues = clean_cues(parse_srt(res.get("srt", "")))
+                def ask(fn, *a, **kw):
+                    res: dict = {}
+
+                    def go():
+                        try:
+                            res["out"] = fn(*a, **kw)
+                        except Exception as e:  # noqa: BLE001
+                            res["err"] = e
+                    th = threading.Thread(target=go, daemon=True)
+                    th.start()
+                    while th.is_alive():
+                        th.join(1)
+                        if cancel.is_set():
+                            raise InterruptedError      # (stopped: don't wait for the answer)
+                    if "err" in res:
+                        raise res["err"]
+                    return res.get("out")
+                cues = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, language=lang) or ""))
                 srt = write_srt(cues) if cues else None
                 st["said"] = len(cues)
+                if item.get("english") and cues:
+                    try:
+                        spoken = lang or ask(detect_language, item["asr_url"], speech)
+                        st["language"] = spoken
+                        if spoken != "en":              # (already English: nothing to add)
+                            st["step"] = "english"
+                            _write(status_path, st)
+                            en = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, task="translate", language=lang) or ""))
+                            srt_en = write_srt(en) if en else None
+                    except InterruptedError:
+                        raise
+                    except Exception as e:  # noqa: BLE001
+                        st["subs_error"] = f"English subtitles: {e}"[:200]
             except InterruptedError:
                 raise
             except Exception as e:  # noqa: BLE001 - subtitles are a bonus: the clean-up still counts
@@ -635,8 +676,10 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         except OSError:
             os.rename(keep, src)
             raise
-        if srt:
-            sub = os.path.splitext(target)[0] + ".srt"
+        for text, ext, key in ((srt, ".srt", "subs"), (srt_en, ".en.srt", "subs_en")):
+            if not text:
+                continue
+            sub = os.path.splitext(target)[0] + ext
             if os.path.lexists(sub) and not os.path.islink(sub):
                 try:
                     os.rename(sub, _unique(os.path.join(odir, os.path.basename(sub))))      # (an older one: kept)
@@ -644,8 +687,8 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                     pass
             if not os.path.lexists(sub):
                 with open(sub, "w", encoding="utf-8") as f:
-                    f.write(srt)
-                st["subs"] = sub
+                    f.write(text)
+                st[key] = sub
         if item.get("share_dir"):
             st["path"] = item["share_dir"].rstrip("/") + "/" + os.path.basename(target)
         st.update(state="done", progress=100, file=target, original=keep, smooth=bool(parity), steady=stab,
@@ -666,7 +709,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     try:
         with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
             f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
-                                                         "smooth", "steady", "chapters", "said", "subs", "subs_error",
+                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error",
                                                          "file", "path")}) + "\n")
     except OSError:
         pass

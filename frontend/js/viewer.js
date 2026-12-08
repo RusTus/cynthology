@@ -113,9 +113,10 @@ function openViewer(items, index) {
         // preload neighbours so swiping feels instant
         [items[i + 1], items[i - 1]].forEach((n) => n && previewKind(n.name) === "image" && thumbUrl(n.path, 1600));
       } else if (kind === "video" || kind === "audio") {
-        const { url, subs } = await API.post("/api/preview/stream", { path: it.path });
+        const { url, subs, subs_en } = await API.post("/api/preview/stream", { path: it.path });
         const el = h(kind, { src: url, controls: true, autoplay: true, class: "viewer-media", playsinline: true },
-          subs && kind === "video" ? h("track", { kind: "subtitles", src: subs, default: true, label: t("Subtitles") }) : null);
+          subs && kind === "video" ? h("track", { kind: "subtitles", src: subs, default: true, label: t("Subtitles") }) : null,
+          subs_en && kind === "video" ? h("track", { kind: "subtitles", src: subs_en, srclang: "en", label: "English" }) : null);
         if (it.t) el.addEventListener("loadedmetadata", () => { el.currentTime = it.t; }, { once: true });  // (a search result: that moment)
         el.addEventListener("error", () => stage.replaceChildren(noPreview(it, "Your browser can't play this format. Download it and use a player like VLC.")));
         stage.replaceChildren(el);

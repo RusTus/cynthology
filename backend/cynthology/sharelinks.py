@@ -391,8 +391,9 @@ def media(lid: str, request: Request, p: str = ""):
     root, full, sroot = _target(link, p)
     if not os.path.isfile(full) or not full.lower().endswith(VIDEO):
         raise HTTPException(404, "not a video")
-    srt = os.path.splitext(full)[0] + ".srt"
-    return {"subs": os.path.isfile(srt) and not os.path.islink(srt), "chapters": _chapters(sroot, full)}
+    srt, en = os.path.splitext(full)[0] + ".srt", os.path.splitext(full)[0] + ".en.srt"
+    return {"subs": os.path.isfile(srt) and not os.path.islink(srt), "subs_en": os.path.isfile(en) and not os.path.islink(en),
+            "chapters": _chapters(sroot, full)}
 
 
 def _chapters(sroot: str, full: str) -> list[dict]:
@@ -413,14 +414,14 @@ def _chapters(sroot: str, full: str) -> list[dict]:
 
 
 @public.get("/{lid}/subs.vtt")
-def subs(lid: str, request: Request, p: str = ""):
+def subs(lid: str, request: Request, p: str = "", lang: str = ""):
     from fastapi.responses import Response
     from .preview import SANDBOX, srt_to_vtt
     link = _get(lid)
     if not _unlocked(request, link):
         raise HTTPException(403, "enter the password first")
     root, full, sroot = _target(link, p)
-    srt = os.path.splitext(full)[0] + ".srt"
+    srt = os.path.splitext(full)[0] + (".en.srt" if lang == "en" else ".srt")
     if not full.lower().endswith(VIDEO) or not os.path.isfile(srt):
         raise HTTPException(404, "no subtitles")
     return Response(srt_to_vtt(sroot, srt), media_type="text/vtt; charset=utf-8", headers={**SANDBOX, "Cache-Control": "no-store"})

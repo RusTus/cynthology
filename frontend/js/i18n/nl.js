@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3269 entries.
+// Generated from the English UI strings (see i18n.js). 3276 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3268,5 +3268,12 @@ i18nAdd("nl", {
 "Your browser can't play this video here - use Download and play it with a player like VLC.": "Uw browser kan deze video hier niet afspelen - download hem en speel hem af met een speler zoals VLC.",
 "Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "Spraak naar tekst is klaar en werkt offline - het gaat nooit het internet op; niets verlaat de NAS.",
 "Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "Spraak naar tekst haalt zijn model op - daarvoor is één keer internet nodig (een paar minuten). Daarna staat het voorgoed offline.",
-"Trying again in a few minutes": "Over een paar minuten opnieuw"
+"Trying again in a few minutes": "Over een paar minuten opnieuw",
+"Automatic (it works it out)": "Automatisch (wordt herkend)",
+"Language spoken (for the subtitles)": "Gesproken taal (voor de ondertitels)",
+"Also English subtitles": "Ook Engelse ondertitels",
+"For a tape in another language: English subtitles as well, translated on the NAS. You pick which to show in Jellyfin or the player. Takes about twice as long.": "Voor een band in een andere taal: ook Engelse ondertitels, vertaald op de NAS. U kiest in Jellyfin of de speler welke u ziet. Duurt ongeveer twee keer zo lang.",
+"Making the English subtitles": "De Engelse ondertitels maken",
+"English subtitles": "Engelse ondertitels",
+"Subtitles are made when the Speech to text app is installed.": "Ondertitels worden gemaakt als de app Spraak naar tekst is geïnstalleerd."
 });

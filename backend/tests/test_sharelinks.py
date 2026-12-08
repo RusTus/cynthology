@@ -93,7 +93,11 @@ def test_a_shared_video_plays_with_subtitles_and_seeking_isnt_counted(env):
         open(vid, "wb").write(b"\0" * 5000)
     link = c.post("/api/sharelinks", json={"path": "/docs/trip/Birthday.mp4", "max_downloads": 1}).json()
     m = c.get(f"/s/{link['id']}/media").json()
-    assert m["subs"]
+    assert m["subs"] and not m["subs_en"]
+    with open(os.path.join(root, "trip", "Birthday.en.srt"), "w") as f:
+        f.write("1\n00:00:01,000 --> 00:00:03,500\nIn English\n\n")
+    assert c.get(f"/s/{link['id']}/media").json()["subs_en"]
+    assert "In English" in c.get(f"/s/{link['id']}/subs.vtt?lang=en").text
     if shutil.which("ffmpeg"):
         assert [x["title"] for x in m["chapters"]] == ["Scene 1", "Scene 2"] and m["chapters"][1]["t"] == 2.0
     vtt = c.get(f"/s/{link['id']}/subs.vtt")

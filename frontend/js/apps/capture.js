@@ -1,4 +1,22 @@
 // Tape Capture (backend: capture.py + capworker.py): digitize VHS tapes through a USB capture stick plugged into the NAS.
+// Subtitles: which language is spoken (or let Whisper work it out), and English ones as well. (Also File Station's Enhance.)
+const SUB_LANGS = ["en", "de", "fr", "es", "it", "pt", "nl", "no", "sv", "da", "fi", "is", "pl", "cs", "sk", "hu", "ro", "bg", "el",
+  "ru", "uk", "be", "sr", "hr", "sl", "lt", "lv", "et", "tr", "ar", "he", "fa", "hi", "ur", "bn", "ta", "vi", "th", "id", "ms", "tl",
+  "zh", "ja", "ko", "sw", "af", "cy", "ga"];
+function subtitlePicker() {
+  let names;
+  try { names = new Intl.DisplayNames([document.documentElement.lang || "en", "en"], { type: "language" }); } catch { names = null; }
+  const name = (c) => (names && names.of(c)) || c;
+  const lang = h("select", {}, h("option", { value: "" }, t("Automatic (it works it out)")),
+    ...SUB_LANGS.map((c) => [c, name(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => h("option", { value: c }, n)));
+  const english = h("input", { type: "checkbox" });
+  const el = h("div", { style: "display:grid;gap:6px" },
+    h("label", {}, t("Language spoken (for the subtitles)"), lang),
+    h("label", { class: "check", style: "align-items:flex-start" }, english, h("span", {}, t("Also English subtitles"),
+      h("div", { class: "muted", style: "font-size:12px" }, t("For a tape in another language: English subtitles as well, translated on the NAS. You pick which to show in Jellyfin or the player. Takes about twice as long.")))));
+  return { el, value: () => ({ language: lang.value, english: english.checked }) };
+}
+
 WM.register("capture", {
   name: "Tape Capture", icon: "📼", color: "#b45309", w: 1000, h: 700,
   open(body, win) {
@@ -86,6 +104,9 @@ WM.register("capture", {
       const quality = h("select", {}, h("option", { value: "good" }, t("Good (about 1.5 GB an hour)")), h("option", { value: "best" }, t("Best (about 2.5 GB an hour)")), h("option", { value: "small" }, t("Smaller files (about 0.8 GB an hour)")));
       const auto = h("input", { type: "checkbox", checked: true }), split = h("input", { type: "checkbox" });
       const clean = h("input", { type: "checkbox", checked: true });
+      const subs = subtitlePicker();
+      subs.el.style.marginLeft = "26px";
+      clean.addEventListener("change", () => { subs.el.style.display = clean.checked ? "grid" : "none"; });
       const hours = h("select", {}, ...[2, 3, 4, 6, 8].map((n) => h("option", { value: n, selected: n === 6 }, `${n} ${t("hours")}`)));
       const restart = async () => { await API.post("/api/capture/preview", src).catch(() => {}); };
       return h("div", { class: "card form", style: "align-content:start" },
@@ -98,13 +119,14 @@ WM.register("capture", {
         h("label", { class: "check" }, split, t("Split into separate files at blank gaps (several recordings on one tape)")),
         h("label", { class: "check", style: "align-items:flex-start" }, clean, h("span", {}, t("Clean up picture and sound afterwards"),
           h("div", { class: "muted", style: "font-size:12px" }, t("Smooth 60 frames a second, less noise, a steadier picture, less tape hiss, and a chapter at every scene. Runs in the background after the tape - you can record the next one meanwhile. The untouched recording is kept in an Originals folder.")))),
+        d.speech ? subs.el : null,
         h("label", {}, t("Stop after at most"), hours),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("Press play on the VCR when the picture looks right, then Record. Start a little before the part you want - the blank start is cut off.")),
         h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
           e.target.disabled = true;
           try {
             await act(() => API.post("/api/capture/record", { ...src, title: title.value, share: share.value, folder: folder.value, quality: quality.value,
-              auto_stop: auto.checked, split: split.checked, max_hours: +hours.value, cleanup: clean.checked }), "Recording");
+              auto_stop: auto.checked, split: split.checked, max_hours: +hours.value, cleanup: clean.checked, ...subs.value() }), "Recording");
             form = null; draw();
           } catch { e.target.disabled = false; }
         } }, "● " + t("Record"))));
@@ -114,9 +136,9 @@ WM.register("capture", {
       const en = d.enhance || {}, cur = en.current, waiting = en.waiting || [], recent = (en.recent || []).filter((x) => x.finished > Date.now() / 1000 - 7 * 86400);
       if (!cur && !waiting.length && !recent.length) return null;
       const step = { looking: "Getting ready", steadying: "Steadying the picture", scenes: "Finding the scenes", cleaning: "Cleaning up picture and sound",
-        subtitles: "Writing down what was said (subtitles)" };
+        subtitles: "Writing down what was said (subtitles)", english: "Making the English subtitles" };
       const what = (x) => [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
-        x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null].filter(Boolean).join(" · ");
+        x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null, x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ");
       return h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Clean-up")),
         cur ? h("div", { style: "display:grid;gap:6px" },
           h("div", { class: "lt-row" }, h("b", { translate: "no", style: "flex:1" }, cur.title || ""),

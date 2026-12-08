@@ -3401,5 +3401,12 @@
 "Your browser can't play this video here - use Download and play it with a player like VLC.",
 "Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.",
 "Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.",
-"Trying again in a few minutes"
+"Trying again in a few minutes",
+"Automatic (it works it out)",
+"Language spoken (for the subtitles)",
+"Also English subtitles",
+"For a tape in another language: English subtitles as well, translated on the NAS. You pick which to show in Jellyfin or the player. Takes about twice as long.",
+"Making the English subtitles",
+"English subtitles",
+"Subtitles are made when the Speech to text app is installed."
 ]

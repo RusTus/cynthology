@@ -356,15 +356,18 @@ WM.register("files", {
       return `${base.replace(/^\.+/, "") || "archive"}.${ext}`;
     }
     function enhanceDialog(one) {
+      const subs = typeof subtitlePicker === "function" ? subtitlePicker() : null;
       const close = modal(`${t("Enhance video")}: ${one.name}`, h("div", { style: "display:grid;gap:10px;max-width:460px" },
         h("p", { style: "margin:0" }, t("Cleans up an old video (a VHS tape, a camcorder) in the background:")),
         h("ul", { style: "margin:0;padding-left:20px;display:grid;gap:4px" },
           h("li", {}, t("smooth 60 frames a second, if the video still has both fields of the old TV picture")),
           h("li", {}, t("less noise in the picture")), h("li", {}, t("a steadier picture (shaky camcorder footage)")), h("li", {}, t("less tape hiss"))),
-        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture."))),
+        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes this one's place (as MP4). This one is kept, untouched, in an Originals folder next to it. It takes a few hours for a 2-hour tape - follow it in Tape Capture.")),
+        subs ? h("div", { style: "display:grid;gap:4px" }, subs.el,
+          h("div", { class: "muted", style: "font-size:12px" }, t("Subtitles are made when the Speech to text app is installed."))) : null),
         [["Cancel", null, ""], [t("Enhance"), async () => {
           close();
-          try { await API.post("/api/capture/enhance", { path: itemPath(one) }); toast(t("On its way - follow it in Tape Capture")); }
+          try { await API.post("/api/capture/enhance", { path: itemPath(one), ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
           catch (e) { toast(e.message); }
         }, "primary"]]);
     }

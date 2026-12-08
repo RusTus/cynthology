@@ -3401,5 +3401,12 @@
 "Your browser can't play this video here - use Download and play it with a player like VLC.": "Su navegador no puede reproducir este vídeo aquí: descárguelo y reprodúzcalo con un reproductor como VLC.",
 "Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "Voz a texto está listo y funciona sin conexión - nunca sale a Internet; nada sale del NAS.",
 "Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "Voz a texto está obteniendo su modelo - necesita Internet una vez (unos minutos). Después se pasa a sin conexión para siempre.",
-"Trying again in a few minutes": "Se reintentará en unos minutos"
+"Trying again in a few minutes": "Se reintentará en unos minutos",
+"Automatic (it works it out)": "Automático (lo detecta)",
+"Language spoken (for the subtitles)": "Idioma hablado (para los subtítulos)",
+"Also English subtitles": "También subtítulos en inglés",
+"For a tape in another language: English subtitles as well, translated on the NAS. You pick which to show in Jellyfin or the player. Takes about twice as long.": "Para una cinta en otro idioma: también subtítulos en inglés, traducidos en el NAS. Usted elige cuáles mostrar en Jellyfin o en el reproductor. Tarda aproximadamente el doble.",
+"Making the English subtitles": "Creando los subtítulos en inglés",
+"English subtitles": "Subtítulos en inglés",
+"Subtitles are made when the Speech to text app is installed.": "Los subtítulos se crean cuando la aplicación Voz a texto está instalada."
 }

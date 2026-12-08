@@ -367,9 +367,17 @@ def _fake_speech_app():
     class H(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
             got["path"] = self.path
+            got.setdefault("paths", []).append(self.path)
             got["size"] = len(self.rfile.read(int(self.headers["Content-Length"])))
-            body = ("1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n\n"
-                    "2\n00:00:05,000 --> 00:00:06,000\nThanks for watching!\n\n").encode()
+            if self.path.startswith("/detect-language"):
+                body = json.dumps({"detected_language": "russian", "language_code": got.get("lang", "ru")}).encode()
+            elif "task=translate" in self.path:
+                body = b"1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n\n"
+            else:
+                body = ("1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n\n"
+                        "2\n00:00:05,000 --> 00:00:06,000\nThanks for watching!\n\n").encode()
+            if self.path.startswith("/asr") and "language=ru" in self.path and "task=transcribe" in self.path:
+                body = "1\n00:00:00,500 --> 00:00:02,000\nС днём рождения!\n\n".encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
@@ -505,6 +513,7 @@ def test_speech_app_pinned_to_its_stored_model():
     assert capture.pin_offline(cat["compose"]) and "- /tmp" in cat["compose"]        # (its scratch space: memory only)
 
 
+@needs_ffmpeg
 def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "HOME", str(tmp_path / "home"))
     monkeypatch.setattr(capture, "DEV", False)
@@ -545,3 +554,45 @@ def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
     assert calls and calls[0][:3] == ["docker", "compose", "-p"] and calls[0][-2:] == ["up", "-d"]
     assert capture.speech_status() == {"installed": True, "offline": True, "state": "ready", "error": ""}
     assert not (tmp_path / "home" / "speech-check.mp3").exists()
+
+
+@needs_ffmpeg
+def test_english_subtitles_as_well(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    monkeypatch.setattr(capture, "DEV", False)
+    src = tmp_path / "Babushka.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=4", "-f", "lavfi", "-i",
+                    "sine=f=440:r=48000:d=4", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)], check=True)
+    srv, got = _fake_speech_app()
+    try:
+        asr = f"http://127.0.0.1:{srv.server_port}"
+        st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True, "share_dir": "video"},
+                               str(tmp_path / "enhance.json"))
+        assert st["state"] == "done" and st["language"] == "ru" and not st.get("subs_error"), st
+        assert got["paths"][0].startswith("/asr?") and "language=" not in got["paths"][0]          # (worked out)
+        assert got["paths"][1].startswith("/detect-language") and "task=translate" in got["paths"][2]
+        assert capworker.parse_srt((tmp_path / "Babushka.en.srt").read_text()) == [(0.5, 2.0, "Happy birthday to you!")]
+        # told the language: no guessing, and the Russian words come back in Russian
+        got.clear()
+        st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True, "language": "ru"},
+                               str(tmp_path / "enhance.json"))
+        assert [p.split("?")[0] for p in got["paths"]] == ["/asr", "/asr"] and all("language=ru" in p for p in got["paths"])
+        assert "С днём рождения!" in (tmp_path / "Babushka.srt").read_text()
+        assert (tmp_path / "Originals" / "Babushka.en.srt").exists()                              # (the older one: kept)
+        # spoken in English: nothing to translate
+        got.clear()
+        got["lang"] = "en"
+        st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True}, str(tmp_path / "enhance.json"))
+        assert st["state"] == "done" and not st.get("subs_en") and not any("translate" in p for p in got["paths"])
+    finally:
+        srv.shutdown()
+    # found by the English words too, once per moment
+    ru = tmp_path / "ru.srt"
+    ru.write_text("1\n00:00:00,500 --> 00:00:02,000\nС днём рождения!\n")
+    with open(tmp_path / "enhance-history.jsonl", "w") as f:
+        f.write(json.dumps({"state": "done", "title": "Babushka", "path": "video/Babushka.mp4", "subs": str(ru),
+                            "subs_en": str(tmp_path / "Originals" / "Babushka.en.srt")}) + "\n")
+    assert [r["text"] for r in capture.search_said("birthday")] == ["Happy birthday to you!"]
+    assert [r["text"] for r in capture.search_said("рождения")] == ["С днём рождения!"]
+    with pytest.raises(ValueError):
+        capworker.transcribe("http://127.0.0.1:9", str(src), task="rm -rf")
