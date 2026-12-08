@@ -6,18 +6,27 @@ but a screen and keyboard. This runs once at start-up, after Debian's own networ
 port has an IPv4 address, it brings up every wired port that has a cable plugged in and asks DHCP
 for an address there (one temporary configuration in /run - nothing is changed for good). The
 System Health widget and Control Panel > Network then say which port is on the fallback, so the
-administrator can save it as the NAS's port."""
+administrator can save it as the NAS's port.
+
+Before that: the same card under a new name. Adding a card (a graphics card, say) can renumber the PCIe buses,
+so the port that was enp3s0 comes back as enp4s0 - same card, same cable, but the settings name the old one.
+Each healthy start-up remembers which card (MAC address) each configured port name was; when a remembered
+card turns up under another name, the settings - static address, gateway, routes, bonds, VLANs - move to
+the new name (the old file is kept as interfaces.cyn-previous) and the network restarts."""
 from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
 
-from .util import DEV
+from .util import DEV, STATE_DIR, write_json
 
 STATE = "/run/cynthology/net-fallback.json"
+PORTS = os.path.join(STATE_DIR, "network-ports.json")      # configured port name -> its card's MAC address
 IFACES_TMP = "/run/cynthology/fallback-interfaces"
 
 
@@ -68,6 +77,103 @@ def candidates(ports: list[str], configured: set[str], carrier: dict[str, bool])
     return sorted(with_cable, key=lambda p: (p in configured, p))
 
 
+def mac_of(port: str) -> str:
+    """The card's own address (a bond member shows the bond's, so its permanent one is read first)."""
+    return (_read(f"/sys/class/net/{port}/bonding_slave/perm_hwaddr") or _read(f"/sys/class/net/{port}/address")).lower()
+
+
+def renames(configured: set[str], present: dict[str, str], known: dict[str, str]) -> dict[str, str]:
+    """Configured port name -> the name its card has now (pure; unit tested). Only when the card that had the
+    name is here under another one; a card that isn't here is left alone. present/known: name -> MAC."""
+    by_mac = {}
+    for n, m in present.items():
+        if m:
+            by_mac.setdefault(m, []).append(n)
+    out = {}
+    for n in sorted(configured):
+        m = known.get(n, "")
+        now = by_mac.get(m, [])
+        if m and len(now) == 1 and now[0] != n:
+            out[n] = now[0]
+    if len(set(out.values())) != len(out):             # (two names onto one card: something odd - change nothing)
+        return {}
+    return out
+
+
+def rename_text(text: str, names: dict[str, str]) -> str:
+    """Port names replaced everywhere in an interfaces file, all at once (so two cards can swap names) - whole
+    names only: enp3s0 also in enp3s0.20 and "dev enp3s0", never inside enp3s0f1 (pure; unit tested)."""
+    if not names:
+        return text
+    pat = re.compile(r"(?<![\w-])(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r")(?=[.:\s]|$)", re.M)
+    return pat.sub(lambda m: names[m.group(1)], text)
+
+
+def rename_config(cfg: dict, names: dict[str, str]) -> dict:
+    """The same for Cynthology's saved network settings (pure; unit tested)."""
+    def r(x: str) -> str:
+        base, dot, rest = x.partition(".")
+        return names.get(base, base) + dot + rest
+    cfg = json.loads(json.dumps(cfg))
+    for n in cfg.get("nics", []):
+        n["name"] = r(n["name"])
+    for b in cfg.get("bonds", []):
+        b["members"] = [r(m) for m in b.get("members", [])]
+    for v in cfg.get("vlans", []):
+        v["parent"] = r(v["parent"])
+    for rt in cfg.get("routes", []):
+        rt["dev"] = r(rt["dev"])
+    return cfg
+
+
+def _known() -> dict:
+    try:
+        with open(PORTS) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(configured: set[str], present: dict[str, str]) -> None:
+    """Note which card each configured port name is (on a healthy start-up, and when settings are confirmed)."""
+    known = _known()
+    new = {**known, **{n: present[n] for n in configured if present.get(n)}}
+    if new != known:
+        write_json(PORTS, new, indent=2)
+
+
+def _configured() -> set[str]:
+    return configured_names(_read("/etc/network/interfaces")) | {
+        n for f in (os.listdir("/etc/network/interfaces.d") if os.path.isdir("/etc/network/interfaces.d") else [])
+        for n in configured_names(_read(os.path.join("/etc/network/interfaces.d", f)))}
+
+
+def follow_renamed_cards(ports: list[str]) -> dict[str, str]:
+    """A remembered card under a new name: move the settings to it and restart the network. Returns the renames."""
+    from . import network
+    present = {p: mac_of(p) for p in ports}
+    names = renames(configured_names(_read(network.IFACES)), present, _known())
+    if not names:
+        return {}
+    text = _read(network.IFACES) + "\n"
+    shutil.copy2(network.IFACES, network.BACKUP)
+    with open(network.IFACES + ".tmp", "w") as f:
+        f.write(rename_text(text, names))
+    os.replace(network.IFACES + ".tmp", network.IFACES)
+    try:
+        with open(network.CFG) as f:
+            cfg = json.load(f)
+        write_json(network.CFG, rename_config(cfg, names), indent=2)
+    except (OSError, ValueError):
+        pass
+    known = {k: v for k, v in _known().items() if k not in names and k not in names.values()}
+    write_json(PORTS, known | {new: present[new] for new in names.values()}, indent=2)
+    print("network cards under new names: " + ", ".join(f"{a} is now {b}" for a, b in names.items()) + " - settings moved", flush=True)
+    subprocess.run(["/usr/lib/cynthology/net-restart"], capture_output=True, timeout=300)
+    return names
+
+
 def status() -> dict:
     try:
         with open(STATE) as f:
@@ -78,9 +184,17 @@ def status() -> dict:
 
 def health_issues() -> dict:
     s = status()
+    out = {}
+    if s.get("renamed"):
+        out["network-renamed"] = {
+            "level": "info",
+            "title": "Network: settings moved to the renamed port " + ", ".join(s["renamed"].values()),
+            "detail": ("A card added or moved changed the network ports' names (" +
+                       ", ".join(f"{a} is now {b}" for a, b in s["renamed"].items()) +
+                       "). Same network card, so its settings - address, routes, bonds, VLANs - were moved to the new name.")}
     if not s.get("port"):
-        return {}
-    return {"network-fallback": {
+        return out
+    return out | {"network-fallback": {
         "level": "warning",
         "title": f"Network: using port {s['port']} temporarily",
         "detail": (f"None of the network ports in the settings ({', '.join(s.get('configured') or []) or 'none'}) had a connection at "
@@ -99,16 +213,24 @@ def main() -> int:
         os.unlink(STATE)
     except OSError:
         pass
+    ports = physical()
+    try:
+        moved = follow_renamed_cards(ports)
+    except Exception as e:  # noqa: BLE001
+        moved = {}
+        print(f"couldn't move the settings to renamed ports: {e}", flush=True)
+    if moved:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, "w") as f:
+            json.dump({"renamed": moved, "since": time.time()}, f)
     for _ in range(45):                       # (DHCP on the configured port may take a while)
         if has_ipv4():
+            remember(_configured(), {p: mac_of(p) for p in ports})      # (reachable as set up: note which card is which)
             return 0
         time.sleep(1)
-    ports = physical()
     if not ports:
         return 0
-    configured = configured_names(_read("/etc/network/interfaces")) | {
-        n for f in (os.listdir("/etc/network/interfaces.d") if os.path.isdir("/etc/network/interfaces.d") else [])
-        for n in configured_names(_read(os.path.join("/etc/network/interfaces.d", f)))}
+    configured = _configured()
     for p in ports:
         _link_up(p)
     time.sleep(8)                             # (a link takes a few seconds to come up after "up")
@@ -122,7 +244,7 @@ def main() -> int:
         if has_ipv4():
             os.makedirs(os.path.dirname(STATE), exist_ok=True)
             with open(STATE, "w") as f:
-                json.dump({"port": p, "configured": sorted(configured), "since": time.time()}, f)
+                json.dump({"port": p, "configured": sorted(configured), "since": time.time(), **({"renamed": moved} if moved else {})}, f)
             print(f"{p} got an address by DHCP", flush=True)
             subprocess.run(["systemctl", "restart", "cynthology-issue"], capture_output=True)   # (console shows the address)
             return 0

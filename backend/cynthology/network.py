@@ -148,7 +148,8 @@ def validate(cfg: NetConfig, nics: list[str]) -> None:
     used = set()
     for n in cfg.nics:            # (names go into /etc/network/interfaces: only real ports)
         if n.name not in nics:
-            raise HTTPException(400, f"unknown network port {n.name!r}")
+            raise HTTPException(400, f"network port {n.name!r} isn't in this NAS (any more): adding, removing or moving a card can "
+                                     "rename the ports. Switch {n.name} off (Enabled) and set up the port it is now instead.".replace("{n.name}", n.name))
     for b in cfg.bonds:
         if not re.fullmatch(r"bond[0-9]", b.name):
             raise HTTPException(400, "bond names are bond0..bond9")
@@ -324,9 +325,17 @@ def _restart_networking() -> None:
     run(["/usr/lib/cynthology/net-restart"], check=False)
 
 
+def with_all_ports(cfg: dict, nics: list[str]) -> dict:
+    """Ports that are here but not in the settings (a new card, or one renamed) listed too, switched off, so they
+    can be set up (pure; unit tested)."""
+    have = {n["name"] for n in cfg.get("nics", [])}
+    extra = [{"name": n, "enabled": False, "mtu": 1500, "ipv4": {"mode": "dhcp", "address": "", "gateway": ""}} for n in nics if n not in have]
+    return {**cfg, "nics": list(cfg.get("nics", [])) + extra}
+
+
 @router.get("")
 def get_network(_=Depends(current_user)):
-    return {"status": status(), "config": current_config(), "nics": physical_nics(), "bond_modes": BOND_MODES,
+    return {"status": status(), "config": with_all_ports(current_config(), physical_nics()), "nics": physical_nics(), "bond_modes": BOND_MODES,
             "rollback_seconds": ROLLBACK_SECONDS, "public_dns": PUBLIC_DNS}
 
 
@@ -337,6 +346,7 @@ def apply(body: NetConfig, user=Depends(require_admin)):
         raise HTTPException(409, f"networking on this system is managed by {m}; Cynthology's network settings work with "
                                  f"Debian's default (ifupdown). Change the network with {m}'s own tools.")
     nics = physical_nics()
+    body.nics = [n for n in body.nics if n.name in nics or n.enabled]         # (a port that's gone and switched off: dropped)
     validate(body, nics)
     if body.bonds and not DEV and not os.path.exists("/etc/network/if-pre-up.d/ifenslave"):
         raise HTTPException(400, "link aggregation needs the 'ifenslave' package (re-run the Cynthology installer)")
@@ -393,6 +403,13 @@ def confirm(_=Depends(require_admin)):
         subprocess.run(["systemctl", "stop", "cyn-net-rollback.timer"], capture_output=True)
     write_json(CFG, p["config"], indent=2)
     os.remove(os.path.join(STATE_DIR, "network-pending.json"))
+    if not DEV:                                 # (reached at the new settings: note which card each port is, and
+        from . import netfallback               #  a temporary port from start-up is now set up for good)
+        try:
+            netfallback.remember(netfallback.configured_names(_read(IFACES)), {n: netfallback.mac_of(n) for n in physical_nics()})
+            os.unlink(netfallback.STATE)
+        except OSError:
+            pass
     return {"ok": True}
 
 

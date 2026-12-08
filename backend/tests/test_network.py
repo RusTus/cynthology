@@ -116,3 +116,11 @@ def test_reset_to_dhcp(tmp_path, monkeypatch):
     assert "iface enp3s0 inet dhcp" in t and "iface enp5s0f0 inet dhcp" in t and "10.9.9.9" not in t
     assert "10.9.9.9" in (tmp_path / "interfaces.cyn-previous").read_text()
     assert [n.name for n in c.nics] == ["enp3s0", "enp5s0f0"] and not c.routes
+
+
+def test_ports_not_in_the_settings_are_listed():
+    from cynthology import network as nw
+    cfg = {"nics": [{"name": "enp3s0", "enabled": True, "mtu": 1500, "ipv4": {"mode": "static", "address": "10.1.1.5/16", "gateway": ""}}], "bonds": []}
+    out = nw.with_all_ports(cfg, ["enp4s0", "enp6s0f0"])
+    assert [n["name"] for n in out["nics"]] == ["enp3s0", "enp4s0", "enp6s0f0"] and not out["nics"][1]["enabled"]
+    assert len(cfg["nics"]) == 1
