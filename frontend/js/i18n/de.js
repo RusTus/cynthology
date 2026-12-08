@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3364 entries.
+// Generated from the English UI strings (see i18n.js). 3365 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3363,5 +3363,6 @@ i18nAdd("de", {
 "Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.": "Drücken Sie 🎙 und sprechen Sie einfach: Er hört zu, antwortet und liest die Antwort vor, hin und her. Tippen Sie auf den Kreis zum Unterbrechen; sagen Sie \"stop\" oder drücken Sie Gespräch beenden. Alles bleibt auf diesem NAS.",
 "Talking also needs the Speech to text (Whisper) app on this NAS.": "Sprechen braucht außerdem die App Sprache zu Text (Whisper) auf diesem NAS.",
 "How the Assistant talks": "Wie der Assistent spricht",
-"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "Die Installation wurde vorzeitig abgebrochen - die letzten Zeilen oben sagen, warum. Sie können erneut auf Installieren drücken, sobald das behoben ist."
+"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "Die Installation wurde vorzeitig abgebrochen - die letzten Zeilen oben sagen, warum. Sie können erneut auf Installieren drücken, sobald das behoben ist.",
+"Installing - this usually takes 5 to 10 minutes (the driver is built for this system), and the log can sit still for a while. It runs on the NAS: you can leave this page and come back. No need to press anything.": "Wird installiert - das dauert meist 5 bis 10 Minuten (der Treiber wird für dieses System gebaut), und das Protokoll kann eine Weile stillstehen. Es läuft auf dem NAS: Sie können die Seite verlassen und zurückkommen. Sie müssen nichts drücken."
 });

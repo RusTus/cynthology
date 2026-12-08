@@ -3473,5 +3473,6 @@
 "Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.",
 "Talking also needs the Speech to text (Whisper) app on this NAS.",
 "How the Assistant talks",
-"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out."
+"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.",
+"Installing - this usually takes 5 to 10 minutes (the driver is built for this system), and the log can sit still for a while. It runs on the NAS: you can leave this page and come back. No need to press anything."
 ]

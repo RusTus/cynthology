@@ -94,3 +94,14 @@ def test_memory_compression_toggle(tmp_path, monkeypatch):
     with pytest.raises(HTTPException):
         hardware.set_zram(hardware.Zram(on=True), None)
     assert conf.read_text() == "[zram0]\nzram-size = ram\n"
+
+
+def test_install_checks_the_internet_names_first():
+    from cynthology import hardware as hw
+
+    def resolve(host, port):
+        if host == "deb.debian.org":
+            raise OSError("Temporary failure in name resolution")
+        return [("ok",)]
+    assert hw.unreachable(hw.NVIDIA_HOSTS, resolve) == ["deb.debian.org"]
+    assert hw.unreachable(hw.NVIDIA_HOSTS, lambda h, p: [("ok",)]) == []

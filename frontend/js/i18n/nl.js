@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3341 entries.
+// Generated from the English UI strings (see i18n.js). 3342 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3340,5 +3340,6 @@ i18nAdd("nl", {
 "Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.": "Druk op 🎙 en praat gewoon: hij luistert, antwoordt en leest het antwoord voor, heen en weer. Tik op de cirkel om te onderbreken; zeg \"stop\" of druk op Stoppen met praten. Alles blijft op deze NAS.",
 "Talking also needs the Speech to text (Whisper) app on this NAS.": "Praten heeft ook de app Spraak naar tekst (Whisper) op deze NAS nodig.",
 "How the Assistant talks": "Hoe de Assistent praat",
-"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "De installatie stopte voordat ze klaar was - de laatste regels hierboven zeggen waarom. U kunt opnieuw op Installeren drukken zodra dat is opgelost."
+"The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.": "De installatie stopte voordat ze klaar was - de laatste regels hierboven zeggen waarom. U kunt opnieuw op Installeren drukken zodra dat is opgelost.",
+"Installing - this usually takes 5 to 10 minutes (the driver is built for this system), and the log can sit still for a while. It runs on the NAS: you can leave this page and come back. No need to press anything.": "Bezig met installeren - dit duurt meestal 5 tot 10 minuten (het stuurprogramma wordt voor dit systeem gebouwd) en het logboek kan een tijdje stilstaan. Het draait op de NAS: u kunt deze pagina verlaten en terugkomen. U hoeft niets in te drukken."
 });

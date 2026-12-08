@@ -366,6 +366,21 @@ def nvidia_script(plan: str) -> str:
 NVIDIA_SCRIPT = nvidia_script("nvidia-open")
 
 
+NVIDIA_HOSTS = ("deb.debian.org", "developer.download.nvidia.com", "nvidia.github.io")
+
+
+def unreachable(hosts, resolve=socket.getaddrinfo) -> list[str]:
+    """The hosts whose names don't resolve - checked before a download-heavy install, so a NAS without DNS
+    says so at once instead of apt retrying every package for many minutes."""
+    bad = []
+    for host in hosts:
+        try:
+            resolve(host, 443)
+        except OSError:
+            bad.append(host)
+    return bad
+
+
 @router.post("/nvidia/install")
 def nvidia_install(_=Depends(require_admin)):
     st = nvidia_state()
@@ -375,6 +390,10 @@ def nvidia_install(_=Depends(require_admin)):
         raise HTTPException(409, "the NVIDIA driver is already being installed")
     if DEV:
         return {"job": None}
+    if bad := unreachable(NVIDIA_HOSTS):
+        raise HTTPException(409, "The NAS can't look up " + ", ".join(bad) + " on the internet, so it can't download the driver. "
+                            "Check Control Panel > Network > General: the DNS servers box needs your router's address "
+                            "(or press Use public DNS) - then try again.")
     from . import containers as ct
     jid = ct.start_job("Install NVIDIA driver", ["bash", "-c", nvidia_script(st["plan"])])
     with open(NVIDIA_JOB, "w") as f:

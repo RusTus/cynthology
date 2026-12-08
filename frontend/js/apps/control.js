@@ -802,6 +802,9 @@ async function cpHardware(p, tab = "general") {
     nvOut.after(h("div", { class: "note warn" },
       t("The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.")));
   };
+  const nvHint = h("div", { class: "note hidden" },
+    t("Installing - this usually takes 5 to 10 minutes (the driver is built for this system), and the log can sit still for a while. It runs on the NAS: you can leave this page and come back. No need to press anything."));
+  const nvFollow = (job) => { nvHint.classList.remove("hidden"); followJob(job, nvOut, (j) => { nvHint.classList.add("hidden"); nvDone(j); }); };
   const gfx = (d.graphics || []).length ? card(h("b", {}, "Graphics cards"),
     h("table", {}, d.graphics.map((g) => h("tr", {},
       h("td", { translate: "no" }, `${VEND[g.vendor] || ""} ${g.name}`.trim()),
@@ -813,7 +816,7 @@ async function cpHardware(p, tab = "general") {
           h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
             e.target.disabled = true;
             const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
-            if (r?.job) followJob(r.job, nvOut, nvDone);
+            if (r?.job) nvFollow(r.job);
           } }, t("Install the newer NVIDIA driver"))))
       : nv.driver ? h("div", {}, h("span", { class: "pill ok" }, "NVIDIA driver active"), nv.toolkit ? null : h("span", { class: "muted" }, " - " + t("apps can't use it yet: install again to add NVIDIA's container toolkit")))
       : nv.driver_installed ? h("div", { class: "note" }, "The NVIDIA driver is installed. Restart the NAS to start using it.",
@@ -826,10 +829,10 @@ async function cpHardware(p, tab = "general") {
           h("div", {}, h("button", { class: "btn primary", disabled: !!nv.installing, onclick: async (e) => {
             e.target.disabled = true;
             const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
-            if (r?.job) followJob(r.job, nvOut, nvDone);
+            if (r?.job) nvFollow(r.job);
           } }, nv.installing ? t("Installing…") : t("Install NVIDIA driver")))),
-      nvOut) : null) : null;
-  if (nv?.installing) followJob(nv.installing, nvOut, nvDone);    // (came back while it runs: show its log again)
+      nvHint, nvOut) : null) : null;
+  if (nv?.installing) nvFollow(nv.installing);    // (came back while it runs: show its log again)
 
   const mem = d.memtest ? card(h("b", {}, "Memory test"),
     h("div", { class: "muted", style: "font-size:13px" }, "Programs crashing at random, or the whole NAS freezing, is most often faulty memory. The memory test (memtest86+) checks every byte of RAM; it runs at the next restart, on the screen connected to the NAS, until you press Esc. Let it finish at least one full pass: any error means a memory problem."),
