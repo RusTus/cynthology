@@ -31,6 +31,8 @@ def test_candidates_prefer_new_ports_with_a_cable():
 
 def test_health_issue(tmp_path, monkeypatch):
     monkeypatch.setattr(nf, "STATE", str(tmp_path / "s.json"))
+    (tmp_path / "resolv.conf").write_text("nameserver 10.0.0.1\n")
+    monkeypatch.setattr(nf, "RESOLV", str(tmp_path / "resolv.conf"))
     assert nf.health_issues() == {}
     (tmp_path / "s.json").write_text('{"port": "enp5s0f0", "configured": ["enp3s0"], "since": 1}')
     i = nf.health_issues()["network-fallback"]
@@ -97,3 +99,25 @@ def test_settings_move_to_the_renamed_card(tmp_path, monkeypatch):
     assert '"enp4s0"' in (tmp_path / "network.json").read_text()
     assert nf._known() == {"enp4s0": A} and ran == [["/usr/lib/cynthology/net-restart"]]
     assert nf.follow_renamed_cards(["enp4s0", "enp5s0"]) == {}                       # and only once
+
+
+# ---------- a fixed address but no DNS server (DHCP used to hand one out) ----------
+
+def test_dns_fix_uses_the_router_only_when_there_is_none():
+    assert nf.dns_fix("nameserver 1.1.1.1\n", "10.1.1.1") is None
+    assert nf.dns_fix("", "") is None
+    new = nf.dns_fix("search lan\n", "10.1.1.1")
+    assert nf.nameservers(new) == ["10.1.1.1"] and "search lan" in new
+
+
+def test_ensure_dns_and_health(tmp_path, monkeypatch):
+    rc = tmp_path / "resolv.conf"
+    rc.write_text("# empty\n")
+    monkeypatch.setattr(nf, "RESOLV", str(rc))
+    monkeypatch.setattr(nf, "STATE", str(tmp_path / "s.json"))
+    assert "network-no-dns" in nf.health_issues()
+    monkeypatch.setattr(nf, "_gateway", lambda: "10.1.1.1")
+    assert nf.ensure_dns() == "10.1.1.1"
+    assert nf.nameservers(rc.read_text()) == ["10.1.1.1"]
+    assert nf.ensure_dns() == ""                      # (already set: left alone)
+    assert "network-no-dns" not in nf.health_issues()

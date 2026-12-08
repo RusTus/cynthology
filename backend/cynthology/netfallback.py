@@ -28,6 +28,7 @@ from .util import DEV, STATE_DIR, write_json
 STATE = "/run/cynthology/net-fallback.json"
 PORTS = os.path.join(STATE_DIR, "network-ports.json")      # configured port name -> its card's MAC address
 IFACES_TMP = "/run/cynthology/fallback-interfaces"
+RESOLV = "/etc/resolv.conf"
 
 
 def _read(path: str) -> str:
@@ -220,6 +221,12 @@ def health_issues() -> dict:
             "detail": ("A card added or moved changed the network ports' names (" +
                        ", ".join(f"{a} is now {b}" for a, b in s["renamed"].items()) +
                        "). Same network card, so its settings - address, routes, bonds, VLANs - were moved to the new name.")}
+    if not os.path.islink(RESOLV) and not nameservers(_read(RESOLV)):
+        out["network-no-dns"] = {
+            "level": "warning",
+            "title": "Network: no DNS server",
+            "detail": ("The NAS can't look up internet names, so updates, app installs and cloud backups fail. "
+                       "Enter your router's address (or press Use public DNS) in Control Panel > Network > General and press Apply.")}
     if not s.get("port"):
         return out
     return out | {"network-fallback": {
@@ -228,6 +235,43 @@ def health_issues() -> dict:
         "detail": (f"None of the network ports in the settings ({', '.join(s.get('configured') or []) or 'none'}) had a connection at "
                    f"start-up - was a network card changed? The NAS took an address on {s['port']} by DHCP so you can reach it. "
                    "To keep it, set it up in Control Panel > Network; until then the NAS does this again at each start-up.")}}
+
+
+def nameservers(text: str) -> list[str]:
+    return re.findall(r"^\s*nameserver\s+(\S+)", text, re.M)
+
+
+def dns_fix(resolv: str, gateway: str) -> str | None:
+    """New resolv.conf when there's no DNS server at all (a port switched from DHCP to a fixed address
+    loses the one DHCP handed out): the router, which on a home or office network answers DNS. None = leave it."""
+    if nameservers(resolv) or not gateway:
+        return None
+    return ("# Managed by Cynthology: no DNS server was set, so the router (default gateway) is used.\n"
+            "# Change it in Control Panel > Network > General.\n" + resolv.rstrip() + ("\n" if resolv.strip() else "") +
+            f"nameserver {gateway}\n")
+
+
+def _gateway() -> str:
+    try:
+        r = subprocess.run(["ip", "-4", "route", "show", "default"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"\bvia\s+(\d+\.\d+\.\d+\.\d+)", r.stdout)
+    return m.group(1) if m else ""
+
+
+def ensure_dns() -> str:
+    """Fill in the router as DNS server when there is none. Returns the server added, or ''."""
+    if os.path.islink(RESOLV):                # (systemd-resolved or resolvconf look after it)
+        return ""
+    new = dns_fix(_read(RESOLV), _gateway())
+    if not new:
+        return ""
+    tmp = RESOLV + ".cyn-tmp"
+    with open(tmp, "w") as f:
+        f.write(new)
+    os.replace(tmp, RESOLV)
+    return nameservers(new)[-1]
 
 
 def _link_up(p: str) -> None:
@@ -254,6 +298,11 @@ def main() -> int:
     for _ in range(45):                       # (DHCP on the configured port may take a while)
         if has_ipv4():
             remember(_configured(), {p: mac_of(p) for p in ports})      # (reachable as set up: note which card is which)
+            try:
+                if d := ensure_dns():
+                    print(f"no DNS server was set: using the router {d}", flush=True)
+            except OSError as e:
+                print(f"couldn't set a DNS server: {e}", flush=True)
             return 0
         time.sleep(1)
     if not ports:
