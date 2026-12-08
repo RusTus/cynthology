@@ -271,7 +271,11 @@ def ensure_dns() -> str:
     with open(tmp, "w") as f:
         f.write(new)
     os.replace(tmp, RESOLV)
-    return nameservers(new)[-1]
+    d = nameservers(new)[-1]
+    if not os.path.exists(RESOLV + ".head"):          # (dhcpcd rewrites resolv.conf: it keeps what's in .head)
+        with open(RESOLV + ".head", "w") as f:
+            f.write(f"# Managed by Cynthology (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\nnameserver {d}\n")
+    return d
 
 
 def _link_up(p: str) -> None:

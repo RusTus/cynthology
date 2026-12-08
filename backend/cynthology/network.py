@@ -26,6 +26,29 @@ IFACES = os.path.join(ETC, "network", "interfaces")
 BACKUP = IFACES + ".cyn-previous"
 RESOLV = os.path.join(ETC, "resolv.conf")
 RESOLV_BACKUP = RESOLV + ".cyn-previous"
+HEAD_MARK = "# Managed by Cynthology"
+
+
+def _head() -> str:
+    return RESOLV + ".head"        # dhcpcd (Debian 13's DHCP client) rewrites resolv.conf and puts this first
+
+
+def _rm(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+def write_dns(servers: list[str]) -> None:
+    """The DNS servers, in resolv.conf and - so a DHCP client rewriting resolv.conf keeps them - resolv.conf.head.
+    A resolv.conf.head someone else wrote is left alone."""
+    if not servers or os.path.islink(RESOLV):
+        return
+    lines = "".join(f"nameserver {d}\n" for d in servers)
+    write_atomic(RESOLV, HEAD_MARK + "\n" + lines)
+    if not os.path.exists(_head()) or _read(_head()).startswith(HEAD_MARK):
+        write_atomic(_head(), HEAD_MARK + " (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\n" + lines)
 CFG = os.path.join(STATE_DIR, "network.json")
 PUBLIC_DNS = ["1.1.1.1", "8.8.8.8"]          # Cloudflare, Google - only when no other DNS server is known
 ROLLBACK_SECONDS = 180      # (time to accept the browser's certificate warning at a new address)
@@ -357,6 +380,10 @@ def apply(body: NetConfig, user=Depends(require_admin)):
         shutil.copy2(IFACES, BACKUP)
     if os.path.exists(RESOLV) and not os.path.islink(RESOLV):
         shutil.copy2(RESOLV, RESOLV_BACKUP)
+    if os.path.exists(_head()):
+        shutil.copy2(_head(), _head() + ".cyn-previous")
+    else:
+        _rm(_head() + ".cyn-previous")
     # 1. arm the rollback BEFORE touching anything
     if not DEV:
         run(["systemd-run", f"--on-active={ROLLBACK_SECONDS}", "--timer-property=AccuracySec=1s", "--unit=cyn-net-rollback", "--collect",
@@ -370,8 +397,7 @@ def apply(body: NetConfig, user=Depends(require_admin)):
     # 2. write and activate
     write_atomic(IFACES + ".tmp", render(body))
     os.replace(IFACES + ".tmp", IFACES)
-    if body.dns and not os.path.islink(RESOLV):
-        write_atomic(RESOLV, "# Managed by Cynthology\n" + "".join(f"nameserver {d}\n" for d in body.dns))
+    write_dns(body.dns)
     if not DEV:
         # restart networking in 2 s, from systemd, so this HTTP response still reaches the browser
         run(["systemd-run", "--on-active=2", "--unit=cyn-net-apply", "--collect", "/usr/lib/cynthology/net-restart"])
@@ -422,6 +448,10 @@ def rollback() -> None:
         shutil.copy2(BACKUP, IFACES)
     if os.path.exists(RESOLV_BACKUP):
         shutil.copy2(RESOLV_BACKUP, RESOLV)
+    if os.path.exists(_head() + ".cyn-previous"):
+        shutil.copy2(_head() + ".cyn-previous", _head())
+    elif _read(_head()).startswith(HEAD_MARK):
+        _rm(_head())
     os.remove(pend)
     _restart_networking()
     from .backup import _alert   # logs + emails

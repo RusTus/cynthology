@@ -119,5 +119,6 @@ def test_ensure_dns_and_health(tmp_path, monkeypatch):
     monkeypatch.setattr(nf, "_gateway", lambda: "10.1.1.1")
     assert nf.ensure_dns() == "10.1.1.1"
     assert nf.nameservers(rc.read_text()) == ["10.1.1.1"]
+    assert nf.nameservers((tmp_path / "resolv.conf.head").read_text()) == ["10.1.1.1"]
     assert nf.ensure_dns() == ""                      # (already set: left alone)
     assert "network-no-dns" not in nf.health_issues()
