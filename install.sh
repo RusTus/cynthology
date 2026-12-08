@@ -206,6 +206,10 @@ cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cynthology dev
 [ -f "$SRC/BUILD" ] && install -m 644 "$SRC/BUILD" /etc/cynthology-build.json
 
 udevadm control --reload-rules 2>/dev/null || true
+# card readers already plugged in: look for cards going in/out now, not only after a restart (udev rule does it later)
+for d in /sys/block/sd*; do
+  [ "$(cat "$d/removable" 2>/dev/null)" = 1 ] && readlink -f "$d" | grep -q /usb && [ -w "$d/events_poll_msecs" ] && echo 2000 > "$d/events_poll_msecs" 2>/dev/null || true
+done
 if [ "$CHROOT" = 1 ]; then
   systemctl enable cynthology-ui cynthology-snapshots.timer cynthology-health.timer cynthology-backup.timer cynthology-pkgupdate.timer cynthology-repl.timer cynthology-scrub.timer cynthology-ddns.timer cynthology-cloudsync.timer cynthology-m365.timer cynthology-vmware.timer cynthology-antivirus.timer cynthology-pcbackup.timer cynthology-surveillance.timer cynthology-search.timer cynthology-photos.timer cynthology-autoupdate.timer cynthology-shield.timer cynthology-issue cynthology-netfallback cynthology-vmports cynthology-firewall cynthology-unlock cynthology-power cynthology-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl enable wsdd2 2>/dev/null || systemctl enable wsdd 2>/dev/null || true

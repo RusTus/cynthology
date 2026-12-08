@@ -182,6 +182,21 @@ def cleanup_removed() -> None:
         shares_mod.write_configs([s for s in shares if s["name"] not in names])
 
 
+def media_changed(kname: str, tries: int = 6) -> list[str]:
+    """A card went in or out of a card reader that stays plugged in (no new device, a media change):
+    drop the shares of a card taken out, mount a card put in (its partitions take a moment to show)."""
+    cleanup_removed()
+    for i in range(tries):
+        devs = _lsblk(f"/dev/{kname}") if os.path.exists(f"/dev/{kname}") else []
+        if not devs or not int(devs[0].get("size") or 0):
+            return []                                   # (slot empty: card taken out)
+        if any(p.get("fstype") in SUPPORTED for p in (devs[0].get("children") or [devs[0]])):
+            return mount_disk(kname)
+        if i < tries - 1:
+            time.sleep(1)
+    return []
+
+
 # ---------- API ----------
 
 @router.get("")
@@ -260,6 +275,8 @@ if __name__ == "__main__":
             print("mounted", mount_disk(kname))
         elif action == "remove":
             cleanup_removed()
+        elif action == "change":
+            print("mounted", media_changed(kname))
     except Exception as e:
         print("usb:", e, file=sys.stderr)
         sys.exit(1)

@@ -1,3 +1,7 @@
 # Cynthology: mount external USB drives as shared folders (usbshareN) when they are plugged in.
 ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cyn-usb@%k.service"
 ACTION=="remove", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", RUN+="/bin/systemctl --no-block start cyn-usb-removed.service"
+# Card readers stay plugged in, so a card going in is no new device: have the kernel check the slots
+# every 2 s, and mount (or clean up after) a card when it goes in (or out).
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", ATTR{removable}=="1", TEST=="events_poll_msecs", ATTR{events_poll_msecs}="2000"
+ACTION=="change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", ENV{DISK_MEDIA_CHANGE}=="1", RUN+="/bin/systemctl --no-block restart cyn-usb-media@%k.service"
