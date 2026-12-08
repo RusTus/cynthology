@@ -29,6 +29,7 @@ STATE = "/run/cynthology/net-fallback.json"
 PORTS = os.path.join(STATE_DIR, "network-ports.json")      # configured port name -> its card's MAC address
 IFACES_TMP = "/run/cynthology/fallback-interfaces"
 RESOLV = "/etc/resolv.conf"
+FALLBACK_DNS = "1.1.1.1"
 
 
 def _read(path: str) -> str:
@@ -247,8 +248,9 @@ def dns_fix(resolv: str, gateway: str) -> str | None:
     if nameservers(resolv) or not gateway:
         return None
     return ("# Managed by Cynthology: no DNS server was set, so the router (default gateway) is used.\n"
-            "# Change it in Control Panel > Network > General.\n" + resolv.rstrip() + ("\n" if resolv.strip() else "") +
-            f"nameserver {gateway}\n")
+            "# Change it in Control Panel > Network > General. 1.1.1.1 only answers when the router doesn't: some routers\n"
+            "# drop the paired IPv4+IPv6 questions Docker asks, so app downloads failed with only the router.\n" +
+            resolv.rstrip() + ("\n" if resolv.strip() else "") + f"nameserver {gateway}\nnameserver {FALLBACK_DNS}\n")
 
 
 def _gateway() -> str:
@@ -271,10 +273,11 @@ def ensure_dns() -> str:
     with open(tmp, "w") as f:
         f.write(new)
     os.replace(tmp, RESOLV)
-    d = nameservers(new)[-1]
+    d = nameservers(new)[0]
     if not os.path.exists(RESOLV + ".head"):          # (dhcpcd rewrites resolv.conf: it keeps what's in .head)
         with open(RESOLV + ".head", "w") as f:
-            f.write(f"# Managed by Cynthology (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\nnameserver {d}\n")
+            f.write("# Managed by Cynthology (Control Panel > Network > General) - put first in resolv.conf by dhcpcd\n"
+                    f"nameserver {d}\nnameserver {FALLBACK_DNS}\n")
     return d
 
 

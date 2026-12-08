@@ -107,7 +107,7 @@ def test_dns_fix_uses_the_router_only_when_there_is_none():
     assert nf.dns_fix("nameserver 1.1.1.1\n", "10.1.1.1") is None
     assert nf.dns_fix("", "") is None
     new = nf.dns_fix("search lan\n", "10.1.1.1")
-    assert nf.nameservers(new) == ["10.1.1.1"] and "search lan" in new
+    assert nf.nameservers(new) == ["10.1.1.1", "1.1.1.1"] and "search lan" in new     # (router first, a fallback after)
 
 
 def test_ensure_dns_and_health(tmp_path, monkeypatch):
@@ -118,7 +118,7 @@ def test_ensure_dns_and_health(tmp_path, monkeypatch):
     assert "network-no-dns" in nf.health_issues()
     monkeypatch.setattr(nf, "_gateway", lambda: "10.1.1.1")
     assert nf.ensure_dns() == "10.1.1.1"
-    assert nf.nameservers(rc.read_text()) == ["10.1.1.1"]
-    assert nf.nameservers((tmp_path / "resolv.conf.head").read_text()) == ["10.1.1.1"]
+    assert nf.nameservers(rc.read_text()) == ["10.1.1.1", "1.1.1.1"]
+    assert nf.nameservers((tmp_path / "resolv.conf.head").read_text()) == ["10.1.1.1", "1.1.1.1"]
     assert nf.ensure_dns() == ""                      # (already set: left alone)
     assert "network-no-dns" not in nf.health_issues()
