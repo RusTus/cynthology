@@ -73,7 +73,9 @@ const AIModels = {
         }
         return h("div", { class: "aim-row" + (m.fit === "no" ? " aim-no" : ""), "data-model": m.name },
           h("div", { class: "aim-main" },
-            h("div", {}, h("b", { translate: "no" }, m.name), " ", h("span", { class: `pill ${cls}`, title: t(label) }, `${icon} ${t(label)}`),
+            h("div", {}, h("b", { translate: "no" }, m.name), " ",
+              m.score ? h("span", { class: "aim-score", title: t("Our rating of its answers at what it's made for - an opinion, not speed") }, "★ " + m.score.toFixed(1)) : null, " ",
+              h("span", { class: `pill ${cls}`, title: t(label) }, `${icon} ${t(label)}`),
               m.assistant ? h("span", { class: "pill", title: t("Uses the NAS Assistant's look-up tools well") }, "✨ " + t("Assistant")) : null),
             m.maker ? h("div", { class: "aim-maker muted" }, t("From") + ": " + t(m.maker)) : null,
             m.use ? h("div", { class: "aim-use" }, h("b", {}, t("Best for") + ": "), t(m.use)) : null,
@@ -88,6 +90,7 @@ const AIModels = {
           d.card_gb ? t("This NAS: graphics card with {card} GB, {mem} GB of memory.").replace("{card}", d.card_gb).replace("{mem}", d.memory_gb)
             : t("This NAS: no NVIDIA graphics card (or no driver yet) - models run on the processor, {mem} GB of memory.").replace("{mem}", d.memory_gb),
           " ", t("These are free, open models that run privately on this NAS - smaller relatives of the big chat apps, not the apps themselves (ChatGPT, Gemini, Claude or Grok run in their makers' data centres)."),
+          " ", t("★ is our own rating out of 5 for how good its answers are at what it's made for - an opinion, not a test score, and not speed (the coloured badge shows how fast it runs here)."),
           " ", t("Start with a ⚡ one. Bigger models make fewer mistakes but answer more slowly; every model can still make things up, so check names, numbers and dates.")),
         h("div", { class: "note aim-private" }, "🔒 ", t("Private: every model here runs only on this NAS. A model is a data file, not a program - it can't send anything anywhere. The NAS goes online only to download a model (from ollama.com); your chats, documents and photos stay here. Open WebUI's usage statistics, community sharing and update check are switched off.")),
         h("div", { class: "aim-tasks" }, h("b", {}, t("Pick by what you want to do")),

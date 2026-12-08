@@ -100,6 +100,9 @@ PREFS = {"date": ("auto", "ymd", "dmy", "mdy"), "time": ("auto", "24", "12"), "i
          "wall": ("default", "ocean", "dusk", "forest", "graphite", "aurora", "custom"), "resume": (True, False)}
 
 
+PIN_RE = re.compile(r"(ext-)?[a-z0-9][a-z0-9-]{0,40}")
+
+
 class Profile(BaseModel):
     full_name: str | None = None
     email: str | None = None
@@ -126,6 +129,11 @@ def put(body: Profile, user: dict = Depends(current_user)):
         if body.prefs is not None:
             prefs = p.setdefault("prefs", {})
             for k, v in body.prefs.items():
+                if k in ("desktop", "taskbar"):      # pinned apps: window ids, in order
+                    if not (isinstance(v, list) and len(v) <= 80 and all(isinstance(x, str) and PIN_RE.fullmatch(x) for x in v)):
+                        raise HTTPException(400, f"bad list of apps for {k}")
+                    prefs[k] = list(dict.fromkeys(v))
+                    continue
                 if k not in PREFS or v not in PREFS[k]:
                     raise HTTPException(400, f"unknown setting {k}={v!r}")
                 prefs[k] = v

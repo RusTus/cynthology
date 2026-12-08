@@ -727,3 +727,15 @@ table.prot td { vertical-align: top; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; }
 a.btn.disabled { opacity: .5; pointer-events: none; }
+.aim-score { color: #f5b301; font-weight: 600; white-space: nowrap; }
+.applaunch .al-direct label { display: inline-flex; gap: 6px; align-items: center; margin-right: 16px; }
+/* taskbar pins and the right-click menu for app icons */
+.pins { display: flex; gap: 2px; align-items: center; }
+.pins:not(:empty) { margin-right: 6px; padding-right: 6px; border-right: 1px solid rgba(255,255,255,.15); }
+.pins .launch { padding: 4px; gap: 0; border-radius: 6px; }
+.pins .launch:hover { background: rgba(255,255,255,.14); }
+.pins .launch img, .pins .launch .app-tile { box-shadow: none; }
+.pin-menu { position: fixed; z-index: 100000; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); padding: 4px; display: grid; min-width: 180px; }
+.pin-menu button { background: none; border: 0; color: inherit; text-align: left; padding: 7px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+.pin-menu button:hover { background: var(--accent-2); }

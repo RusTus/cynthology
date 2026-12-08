@@ -101,9 +101,10 @@ WM.register("appcenter", {
               p.url && p.running ? h("a", { class: "btn primary", target: "_blank", href: `${p.url.protocol}://${location.hostname}:${p.url.port}${p.url.path}` }, "Open") : null,
               p.startable ? h("button", { class: "btn", onclick: async () => { await act(() => API.post(`/api/packages/installed/${p.package}/${p.running ? "stop" : "start"}`)); renderInstalled(); } }, p.running ? "Stop" : "Run") : null,
               p.standin && p.used_by && p.used_by.length ? null : h("button", { class: "btn danger", onclick: async () => {
-                const keep = confirm(`Uninstall ${p.dname}?\n\nOK = keep its settings/data for a later reinstall\nCancel = choose again`);
-                if (!keep && !confirm(`Erase ALL data of ${p.dname}? This cannot be undone.`)) return;
-                await act(() => API.del(`/api/packages/installed/${p.package}?keep_data=${keep}`), `${p.dname} uninstalled`);
+                const how = await uninstallAsk(p.dname, t("Its settings and data are kept, so a later reinstall picks up where you left off."),
+                  t("All of its settings and data"));
+                if (!how) return;
+                await uninstallRun(p.dname, () => API.del(`/api/packages/installed/${p.package}?keep_data=${how === "keep"}`));
                 st.catalog = null; renderInstalled();
               } }, "Uninstall"))))))
           : installedCt.length ? null : h("p", { class: "muted" }, "Nothing installed yet."),
@@ -216,11 +217,12 @@ WM.register("appcenter", {
         h("button", { class: "btn danger", onclick: async () => {
           if (a.holds_data) {
             if (!confirm(`Stop ${a.name}?\n\nIts data lives inside its container and is kept; start it again in Container Manager → Projects → ${a.project}.`)) return;
-            await act(() => API.post(`/api/apps/${a.id}/uninstall`), `${a.name} stopped`); return back();
+            await uninstallRun(a.name, () => API.post(`/api/apps/${a.id}/uninstall`), t("Stopping"), "stopped"); return back();
           }
-          if (!confirm(`Uninstall ${a.name}?\n\nIts data folder (docker/${a.project}) is kept for a later reinstall.`)) return;
-          const erase = confirm(`Also ERASE ${a.name}'s data (docker/${a.project})? This cannot be undone.\n\nOK = erase, Cancel = keep`);
-          await act(() => API.post(`/api/apps/${a.id}/uninstall?delete_data=${erase}`), `${a.name} uninstalled`); back();
+          const how = await uninstallAsk(a.name, t("Its data folder is kept for a later reinstall:") + ` docker/${a.project}`,
+            t("Its data folder") + ` docker/${a.project}`);
+          if (!how) return;
+          await uninstallRun(a.name, () => API.post(`/api/apps/${a.id}/uninstall?delete_data=${how === "erase"}`)); back();
         } }, a.holds_data ? "Stop" : "Uninstall")];
     }
 
@@ -296,6 +298,35 @@ WM.register("appcenter", {
 });
 
 // Package wizard texts come from third-party feeds: show them as plain text (line breaks kept), never as HTML.
+// Uninstall: two named choices (keep the data / erase it), erasing asks once more. Resolves "keep", "erase" or null.
+function uninstallAsk(name, keepText, eraseWhat) {
+  return new Promise((done) => {
+    let close;
+    const finish = (v) => { close(); done(v); };
+    const card = h("div");
+    const first = () => card.replaceChildren(
+      h("p", {}, h("b", {}, t("Uninstall, keep data:")), " ", keepText),
+      h("p", {}, h("b", {}, t("Uninstall and erase data:")), " ", eraseWhat, " ", t("is deleted for good.")),
+      h("div", { class: "toolbar", style: "justify-content:flex-end;flex-wrap:wrap;margin-top:14px" },
+        h("button", { class: "btn", onclick: () => finish(null) }, t("Cancel")),
+        h("button", { class: "btn danger", onclick: second }, t("Uninstall and erase data")),
+        h("button", { class: "btn primary", onclick: () => finish("keep") }, t("Uninstall, keep data"))));
+    const second = () => card.replaceChildren(
+      h("div", { class: "note warn" }, eraseWhat, " ", t("is deleted for good. This cannot be undone.")),
+      h("div", { class: "toolbar", style: "justify-content:flex-end;margin-top:14px" },
+        h("button", { class: "btn", onclick: first }, t("Back")),
+        h("button", { class: "btn danger", onclick: () => finish("erase") }, t("Erase everything"))));
+    first();
+    close = modal(t("Uninstall") + ` ${name}?`, card, []);
+  });
+}
+
+// Shows "Uninstalling…" until the NAS is done, then says so.
+async function uninstallRun(name, fn, doing = t("Uninstalling"), doneWord = "uninstalled") {
+  const close = modal(`${doing} ${name}…`, h("p", { class: "muted" }, t("This can take a minute. Please wait.")), []);
+  try { await act(fn, `${name} ${t(doneWord)}`); } finally { close(); }
+}
+
 function wizText(html) {
   const doc = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>/gi, "\n"), "text/html");
   return h("span", { style: "white-space:pre-line" }, doc.body.textContent || "");

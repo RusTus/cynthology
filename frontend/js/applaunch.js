@@ -23,16 +23,18 @@ const AppLaunch = {
     menu.querySelectorAll(".launch.ext").forEach((b) => b.remove());
     for (const a of this.apps) {
       const id = this.wid(a);
-      WM.register(id, { name: a.name, icon: a.name.trim().charAt(0).toUpperCase(), color: this.color(a.name), w: 560, h: 330,
+      WM.register(id, { name: a.name, short: a.name.replace(/\s*\([^)]*\)\s*$/, ""),       // (the menu: without the "(…)")
+                        icon: a.name.trim().charAt(0).toUpperCase(), color: this.color(a.name), w: 560, h: 370, ext: true,
+                        tile: (size) => this.tile(a, size),
+                        launch: () => {
+                          const cur = this.apps.find((x) => x.id === a.id) || a;
+                          if (cur.url && cur.running && this.direct().includes(a.id)) window.open(cur.url, "_blank", "noopener");
+                          else WM.open(id);
+                        },
                         open: (body, win) => this.window(a.id, body, win) });
-      const b = h("button", { class: "launch ext", "data-app": id, title: a.url || a.name, onclick: () => {
-        menu.classList.add("hidden");
-        const cur = this.apps.find((x) => x.id === a.id) || a;
-        if (cur.url && cur.running && this.direct().includes(a.id)) window.open(cur.url, "_blank", "noopener");
-        else WM.open(id);
-      } }, this.tile(a, 48), a.name.replace(/\s*\([^)]*\)\s*$/, ""));      // (the menu shows the short name)
-      menu.append(b);
+      menu.append(launcher(id));
     }
+    if (typeof Pins !== "undefined") Pins.render();
     if (typeof fitMenu === "function") fitMenu();
   },
 
@@ -91,6 +93,9 @@ const AppLaunch = {
             ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null),
         !a.running && !this.admin ? h("p", { class: "muted" }, t("It's stopped - an administrator can start it.")) : null,
         a.url ? h("label", { class: "al-direct" }, direct, " ", t("Open the app directly from the menu next time (in this browser)")) : null,
+        h("div", { class: "al-direct" },
+          h("label", {}, h("input", { type: "checkbox", checked: Pins.has("desktop", this.wid(a)), onchange: () => Pins.toggle("desktop", this.wid(a)) }), " ", t("Pin to desktop")),
+          h("label", {}, h("input", { type: "checkbox", checked: Pins.has("taskbar", this.wid(a)), onchange: () => Pins.toggle("taskbar", this.wid(a)) }), " ", t("Pin to taskbar"))),
         this.admin ? h("div", { class: "al-more" }, h("span", { class: "muted" }, t("Manage:")), " ",
           h("button", { class: "linkbtn", onclick: () => WM.open("appcenter") }, t("Package Center")),
           a.project ? [" · ", h("button", { class: "linkbtn", onclick: () => WM.open("containers") }, t("Container Manager")),

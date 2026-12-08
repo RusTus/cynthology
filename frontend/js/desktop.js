@@ -131,11 +131,51 @@ async function applyPortal() {
   else if (WALLPAPERS[p.background]) login.style.background = WALLPAPERS[p.background];
 }
 
-function launcher(id) {
+function launcher(id, size = 48, label = true) {
   const a = WM.apps[id];
-  return h("button", { class: "launch", "data-app": id, onclick: () => { document.getElementById("menu").classList.add("hidden"); WM.open(id); } },
-    appTile(id, 48), a.name);
+  const go = () => { document.getElementById("menu").classList.add("hidden"); a.launch ? a.launch() : WM.open(id); };
+  return h("button", { class: "launch" + (a.ext ? " ext" : ""), "data-app": id, title: label ? null : a.name, onclick: go },
+    a.tile ? a.tile(size) : appTile(id, size), label ? (a.short || a.name) : null);
 }
+
+// Pinned apps: on the desktop and on the taskbar. Every app is in the main menu; right-click one (anywhere) to pin it.
+// Saved with the account, so the same pins show in every browser.
+const Pins = {
+  list(kind) { return kind === "desktop" ? (PREFS.desktop || DESKTOP_APPS) : (PREFS.taskbar || []); },
+  has(kind, id) { return this.list(kind).includes(id); },
+  // shown only if the app is in this person's menu (apps they can't use are left out of it)
+  usable(id) { return !!WM.apps[id] && !!document.querySelector(`#menu .launch[data-app="${CSS.escape(id)}"]`); },
+  async toggle(kind, id) {
+    const l = this.list(kind).filter((x) => x !== id);
+    if (!this.has(kind, id)) l.push(id);
+    PREFS[kind] = l;
+    this.render();
+    try { await API.put("/api/account", { prefs: { [kind]: l } }); } catch (e) { toast("Error: " + e.message); }
+  },
+  render() {
+    const icons = document.getElementById("icons"), pins = document.getElementById("pins");
+    if (!icons || !pins) return;
+    icons.replaceChildren(...this.list("desktop").filter((id) => this.usable(id)).map((id) => launcher(id)));
+    pins.replaceChildren(...this.list("taskbar").filter((id) => this.usable(id)).map((id) => launcher(id, 22, false)));
+  },
+  // right-click menu for an app icon
+  menu(e) {
+    const b = e.target.closest(".launch[data-app]");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = b.dataset.app;
+    document.querySelectorAll(".pin-menu").forEach((m) => m.remove());
+    const item = (kind, on, off) => h("button", { onclick: () => { m.remove(); this.toggle(kind, id); } }, this.has(kind, id) ? t(off) : t(on));
+    const m = h("div", { class: "pin-menu" },
+      h("button", { onclick: () => { m.remove(); b.click(); } }, t("Open")),
+      item("desktop", "📌 Pin to desktop", "Remove from desktop"),
+      item("taskbar", "📌 Pin to taskbar", "Remove from taskbar"));
+    m.style.left = Math.min(e.clientX, innerWidth - 200) + "px";
+    m.style.top = Math.min(e.clientY, innerHeight - 130) + "px";
+    document.body.append(m);
+    setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }));
+  },
+};
 
 // The app menu grows sideways (more columns) rather than down past the bottom of the screen.
 function fitMenu() {
@@ -159,9 +199,13 @@ function startDesktop(me) {
   document.getElementById("usb-btn").replaceChildren(svgIcon("eject", 18));
   document.getElementById("search-btn").replaceChildren(svgIcon("search", 18));
   document.getElementById("search-btn").onclick = () => WM.open("search");
-  document.getElementById("icons").append(...DESKTOP_APPS.map(launcher));
-  document.getElementById("menu").append(...Object.keys(WM.apps).map(launcher));
+  document.getElementById("menu").append(...Object.keys(WM.apps).map((id) => launcher(id)));
+  Pins.render();
   AppLaunch.refresh();                                   // installed apps and packages, after the built-in ones
+  for (const where of ["menu", "icons", "pins"]) document.getElementById(where).addEventListener("contextmenu", (e) => Pins.menu(e));
+  let pinT = null;                                       // apps taken out of the menu later (rights) leave the pins too
+  new MutationObserver(() => { clearTimeout(pinT); pinT = setTimeout(() => Pins.render(), 100); })
+    .observe(document.getElementById("menu"), { childList: true });
 
   const toggle = (id) => (e) => { e.stopPropagation(); document.getElementById(id).classList.toggle("hidden"); };
   document.getElementById("menu-btn").onclick = (e) => {
@@ -194,6 +238,7 @@ function startDesktop(me) {
     if (m.photos === false) document.querySelectorAll('.launch[data-app="photos"]').forEach((b) => b.remove());
     if (m.dav === false) document.querySelectorAll('.launch[data-app="calendar"], .launch[data-app="contacts"]').forEach((b) => b.remove());
   }).catch(() => {});
+  Pins.render();                                          // (without the apps just left out above)
   API.get("/api/account").then(async (a) => { await applyPrefs(a.prefs); if (!boot.after) reopenWindows(); }).catch(() => {});
   if (boot.after) boot.after();
   else if (me.admin) API.get("/api/setup/status").then((s) => s.needs_setup && runSetupWizard());

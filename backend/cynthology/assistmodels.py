@@ -100,6 +100,17 @@ MAKERS = {
 }
 
 
+# Our own rating out of 5: how good its answers are at what it's made for (an opinion from using them and
+# from what people report - not a benchmark, and not speed: the fit badge says how fast it runs here).
+SCORES = {
+    "qwen2.5:3b": 2.6, "qwen2.5:7b": 3.4, "llama3.1:8b": 3.3, "gemma3:12b": 3.8, "qwen2.5:14b": 3.9, "qwen3:14b": 4.1,
+    "phi4:14b": 3.9, "qwen2.5-coder:14b": 4.0, "gpt-oss:20b": 4.3, "qwen3:30b-a3b": 4.4, "gemma3:27b": 4.3,
+    "qwen3:32b": 4.5, "llama3.3:70b": 4.6,
+    "minicpm-v": 3.8, "moondream": 2.8, "granite3.3:8b": 3.4, "hermes3:8b": 3.4, "dolphin3:8b": 3.2, "cogito:14b": 4.0,
+    "olmo2:13b": 3.5, "mistral-small3.2:24b": 4.4, "devstral:24b": 4.2, "command-r:35b": 3.9,
+}
+
+
 def maker(name: str) -> str:
     return next((v for k, v in MAKERS.items() if name.startswith(k)), "")
 
@@ -163,7 +174,7 @@ def library(_=Depends(require_admin)):
     have = installed()
     with _lock:
         pulls = {k: dict(v) for k, v in _pulls.items()}
-    rows = [{"name": n, "download_gb": dl, "fit": rate(need, act, card, memory), "good": good, "bad": bad, "assistant": tools, "use": USES.get(n, ""), "maker": maker(n), "gem": n in GEMS,
+    rows = [{"name": n, "download_gb": dl, "fit": rate(need, act, card, memory), "good": good, "bad": bad, "assistant": tools, "use": USES.get(n, ""), "maker": maker(n), "gem": n in GEMS, "score": SCORES.get(n),
              "installed": n in have, "size": have.get(n, 0), "pull": pulls.get(n)} for n, dl, need, act, good, bad, tools in LIBRARY]
     fits = {r["name"]: r["fit"] for r in rows}
     tasks = [{"task": task, "model": next((m for m in ms if fits.get(m) in ("card", "split")),

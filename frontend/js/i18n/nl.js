@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3489 entries.
+// Generated from the English UI strings (see i18n.js). 3513 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3488,5 +3488,29 @@ i18nAdd("nl", {
 "It's stopped - an administrator can start it.": "Hij is gestopt - een beheerder kan hem starten.",
 "Open the app directly from the menu next time (in this browser)": "De app de volgende keer direct vanuit het menu openen (in deze browser)",
 "Manage:": "Beheren:",
-"Package Center": "Pakketcentrum"
+"Package Center": "Pakketcentrum",
+"Show it on the desktop (in this browser)": "Op het bureaublad tonen (in deze browser)",
+"Its settings and data are kept, so a later reinstall picks up where you left off.": "De instellingen en gegevens blijven bewaard, zodat een latere herinstallatie verdergaat waar u was.",
+"All of its settings and data": "Alle instellingen en gegevens",
+"Its data folder is kept for a later reinstall:": "De gegevensmap blijft bewaard voor een latere herinstallatie:",
+"Its data folder": "De gegevensmap",
+"Uninstall, keep data:": "Verwijderen, gegevens bewaren:",
+"Uninstall and erase data:": "Verwijderen en gegevens wissen:",
+"is deleted for good.": "wordt definitief verwijderd.",
+"Uninstall and erase data": "Verwijderen en gegevens wissen",
+"Uninstall, keep data": "Verwijderen, gegevens bewaren",
+"is deleted for good. This cannot be undone.": "wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.",
+"Erase everything": "Alles wissen",
+"Uninstall": "Verwijderen",
+"Uninstalling": "Bezig met verwijderen:",
+"This can take a minute. Please wait.": "Dit kan een minuut duren. Even geduld.",
+"uninstalled": "verwijderd",
+"Our rating of its answers at what it's made for - an opinion, not speed": "Ons cijfer voor de antwoorden waarvoor het gemaakt is - een mening, niet de snelheid",
+"★ is our own rating out of 5 for how good its answers are at what it's made for - an opinion, not a test score, and not speed (the coloured badge shows how fast it runs here).": "★ is ons eigen cijfer (van 5) voor hoe goed de antwoorden zijn waarvoor het gemaakt is - een mening, geen testscore en niet de snelheid (het gekleurde label toont hoe snel het hier draait).",
+"Pin to desktop": "Vastmaken aan bureaublad",
+"Pin to taskbar": "Vastmaken aan taakbalk",
+"📌 Pin to desktop": "📌 Vastmaken aan bureaublad",
+"📌 Pin to taskbar": "📌 Vastmaken aan taakbalk",
+"Remove from desktop": "Verwijderen van bureaublad",
+"Remove from taskbar": "Verwijderen van taakbalk"
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3512 entries.
+// Generated from the English UI strings (see i18n.js). 3536 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3511,5 +3511,29 @@ i18nAdd("de", {
 "It's stopped - an administrator can start it.": "Sie ist gestoppt - ein Administrator kann sie starten.",
 "Open the app directly from the menu next time (in this browser)": "Die App beim nächsten Mal direkt aus dem Menü öffnen (in diesem Browser)",
 "Manage:": "Verwalten:",
-"Package Center": "Paket-Zentrum"
+"Package Center": "Paket-Zentrum",
+"Show it on the desktop (in this browser)": "Auf dem Desktop anzeigen (in diesem Browser)",
+"Its settings and data are kept, so a later reinstall picks up where you left off.": "Einstellungen und Daten bleiben erhalten, eine spätere Neuinstallation macht dort weiter, wo Sie aufgehört haben.",
+"All of its settings and data": "Alle Einstellungen und Daten",
+"Its data folder is kept for a later reinstall:": "Der Datenordner bleibt für eine spätere Neuinstallation erhalten:",
+"Its data folder": "Der Datenordner",
+"Uninstall, keep data:": "Deinstallieren, Daten behalten:",
+"Uninstall and erase data:": "Deinstallieren und Daten löschen:",
+"is deleted for good.": "wird endgültig gelöscht.",
+"Uninstall and erase data": "Deinstallieren und Daten löschen",
+"Uninstall, keep data": "Deinstallieren, Daten behalten",
+"is deleted for good. This cannot be undone.": "wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+"Erase everything": "Alles löschen",
+"Uninstall": "Deinstallieren",
+"Uninstalling": "Wird deinstalliert:",
+"This can take a minute. Please wait.": "Das kann eine Minute dauern. Bitte warten.",
+"uninstalled": "deinstalliert",
+"Our rating of its answers at what it's made for - an opinion, not speed": "Unsere Bewertung seiner Antworten für das, wofür es gemacht ist - eine Meinung, nicht die Geschwindigkeit",
+"★ is our own rating out of 5 for how good its answers are at what it's made for - an opinion, not a test score, and not speed (the coloured badge shows how fast it runs here).": "★ ist unsere eigene Bewertung (von 5), wie gut seine Antworten bei dem sind, wofür es gemacht ist - eine Meinung, kein Testergebnis und nicht die Geschwindigkeit (das farbige Abzeichen zeigt, wie schnell es hier läuft).",
+"Pin to desktop": "An den Desktop anheften",
+"Pin to taskbar": "An die Taskleiste anheften",
+"📌 Pin to desktop": "📌 An den Desktop anheften",
+"📌 Pin to taskbar": "📌 An die Taskleiste anheften",
+"Remove from desktop": "Vom Desktop entfernen",
+"Remove from taskbar": "Von der Taskleiste entfernen"
 });

@@ -213,7 +213,7 @@ const WALLPAPERS = {
   graphite: "linear-gradient(135deg, #15181d, #3a414c)",
   aurora: "radial-gradient(ellipse at 20% 10%, #2dd4bf55, transparent 55%), radial-gradient(ellipse at 80% 30%, #7c3aed66, transparent 50%), linear-gradient(160deg, #0b1220, #12253a)",
 };
-const PREFS = { date: "auto", time: "auto", icons: "normal", wall: "default", resume: false };
+const PREFS = { date: "auto", time: "auto", icons: "normal", wall: "default", resume: false, desktop: null, taskbar: [] };
 let _wallUrl = null;
 
 async function applyPrefs(prefs) {
@@ -228,6 +228,7 @@ async function applyPrefs(prefs) {
     } catch {}
   }
   document.body.style.background = bg;
+  if (typeof Pins !== "undefined") Pins.render();
 }
 
 // Date & time format: every date the interface shows goes through these three functions.

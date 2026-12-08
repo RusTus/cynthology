@@ -99,3 +99,10 @@ def test_list_download_and_delete(fake):
 def test_pull_rejects_odd_names(fake):
     c, _, _ = fake
     assert c.post("/api/assistant/library/pull", json={"name": "../etc; rm -rf /"}).status_code == 422
+
+
+def test_every_model_has_a_rating():
+    from cynthology import assistmodels as am
+    for m in am.LIBRARY:
+        assert 1 <= am.SCORES[m[0]] <= 5, m[0]
+    assert set(am.SCORES) == am.NAMES

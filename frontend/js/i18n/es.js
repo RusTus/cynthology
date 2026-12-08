@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3547 entries.
+// Generated from the English UI strings (see i18n.js). 3571 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3546,5 +3546,29 @@ i18nAdd("es", {
 "It's stopped - an administrator can start it.": "Está detenida: un administrador puede iniciarla.",
 "Open the app directly from the menu next time (in this browser)": "Abrir la aplicación directamente desde el menú la próxima vez (en este navegador)",
 "Manage:": "Gestionar:",
-"Package Center": "Centro de paquetes"
+"Package Center": "Centro de paquetes",
+"Show it on the desktop (in this browser)": "Mostrarla en el escritorio (en este navegador)",
+"Its settings and data are kept, so a later reinstall picks up where you left off.": "Su configuración y sus datos se conservan, así que una reinstalación posterior continúa donde lo dejó.",
+"All of its settings and data": "Toda su configuración y sus datos",
+"Its data folder is kept for a later reinstall:": "Su carpeta de datos se conserva para una reinstalación posterior:",
+"Its data folder": "Su carpeta de datos",
+"Uninstall, keep data:": "Desinstalar, conservar datos:",
+"Uninstall and erase data:": "Desinstalar y borrar datos:",
+"is deleted for good.": "se borra para siempre.",
+"Uninstall and erase data": "Desinstalar y borrar datos",
+"Uninstall, keep data": "Desinstalar, conservar datos",
+"is deleted for good. This cannot be undone.": "se borra para siempre. No se puede deshacer.",
+"Erase everything": "Borrarlo todo",
+"Uninstall": "Desinstalar",
+"Uninstalling": "Desinstalando",
+"This can take a minute. Please wait.": "Puede tardar un minuto. Espere, por favor.",
+"uninstalled": "desinstalado",
+"Our rating of its answers at what it's made for - an opinion, not speed": "Nuestra valoración de sus respuestas en lo que mejor hace: una opinión, no la velocidad",
+"★ is our own rating out of 5 for how good its answers are at what it's made for - an opinion, not a test score, and not speed (the coloured badge shows how fast it runs here).": "★ es nuestra propia valoración sobre 5 de lo buenas que son sus respuestas en lo que mejor hace: una opinión, no un resultado de pruebas, y no la velocidad (la etiqueta de color indica lo rápido que va aquí).",
+"Pin to desktop": "Anclar al escritorio",
+"Pin to taskbar": "Anclar a la barra de tareas",
+"📌 Pin to desktop": "📌 Anclar al escritorio",
+"📌 Pin to taskbar": "📌 Anclar a la barra de tareas",
+"Remove from desktop": "Quitar del escritorio",
+"Remove from taskbar": "Quitar de la barra de tareas"
 });

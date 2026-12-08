@@ -105,3 +105,13 @@ def test_storage_lists_only_accessible_shares(c, tmp_path, monkeypatch):
     monkeypatch.setattr(files, "access", lambda u, s: "rw" if s["name"] == "a" else None)
     rows = c.get("/api/account/storage", headers=login(c)).json()
     assert [r["name"] for r in rows] == ["a"] and rows[0]["limit"] == 5 * 1024 ** 3 and rows[0]["free"] > 0
+
+
+def test_pinned_apps_saved_with_the_account(c):
+    a = login(c)
+    pins = {"desktop": ["files", "ext-openwebui", "files"], "taskbar": ["assistant"]}
+    assert c.put("/api/account", json={"prefs": pins}, headers=a).status_code == 200
+    got = c.get("/api/account", headers=a).json()["prefs"]
+    assert got["desktop"] == ["files", "ext-openwebui"] and got["taskbar"] == ["assistant"]
+    for bad in (["<img>"], "files", [1], ["x"] * 81, ["../etc"]):
+        assert c.put("/api/account", json={"prefs": {"desktop": bad}}, headers=a).status_code == 400, bad
