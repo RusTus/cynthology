@@ -3398,5 +3398,8 @@
 "Send it by text or email. You can switch it off any time in File Station > Shared links.": "Envoyez-le par SMS ou e-mail. Vous pouvez le désactiver à tout moment dans File Station > Liens partagés.",
 "e.g. fishing trip": "p. ex. partie de pêche",
 "Search what was said": "Chercher dans ce qui a été dit",
-"Your browser can't play this video here - use Download and play it with a player like VLC.": "Votre navigateur ne peut pas lire cette vidéo ici - téléchargez-la et lisez-la avec un lecteur comme VLC."
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Votre navigateur ne peut pas lire cette vidéo ici - téléchargez-la et lisez-la avec un lecteur comme VLC.",
+"Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "La transcription vocale est prête et fonctionne hors ligne - elle ne va jamais sur Internet ; rien ne quitte le NAS.",
+"Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "La transcription vocale récupère son modèle - il faut Internet une seule fois (quelques minutes). Ensuite, elle passe définitivement hors ligne.",
+"Trying again in a few minutes": "Nouvel essai dans quelques minutes"
 }

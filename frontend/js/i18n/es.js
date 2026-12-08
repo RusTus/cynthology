@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3324 entries.
+// Generated from the English UI strings (see i18n.js). 3327 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3323,5 +3323,8 @@ i18nAdd("es", {
 "Send it by text or email. You can switch it off any time in File Station > Shared links.": "Envíelo por SMS o correo. Puede desactivarlo cuando quiera en File Station > Enlaces compartidos.",
 "e.g. fishing trip": "p. ej. excursión de pesca",
 "Search what was said": "Buscar en lo que se dijo",
-"Your browser can't play this video here - use Download and play it with a player like VLC.": "Su navegador no puede reproducir este vídeo aquí: descárguelo y reprodúzcalo con un reproductor como VLC."
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Su navegador no puede reproducir este vídeo aquí: descárguelo y reprodúzcalo con un reproductor como VLC.",
+"Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "Voz a texto está listo y funciona sin conexión - nunca sale a Internet; nada sale del NAS.",
+"Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "Voz a texto está obteniendo su modelo - necesita Internet una vez (unos minutos). Después se pasa a sin conexión para siempre.",
+"Trying again in a few minutes": "Se reintentará en unos minutos"
 });

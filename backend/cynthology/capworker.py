@@ -182,6 +182,14 @@ def _write(path: str, obj: dict) -> None:
     os.replace(tmp, path)
 
 
+def _rm(*paths: str) -> None:
+    for p in paths:
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+
+
 def _unique(path: str) -> str:
     if not os.path.exists(path):
         return path
@@ -249,6 +257,7 @@ def record(job: dict, status_path: str) -> dict:
     t.start()
     rc = proc.wait()
     t.join(5)
+    _rm(preview)
     end = w.t
     st.update(seconds=int(end), why=stopping["why"] or ("time limit" if job.get("max_seconds") and end >= job["max_seconds"] - 2 else ""))
     if not os.path.exists(tmp) or os.path.getsize(tmp) < 1024:
@@ -683,6 +692,7 @@ def preview(job: dict, status_path: str) -> None:
                 st["sound"] = not silent
                 _write(status_path, st)
     rc = proc.wait()
+    _rm(job["preview"])                         # (the last picture of the tape isn't kept)
     st.update(state="idle", error="" if rc in (0, 255, -15) else "\n".join(tail[-4:]))
     _write(status_path, st)
 

@@ -133,10 +133,17 @@ WM.register("capture", {
           x.state === "done" ? h("span", { class: "muted" }, "✓ " + what(x)) :
             h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")),
           x.state === "done" && x.path ? shareBtn(x.path, x.title) : null)),
-        d.speech ? null : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
+        d.speech ? speechLine(d.speech_state || {}) : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
           h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.")),
           h("button", { class: "btn small", onclick: () => WM.open("appcenter") }, t("Open Package Center"))),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.")));
+    }
+
+    function speechLine(sp) {
+      if (sp.offline) return h("div", { class: "muted", style: "font-size:12px" }, "🔒 " + t("Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS."));
+      return h("div", { class: sp.error ? "note warn" : "muted", style: "font-size:12px" },
+        "⏳ " + t("Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good."),
+        sp.error ? h("div", { class: "mono", style: "margin-top:4px" }, `${t("Trying again in a few minutes")}: ${sp.error}`) : null);
     }
 
     function shareBtn(path, title) {

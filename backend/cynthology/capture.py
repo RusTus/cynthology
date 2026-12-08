@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import threading
@@ -186,9 +187,78 @@ def status() -> dict:
     if st.get("state") in BUSY and not _active(UNIT):
         st["state"] = "failed"
         st["error"] = st.get("error") or "the recorder stopped unexpectedly"
+        kept = rescue_unfinished()
+        if kept:
+            st["error"] += f" - what it had recorded is kept as {kept}"
+            st["files"] = [kept]
+        _write_json(os.path.join(HOME, "status.json"), st)    # (once)
     if st.get("state") == "preview" and not _active(PREVIEW_UNIT):
         st["state"] = "idle"
     return st
+
+
+# ---------- nothing left lying about ----------
+# Everything the recorder and the clean-up make on the way lives in the video's own folder (hidden, while it's being
+# made) or in HOME (status, a small picture, the steadying and chapter notes, the sound for the subtitles). All of it
+# goes when the job ends; if the computer stops halfway, it's tidied the next time Cynthology looks.
+
+SCRATCH = ("preview.jpg", "steady.trf", "chapters.txt", "speech.mp3", "speech-check.mp3")
+
+
+def _rm(path: str) -> bool:
+    try:
+        os.unlink(path)
+        return True
+    except OSError:
+        return False
+
+
+def tidy_home() -> None:
+    """(nothing running) The working files in HOME from a recording or clean-up that stopped halfway."""
+    for n in SCRATCH:
+        if n == "speech-check.mp3" and _speech["busy"]:
+            continue
+        if n == "preview.jpg" and (_active(UNIT) or _active(PREVIEW_UNIT)):
+            continue
+        _rm(os.path.join(HOME, n))
+
+
+def half_made(src: str) -> str:
+    """The clean-up's hidden, half-made copy of a video (see capworker.enhance)."""
+    return os.path.join(os.path.dirname(src), f".enhancing - {os.path.splitext(os.path.basename(src))[0]}.mp4")
+
+
+def rescue_unfinished() -> str:
+    """The recorder stopped unexpectedly (power cut, crash): don't leave the tape hidden in .capturing - <title>.mkv -
+    keep what it got as "<title> (unfinished).mkv" (nothing usable: delete it), and drop half-made MP4s."""
+    try:
+        job = json.load(open(os.path.join(HOME, "job.json")))
+        folder, title = job["folder"], job["title"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    tmp = os.path.join(folder, f".capturing - {title}.mkv")
+    try:
+        for n in os.listdir(folder):
+            if n.startswith(title) and n.endswith(".mp4.part"):
+                _rm(os.path.join(folder, n))
+    except OSError:
+        pass
+    try:
+        st = os.lstat(tmp)
+    except OSError:
+        return ""
+    if not stat.S_ISREG(st.st_mode):
+        return ""
+    if st.st_size < 1 << 20:
+        _rm(tmp)
+        return ""
+    from .capworker import _unique
+    keep = _unique(os.path.join(folder, f"{title} (unfinished).mkv"))
+    try:
+        os.rename(tmp, keep)
+    except OSError:
+        return ""
+    return os.path.basename(keep)
 
 
 def history(limit: int = 10) -> list[dict]:
@@ -294,7 +364,7 @@ def get_capture(_=Depends(require_admin)):
         _told["enhanced"] = en["recent"][0]["finished"]
         threading.Thread(target=_tell_jellyfin, daemon=True).start()
     return {"devices": devices(), "status": st, "history": history(), "shares": vshares, "enhance": en,
-            "speech": speech_installed(),
+            "speech": speech_installed(), "speech_state": speech_status(),
             "default_share": next((n for n in ("video", "Video", "videos", "media") if n in vshares), vshares[0] if vshares else ""),
             "ffmpeg": DEV or bool(shutil.which("ffmpeg"))}
 
@@ -448,6 +518,9 @@ def pump() -> None:
         path = os.path.join(_qdir(), qid + ".json")
         src = it.get("src") or ""
         tries = int(it.get("tries", 0)) + 1
+        tidy_home()
+        if src:
+            _rm(half_made(src))                 # (a clean-up of it that stopped halfway; it starts again from scratch)
         if tries > MAX_TRIES or not os.path.isfile(src) or os.path.islink(src):
             try:
                 with open(os.path.join(HOME, "enhance-history.jsonl"), "a") as f:
@@ -477,12 +550,95 @@ def speech_installed() -> bool:
         return False
 
 
+# ---------- keeping the Speech to text app offline ----------
+# Installed, it needs the internet once: for its model, which it fetches the first time it's asked to listen. So
+# Cynthology asks it to listen to a second of sound straight away (while the NAS is online), and once that has
+# worked tells it never to go online again (and not to report usage) - from then on it only ever uses its stored copy.
+
+OFFLINE_ENV = ("HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1")
+_speech: dict = {"state": "", "error": "", "next": 0.0, "busy": False}
+
+
+def pin_offline(text: str) -> str | None:
+    """The app's compose.yaml, told to only ever use its stored model (None: it already is, or no place to say so)."""
+    if all(e in text for e in OFFLINE_ENV):
+        return None
+    m = re.search(r"^([ \t]*)- ASR_MODEL=.*$", text, re.M)
+    if not m:
+        return None
+    add = "".join(f"\n{m.group(1)}- {e}" for e in OFFLINE_ENV if e not in text)
+    return text[:m.end()] + add + text[m.end():]
+
+
+def _speech_dir() -> str:
+    from . import apps
+    return apps._app_dir("whisper") if speech_installed() else ""
+
+
+def speech_status() -> dict:
+    if DEV:
+        return {"installed": False, "offline": False, "state": "", "error": ""}
+    d = _speech_dir()
+    if not d:
+        return {"installed": False, "offline": False, "state": "", "error": ""}
+    try:
+        offline = "HF_HUB_OFFLINE=1" in open(os.path.join(d, "compose.yaml")).read()
+    except OSError:
+        offline = False
+    return {"installed": True, "offline": offline, "state": "ready" if offline else _speech["state"] or "preparing",
+            "error": "" if offline else _speech["error"]}
+
+
+def prepare_speech() -> None:
+    """Get the model while online, then pin the app to it (see above). Tries again every few minutes until it works."""
+    if DEV or _speech["busy"] or time.time() < _speech["next"]:
+        return
+    d = _speech_dir()
+    path = os.path.join(d, "compose.yaml") if d else ""
+    if not path or not os.path.isfile(path):
+        return
+    text = open(path).read()
+    if all(e in text for e in OFFLINE_ENV):
+        return
+    _speech.update(busy=True, state="preparing")
+    sample = os.path.join(HOME, "speech-check.mp3")
+    try:
+        os.makedirs(HOME, exist_ok=True)
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:d=1",
+                            "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k", sample], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.strip()[-200:] or "ffmpeg failed")
+        from .capworker import transcribe
+        transcribe(ASR_URL, sample, timeout=3600)       # (the first time: the model downloads - can take minutes)
+        new = pin_offline(text)
+        if new:
+            from .util import write_atomic
+            write_atomic(path, new)
+            from . import apps
+            subprocess.run(["docker", "compose", "-p", apps.project("whisper"), "up", "-d"], cwd=d, capture_output=True,
+                           text=True, timeout=600, check=True)
+        _speech.update(state="ready", error="")
+    except Exception as e:  # noqa: BLE001 - not reachable yet (still starting, or no internet for the model): later
+        err = getattr(e, "stderr", None) or str(e)
+        _speech.update(state="waiting", error=str(err)[-300:], next=time.time() + 180)
+    finally:
+        _speech["busy"] = False
+        try:
+            os.unlink(sample)
+        except OSError:
+            pass
+
+
 def _loop() -> None:
+    n = 0
     while True:
         try:
             pump()
         except Exception as e:  # noqa: BLE001
             print("tape capture clean-up:", e)
+        if n % 3 == 0 and not _speech["busy"]:
+            threading.Thread(target=prepare_speech, name="speech-offline", daemon=True).start()
+        n += 1
         time.sleep(20)
 
 
@@ -492,6 +648,8 @@ def start() -> None:
     if DEV or _loop_started:
         return
     _loop_started = True
+    if not (_active(UNIT) or _active(ENHANCE_UNIT)):
+        tidy_home()
     threading.Thread(target=_loop, name="capture-enhance", daemon=True).start()
 
 

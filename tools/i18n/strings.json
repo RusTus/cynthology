@@ -3398,5 +3398,8 @@
 "Send it by text or email. You can switch it off any time in File Station > Shared links.",
 "e.g. fishing trip",
 "Search what was said",
-"Your browser can't play this video here - use Download and play it with a player like VLC."
+"Your browser can't play this video here - use Download and play it with a player like VLC.",
+"Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.",
+"Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.",
+"Trying again in a few minutes"
 ]

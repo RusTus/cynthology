@@ -3398,5 +3398,8 @@
 "Send it by text or email. You can switch it off any time in File Station > Shared links.": "Stuur het per sms of e-mail. U kunt het altijd uitschakelen in File Station > Gedeelde links.",
 "e.g. fishing trip": "bijv. visuitje",
 "Search what was said": "Zoeken in wat er gezegd werd",
-"Your browser can't play this video here - use Download and play it with a player like VLC.": "Uw browser kan deze video hier niet afspelen - download hem en speel hem af met een speler zoals VLC."
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Uw browser kan deze video hier niet afspelen - download hem en speel hem af met een speler zoals VLC.",
+"Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "Spraak naar tekst is klaar en werkt offline - het gaat nooit het internet op; niets verlaat de NAS.",
+"Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "Spraak naar tekst haalt zijn model op - daarvoor is één keer internet nodig (een paar minuten). Daarna staat het voorgoed offline.",
+"Trying again in a few minutes": "Over een paar minuten opnieuw"
 }

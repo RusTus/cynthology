@@ -143,7 +143,7 @@ def test_records_and_stops_at_the_end_of_the_tape(tmp_path):
     assert json.load(open(tmp_path / "status.json"))["state"] == "done"
     hist = [json.loads(x) for x in open(tmp_path / "history.jsonl")]
     assert hist[-1]["title"] == "Tape 1"
-    assert open(tmp_path / "p.jpg", "rb").read(2) == b"\xff\xd8"
+    assert not (tmp_path / "p.jpg").exists()                 # (the last picture of the tape isn't kept)
 
 
 @needs_ffmpeg
@@ -431,3 +431,117 @@ def test_search_what_was_said(tmp_path, monkeypatch):
                   "text": "Grandpa, tell them about the fishing trip.", "folder_label": ""}]
     assert capture.search_said("root") == [] and capture.search_said("  ") == []
     assert capture.search_said("birthday")[0]["t"] == 1312.5
+
+
+# ---------- nothing left lying about ----------
+
+def test_a_recorder_that_died_leaves_the_tape_visible(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(capture, "DEV", False)
+    monkeypatch.setattr(capture, "_active", lambda unit: False)
+    home, share = tmp_path / "home", tmp_path / "share"
+    home.mkdir()
+    share.mkdir()
+    (home / "job.json").write_text(json.dumps({"folder": str(share), "title": "Tape 9"}))
+    (home / "status.json").write_text(json.dumps({"state": "recording", "title": "Tape 9"}))
+    (share / ".capturing - Tape 9.mkv").write_bytes(b"x" * (2 << 20))
+    (share / "Tape 9.mp4.part").write_bytes(b"x")
+    (share / "Tape 9 (unfinished).mkv").write_bytes(b"older")                 # (never overwritten)
+    st = capture.status()
+    assert st["state"] == "failed" and "kept as Tape 9 (unfinished) (2).mkv" in st["error"]
+    assert sorted(os.listdir(share)) == ["Tape 9 (unfinished) (2).mkv", "Tape 9 (unfinished).mkv"]
+    assert capture.status()["state"] == "failed" and len(os.listdir(share)) == 2     # (once)
+    # nothing worth keeping: gone
+    (home / "status.json").write_text(json.dumps({"state": "finishing", "title": "Tape 9"}))
+    (share / ".capturing - Tape 9.mkv").write_bytes(b"x" * 100)
+    assert "kept as" not in capture.status()["error"]
+    assert not (share / ".capturing - Tape 9.mkv").exists()
+    # (a link in its place is left alone)
+    (home / "status.json").write_text(json.dumps({"state": "recording", "title": "Tape 9"}))
+    os.symlink("/etc/passwd", share / ".capturing - Tape 9.mkv")
+    capture.status()
+    assert os.path.islink(share / ".capturing - Tape 9.mkv")
+
+
+def test_working_files_are_tidied(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    monkeypatch.setattr(capture, "DEV", False)
+    monkeypatch.setattr(capture, "_active", lambda unit: False)
+    monkeypatch.setattr(capture, "_start", lambda *a, **k: None)
+    for n in capture.SCRATCH:
+        (tmp_path / n).write_bytes(b"x")
+    vid = tmp_path / "v" / "Tape 4.mp4"
+    vid.parent.mkdir()
+    vid.write_bytes(b"x")
+    half = vid.parent / ".enhancing - Tape 4.mp4"
+    half.write_bytes(b"half a copy")
+    (tmp_path / "queue").mkdir()
+    (tmp_path / "queue" / "1.json").write_text(json.dumps({"src": str(vid), "title": "Tape 4"}))
+    capture.pump()                     # (the clean-up of it had stopped halfway: starts again from scratch)
+    assert not [n for n in capture.SCRATCH if (tmp_path / n).exists()]
+    assert not half.exists() and vid.exists()
+    # the picture stays while a preview is on
+    (tmp_path / "preview.jpg").write_bytes(b"x")
+    monkeypatch.setattr(capture, "_active", lambda unit: unit == capture.PREVIEW_UNIT)
+    capture.tidy_home()
+    assert (tmp_path / "preview.jpg").exists()
+
+
+@needs_ffmpeg
+def test_preview_picture_goes_when_the_preview_ends(tmp_path):
+    job = {"test_input": _tape("testsrc2=s=320x240:r=30:d=3", "sine=f=440:r=48000:d=3"), "preview": str(tmp_path / "p.jpg")}
+    capworker.preview(job, str(tmp_path / "status.json"))
+    assert not (tmp_path / "p.jpg").exists()
+
+
+def test_speech_app_pinned_to_its_stored_model():
+    text = ("services:\n  whisper:\n    environment:\n      - ASR_ENGINE=faster_whisper\n      - ASR_MODEL=small\n"
+            "      - HF_HUB_DISABLE_TELEMETRY=1\n    volumes:\n      - ./cache:/root/.cache\n")
+    new = capture.pin_offline(text)
+    assert "      - ASR_MODEL=small\n      - HF_HUB_OFFLINE=1\n      - HF_HUB_DISABLE_TELEMETRY=1\n" in new
+    assert new.count("HF_HUB_DISABLE_TELEMETRY") == 1
+    assert capture.pin_offline(new) is None and capture.pin_offline("services: {}\n") is None
+    cat = json.load(open(os.path.join(os.path.dirname(__file__), "../../catalog/whisper.json")))
+    assert capture.pin_offline(cat["compose"]) and "- /tmp" in cat["compose"]        # (its scratch space: memory only)
+
+
+def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(capture, "DEV", False)
+    app = tmp_path / "app"
+    app.mkdir()
+    compose = app / "compose.yaml"
+    compose.write_text("services:\n  whisper:\n    environment:\n      - ASR_MODEL=small\n")
+    monkeypatch.setattr(capture, "_speech_dir", lambda: str(app))
+    monkeypatch.setattr(capture, "speech_installed", lambda: True)
+    from cynthology import apps
+    monkeypatch.setattr(apps, "_app_dir", lambda *a, **k: str(app))
+    calls = []
+    real_run = subprocess.run
+
+    def fake_run(args, **kw):
+        if args[0] == "docker":
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return real_run(args, **kw)
+    monkeypatch.setattr(capture.subprocess, "run", fake_run)
+    capture._speech.update(state="", error="", next=0.0, busy=False)
+    # not there yet: tries again later, changes nothing
+    monkeypatch.setattr(capture, "ASR_URL", "http://127.0.0.1:9")
+    capture.prepare_speech()
+    st = capture.speech_status()
+    assert st["state"] == "waiting" and st["error"] and not st["offline"] and not calls
+    assert "OFFLINE" not in compose.read_text() and not (tmp_path / "home" / "speech-check.mp3").exists()
+    capture.prepare_speech()
+    assert not calls                                                         # (not again straight away)
+    srv, got = _fake_speech_app()
+    try:
+        monkeypatch.setattr(capture, "ASR_URL", f"http://127.0.0.1:{srv.server_port}")
+        capture._speech["next"] = 0.0
+        capture.prepare_speech()
+    finally:
+        srv.shutdown()
+    assert got["size"] > 1000 and "HF_HUB_OFFLINE=1" in compose.read_text()
+    assert calls and calls[0][:3] == ["docker", "compose", "-p"] and calls[0][-2:] == ["up", "-d"]
+    assert capture.speech_status() == {"installed": True, "offline": True, "state": "ready", "error": ""}
+    assert not (tmp_path / "home" / "speech-check.mp3").exists()

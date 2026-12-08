@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3289 entries.
+// Generated from the English UI strings (see i18n.js). 3292 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3288,5 +3288,8 @@ i18nAdd("de", {
 "Send it by text or email. You can switch it off any time in File Station > Shared links.": "Per SMS oder E-Mail verschicken. Sie können ihn jederzeit in File Station > Geteilte Links abschalten.",
 "e.g. fishing trip": "z. B. Angelausflug",
 "Search what was said": "Gesprochenes durchsuchen",
-"Your browser can't play this video here - use Download and play it with a player like VLC.": "Ihr Browser kann dieses Video hier nicht abspielen - laden Sie es herunter und spielen Sie es mit einem Player wie VLC ab."
+"Your browser can't play this video here - use Download and play it with a player like VLC.": "Ihr Browser kann dieses Video hier nicht abspielen - laden Sie es herunter und spielen Sie es mit einem Player wie VLC ab.",
+"Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS.": "Sprache zu Text ist bereit und arbeitet offline - es geht nie ins Internet; nichts verlässt das NAS.",
+"Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good.": "Sprache zu Text lädt sein Modell - dafür braucht es einmal das Internet (ein paar Minuten). Danach wird es dauerhaft auf offline gestellt.",
+"Trying again in a few minutes": "Neuer Versuch in ein paar Minuten"
 });
