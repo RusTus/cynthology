@@ -48,6 +48,10 @@ def old_system(root):
     put(root, "/var/lib/cynrepl/.ssh/authorized_keys", 'command="sudo /usr/lib/cynthology/repl-receive" ssh-ed25519 AAAA\n')
     put(root, "/var/log/cynthology-install.log", "log")
     put(root, "/run/cynthology/foreign/marker", "")
+    put(root, "/usr/lib/cynthology/node/22/bin/node", "runtime downloaded for a package")
+    put(root, "/etc/nginx/sites-available/cynthology-foo.conf", "server {}")
+    os.makedirs(root / "etc/nginx/sites-enabled", exist_ok=True)
+    os.symlink("../sites-available/cynthology-foo.conf", root / "etc/nginx/sites-enabled/cynthology-foo.conf")
 
 
 def test_forward_and_back(tmp_path):
@@ -91,6 +95,10 @@ def test_forward_and_back(tmp_path):
     assert os.readlink(root / "opt/cynthology") == "/opt/cairnstone"
     assert os.readlink(root / "usr/lib/cynthology") == "/usr/lib/cairnstone"
     assert os.readlink(root / "usr/local/sbin/cynthology") == "cairnstone"
+    assert (root / "usr/lib/cairnstone/node/22/bin/node").exists()           # (kept: the new release doesn't bring it)
+    assert (root / "var/lib/cairnstone/.renamed").exists()
+    link = root / "etc/nginx/sites-enabled/cairnstone-foo.conf"
+    assert os.readlink(link) == "../sites-available/cairnstone-foo.conf" and link.exists()
     run(root, "after")                                                               # (twice is fine)
 
     # and back, for an older release
@@ -101,6 +109,8 @@ def test_forward_and_back(tmp_path):
     assert (root / "opt/cynthology/backend/cairnstone/main.py").exists() and not os.path.lexists(root / "opt/cairnstone")
     assert not os.path.lexists(root / "usr/local/sbin/cynthology")
     assert not os.path.lexists(root / "run/cairnstone")
+    assert (root / "usr/lib/cynthology/node/22/bin/node").exists()
+    assert not (root / "var/lib/cynthology/.renamed").exists()
     ui = (root / "etc/systemd/system/cynthology-ui.service").read_text()
     assert "/opt/cynthology/backend" in ui
     assert os.readlink(root / "etc/systemd/system/timers.target.wants/cynthology-backup.timer") == "/etc/systemd/system/cynthology-backup.timer"

@@ -135,10 +135,13 @@ fi
 
 # Installed before the rename (as Cynthology): move it to the new names first, keeping every setting
 # (rootfs/usr/lib/cairnstone/rename-migrate; rollback moves it back for a release from before)
-if [ -d /opt/cynthology ] && [ ! -L /opt/cynthology ]; then
+if [ -d /opt/cynthology ] && [ ! -L /opt/cynthology ] && [ ! -e /var/lib/cairnstone/.renamed ]; then
   echo "==> Moving this NAS from its old name (Cynthology) to Cairnstone"
-  python3 "$SRC/rootfs/usr/lib/cairnstone/rename-migrate" before "$SRC"
+  # if this install stops before the move is complete, it is undone, so going back to the version
+  # installed now (the updater does that by itself) finds everything under the old name
+  trap 'rc=$?; if [ $rc != 0 ]; then echo "==> Install failed - moving back to the old name"; python3 "$SRC/rootfs/usr/lib/cairnstone/rename-migrate" back "$SRC" || true; fi' EXIT
   RENAMED=1
+  python3 "$SRC/rootfs/usr/lib/cairnstone/rename-migrate" before "$SRC"
 fi
 echo "==> Installing Cairnstone to $DEST"
 mkdir -p "$DEST" /var/lib/cairnstone /etc/exports.d
@@ -218,7 +221,12 @@ install -d -m 755 /etc/target   # (the kernel's iSCSI target looks for it at sta
 for d in /sys/block/sd*; do
   [ "$(cat "$d/removable" 2>/dev/null)" = 1 ] && readlink -f "$d" | grep -q /usb && [ -w "$d/events_poll_msecs" ] && echo 2000 > "$d/events_poll_msecs" 2>/dev/null || true
 done
-[ -z "${RENAMED:-}" ] || python3 /usr/lib/cairnstone/rename-migrate after
+if [ -n "${RENAMED:-}" ]; then
+  python3 /usr/lib/cairnstone/rename-migrate after
+  trap - EXIT                 # (from here on a failed update is undone by the rollback, which knows both names)
+elif [ -e /var/lib/cairnstone/.renamed ]; then
+  python3 /usr/lib/cairnstone/rename-migrate tidy || true    # (an old folder that was still in use last time)
+fi
 if [ "$CHROOT" = 1 ]; then
   systemctl enable cairnstone-ui cairnstone-snapshots.timer cairnstone-health.timer cairnstone-backup.timer cairnstone-pkgupdate.timer cairnstone-repl.timer cairnstone-scrub.timer cairnstone-ddns.timer cairnstone-cloudsync.timer cairnstone-m365.timer cairnstone-vmware.timer cairnstone-antivirus.timer cairnstone-pcbackup.timer cairnstone-surveillance.timer cairnstone-search.timer cairnstone-photos.timer cairnstone-autoupdate.timer cairnstone-shield.timer cairnstone-issue cairnstone-netfallback cairnstone-vmports cairnstone-firewall cairnstone-unlock cairnstone-power cairnstone-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl enable wsdd2 2>/dev/null || systemctl enable wsdd 2>/dev/null || true

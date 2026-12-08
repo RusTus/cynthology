@@ -173,9 +173,11 @@ if [ -n "$POINT" ]; then
   fi
   if [ $up != 1 ]; then
     echo "==> The new version didn't start properly (install rc=$rc) - going back to the previous one"
-    echo "rolled-back" > /var/lib/cairnstone/update-result      # (read when the web UI starts again)
-    /usr/lib/cairnstone/rollback restore "$(basename "$POINT")" \
-      || { rm -f /var/lib/cairnstone/update-result; die "rolling back failed too - see this log"; }
+    SD=/var/lib/cairnstone; [ -d $SD ] || SD=/var/lib/cynthology     # (went back to a release from before the rename)
+    RB=/usr/lib/cairnstone/rollback; [ -x $RB ] || RB=/usr/lib/cynthology/rollback
+    echo "rolled-back" > $SD/update-result      # (read when the web UI starts again)
+    $RB restore "$(basename "$POINT")" \
+      || { rm -f $SD/update-result; die "rolling back failed too - see this log"; }
     exit 1
   fi
 fi

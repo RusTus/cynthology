@@ -60,7 +60,7 @@ restore)
   [ -f "$p/meta.json" ] && [ -f "$p/state.tar.gz" ] || { echo "no such rollback point"; exit 1; }
   from=$(sed -n 's/.*"from": "\([^"]*\)".*/\1/p' "$p/meta.json")
   echo "==> Rolling back to Cairnstone $from"
-  systemctl stop cairnstone-ui 2>/dev/null || true
+  systemctl stop cairnstone-ui cynthology-ui 2>/dev/null || true
   # what protects or finds data is kept as it is now: snapshot locks set since (immutable snapshots must stay
   # locked) and shared folders created since (their files are on the pools either way)
   keep=$(mktemp -d)
