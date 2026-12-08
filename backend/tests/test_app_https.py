@@ -21,4 +21,4 @@ def test_ports_and_shares():
     assert apps._start_cmd(c["audiobookshelf"])[:3] == ["docker", "compose", "-p"]
     for meta in c.values():                                         # every catalog compose fills cleanly
         out = apps.fill(meta["compose"], "s3cret", lambda n: f"/volume1/{n}", {f["key"]: "eng" for f in meta.get("fields", [])})
-        assert "${" not in out.replace("${GPU}", ""), meta["id"]
+        assert "${" not in out.replace("${GPU}", "").replace("${GPU:compute}", ""), meta["id"]

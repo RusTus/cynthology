@@ -494,10 +494,21 @@ def memtest(_=Depends(require_admin)):
     return {"ok": True}
 
 
-def gpu_compose(indent: str) -> str:
-    """The compose lines that hand the GPU to a container (empty without one)."""
+def nvidia_compute() -> str:
+    """The NVIDIA card AI apps can run on (its name), or "" - driver and container toolkit both needed."""
+    if not (shutil.which("nvidia-container-runtime") and os.path.exists("/dev/nvidia0")):
+        return ""
+    cards = [g["name"] for g in graphics() if g["vendor"] == "nvidia"]
+    return cards[0] if cards else "NVIDIA"
+
+
+def gpu_compose(indent: str, compute: bool = False) -> str:
+    """The compose lines that hand the GPU to a container (empty without one). compute: AI apps need the
+    NVIDIA card (CUDA) even when an Intel/AMD chip is preferred for video transcoding."""
     v = video_accel()
-    if v["kind"] == "nvidia":
+    if compute and not v["nvidia_runtime"]:
+        return ""
+    if v["kind"] == "nvidia" or compute:
         lines = ["deploy:", "  resources:", "    reservations:", "      devices:", "        - driver: nvidia",
                  "          count: all", "          capabilities: [gpu, video, compute, utility]"]
     elif v["dri"]:

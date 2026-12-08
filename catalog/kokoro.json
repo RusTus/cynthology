@@ -12,5 +12,5 @@
     }
   ],
   "notes": "Nothing to set up: the Assistant finds it by itself (press the microphone in the Assistant; pick the voice in its Settings). The voices are inside the app - it never goes on the internet. It only listens on the NAS itself (127.0.0.1:8880), not on your network.",
-  "compose": "services:\n  kokoro:\n    image: ghcr.io/remsky/kokoro-fastapi-${F:variant}\n    restart: unless-stopped\n    ${GPU}\n    ports:\n      - \"127.0.0.1:8880:8880\"\n    environment:\n      - HF_HUB_OFFLINE=1\n      - HF_HUB_DISABLE_TELEMETRY=1\n    tmpfs:\n      - /tmp\n"
+  "compose": "services:\n  kokoro:\n    image: ghcr.io/remsky/kokoro-fastapi-${F:variant}\n    restart: unless-stopped\n    ${GPU:compute}\n    ports:\n      - \"127.0.0.1:8880:8880\"\n    environment:\n      - HF_HUB_OFFLINE=1\n      - HF_HUB_DISABLE_TELEMETRY=1\n    tmpfs:\n      - /tmp\n"
 }
