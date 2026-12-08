@@ -641,3 +641,16 @@ table.prot td { vertical-align: top; }
 .lt-mark.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
 .lt-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .lt-drm { color: var(--warn); }
+
+/* Tape Capture */
+.cap-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .cap-grid { grid-template-columns: 1fr; } }
+.cap-frame { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: 10px; overflow: hidden; }
+.cap-pic { width: 100%; height: 100%; object-fit: contain; display: block; color: transparent; }
+.cap-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
+.cap-pills { display: flex; gap: 6px; flex-wrap: wrap; min-height: 24px; }
+.cap-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cap-rec { display: flex; align-items: center; gap: 8px; color: var(--bad); font-weight: 600; }
+.cap-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); animation: cap-blink 1.2s infinite; }
+@keyframes cap-blink { 50% { opacity: .25; } }
+.cap-time { font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
