@@ -244,6 +244,7 @@ def https_site(meta: dict, ipv6: bool) -> str:
         "server {", *listen, "    server_name _;",
         "    ssl_certificate /etc/cynthology/tls/cert.pem;", "    ssl_certificate_key /etc/cynthology/tls/key.pem;",
         "    ssl_protocols TLSv1.2 TLSv1.3;", "    client_max_body_size 1G;",
+        "    error_page 497 =301 https://$host:$server_port$request_uri;",   # an old http:// bookmark lands on https
         "    location / {", f"        proxy_pass http://127.0.0.1:{up};", "        proxy_http_version 1.1;",
         "        proxy_set_header Upgrade $http_upgrade;", f"        proxy_set_header Connection $cyn_app_{meta['id']}_connection;",
         "        proxy_set_header Host $http_host;", "        proxy_set_header X-Real-IP $remote_addr;",

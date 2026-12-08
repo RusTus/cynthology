@@ -22,3 +22,12 @@ def test_ports_and_shares():
     for meta in c.values():                                         # every catalog compose fills cleanly
         out = apps.fill(meta["compose"], "s3cret", lambda n: f"/volume1/{n}", {f["key"]: "eng" for f in meta.get("fields", [])})
         assert "${" not in out.replace("${GPU}", "").replace("${GPU:compute}", ""), meta["id"]
+
+
+def test_open_webui_is_served_over_https_so_the_microphone_works():
+    import json, os
+    ow = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "openwebui.json")))
+    assert ow["https"] == {"port": 3000, "upstream": 3001}
+    assert '"127.0.0.1:3001:8080"' in ow["compose"] and '"3000:8080"' not in ow["compose"]
+    site = apps.https_site(ow, ipv6=False)
+    assert "listen 3000 ssl;" in site and "error_page 497 =301 https://" in site   # http:// bookmarks are sent to https
