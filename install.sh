@@ -206,6 +206,7 @@ cat "$SRC/VERSION" 2>/dev/null > /etc/cynthology-release || echo "Cynthology dev
 [ -f "$SRC/BUILD" ] && install -m 644 "$SRC/BUILD" /etc/cynthology-build.json
 
 udevadm control --reload-rules 2>/dev/null || true
+install -d -m 755 /etc/target   # (the kernel's iSCSI target looks for it at start-up: "db_root: cannot open: /etc/target")
 # card readers already plugged in: look for cards going in/out now, not only after a restart (udev rule does it later)
 for d in /sys/block/sd*; do
   [ "$(cat "$d/removable" 2>/dev/null)" = 1 ] && readlink -f "$d" | grep -q /usb && [ -w "$d/events_poll_msecs" ] && echo 2000 > "$d/events_poll_msecs" 2>/dev/null || true
