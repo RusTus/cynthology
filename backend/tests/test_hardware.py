@@ -42,7 +42,7 @@ def test_graphics_and_nvidia_offer():
     assert {x["vendor"] for x in g} == {"intel", "nvidia"}
     st = hw.nvidia_state()
     assert st["cards"] == ["GeForce RTX 3060"] and st["driver"] is False
-    assert "nvidia-ctk runtime configure --runtime=docker" in hw.NVIDIA_SCRIPT and "signed-by=" in hw.NVIDIA_SCRIPT
+    assert "nvidia-ctk runtime configure --runtime=docker" in hw.NVIDIA_SCRIPT and "signed-by=" in hw.nvidia_script("debian")
     assert st["plan"] == "nvidia-open"
 
 
@@ -57,6 +57,7 @@ def test_nvidia_driver_for_each_card():
     assert "nvidia-open nvidia-smi" not in open_s       # (NVIDIA's nvidia-driver-cuda brings nvidia-smi and conflicts with Debian's)
     assert "Pin: version 620.*" in open_s and "nvidia-driver firmware-misc-nonfree" not in open_s
     assert "nvidia-driver firmware-misc-nonfree" in deb_s and "cuda-keyring" not in deb_s
+    assert "nvidia.github.io" not in open_s and "nvidia.github.io" in deb_s   # (the CUDA repository carries the toolkit)
     for sc in (open_s, deb_s):
         assert sc.startswith("set -e") and sc.rstrip().endswith("Restart the NAS to start using the NVIDIA driver.'")
         assert "nvidia-container-toolkit" in sc and "blacklist nouveau" in sc and "update-initramfs -u" in sc

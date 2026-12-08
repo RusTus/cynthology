@@ -346,10 +346,12 @@ apt-get update -q
 # (nvidia-smi comes with nvidia-open, in NVIDIA's nvidia-driver-cuda: Debian's nvidia-smi package conflicts with it)
 apt-get install -y -q nvidia-open
 """
-NVIDIA_TOOLKIT = r"""echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit.gpg
+# (Debian's 550 driver only: NVIDIA's CUDA repository, used for the 620 driver, carries the container toolkit itself)
+NVIDIA_TOOLKIT_REPO = r"""curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit.gpg
 curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list   | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit.gpg] https://#'   > /etc/apt/sources.list.d/nvidia-container-toolkit.list
 apt-get update -q
+"""
+NVIDIA_TOOLKIT = r"""echo '==> Container toolkit (NVIDIA repository) for apps like Jellyfin and Immich'
 apt-get install -y -q nvidia-container-toolkit
 nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker || true
@@ -361,13 +363,15 @@ echo '==> Done. Restart the NAS to start using the NVIDIA driver.'
 
 
 def nvidia_script(plan: str) -> str:
-    return NVIDIA_HEADERS + (NVIDIA_OPEN if plan == "nvidia-open" else NVIDIA_DEBIAN) + NVIDIA_TOOLKIT
+    if plan == "nvidia-open":
+        return NVIDIA_HEADERS + NVIDIA_OPEN + NVIDIA_TOOLKIT
+    return NVIDIA_HEADERS + NVIDIA_DEBIAN + NVIDIA_TOOLKIT_REPO + NVIDIA_TOOLKIT
 
 
 NVIDIA_SCRIPT = nvidia_script("nvidia-open")
 
 
-NVIDIA_HOSTS = ("deb.debian.org", "developer.download.nvidia.com", "nvidia.github.io")
+NVIDIA_HOSTS = ("deb.debian.org", "developer.download.nvidia.com")
 
 
 def unreachable(hosts, resolve=socket.getaddrinfo) -> list[str]:
