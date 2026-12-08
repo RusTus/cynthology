@@ -1,7 +1,7 @@
 // Cynthology Assistant: chat about the NAS and your files, answered by a model running on this NAS (assistant.py).
 WM.register("assistant", {
   name: "Assistant", icon: "✨", color: "#8b5cf6", w: 760, h: 640,
-  async open(body) {
+  async open(body, win) {
     const KEY = "cyn-assistant-chat";
     let msgs = [];
     try { msgs = JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch {}
@@ -75,18 +75,151 @@ WM.register("assistant", {
     }
 
     let busy = false;
-    async function send() {
-      const text = input.value.trim();
-      if (!text || busy) return;
-      busy = true; sendBtn.disabled = true; input.value = "";
+    async function ask(text) {                    // (typed or spoken) -> the answer, added to the chat
+      busy = true; sendBtn.disabled = true;
       msgs.push({ role: "user", content: text }); save(); draw();
       const wait = h("div", { class: "asst-msg assistant" }, h("div", { class: "asst-text muted" }, t("Thinking… (on this NAS's processor this can take a little while)")));
       log.append(wait); log.scrollTop = log.scrollHeight;
+      let m;
       try {
         const r = await API.post("/api/assistant/chat", { messages: msgs.map(({ role, content }) => ({ role, content })) });
-        msgs.push({ role: "assistant", content: r.reply || (r.proposals?.length ? "" : t("(no answer)")), used: r.used || [], proposals: r.proposals || [] });
-      } catch (e) { msgs.push({ role: "assistant", content: `⚠ ${e.message}`, used: [] }); }
-      save(); busy = false; sendBtn.disabled = false; draw(); input.focus();
+        m = { role: "assistant", content: r.reply || (r.proposals?.length ? "" : t("(no answer)")), used: r.used || [], proposals: r.proposals || [] };
+      } catch (e) { m = { role: "assistant", content: `⚠ ${e.message}`, used: [], failed: true }; }
+      msgs.push(m); save(); busy = false; sendBtn.disabled = false; draw();
+      return m;
+    }
+    async function send() {
+      const text = input.value.trim();
+      if (!text || busy) return;
+      input.value = "";
+      await ask(text);
+      input.focus();
+    }
+
+    // ---------- talking: listen -> Whisper -> the assistant -> read the answer out -> listen again ----------
+    const VKEY = "cyn-assistant-voice";
+    const vpref = () => { try { return JSON.parse(localStorage.getItem(VKEY) || "{}"); } catch { return {}; } };
+    let talk = null;                              // (the running conversation, or null)
+    const micBtn = h("button", { class: "btn asst-mic", title: t("Talk - hands-free, back and forth"), onclick: () => (talk ? talk.end() : startTalk()) }, "🎙");
+    function localVoice(lang) {                   // (only voices on this computer - never one that sends text away)
+      const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => v.localService);
+      const l = (lang || "en").slice(0, 2).toLowerCase();
+      return vs.find((v) => v.lang.toLowerCase().startsWith(l) && v.default) || vs.find((v) => v.lang.toLowerCase().startsWith(l)) || null;
+    }
+    async function startTalk() {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        const https = "https://" + location.hostname + "/";
+        return modal(t("Talking needs the secure address"), h("div", { class: "form" },
+          h("p", {}, t("Browsers only let a page use the microphone over HTTPS. Open the NAS at its https:// address and try again:")),
+          h("p", {}, h("a", { href: https, translate: "no" }, https))), [[t("Close")]]);
+      }
+      let vs;
+      try { vs = await API.get("/api/assistant/voice"); } catch (e) { return toast(e.message); }
+      if (!vs.hear) {
+        return modal(t("Talking needs the Speech to text app"), h("div", { class: "form" },
+          h("p", {}, t("To understand what you say, the Assistant uses the Speech to text (Whisper) app - it runs on this NAS, nothing is sent anywhere. For a natural voice answering back, add the Voice (Kokoro) app too.")),
+          st.admin ? h("div", {}, h("button", { class: "btn primary", onclick: () => WM.open("appcenter") }, t("Open Package Center"))) : h("p", { class: "muted" }, t("Ask an administrator to install it."))),
+          [[t("Close")]]);
+      }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch (e) { return toast(t("The microphone isn't available") + ": " + e.message); }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ctx.createAnalyser(); an.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const orb = h("button", { class: "asst-orb", title: t("Tap to interrupt") });
+      const said = h("div", { class: "asst-said" });
+      const state = h("div", { class: "asst-state" });
+      const panel = h("div", { class: "asst-voice" }, orb, h("div", { style: "display:grid;gap:4px;min-width:0" }, state, said),
+        h("button", { class: "btn", onclick: () => talk.end() }, t("Stop talking")));
+      bar.before(panel);
+      micBtn.classList.add("on");
+      let rec = null, chunks = [], timer = null, audio = null, ended = false, floor = 0.004, mode = "";
+      const set = (m, text) => { mode = m; panel.dataset.mode = m; state.textContent = text; };
+      const level = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; return Math.sqrt(s / buf.length); };
+      const listen = () => {
+        if (ended) return;
+        set("listening", t("Listening… just talk"));
+        chunks = [];
+        rec = new MediaRecorder(stream);
+        rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+        rec.start(250);
+        let speaking = false, loud = 0, quiet = 0, since = Date.now(), calib = Date.now();
+        clearInterval(timer);
+        timer = setInterval(() => {
+          const v = level();
+          if (Date.now() - calib < 600 && !speaking) { floor = Math.max(0.003, floor * 0.8 + v * 0.2); return; }
+          const on = v > Math.max(0.012, floor * 3);
+          if (!speaking) {
+            loud = on ? loud + 1 : 0;
+            if (!on) floor = floor * 0.98 + v * 0.02;
+            if (loud >= 3) { speaking = true; set("hearing", t("Hearing you…")); since = Date.now(); }
+            else if (Date.now() - since > 45000) { rec.onstop = null; rec.stop(); listen(); }        // (nothing said: start fresh)
+          } else {
+            quiet = on ? 0 : quiet + 1;
+            if (quiet >= 24 || Date.now() - since > 30000) heard();                                   // (1.2 s of quiet, or 30 s)
+          }
+        }, 50);
+      };
+      const heard = () => {
+        clearInterval(timer);
+        rec.onstop = async () => {
+          if (ended) return;
+          const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+          set("thinking", t("Writing down what you said…"));
+          let r;
+          try { r = await API.raw("POST", "/api/assistant/voice/hear", blob); }
+          catch (e) { toast(e.message); return listen(); }
+          const text = (r.text || "").trim();
+          if (text.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return listen();                       // (a cough, a door)
+          said.textContent = "“" + text + "”";
+          if (/^(stop|goodbye|bye|that'?s all|stop talking|end)[.!]*$/i.test(text)) return talk.end();
+          set("thinking", t("Thinking…"));
+          const m = await ask(text);
+          if (ended) return;
+          await speak(m.failed ? t("Sorry, that didn't work.") : (m.content || (m.proposals?.length ? t("I've suggested a change - it's on the screen.") : "")), r.language);
+          listen();
+        };
+        rec.stop();
+      };
+      const speak = async (text, lang) => {
+        if (!text || ended) return;
+        set("speaking", t("Speaking… tap the circle to interrupt"));
+        const p = vpref();
+        if (vs.speak) {
+          try {
+            const res = await fetch("/api/assistant/voice/say", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${API.token}` },
+              body: JSON.stringify({ text, language: lang || "en", voice: p.voice || "", speed: p.speed || 1 }) });
+            if (res.ok) {
+              audio = new Audio(URL.createObjectURL(await res.blob()));
+              await new Promise((ok) => { audio.onended = ok; audio.onerror = ok; audio.onpause = ok; audio.play().catch(ok); });
+              URL.revokeObjectURL(audio.src); audio = null;
+              return;
+            }
+          } catch {}
+        }
+        const v = localVoice(lang);
+        if (!v || !window.speechSynthesis) return;                                                    // (no voice here: it's on the screen)
+        const u = new SpeechSynthesisUtterance(text.replace(/\*\*|`/g, "").slice(0, 3000));
+        u.voice = v; u.lang = v.lang; u.rate = p.speed || 1;
+        await new Promise((ok) => { u.onend = ok; u.onerror = ok; speechSynthesis.speak(u); });
+      };
+      orb.onclick = () => {                       // interrupt: stop reading, listen again
+        if (mode === "speaking") { if (audio) audio.pause(); window.speechSynthesis?.cancel(); }
+        else if (mode === "hearing") heard();
+      };
+      talk = {
+        end() {
+          ended = true; clearInterval(timer);
+          try { rec && rec.state !== "inactive" && (rec.onstop = null, rec.stop()); } catch {}
+          if (audio) audio.pause(); window.speechSynthesis?.cancel();
+          stream.getTracks().forEach((tr) => tr.stop()); ctx.close().catch(() => {});
+          panel.remove(); micBtn.classList.remove("on"); talk = null;
+        },
+      };
+      win?.cleanup?.push(() => talk && talk.end());
+      listen();
     }
     sendBtn.onclick = send;
     input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
@@ -103,10 +236,39 @@ WM.register("assistant", {
         await act(() => API.put("/api/assistant/settings", f), t("Saved")); close(); WM.open("assistant");
       }, "primary"]]);
     };
+    async function voiceSettings() {           // (each person's own choice, kept in this browser)
+      let vs = { voices: [], speak: false, hear: false };
+      try { vs = await API.get("/api/assistant/voice"); } catch {}
+      const p = { voice: "", speed: 1, ...vpref() };
+      const NAMES = { a: "American English", b: "British English", e: "Spanish", f: "French", h: "Hindi", i: "Italian", j: "Japanese", p: "Portuguese", z: "Chinese" };
+      const label = (v) => `${v.split("_").slice(1).join(" ").replace(/^./, (c) => c.toUpperCase())} - ${t(NAMES[v[0]] || "")}${v[1] === "f" ? " ♀" : v[1] === "m" ? " ♂" : ""}`;
+      const tryIt = h("button", { class: "btn", onclick: async () => {
+        tryIt.disabled = true;
+        try {
+          const res = await fetch("/api/assistant/voice/say", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${API.token}` },
+            body: JSON.stringify({ text: t("Hello! This is how I sound. Ask me anything about your NAS."), language: ({ a: "en", b: "en", e: "es", f: "fr", h: "hi", i: "it", j: "ja", p: "pt", z: "zh" })[p.voice[0]] || "en", voice: p.voice, speed: p.speed }) });
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+          const a = new Audio(URL.createObjectURL(await res.blob())); await a.play();
+        } catch (e) { toast(e.message); }
+        tryIt.disabled = false;
+      } }, "▶ " + t("Try it"));
+      const content = h("div", { class: "form" },
+        vs.speak ? h("label", {}, t("Voice"), h("select", { onchange: (e) => (p.voice = e.target.value) },
+          h("option", { value: "" }, t("Automatic")), vs.voices.filter((v) => /^[a-z]{2}_/.test(v)).map((v) => h("option", { value: v, selected: v === p.voice, translate: "no" }, label(v)))))
+          : h("div", { class: "note" }, t("For a natural voice, add the Voice (Kokoro) app in Package Center. Until then answers are read with this computer's own voice.")),
+        h("label", {}, t("Speed"), h("select", { onchange: (e) => (p.speed = +e.target.value) },
+          [[0.85, "Slower"], [1, "Normal"], [1.15, "Faster"], [1.3, "Fast"]].map(([v, l]) => h("option", { value: v, selected: v === p.speed }, t(l))))),
+        vs.speak ? h("div", {}, tryIt) : null,
+        h("div", { class: "muted", style: "font-size:12px" }, vs.hear
+          ? t("Press 🎙 and just talk: it listens, answers and reads the answer out, back and forth. Tap the circle to interrupt; say \"stop\" or press Stop talking to finish. Everything stays on this NAS.")
+          : t("Talking also needs the Speech to text (Whisper) app on this NAS.")));
+      const close = modal(t("Voice"), content, [[t("Cancel")], [t("Save"), () => { try { localStorage.setItem(VKEY, JSON.stringify(p)); } catch {} close(); }, "primary"]]);
+    }
     const head = h("div", { class: "asst-head" },
       h("span", { class: "muted", style: "font-size:12px" }, st.model ? `${t("Model")}: ${st.model} · ${t("on this NAS")}` : ""),
       h("span", { style: "margin-left:auto;display:flex;gap:6px" },
         msgs.length ? h("button", { class: "btn", onclick: () => { msgs = []; save(); draw(); } }, t("New chat")) : null,
+        h("button", { class: "btn", title: t("How the Assistant talks"), onclick: voiceSettings }, "🔊 " + t("Voice")),
         st.admin ? h("button", { class: "btn", onclick: settings }, t("Settings")) : null));
     if (!st.enabled) {
       return body.replaceChildren(h("div", { class: "pane" }, head, h("div", { class: "card", style: "max-width:560px" },
@@ -119,7 +281,8 @@ WM.register("assistant", {
           : t("The assistant uses the AI engine of the 'Open WebUI + Ollama' app. Install it in Package Center > Apps; its first model downloads by itself.")),
         st.admin && !st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => WM.open("appcenter") }, t("Open Package Center"))) : null)));
     }
-    body.replaceChildren(h("div", { class: "asst" }, head, log, h("div", { class: "asst-bar" }, input, sendBtn)));
+    const bar = h("div", { class: "asst-bar" }, input, micBtn, sendBtn);
+    body.replaceChildren(h("div", { class: "asst" }, head, log, bar));
     draw(); input.focus();
   },
 });

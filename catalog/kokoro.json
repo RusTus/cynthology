@@ -1,0 +1,16 @@
+{
+  "id": "kokoro",
+  "name": "Voice (Kokoro)",
+  "description": "A natural-sounding voice on this NAS, so the Assistant can talk back: open the Assistant, press the microphone and just talk - it listens, answers and reads the answer out, back and forth, hands-free. Nothing is sent anywhere. Uses the free Kokoro voice model (Apache 2.0) through the community image remsky/kokoro-fastapi. English (American and British voices), Spanish, French, Italian, Portuguese, Hindi, Japanese and Chinese; for other languages the Assistant reads answers with your computer's own voice. Listening needs the Speech to text (Whisper) app too.",
+  "port": 8880,
+  "fields": [
+    {
+      "key": "variant",
+      "label": "Hardware: cpu:v0.10.0 (no graphics card - fine, a sentence takes about a second), gpu:v0.10.0-cu128 (NVIDIA graphics card, GeForce 20 series and newer - RTX 50 included; driver installed in Hardware & Power)",
+      "default": "cpu:v0.10.0",
+      "pattern": "^(cpu:v0\\.10\\.0|gpu:v0\\.10\\.0-cu128|gpu:v0\\.10\\.0-cu126)$"
+    }
+  ],
+  "notes": "Nothing to set up: the Assistant finds it by itself (press the microphone in the Assistant; pick the voice in its Settings). The voices are inside the app - it never goes on the internet. It only listens on the NAS itself (127.0.0.1:8880), not on your network.",
+  "compose": "services:\n  kokoro:\n    image: ghcr.io/remsky/kokoro-fastapi-${F:variant}\n    restart: unless-stopped\n    ${GPU}\n    ports:\n      - \"127.0.0.1:8880:8880\"\n    environment:\n      - HF_HUB_OFFLINE=1\n      - HF_HUB_DISABLE_TELEMETRY=1\n    tmpfs:\n      - /tmp\n"
+}

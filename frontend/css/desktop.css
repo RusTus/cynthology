@@ -675,3 +675,18 @@ table.prot td { vertical-align: top; }
 .fun-pick-item img { width: 92px; height: 70px; object-fit: cover; border-radius: 4px; }
 .fun-pick-item:hover { border-color: var(--accent); }
 @media (max-width: 700px) { .fun-grid, .fun-grid.two { grid-template-columns: 1fr; } }
+
+/* Assistant: talking (assistant.js) */
+.asst-mic.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.asst-voice { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin: 0 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.asst-orb { width: 56px; height: 56px; flex: none; border-radius: 50%; border: none; cursor: pointer; background: radial-gradient(circle at 35% 35%, #c4b5fd, #8b5cf6 60%, #5b21b6); box-shadow: 0 0 0 0 rgba(139, 92, 246, .5); }
+.asst-voice[data-mode="listening"] .asst-orb { animation: asst-breathe 2.4s ease-in-out infinite; }
+.asst-voice[data-mode="hearing"] .asst-orb { animation: asst-pulse .7s ease-out infinite; background: radial-gradient(circle at 35% 35%, #a7f3d0, #10b981 60%, #047857); }
+.asst-voice[data-mode="thinking"] .asst-orb { animation: asst-spin 1.2s linear infinite; background: conic-gradient(#8b5cf6, #c4b5fd, #8b5cf6); }
+.asst-voice[data-mode="speaking"] .asst-orb { animation: asst-pulse 1s ease-out infinite; background: radial-gradient(circle at 35% 35%, #bae6fd, #0ea5e9 60%, #0369a1); }
+.asst-voice > div { flex: 1; }
+.asst-state { font-weight: 600; }
+.asst-said { font-size: 13px; color: var(--muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes asst-breathe { 0%, 100% { transform: scale(.92); opacity: .8; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes asst-pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, .55); } 100% { box-shadow: 0 0 0 16px rgba(139, 92, 246, 0); } }
+@keyframes asst-spin { to { transform: rotate(360deg); } }
