@@ -796,6 +796,12 @@ async function cpHardware(p, tab = "general") {
   const VEND = { intel: "Intel", amd: "AMD", nvidia: "NVIDIA", other: "" };
   const nv = d.nvidia;
   const nvOut = h("pre", { class: "mono update-log hidden" });
+  // A failed install keeps its log on screen; only a finished one reloads.
+  const nvDone = (j) => {
+    if (!j || j.state === "done") return reload();
+    nvOut.after(h("div", { class: "note warn" },
+      t("The installation stopped before it finished - the last lines above say why. You can press Install again once that is sorted out.")));
+  };
   const gfx = (d.graphics || []).length ? card(h("b", {}, "Graphics cards"),
     h("table", {}, d.graphics.map((g) => h("tr", {},
       h("td", { translate: "no" }, `${VEND[g.vendor] || ""} ${g.name}`.trim()),
@@ -807,7 +813,7 @@ async function cpHardware(p, tab = "general") {
           h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
             e.target.disabled = true;
             const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
-            if (r?.job) followJob(r.job, nvOut, () => reload());
+            if (r?.job) followJob(r.job, nvOut, nvDone);
           } }, t("Install the newer NVIDIA driver"))))
       : nv.driver ? h("div", {}, h("span", { class: "pill ok" }, "NVIDIA driver active"), nv.toolkit ? null : h("span", { class: "muted" }, " - " + t("apps can't use it yet: install again to add NVIDIA's container toolkit")))
       : nv.driver_installed ? h("div", { class: "note" }, "The NVIDIA driver is installed. Restart the NAS to start using it.",
@@ -820,7 +826,7 @@ async function cpHardware(p, tab = "general") {
           h("div", {}, h("button", { class: "btn primary", disabled: !!nv.installing, onclick: async (e) => {
             e.target.disabled = true;
             const r = await act(() => API.post("/api/hardware/nvidia/install"), "Installing");
-            if (r?.job) followJob(r.job, nvOut, () => reload());
+            if (r?.job) followJob(r.job, nvOut, nvDone);
           } }, nv.installing ? t("Installing…") : t("Install NVIDIA driver")))),
       nvOut) : null) : null;
 

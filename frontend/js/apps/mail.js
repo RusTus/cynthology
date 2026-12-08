@@ -251,7 +251,7 @@ function followJob(job, out, after) {
       const r = await API.get(`/api/containers/jobs/${job}`);
       out.textContent = (r.log || []).join("\n");
       out.scrollTop = out.scrollHeight;
-      if (r.state !== "running") return after();
+      if (r.state !== "running") return after(r);
     } catch { /* (keep trying) */ }
     if (out.isConnected) setTimeout(tick, 2000);
   };
