@@ -119,7 +119,11 @@ fi
 # DHCP didn't answer during the install), let every wired port ask DHCP whenever it has a cable.
 IFC=${CYN_TEST_IFC:-/etc/network/interfaces}
 SYSNET=${CYN_TEST_SYSNET:-/sys/class/net}
-if [ -f "$IFC" ] && ! cat "$IFC" "$(dirname "$IFC")"/interfaces.d/* 2>/dev/null | grep -E '^\s*iface\s' | grep -Evq '^\s*iface\s+lo\s'; then
+# (no "cat interfaces.d/*" in a pipeline: with pipefail an empty interfaces.d failed it, and every update
+#  then appended these again - one more DHCP block per port per update)
+SET_UP=$( { cat "$IFC" 2>/dev/null || true; for f in "$(dirname "$IFC")"/interfaces.d/*; do [ -f "$f" ] && cat "$f"; done; } \
+  | grep -E '^\s*iface\s' | grep -Ev '^\s*iface\s+lo\s' || true)
+if [ -f "$IFC" ] && [ -z "$SET_UP" ]; then
   for d in "$SYSNET"/*; do
     n=$(basename "$d")
     [ -e "$d/device" ] && [ ! -e "$d/wireless" ] || continue
@@ -137,6 +141,11 @@ chmod 711 /var/lib/cynthology && chown root:root /var/lib/cynthology
 RS="rsync -a --no-owner --no-group --chmod=Dgo-w,Fgo-w"
 $RS --delete --exclude .cyn-state --exclude __pycache__ "$SRC/backend" "$SRC/frontend" "$SRC/catalog" "$DEST/"
 $RS --keep-dirlinks "$SRC/rootfs/" /
+# repair: the DHCP blocks earlier updates appended again and again (see above) - keep the first, and none for a
+# port that is set up already; the old file is kept as interfaces.cyn-before-tidy
+if [ -f "$IFC" ]; then
+  PYTHONPATH="$DEST/backend" python3 -c 'import sys; from cynthology.netfallback import tidy_file; tidy_file(sys.argv[1])' "$IFC" || true
+fi
 # repair: older installers (run from a user's own git clone) copied that user's ownership onto
 # system folders such as / and /etc. Every folder we install into belongs to root.
 (cd "$SRC/rootfs" && find . -type d) | while read -r d; do

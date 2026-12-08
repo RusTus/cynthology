@@ -39,7 +39,7 @@ def _run(tmp_path, ifaces_text, ports):
     ifc.parent.mkdir(parents=True, exist_ok=True)
     ifc.write_text(ifaces_text)
     sysnet = _fake_sys(tmp_path, ports)
-    subprocess.run(["bash", "-c", _port_block()], check=True, capture_output=True,
+    subprocess.run(["bash", "-c", "set -euo pipefail\n" + _port_block()], check=True, capture_output=True,
                    env={**os.environ, "CYN_TEST_IFC": str(ifc), "CYN_TEST_SYSNET": str(sysnet)})
     return ifc.read_text()
 
@@ -58,6 +58,21 @@ def test_fresh_install_with_no_port_set_up_gets_every_wired_port(tmp_path):
 def test_a_port_debian_set_up_is_left_alone(tmp_path):
     text = "auto lo\niface lo inet loopback\nallow-hotplug enp3s0\niface enp3s0 inet dhcp\n"
     assert _run(tmp_path, text, PORTS) == text
+
+
+def test_an_update_doesnt_add_them_again(tmp_path):
+    # (the real install.sh runs with pipefail and an empty interfaces.d: that once appended these on every update)
+    text = "auto lo\niface lo inet loopback\n\nauto enp3s0\niface enp3s0 inet static\n    address 10.1.1.5/16\n"
+    (tmp_path / "etc" / "interfaces.d").mkdir(parents=True)
+    assert _run(tmp_path, text, PORTS) == text
+
+
+def test_repeated_blocks_tidied():
+    from cynthology import netfallback as nf
+    head = "auto lo\niface lo inet loopback\n\nauto enp4s0\niface enp4s0 inet static\n    address 10.1.1.5/16\n\nauto enp6s0f0\niface enp6s0f0 inet dhcp\n"
+    rep = "".join(f"\nallow-hotplug {p}\niface {p} inet dhcp\niface {p} inet6 auto\n" for p in ("enp4s0", "enp6s0f0", "enp9s0")) * 5
+    assert nf.tidy_interfaces(head + rep) == head + "\nallow-hotplug enp9s0\niface enp9s0 inet dhcp\niface enp9s0 inet6 auto\n"
+    assert nf.tidy_interfaces(head) == head
 
 
 @pytest.fixture

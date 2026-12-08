@@ -77,6 +77,34 @@ def candidates(ports: list[str], configured: set[str], carrier: dict[str, bool])
     return sorted(with_cable, key=lambda p: (p in configured, p))
 
 
+def tidy_interfaces(text: str) -> str:
+    """Drop the repeated "allow-hotplug X / iface X inet dhcp / iface X inet6 auto" blocks older updates appended
+    (pure; unit tested): one is kept for a port that has nothing else, none for a port set up elsewhere in the file."""
+    blocks = re.split(r"\n\s*\n", text.strip("\n"))
+    pat = re.compile(r"allow-hotplug (\S+)\niface \1 inet dhcp\niface \1 inet6 auto")
+    other = {m.group(1) for b in blocks if not pat.fullmatch(b.strip()) for m in re.finditer(r"^\s*iface\s+(\S+)\s+inet\s", b, re.M)}
+    out, seen = [], set()
+    for b in blocks:
+        m = pat.fullmatch(b.strip())
+        if m:
+            if m.group(1) in other or m.group(1) in seen:
+                continue
+            seen.add(m.group(1))
+        out.append(b)
+    return "\n\n".join(out) + "\n"
+
+
+def tidy_file(path: str) -> None:
+    text = _read(path) + "\n"
+    new = tidy_interfaces(text)
+    if new.strip() != text.strip():
+        shutil.copy2(path, path + ".cyn-before-tidy")
+        with open(path + ".tmp", "w") as f:
+            f.write(new)
+        os.replace(path + ".tmp", path)
+        print(f"    {path}: removed repeated DHCP blocks (the old file is {path}.cyn-before-tidy)")
+
+
 def mac_of(port: str) -> str:
     """The card's own address (a bond member shows the bond's, so its permanent one is read first)."""
     return (_read(f"/sys/class/net/{port}/bonding_slave/perm_hwaddr") or _read(f"/sys/class/net/{port}/address")).lower()
