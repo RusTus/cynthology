@@ -12,7 +12,7 @@ async function runSetupWizard() {
 
   const steps = [
     {
-      title: "Welcome to Cairnstone",
+      title: "Welcome to Cairnstone NAS",
       body: () => [
         h("p", {}, "A few quick settings and your NAS is ready. You can change all of them later in Control Panel."),
         h("ol", { class: "wiz-list" }, h("li", {}, "Server name & time"), h("li", {}, "Secure connection (HTTPS)"), h("li", {}, "Storage")),
@@ -38,7 +38,7 @@ async function runSetupWizard() {
     {
       title: "Secure connection",
       body: () => [
-        h("p", {}, "Cairnstone always offers an encrypted connection on port ", h("b", {}, "5001"), "."),
+        h("p", {}, "Cairnstone NAS always offers an encrypted connection on port ", h("b", {}, "5001"), "."),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: st.https_redirect, onchange: (e) => (st.https_redirect = e.target.checked) }),
           "Always use HTTPS (send visitors of http://…:5000 to https://…:5001)"),
         h("div", { class: "note" }, "The certificate is self-signed, so the first time your browser shows a warning. ",

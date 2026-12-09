@@ -52,7 +52,7 @@ WM.register("appcenter", {
       return h("div", { class: "pc-tile", title: p.desc },
         p.thumbnail ? h("img", { src: p.thumbnail, loading: "lazy", alt: "" }) : h("div", { class: "pc-noimg" }, "📦"),
         h("div", { style: "min-width:0" }, h("b", {}, p.dname), h("div", { class: "muted pc-desc" }, p.why_not || p.desc),
-          !p.why_not && p.provided?.length ? h("div", { class: "muted", style: "font-size:11px", title: t("Synology's own packages are provided by Cairnstone (Debian's PHP, Apache, Perl... and Web Station) and installed automatically") },
+          !p.why_not && p.provided?.length ? h("div", { class: "muted", style: "font-size:11px", title: t("Synology's own packages are provided by Cairnstone NAS (Debian's PHP, Apache, Perl... and Web Station) and installed automatically") },
             "✓ " + t("Uses") + " " + p.provided.join(", ")) : null,
           h("div", { class: "muted", style: "font-size:11px" }, `v${p.version}`), action));
     }
@@ -284,8 +284,8 @@ WM.register("appcenter", {
       for (const a of alts.filter(match)) (groups[a.category] ||= []).push(a);
       pane.replaceChildren(
         h("div", { class: "note" }, "Open-source replacements for the apps that come with Synology DSM, ready to install here. ",
-          "Packages come from your package sources, containers run in Container Manager, and some are built into Cairnstone. ",
-          h("span", { class: "muted" }, "Cairnstone is not affiliated with Synology.")),
+          "Packages come from your package sources, containers run in Container Manager, and some are built into Cairnstone NAS. ",
+          h("span", { class: "muted" }, "Cairnstone NAS is not affiliated with Synology.")),
         ...Object.entries(groups).map(([cat, list]) => h("div", {}, h("h3", { class: "pc-group" }, cat),
           h("div", { class: "alt-list" }, list.map((a) => h("div", { class: "alt-row" },
             h("div", { class: "alt-syn" }, h("div", { class: "muted", style: "font-size:11px;text-transform:uppercase;letter-spacing:.05em" }, "Instead of"), h("b", {}, a.synology)),

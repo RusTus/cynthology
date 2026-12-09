@@ -112,7 +112,7 @@ WM.register("vmm", {
       const table = d.vms.length ? h("div", { class: "vmm-table" }, h("table", { class: "fs-table" },
           h("tr", {}, ...["Name", "Status", "IP", "Network", "CPU", "Size"].map((x) => h("th", {}, t(x)))), d.vms.map(row)))
         : h("p", { class: "muted" }, t("No virtual machines yet. Create one from an installer image (.iso) in a shared folder, or import a disk image from another hypervisor (VMware, VirtualBox, Hyper-V, Proxmox)."));
-      p.replaceChildren(d.kvm ? h("span") : h("div", { class: "note warn" }, t("This computer's processor doesn't offer hardware virtualization to Cairnstone (switched off in the BIOS/UEFI, or the NAS itself runs in a VM without nested virtualization): VMs still run, but much slower.")),
+      p.replaceChildren(d.kvm ? h("span") : h("div", { class: "note warn" }, t("This computer's processor doesn't offer hardware virtualization to Cairnstone NAS (switched off in the BIOS/UEFI, or the NAS itself runs in a VM without nested virtualization): VMs still run, but much slower.")),
         toolbar, table, vm ? details(vm, cpu[vm.name]) : null);
       if (d.vms.some((v) => ["in shutdown", "running"].includes(v.state))) timer = setTimeout(() => p.isConnected && vmsView(p), 5000);
     }

@@ -13,7 +13,7 @@ FRESH=1                           # (first install, not an update: offers a rest
 { [ -e /etc/cairnstone-release ] || [ -e /etc/cynthology-release ]; } && FRESH=0
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (sudo bash install.sh)"; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Cairnstone supports x86-64 (amd64) only"; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Cairnstone NAS supports x86-64 (amd64) only"; exit 1; }
 . /etc/os-release
 case "${ID}:${VERSION_ID:-}" in debian:12|debian:13) ;; *) echo "Warning: tested on Debian 12/13, you have $PRETTY_NAME - continuing" ;; esac
 
@@ -138,14 +138,14 @@ fi
 # Installed before the rename (as Cynthology): move it to the new names first, keeping every setting
 # (rootfs/usr/lib/cairnstone/rename-migrate; rollback moves it back for a release from before)
 if [ -d /opt/cynthology ] && [ ! -L /opt/cynthology ] && [ ! -e /var/lib/cairnstone/.renamed ]; then
-  echo "==> Moving this NAS from its old name (Cynthology) to Cairnstone"
+  echo "==> Moving this NAS from its old name (Cynthology) to Cairnstone NAS"
   # if this install stops before the move is complete, it is undone, so going back to the version
   # installed now (the updater does that by itself) finds everything under the old name
   trap 'rc=$?; if [ $rc != 0 ]; then echo "==> Install failed - moving back to the old name"; python3 "$SRC/rootfs/usr/lib/cairnstone/rename-migrate" back "$SRC" || true; fi' EXIT
   RENAMED=1
   python3 "$SRC/rootfs/usr/lib/cairnstone/rename-migrate" before "$SRC"
 fi
-echo "==> Installing Cairnstone to $DEST"
+echo "==> Installing Cairnstone NAS to $DEST"
 mkdir -p "$DEST" /var/lib/cairnstone /etc/exports.d
 # state (keys, passwords, configs): only root can list it; nginx may pass through to acme/
 chmod 711 /var/lib/cairnstone && chown root:root /var/lib/cairnstone
@@ -263,7 +263,7 @@ if [ -f "$SRC/VERSION" ]; then
 fi
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
-echo "Cairnstone installed.  Open  https://${IP:-<this-box>}:5001  (or http://${IP:-<this-box>}:5000)"
+echo "Cairnstone NAS installed.  Open  https://${IP:-<this-box>}:5001  (or http://${IP:-<this-box>}:5000)"
 if [ -n "$ADMIN_USER" ]; then
   echo "Sign in as '$ADMIN_USER' (administrator). The browser warns once about the self-signed certificate - that is expected."
 else
@@ -272,7 +272,7 @@ fi
 # first install from a terminal: a restart starts every service clean and brings up the console on the screen
 if [ "$FRESH" = 1 ] && [ "$CHROOT" != 1 ] && [ "$NOSYSTEMD" != 1 ] && [ -z "${CYN_NO_RESTART_PROMPT:-}" ] && { : < /dev/tty; } 2>/dev/null; then
   echo
-  echo "A restart finishes the install: every service starts clean, and the NAS's own screen shows the Cairnstone console."
+  echo "A restart finishes the install: every service starts clean, and the NAS's own screen shows the Cairnstone NAS console."
   printf "Restart now? [Y/n] " > /dev/tty
   read -r a < /dev/tty || a=n
   case "$a" in

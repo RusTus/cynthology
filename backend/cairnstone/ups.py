@@ -186,7 +186,7 @@ def health_issues() -> dict[str, dict]:
     s = status(cfg)
     if not s.get("connected"):
         return {"ups-comm": {"level": "warning", "title": "UPS not reachable",
-                             "detail": f"Cairnstone can't talk to the UPS ({cfg['mode']}). Shutdown on power loss won't work."}}
+                             "detail": f"Cairnstone NAS can't talk to the UPS ({cfg['mode']}). Shutdown on power loss won't work."}}
     out = {}
     if s["on_battery"]:
         mins = f" (about {int(s['runtime'] // 60)} min left)" if s.get("runtime") else ""

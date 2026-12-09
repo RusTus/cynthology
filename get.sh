@@ -34,16 +34,16 @@ older() { [ "$(vkey "$1")" \< "$(vkey "$2")" ]; }
 UPDATE_LOCK=/run/cairnstone-update.lock
 if ! [[ /proc/$$/fd/9 -ef "$UPDATE_LOCK" ]]; then
   exec 9>>"$UPDATE_LOCK"
-  flock -n 9 || die "another Cairnstone install or rollback is running"
+  flock -n 9 || die "another Cairnstone NAS install or rollback is running"
 fi
-[ "$(uname -m)" = x86_64 ] || die "Cairnstone needs an x86-64 (amd64) machine."
+[ "$(uname -m)" = x86_64 ] || die "Cairnstone NAS needs an x86-64 (amd64) machine."
 . /etc/os-release
 if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
-  echo "Cairnstone is built for a clean Debian 13 (trixie) install. This system is: ${PRETTY_NAME:-unknown}."
+  echo "Cairnstone NAS is built for a clean Debian 13 (trixie) install. This system is: ${PRETTY_NAME:-unknown}."
   [ "${CYN_FORCE:-0}" = 1 ] || die "set CYN_FORCE=1 to try anyway."
 fi
 if [ -e /etc/cairnstone-release ]; then
-  echo "Cairnstone $(cat /etc/cairnstone-release) is already installed - upgrading in place."
+  echo "Cairnstone NAS $(cat /etc/cairnstone-release) is already installed - upgrading in place."
 fi
 # a desktop environment would fight over ports, networking and power management
 if dpkg -l 2>/dev/null | grep -qE '^ii\s+(gnome-shell|plasma-desktop|xfce4-session|lxqt-session|cinnamon) '; then
@@ -120,7 +120,7 @@ if [ -n "$CYN_RELEASE_KEY" ] && [ -z "$BRANCH" ]; then
      && [ "${CYN_ALLOW_DOWNGRADE:-0}" != 1 ]; then
     die "$SIGNED is older than the installed $CUR (set CYN_ALLOW_DOWNGRADE=1 to go back on purpose)"
   fi
-  echo "==> Signature OK: Cairnstone $SIGNED, signed with the Cairnstone release key"
+  echo "==> Signature OK: Cairnstone NAS $SIGNED, signed with the Cairnstone release key"
 fi
 fi
 mkdir "$TMP/src"

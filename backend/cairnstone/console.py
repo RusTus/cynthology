@@ -990,7 +990,7 @@ class Console:
 
         def extra(y, x, h, w):
             put(self.win, y, x + 3, "Installed", cp(C_MUTED))
-            put(self.win, y, x + 16, f"Cairnstone {self.data['version']}", curses.A_BOLD)
+            put(self.win, y, x + 16, f"Cairnstone NAS {self.data['version']}", curses.A_BOLD)
             put(self.win, y + 1, x + 3, "Updates", cp(C_MUTED))
             put(self.win, y + 1, x + 16, self.data.get("updates", ""))
             put(self.win, y + 3, x + 3, "Each update is checked against the release signature first, and", cp(C_MUTED))
@@ -998,10 +998,10 @@ class Console:
 
         def enter(i, label):
             if label == "Check for updates":
-                out = "Cairnstone 1.21.68 is up to date." if DEV else _sh(["/usr/local/sbin/cairnstone", "check"], timeout=60)
+                out = "Cairnstone NAS 1.21.68 is up to date." if DEV else _sh(["/usr/local/sbin/cairnstone", "check"], timeout=60)
                 self.show_box("Updates", (out or "Could not check (no internet?).").splitlines()[:6])
-            elif self.confirm("Update now", ["Install the newest Cairnstone now?", "Settings and data are kept."], "Update"):
-                self.outside(["/usr/local/sbin/cairnstone", "update"], "Updating Cairnstone")
+            elif self.confirm("Update now", ["Install the newest Cairnstone NAS now?", "Settings and data are kept."], "Update"):
+                self.outside(["/usr/local/sbin/cairnstone", "update"], "Updating Cairnstone NAS")
                 self.data = gather()
             return False
         self.form(4, "UPDATES", "The installed version, and updating from here", [btn], extra, enter)

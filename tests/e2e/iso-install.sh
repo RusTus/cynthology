@@ -46,7 +46,7 @@ if ! { [ "${code:-}" = 200 ] || [ "${code:-}" = 302 ] || [ "${code:-}" = 307 ]; 
   tail -120 "$W/cynthology-install.log"; echo "--- /etc/issue"; $SSH cat /etc/issue || true
   exit 1
 fi
-$SSH 'grep -q "Cairnstone installed" /var/log/cairnstone-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cairnstone-ui' \
+$SSH 'grep -qE "Cairnstone (NAS )?installed" /var/log/cairnstone-install.log && ! grep -q "NOT installed" /etc/issue && systemctl is-active cairnstone-ui' \
   || { $SSH 'sudo -S tail -60 /var/log/cairnstone-install.log' <<< 'Passw0rd!iso' || true; exit 1; }
 echo "==> ISO install OK"
 kill "$(cat "$W/qemu.pid")" 2>/dev/null || true

@@ -21,7 +21,7 @@ const CP_SECTIONS = {
   indexing: { label: "Indexing Service", group: "System", icon: "search", desc: "Search and Photos indexes: folders, re-index, when they run", render: (p) => cpIndexing(p) },
   tasks: { label: "Task Scheduler", group: "System", icon: "cp_tasks", desc: "Scripts, drive tests and clean-ups on a schedule", render: (p) => cpTasks(p) },
   history: { label: "Settings History", group: "System", icon: "cp_history", desc: "Who changed which setting and when - see the change and undo it", render: (p) => cpHistory(p) },
-  update: { label: "Update & Restore", group: "System", icon: "cp_update", desc: "Cairnstone and Debian updates, configuration backup", render: (p) => cpUpdate(p) },
+  update: { label: "Update & Restore", group: "System", icon: "cp_update", desc: "Cairnstone NAS and Debian updates, configuration backup", render: (p) => cpUpdate(p) },
 };
 
 WM.register("control", {
@@ -329,7 +329,7 @@ function unlockDialog(s, done) {
 }
 
 function recoveryKeyDialog(name, key) {
-  const text = `Cairnstone encrypted shared folder "${name}" on ${location.hostname}\n\nRecovery key:\n${key}\n\nUse it instead of the password (Unlock → Password or recovery key) if the password is lost.\n`;
+  const text = `Cairnstone NAS encrypted shared folder "${name}" on ${location.hostname}\n\nRecovery key:\n${key}\n\nUse it instead of the password (Unlock → Password or recovery key) if the password is lost.\n`;
   modal(`Recovery key for ${name}`, h("div", { class: "form", style: "padding:0" },
     h("div", { class: "note warn" }, "Save this key somewhere safe. Without the password or this key the data can never be read - not even by an administrator."),
     h("pre", { class: "mono", style: "white-space:pre-wrap;background:var(--panel-2);padding:12px;border-radius:8px;margin:0;font-size:14px", translate: "no" }, key),
@@ -557,7 +557,7 @@ async function cpServices(p, tab = "smb") {
     h("label", {}, "Size limit in GB (0 = no limit; with several Macs the limit is shared)",
       h("input", { type: "number", min: 0, value: f.max_gb, style: "width:140px", oninput: (e) => (f.max_gb = +e.target.value) })),
     note("On the Mac: System Settings → General → Time Machine → Add Backup Disk, then pick this NAS. ",
-      "Sign in with your Cairnstone user. A new folder name creates that shared folder."),
+      "Sign in with your Cairnstone NAS user. A new folder name creates that shared folder."),
     h("div", {}, h("button", { class: "btn primary", onclick: async () => {
       await act(() => API.put("/api/shares/timemachine/config", f), f.enabled ? "Time Machine is on" : "Time Machine is off"); reload("mac");
     } }, "Apply")));
@@ -654,13 +654,13 @@ async function fileServicesCards(reload) {
   return { dav, sftp, rs, vault: await vaultCard(reload), fs };
 }
 
-// Backup Vault: other Cairnstone boxes back up here (backend vault.py)
+// Backup Vault: other Cairnstone NAS boxes back up here (backend vault.py)
 async function vaultCard(reload) {
   const [v, pools] = await Promise.all([API.get("/api/vault"), API.get("/api/storage/pools").catch(() => [])]);
   const f = { enabled: v.enabled, port: v.port, pool_id: v.pool_id ?? pools[0]?.id ?? null, append_only: v.append_only };
   const card = h("div", { class: "card", style: "max-width:640px;margin-bottom:18px" },
     h("div", {}, h("b", {}, "Backup Vault"), " ", h("span", { class: "pill " + (v.running ? "ok" : "") }, v.running ? "Running" : "Off")),
-    h("div", { class: "muted", style: "font-size:12px" }, "Let other Cairnstone boxes back up to this one (Backup → Another Cairnstone). Backups arrive encrypted; this NAS can't read them."),
+    h("div", { class: "muted", style: "font-size:12px" }, "Let other Cairnstone NAS boxes back up to this one (Backup → Another Cairnstone NAS). Backups arrive encrypted; this NAS can't read them."),
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: f.enabled, onchange: (e) => (f.enabled = e.target.checked) }), "Enable the Backup Vault"),
     h("div", { style: "display:flex;gap:14px;flex-wrap:wrap" },
       h("label", { style: "display:grid;gap:4px" }, "Store backups on", h("select", { onchange: (e) => (f.pool_id = +e.target.value) },
@@ -745,7 +745,7 @@ async function cpHardware(p, tab = "general") {
       h("select", { onchange: (e) => (f.hibernate_minutes = +e.target.value) },
         [[0, "Never"], [10, "10 minutes"], [20, "20 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"]].map(([v, l]) =>
           h("option", { value: v, selected: f.hibernate_minutes === v }, l)))),
-    !d.hdidle_installed ? h("div", { class: "note warn" }, "hd-idle is not installed yet - update Cairnstone.") : null,
+    !d.hdidle_installed ? h("div", { class: "note warn" }, "hd-idle is not installed yet - update Cairnstone NAS.") : null,
     d.drives.length ? h("table", {}, d.drives.map((x) => h("tr", {}, h("td", { translate: "no" }, h("b", {}, x.name), " ", h("span", { class: "muted" }, x.model)),
       h("td", {}, h("span", { class: "pill " + (x.state === "asleep" ? "info" : x.state === "spinning" ? "ok" : "") }, t(x.state === "asleep" ? "sleeping" : x.state)))))) :
       h("div", { class: "muted" }, "No hard drives (only SSDs) - nothing to spin down."),
@@ -849,7 +849,7 @@ async function cpHardware(p, tab = "general") {
       try { await act(() => API.put("/api/hardware/memory-compression", { on: e.target.checked }), e.target.checked ? t("Memory compression on") : t("Memory compression off")); }
       finally { reload("general"); }
     } }), t("Enable memory compression"), z.active ? h("span", { class: "muted" }, ` (${t("active")}, ${z.size_mb} MB)`) : null)
-      : h("div", { class: "muted", style: "font-size:12px" }, t("Arrives with the next Cairnstone update.")));
+      : h("div", { class: "muted", style: "font-size:12px" }, t("Arrives with the next Cairnstone NAS update.")));
   const recovery = card(h("b", {}, t("Power recovery")),
     h("div", { class: "muted", style: "font-size:12px" }, t("Whether the NAS switches itself back on after a power cut is a BIOS setting on a PC: look for \"Restore on AC power loss\" (or \"AC back\") and set it to Power On. A UPS (tab UPS) shuts the NAS down cleanly before the battery runs out.")));
   const fanCtl = h("div");
@@ -893,7 +893,7 @@ async function cpInfo(p) {
     ...sect("General",
       row("Server name", g.hostname),
       g.fqdn ? row("Full domain name", g.fqdn) : null,
-      row("Cairnstone", `${g.version}  `, g.update_available ? h("span", { class: "pill info" }, `${t("update available")}: ${g.latest}`) : h("span", { class: "pill ok" }, t("up to date"))),
+      row("Cairnstone NAS", `${g.version}  `, g.update_available ? h("span", { class: "pill info" }, `${t("update available")}: ${g.latest}`) : h("span", { class: "pill ok" }, t("up to date"))),
       row("Debian", g.debian), row("Kernel", g.kernel),
       row("Time", new Date(g.time * 1000).toLocaleString(), `  ·  ${g.timezone}  `, g.ntp ? h("span", { class: "pill ok" }, t("synchronised")) : h("span", { class: "pill warn" }, t("not synchronised"))),
       row("Uptime", fmtUptime(g.uptime), h("span", { class: "muted" }, `  ·  ${t("since")} ${new Date(g.boot * 1000).toLocaleString()}`))),
@@ -1383,7 +1383,7 @@ async function appDevices() {
     if (!window.isSecureContext) why = t("Alerts on this device need the secure address (https://) - open the NAS with https and a certificate this device trusts (Let's Encrypt in Control Panel > Security, or your Tailscale name).");
     else if (ios && !standalone) why = t("On iPhone and iPad, add the NAS to your Home Screen first (Share > Add to Home Screen), then open it from there and turn alerts on.");
     else if (!can) why = t("This browser can't receive alerts while closed.");
-    else if (!d.public_key) why = t("The NAS is missing a component for this (python3-cryptography) - update Cairnstone.");
+    else if (!d.public_key) why = t("The NAS is missing a component for this (python3-cryptography) - update Cairnstone NAS.");
     box.replaceChildren(
       h("h3", { class: "pc-group" }, t("The app on your phone and computer")),
       h("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
@@ -1478,7 +1478,7 @@ async function cpUps(p) {
     ];
     if (f.enabled) {
       parts.push(h("label", {}, "UPS type", h("select", { onchange: (e) => { f.mode = e.target.value; draw(); } },
-        [["usb", "USB UPS (connected to this NAS)"], ["snmp", "SNMP UPS (network card)"], ["network", "UPS server on the network (another Cairnstone or Synology NAS)"]]
+        [["usb", "USB UPS (connected to this NAS)"], ["snmp", "SNMP UPS (network card)"], ["network", "UPS server on the network (another Cairnstone NAS or Synology NAS)"]]
           .map(([v, l]) => h("option", { value: v, selected: f.mode === v }, l)))));
       if (f.mode === "usb") {
         const found = h("div", { class: "muted" });
@@ -1797,7 +1797,7 @@ function configBackupCard() {
       h("table", {}, items.map((x) => h("tr", {}, h("td", { translate: "no" }, x.name), h("td", { class: "muted" }, t(stateTxt[x.state] || x.state)))))) : null;
     out.replaceChildren(h("div", { class: "card", style: "max-width:720px;margin-top:10px" },
       h("div", {}, h("b", {}, t("Backup of") + " " + d.manifest.hostname), " ",
-        h("span", { class: "muted" }, `${new Date(d.manifest.created * 1000).toLocaleString()} · Cairnstone ${d.manifest.version}`)),
+        h("span", { class: "muted" }, `${new Date(d.manifest.created * 1000).toLocaleString()} · Cairnstone NAS ${d.manifest.version}`)),
       list(d.users, "Users"), list(d.shares, "Shared folders"),
       d.settings.length ? h("div", { class: "muted", style: "font-size:12px" }, t("Settings") + ": " + d.settings.join(", ")) : null,
       h("div", { style: "margin-top:8px" }, Object.entries(d.categories).map(([k, label]) => h("label", { class: "check" },
@@ -2042,7 +2042,7 @@ async function cpUpdate(p) {
   const target = onBranch ? `${s.selected.branch} @ ${(lat?.commit || "").slice(0, 7)}` : lat?.version;
   const updCard = h("div", { class: "card", style: "max-width:720px" },
       h("div", { style: "display:flex;align-items:center;gap:14px" }, appTile("cp_update", 44),
-        h("div", { style: "flex:1;min-width:0" }, h("div", { style: "font-size:16px;font-weight:600" }, `Cairnstone ${s.current}`),
+        h("div", { style: "flex:1;min-width:0" }, h("div", { style: "font-size:16px;font-weight:600" }, `Cairnstone NAS ${s.current}`),
           buildLine(s.installed),
           s.error ? h("div", { class: "err" }, s.error)
             : s.update_available ? h("div", {}, h("span", { class: onBranch ? "pill warn" : "pill info" },
@@ -2058,7 +2058,7 @@ async function cpUpdate(p) {
           const btn = ev.currentTarget;
           const msg = onBranch
             ? `${t("Install the development build")} ${target}?\n\n${t("EXPERIMENTAL: it is NOT signed with the Cairnstone release key - it is downloaded over HTTPS from GitHub and checked to be that commit, nothing more. Settings, packages, storage pools and data are kept, and a rollback point is saved first.")}`
-            : `Update Cairnstone to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`;
+            : `Update Cairnstone NAS to ${lat.version}? Settings and data are kept. The web interface restarts for a moment.`;
           if (!confirm(msg)) return;
           btn.disabled = true;                       // (no second click while it runs)
           btn.textContent = t("Updating…");
@@ -2076,7 +2076,7 @@ async function cpUpdate(p) {
             return;
           }
           follow("/api/update/log", (r) => {
-            toast(`Cairnstone ${r.current} installed - reloading`);
+            toast(`Cairnstone NAS ${r.current} installed - reloading`);
             setTimeout(() => location.reload(), 2500);
           });
         } }, s.running ? "Updating…" : onBranch ? t("Install development build") : "Update now") : null,
@@ -2090,9 +2090,9 @@ async function cpUpdate(p) {
   const sec = (title) => h("h3", { class: "pc-group", style: "margin:4px 0 0" }, t(title));
   const cmd = (c, what) => h("tr", {}, h("td", { class: "mono", translate: "no", style: "white-space:nowrap;padding-right:14px" }, c), h("td", { class: "muted" }, t(what)));
   const tabs = {
-    update: [t("Cairnstone Update"), () => [updCard, auto, chan]],
+    update: [t("Cairnstone NAS Update"), () => [updCard, auto, chan]],
     debian: [t("Debian Updates"), () => [card(sec("Debian system updates"),
-      note(t("Security fixes and updates for the Debian system underneath Cairnstone (kernel, Samba, OpenSSL…). With automatic updates switched on (tab Cairnstone Update), they install along with Cairnstone's.")), box)]],
+      note(t("Security fixes and updates for the Debian system underneath Cairnstone NAS (kernel, Samba, OpenSSL…). With automatic updates switched on (tab Cairnstone NAS Update), they install along with Cairnstone NAS's.")), box)]],
     config: [t("Configuration Backup"), () => [configBackupCard()]],
     reset: [t("System Reset"), () => [
       card(sec("Locked out?"),
@@ -2103,7 +2103,7 @@ async function cpUpdate(p) {
           cmd("sudo cairnstone status", "the addresses the web interface is reachable at"))),
       card(sec("Setup wizard"), note(t("Go through the first-time setup again: server name, time zone, administrator 2-step verification, HTTPS. Nothing is erased.")),
         h("div", {}, h("button", { class: "btn", onclick: runSetupWizard }, t("Run setup wizard again")))),
-      card(sec("Start over completely"), note(t("Cairnstone has no one-click \"erase everything\": a NAS that wipes all drives from a web page is one stolen password away from losing everything. To start over, reinstall from the Cairnstone USB installer, then delete the storage pools you no longer want in Storage Manager - that is where data is erased, one pool at a time, with its name typed to confirm.")))]],
+      card(sec("Start over completely"), note(t("Cairnstone NAS has no one-click \"erase everything\": a NAS that wipes all drives from a web page is one stolen password away from losing everything. To start over, reinstall from the Cairnstone USB installer, then delete the storage pools you no longer want in Storage Manager - that is where data is erased, one pool at a time, with its name typed to confirm.")))]],
     recovery: [t("System Recovery"), () => [rollback,
       card(sec("Restore from a backup"), note(t("Shared folders, apps and settings come back from a backup task (to another NAS, a USB drive or the cloud): open Backup, choose the task and Restore. A configuration backup (tab Configuration Backup) restores the settings alone.")))]],
   };
@@ -2196,16 +2196,16 @@ async function rollbackCard(follow) {
   if (!r || !r.points.length) return null;
   return h("div", { class: "card", style: "max-width:720px;margin-top:12px" },
     h("b", {}, t("Go back to an earlier version")),
-    h("div", { class: "muted", style: "font-size:12px;margin:2px 0 8px" }, t("Saved automatically before each update: the version that was installed and its settings (your files are not affected). If an update doesn't start properly, Cairnstone goes back by itself.")),
+    h("div", { class: "muted", style: "font-size:12px;margin:2px 0 8px" }, t("Saved automatically before each update: the version that was installed and its settings (your files are not affected). If an update doesn't start properly, Cairnstone NAS goes back by itself.")),
     h("table", { class: "kv" }, r.points.map((pt) => h("tr", {},
-      h("td", {}, h("b", {}, `Cairnstone ${pt.meta.from}`),
+      h("td", {}, h("b", {}, `Cairnstone NAS ${pt.meta.from}`),
         pt.build?.channel === "branch" ? h("span", { class: "pill warn", style: "margin-left:6px", translate: "no" }, `${pt.build.branch} @ ${(pt.build.commit || "").slice(0, 7)}`) : null,
         h("div", { class: "muted", style: "font-size:12px" },
         `${t("saved before updating to")} ${pt.meta.to} · ${new Date(pt.meta.time * 1000).toLocaleString()}`)),
       h("td", { style: "text-align:right" }, h("button", { class: "btn", disabled: r.running, onclick: async () => {
-        if (!confirm(t("Go back to Cairnstone") + ` ${pt.meta.from}?\n\n` + t("Its settings are put back as they were when it was saved - changes made since then are undone. Your files are not affected. The web interface restarts."))) return;
+        if (!confirm(t("Go back to Cairnstone NAS") + ` ${pt.meta.from}?\n\n` + t("Its settings are put back as they were when it was saved - changes made since then are undone. Your files are not affected. The web interface restarts."))) return;
         await act(() => API.post(`/api/update/rollback/${encodeURIComponent(pt.id)}`), "Going back…");
-        follow("/api/update/log", (x) => { toast(`Cairnstone ${x.current} - reloading`); setTimeout(() => location.reload(), 2500); });
+        follow("/api/update/log", (x) => { toast(`Cairnstone NAS ${x.current} - reloading`); setTimeout(() => location.reload(), 2500); });
       } }, `${t("Go back to")} ${pt.meta.from}`))))));
 }
 
@@ -2217,7 +2217,7 @@ async function autoUpdateCard() {
   const box = h("div", { class: "card", style: "max-width:720px;margin-top:12px" });
   const draw = () => box.replaceChildren(
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: a.enabled, onchange: (e) => { a.enabled = e.target.checked; draw(); } }),
-      h("b", {}, t("Install Cairnstone updates automatically"))),
+      h("b", {}, t("Install Cairnstone NAS updates automatically"))),
     a.enabled ? h("div", { class: "toolbar", style: "margin:6px 0 0;flex-wrap:wrap" },
       h("select", { onchange: (e) => { a.frequency = e.target.value; draw(); } }, [["daily", "Every night"], ["weekly", "Once a week"]].map(([k, l]) => h("option", { value: k, selected: a.frequency === k }, l))),
       a.frequency === "weekly" ? h("select", { onchange: (e) => (a.day = +e.target.value) }, DAYS.map((d, i) => h("option", { value: i, selected: a.day === i }, d))) : null,
@@ -2325,7 +2325,7 @@ async function cpFirewall(p, part = "all") {
     overlay.remove(); toast("Could not reach the NAS - it will restore the previous rules by itself");
   }
   p.append(part === "all" ? h("h2", {}, "Firewall") : null,
-    !d.available ? h("div", { class: "note warn" }, "nftables isn't installed yet - update Cairnstone (Control Panel → Update).") : null,
+    !d.available ? h("div", { class: "note warn" }, "nftables isn't installed yet - update Cairnstone NAS (Control Panel → Update).") : null,
     d.pending ? h("div", { class: "note warn" }, "A firewall change is waiting for confirmation. ",
       h("button", { class: "btn primary", onclick: async () => { await act(() => API.post("/api/firewall/confirm"), "Confirmed"); reload(); } }, "Keep these rules")) : null,
     h("div", { class: "muted", style: "margin-bottom:12px" }, `You are connecting from ${d.your_ip}. Rules that would block you from this page are refused. `,
@@ -2622,7 +2622,7 @@ async function cpDomain(p) {
   const d = await API.get("/api/directory");
   const reload = () => { p.replaceChildren(); cpDomain(p); };
   p.append(h("h2", {}, "Domain/LDAP"));
-  if (!d.available) p.append(h("div", { class: "note warn" }, "The domain software isn't installed yet - update Cairnstone (Control Panel → Update)."));
+  if (!d.available) p.append(h("div", { class: "note warn" }, "The domain software isn't installed yet - update Cairnstone NAS (Control Panel → Update)."));
   if (d.joined) {
     const row = (k, v) => h("tr", {}, h("th", { style: "width:200px" }, k), h("td", {}, v));
     p.append(h("table", { class: "kv" },
@@ -2789,7 +2789,7 @@ async function cpVpn(p) {
   const ago = (t) => { if (!t) return "never"; const s = Math.round(Date.now() / 1000 - t); return s < 120 ? `${s} s ago` : s < 7200 ? `${Math.round(s / 60)} min ago` : new Date(t * 1000).toLocaleString(); };
   const inp = (label, k, attrs = {}) => h("label", {}, label, h("input", { value: f[k], oninput: (e) => (f[k] = attrs.type === "number" ? +e.target.value : e.target.value.trim()), ...attrs }));
   p.append(
-    !d.available ? h("div", { class: "note warn" }, "WireGuard isn't installed yet - update Cairnstone (Control Panel → Update).") : null,
+    !d.available ? h("div", { class: "note warn" }, "WireGuard isn't installed yet - update Cairnstone NAS (Control Panel → Update).") : null,
     h("div", { class: "note" }, "WireGuard lets your phone and laptop reach this NAS and your home network from anywhere, encrypted - ",
       "safer than opening ports for each service. On your router, forward ", h("b", {}, `UDP port ${d.port}`), " to this NAS; that is the only port needed."),
     d.firewall_warning ? h("div", { class: "note warn", style: "margin-top:8px" }, d.firewall_warning) : null,
@@ -2895,7 +2895,7 @@ async function cpPrivileges(p) {
 async function cpPortal(p, tab = "page") {
   const [s, ap] = await Promise.all([API.get("/api/portal/settings"), API.get("/api/portal/apps").catch(() => ({ apps: [], containers: [], nas: {} }))]);
   const v = { ...s };
-  const title = h("input", { value: s.title, maxlength: 60, placeholder: "Cairnstone" });
+  const title = h("input", { value: s.title, maxlength: 60, placeholder: "Cairnstone NAS" });
   const msg = h("textarea", { rows: 3, maxlength: 400, placeholder: t("e.g. Welcome! Sign in with your family account.") }, s.message);
   const showHost = h("input", { type: "checkbox", checked: s.show_host });
   const domain = h("input", { value: s.domain, placeholder: "nas.example.com" });
@@ -2927,7 +2927,7 @@ async function cpPortal(p, tab = "page") {
     h("div", { class: "muted", style: "margin-bottom:10px" }, t("Every web app on this NAS and where to find it. The short address works from any browser that reaches the NAS: it forwards to the app's own port, so there is nothing to remember.")),
     h("div", { class: "vmm-table" }, h("table", {},
       h("tr", {}, ["Application", "Address", "Short address", "Status"].map((c) => h("th", {}, t(c)))),
-      h("tr", {}, h("td", {}, h("b", {}, "Cairnstone")),
+      h("tr", {}, h("td", {}, h("b", {}, "Cairnstone NAS")),
         h("td", {}, link(`http://${host}:${ap.nas.http_port}/`), h("br"), link(`https://${host}:${ap.nas.https_port}/`)),
         h("td", { class: "muted" }, "-"), h("td", {}, h("span", { class: "pill ok" }, t("Running")))),
       ap.apps.map((a) => h("tr", {}, h("td", {}, h("b", {}, a.name), a.kind === "package" ? h("div", { class: "muted", style: "font-size:12px" }, t("package")) : null),

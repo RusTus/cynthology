@@ -1,4 +1,4 @@
-// Buddy backup (Backup app): swap offsite backups with a friend's Cairnstone over Tailscale (backend buddy.py).
+// Buddy backup (Backup app): swap offsite backups with a friend's Cairnstone NAS over Tailscale (backend buddy.py).
 async function buddyView(pane, back) {
   const when = (s) => (s ? new Date(s * 1000).toLocaleString() : t("never"));
   const ago = (s) => {
@@ -12,7 +12,7 @@ async function buddyView(pane, back) {
   const how = h("div", { class: "note bd-how" },
     h("b", {}, t("How it works")),
     h("ol", {},
-      h("li", {}, t("Both of you run Cairnstone with Tailscale on (Control Panel > External Access). In the Tailscale admin console, share your NAS with your buddy and they share theirs with you.")),
+      h("li", {}, t("Both of you run Cairnstone NAS with Tailscale on (Control Panel > External Access). In the Tailscale admin console, share your NAS with your buddy and they share theirs with you.")),
       h("li", {}, t("Invite your buddy: choose how much space you give them and send them the code - privately, it contains their password.")),
       h("li", {}, t("They paste it under Accept an invite and pick their folders. Then they invite you back.")),
       h("li", {}, t("Each backup is encrypted before it leaves: the buddy stores it but can't read it, and can never delete or change it either."))));

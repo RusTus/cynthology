@@ -364,7 +364,7 @@ async function vmwJob(j, c, done) {
         h("td", {}, v.power === "poweredOn" ? t("running") : t("off")),
         h("td", {}, fmtBytes(v.used)),
         h("td", { class: "muted", style: "font-size:12px" }, taken[v.id] ? `${t("in job")} ${taken[v.id]}`
-          : v.snapshots.filter((x) => x !== "Cairnstone backup").length ? t("has snapshots")
+          : v.snapshots.filter((x) => x !== "Cairnstone NAS backup").length ? t("has snapshots")
             : !v.tools && v.power === "poweredOn" ? t("no VMware Tools") : ""))))));
   } catch (e) { vmBox.replaceChildren(h("div", { class: "note warn" }, e.message)); }
 }

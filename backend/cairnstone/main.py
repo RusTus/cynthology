@@ -14,7 +14,7 @@ from . import capture, livetv, archive, fileops, logfwd, wall, diskerrors, prote
 from . import gitserver, m365, pbs, vmware, mailserver, photofun  # noqa: E402
 from .util import DEV
 
-app = FastAPI(title="Cairnstone", version="0.1.0", docs_url="/api/docs" if DEV else None)
+app = FastAPI(title="Cairnstone NAS", version="0.1.0", docs_url="/api/docs" if DEV else None)
 for r in (capture.router, livetv.router, archive.router, archive.crouter, fileops.router, logfwd.router, wall.router, diskerrors.router, protection.router, energy.router, fans.router, webpush.router, buddy.router, space.router, office.router, remote.router, sharecrypt.router, dav.router, photos.router, migrate.router, auth.router, account.router, antivirus.router, vmm.router, vmm.public, pcbackup.router, pcbackup.public, downloads.router, surveillance.router, search.router, cloudsync.router, digest.router, versions.router, ncsync.router, ncsync.api, passkeys.router, passkeys.public, portal.router, portal.go, settingshistory.router, shield.router, forecast.router, indexing.router, vpnclient.router, clonezilla.router, assistant.router, assistmodels.router, assistvoice.router, privileges.router, snmp.router, sysinfo.router, storage.router, shares.router, users.router, services.router, apps.router, spk.router,
           tls.router, setup.router, files.router, snapshots.router, health.router, backup.router, ups.router, twofa.router, repl.router, containers.router, usb.router, network.router, update.router, webstation.router, san.router, firewall.router, ddns.router, tasks.router, directory.router, vpn.router, logcenter.router, fileservices.router, notify.router, metrics.router, sharelinks.router, sharelinks.public, configbackup.router, vault.router, advisor.router, hardware.router, preview.router, gitserver.router, m365.router, vmware.router, pbs.router, mailserver.router, photofun.router):
     app.include_router(r)
@@ -210,7 +210,7 @@ def manifest():
     from fastapi.responses import JSONResponse
     name = socket.gethostname()
     return JSONResponse({
-        "name": f"{name} - Cairnstone", "short_name": name[:12], "id": "/", "start_url": "/", "scope": "/",
+        "name": f"{name} - Cairnstone NAS", "short_name": name[:12], "id": "/", "start_url": "/", "scope": "/",
         "display": "standalone", "background_color": "#0a1018", "theme_color": "#0a1018",
         "description": "Your Cairnstone NAS",
         "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png"},

@@ -16,7 +16,7 @@
   const origin = () => !info ? null : h("div", { class: info.same_device ? "muted" : "err", style: "font-size:13px;margin:6px 0" },
     `${t("Requested from")} ${info.from}` + (info.started ? `, ${new Date(info.started * 1000).toLocaleTimeString()}` : "") + ". ",
     info.same_device ? "" : t("That isn't this device. Only allow it if you started the sign-in in your Nextcloud app yourself, just now - otherwise someone else would get access to your files."));
-  const logo = h("div", { class: "logo" }, h("span", { class: "stones" }, h("i"), h("i"), h("i")), " Cairnstone");
+  const logo = h("div", { class: "logo" }, h("span", { class: "stones" }, h("i"), h("i"), h("i")), " Cairnstone NAS");
   const err = h("div", { class: "err" });
   const user = h("input", { placeholder: t("Username"), autocomplete: "username", required: true });
   const pass = h("input", { type: "password", placeholder: t("Password"), autocomplete: "current-password", required: true });

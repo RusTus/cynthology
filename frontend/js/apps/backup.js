@@ -1,6 +1,6 @@
 // Backup: encrypted, versioned backups of shared folders (restic) to USB, another NAS (SFTP) or the cloud (S3).
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DEST_LABEL = { local: "USB drive / local folder", vault: "Another Cairnstone (Backup Vault)", sftp: "Another NAS or server (SFTP)", s3: "Cloud storage (S3-compatible)", rest: "restic REST server" };
+const DEST_LABEL = { local: "USB drive / local folder", vault: "Another Cairnstone NAS (Backup Vault)", sftp: "Another NAS or server (SFTP)", s3: "Cloud storage (S3-compatible)", rest: "restic REST server" };
 
 WM.register("backup", {
   name: "Backup", icon: "💾", color: "#2e9d5b", w: 980, h: 640,
@@ -124,7 +124,7 @@ WM.register("backup", {
               h("textarea", { readonly: true, style: "width:100%;min-height:60px;margin-top:6px", onclick: (e) => e.target.select() }, key.public_key)));
         } else if (d.type === "vault") {
           if (!t && d.port === 22) d.port = 6281;
-          parts.push(h("div", { class: "note" }, "On the other Cairnstone: Control Panel → File Services → Backup Vault → switch it on and add an account for this NAS. ",
+          parts.push(h("div", { class: "note" }, "On the other Cairnstone NAS: Control Panel → File Services → Backup Vault → switch it on and add an account for this NAS. ",
               "Its old backups can then never be deleted from here (append-only) - good protection against ransomware."),
             field("Vault address", d, "host", { placeholder: "192.168.1.60 or nas2.example.com" }), field("Port", d, "port", { type: "number" }),
             field("Account", d, "user", { placeholder: "this NAS's name, e.g. home-nas" }),

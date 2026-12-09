@@ -103,7 +103,7 @@ jobs:
             *) STAGE="" ;;
           esac
           cat > notes.md <<NOTES
-          **Cairnstone $V**${STAGE:+ - $STAGE}
+          **Cairnstone NAS $V**${STAGE:+ - $STAGE}
 
           **Install** on a clean, minimal Debian 13 x86-64 system:
           \`wget -qO- https://raw.githubusercontent.com/RusTus/cynthology/main/get.sh | sudo bash\`
@@ -111,12 +111,12 @@ jobs:
           **Already installed?** Control Panel → Update → Update now, or \`sudo cairnstone update\`.
 
           - **cynthology-install.tar.gz** - the same installer for offline/manual use (\`sudo bash install.sh\`)
-          - **cynthology-amd64.iso** - optional all-in-one installer (Debian 13 + Cairnstone, BIOS + UEFI, needs internet)
+          - **cynthology-amd64.iso** - optional all-in-one installer (Debian 13 + Cairnstone NAS, BIOS + UEFI, needs internet)
 
           Then open \`https://<box-ip>:5001\` and sign in with your Debian user.
           NOTES
           SIGS=$(ls dist/*.minisig 2>/dev/null || true)
-          gh release create "v$V" --target "$GITHUB_SHA" --title "Cairnstone $V" --notes-file notes.md \
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Cairnstone NAS $V" --notes-file notes.md \
             dist/cynthology-amd64.iso dist/cynthology-amd64.iso.sha256 \
             dist/cynthology-install.tar.gz dist/cynthology-install.tar.gz.sha256 $SIGS \
           || gh release upload "v$V" --clobber \

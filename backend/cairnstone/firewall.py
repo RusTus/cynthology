@@ -31,7 +31,7 @@ ROLLBACK_SECONDS = 90
 
 # service -> [(protocol, port or "a-b")]
 SERVICES = {
-    "web": ("Cairnstone web interface", [("tcp", "5000"), ("tcp", "5001"), ("tcp", "5002")]),   # (5002: Office editor)
+    "web": ("Cairnstone NAS web interface", [("tcp", "5000"), ("tcp", "5001"), ("tcp", "5002")]),   # (5002: Office editor)
     "smb": ("Windows file sharing (SMB)", [("tcp", "139"), ("tcp", "445"), ("udp", "137"), ("udp", "138")]),
     "discovery": ("Network discovery (Windows WS-Discovery, Bonjour)", [("udp", "3702"), ("tcp", "5357"), ("udp", "5353")]),
     "nfs": ("NFS", [("tcp", "111"), ("udp", "111"), ("tcp", "2049"), ("udp", "2049"), ("tcp", "20048"), ("udp", "20048")]),
