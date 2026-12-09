@@ -339,6 +339,26 @@ def _part(dev: str, n: int) -> str:
     return f"{dev}p{n}" if dev[-1].isdigit() else f"{dev}{n}"
 
 
+def _wait_for_parts(dev: str, nums: list[int], timeout: float = 30) -> None:
+    """Wait until the kernel shows the new partitions. Drives that held old arrays can be slow to let go of
+    their old partition table: ask again (partprobe, then partx) until they appear, or say why not."""
+    if DEV:
+        return
+    end, why = time.monotonic() + timeout, ""
+    while True:
+        missing = [_part(dev, n) for n in nums if not os.path.exists(_part(dev, n))]
+        if not missing:
+            return
+        if time.monotonic() > end:
+            raise RuntimeError(f"{os.path.basename(dev)}: the system did not pick up its new partitions "
+                               f"({', '.join(missing)}){': ' + why if why else ''}. Restart the NAS and try again.")
+        r = subprocess.run(["partprobe", dev], capture_output=True, text=True)
+        why = (r.stderr or "").strip().splitlines()[-1] if r.returncode and r.stderr.strip() else why
+        subprocess.run(["partx", "-u", dev], capture_output=True)
+        subprocess.run(["udevadm", "settle", "--timeout=10"], capture_output=True)
+        time.sleep(1)
+
+
 def _free_disks(names: list[str]) -> dict[str, dict]:
     known = {d["name"]: d for d in list_disks()}
     for name in names:
@@ -453,6 +473,8 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
                      "-c", f"{i}:cyn{n}-t{i}", dev])
         run(["partprobe", dev], check=False)
     run(["udevadm", "settle"], check=False)
+    for name in body.disks:
+        _wait_for_parts(f"/dev/{name}", [i for i, t in enumerate(p.tiers, start=1) if name in t.members])
 
     # 2. one md array per tier
     step(1)
