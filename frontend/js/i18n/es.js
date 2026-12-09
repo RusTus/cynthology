@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3571 entries.
+// Generated from the English UI strings (see i18n.js). 3572 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3570,5 +3570,6 @@ i18nAdd("es", {
 "📌 Pin to desktop": "📌 Anclar al escritorio",
 "📌 Pin to taskbar": "📌 Anclar a la barra de tareas",
 "Remove from desktop": "Quitar del escritorio",
-"Remove from taskbar": "Quitar de la barra de tareas"
+"Remove from taskbar": "Quitar de la barra de tareas",
+"Checking for updates…": "Buscando actualizaciones…"
 });

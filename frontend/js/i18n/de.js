@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3536 entries.
+// Generated from the English UI strings (see i18n.js). 3537 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3535,5 +3535,6 @@ i18nAdd("de", {
 "📌 Pin to desktop": "📌 An den Desktop anheften",
 "📌 Pin to taskbar": "📌 An die Taskleiste anheften",
 "Remove from desktop": "Vom Desktop entfernen",
-"Remove from taskbar": "Von der Taskleiste entfernen"
+"Remove from taskbar": "Von der Taskleiste entfernen",
+"Checking for updates…": "Suche nach Updates…"
 });

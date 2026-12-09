@@ -68,6 +68,11 @@ async function act(fn, ok) {
   try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast("Error: " + e.message); throw e; }
 }
 // side-nav + pane layout used by multi-section apps
+// A turning circle with a line of text: "something is happening", for anything that takes more than a moment.
+function loadingRow(text) {
+  return h("div", { class: "loading-row", role: "status" }, h("span", { class: "spinner" }), t_(text || "Loading…"));
+}
+
 function sectioned(sections, body) {
   const pane = h("div", { class: "pane" });
   const side = h("nav", { class: "side" });
@@ -78,7 +83,16 @@ function sectioned(sections, body) {
     // writes into its own (now detached) box instead of the page being shown
     const box = h("div");
     pane.replaceChildren(box);
-    sections[key].render(box);
+    const r = sections[key].render(box);
+    // a section that waits on the NAS (an update check, a drive scan) shows a spinner instead of a blank page
+    if (r && typeof r.then === "function") {
+      const spin = loadingRow();
+      const t = setTimeout(() => { if (!box.childElementCount && box.isConnected) pane.append(spin); }, 250);
+      const done = () => { clearTimeout(t); spin.remove(); obs.disconnect(); };
+      const obs = new MutationObserver(() => box.childElementCount && done());
+      obs.observe(box, { childList: true });
+      r.then(done, done);
+    }
   };
   for (const [k, s] of Object.entries(sections)) side.append(h("button", { "data-k": k, onclick: () => show(k) }, s.label));
   body.append(side, pane);

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3513 entries.
+// Generated from the English UI strings (see i18n.js). 3514 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3512,5 +3512,6 @@ i18nAdd("nl", {
 "📌 Pin to desktop": "📌 Vastmaken aan bureaublad",
 "📌 Pin to taskbar": "📌 Vastmaken aan taakbalk",
 "Remove from desktop": "Verwijderen van bureaublad",
-"Remove from taskbar": "Verwijderen van taakbalk"
+"Remove from taskbar": "Verwijderen van taakbalk",
+"Checking for updates…": "Zoeken naar updates…"
 });

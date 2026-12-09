@@ -2009,7 +2009,11 @@ async function histUndo(e, files, what, reload) {
 }
 
 async function cpUpdate(p) {
-  const s = await API.get("/api/update?refresh=1");
+  // (asking GitHub for the latest release can take a while: say so instead of a blank page)
+  p.replaceChildren(h("h2", {}, t("Update & Restore")), loadingRow("Checking for updates…"));
+  let s;
+  try { s = await API.get("/api/update?refresh=1"); }
+  finally { p.replaceChildren(); }
   const logBox = h("pre", { class: "mono update-log hidden" });
   const reload = () => { p.replaceChildren(); cpUpdate(p); };
   const follow = async (logUrl, done) => {
