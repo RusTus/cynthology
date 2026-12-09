@@ -63,7 +63,7 @@ def test_kernel_errors_kept_for_a_day(tmp_path, monkeypatch):
            (now - 50, "kernel: ata3.00: failed command: READ FPDMA QUEUED"),
            (now - 40, "kernel: usb 1-2: new high-speed USB device")]
     i = diskerrors.kernel_issues(now, journal=lambda since: log)["kernel-io-errors"]
-    assert "sdc (1)" in i["detail"] and "ata3.00 (1)" in i["detail"]
+    assert "sdc (SATA 5): 1" in i["detail"] and "ata3.00 (SATA 3): 1" in i["detail"] and i["drives"] == ["sdc"]
     assert "2 error(s)" in diskerrors.kernel_issues(now + 600, journal=lambda since: log)["kernel-io-errors"]["detail"]  # (no doubles)
     assert diskerrors.kernel_issues(now + 25 * 3600, journal=lambda since: []) == {}
 

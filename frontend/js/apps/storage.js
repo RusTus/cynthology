@@ -575,9 +575,10 @@ async function storageDisks(p, go) {
         details.dataset.loaded = 1;
         details.replaceChildren(h("span", { class: "muted" }, "Reading health data…"));
         const s = await API.get(`/api/storage/disks/${d.name}/smart`).catch(() => ({ supported: false }));
-        const kv = (k, v) => h("div", {}, h("span", { class: "muted" }, k + ": "), v);
+        const kv = (k, ...v) => h("div", {}, h("span", { class: "muted" }, k + ": "), ...v);
         details.replaceChildren(kv("Device", h("span", { class: "mono" }, d.path)), kv("Serial", d.serial || "-"), kv("Type", d.rota ? "Hard drive" : "SSD"),
-          kv(t("Plugged into"), d.port ? d.port.label : t("not known")), locateRow(d),
+          kv(t("Plugged into"), d.port ? d.port.label : t("not known"), myhwPortKey(d.port) ? h("a", { href: "#", style: "margin-left:10px",
+            onclick: (e) => { e.preventDefault(); openControl("myhw", myhwPortKey(d.port)); } }, t("Show on my photo")) : null), locateRow(d),
           s.supported ? [kv("SMART", h("span", { class: "pill " + (s.passed ? "ok" : "bad") }, s.passed ? "Passed" : "FAILING")),
             kv("Temperature", s.temperature != null ? `${s.temperature} °C` : "-"), kv("Power-on hours", s.power_on_hours ?? "-"),
             kv("Reallocated sectors", s.reallocated ?? "-"),

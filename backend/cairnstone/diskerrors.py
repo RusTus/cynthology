@@ -167,9 +167,15 @@ def kernel_issues(now: float | None = None, journal=None) -> dict:
     devs: dict[str, int] = {}
     for h in hits:
         devs[h["dev"]] = devs.get(h["dev"], 0) + 1
+    try:
+        from . import myhw
+        named = {d: myhw.where(d) for d in devs}
+    except Exception:  # noqa: BLE001
+        named = {d: d for d in devs}
+    drives = sorted({re.sub(r"(?<=[a-z])\d+$|(?<=\d)p\d+$", "", d) for d in devs if not d.startswith("ata")})
     return {"kernel-io-errors": {
-        "level": "warning", "title": "The kernel reported disk I/O errors",
-        "detail": f"{len(hits)} error(s) in the last 24 hours on " + ", ".join(f"{d} ({n})" for d, n in devs.items()) +
+        "level": "warning", "title": "The kernel reported disk I/O errors", "drives": drives,
+        "detail": f"{len(hits)} error(s) in the last 24 hours on " + ", ".join(f"{named[d]}: {n}" for d, n in devs.items()) +
                   f". Latest: {hits[-1]['line']}. Usually a failing drive or a loose cable: check the drive's health and "
                   "the pool's status, and make sure your backups are current."}}
 

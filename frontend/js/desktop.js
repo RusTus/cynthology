@@ -258,7 +258,8 @@ function startDesktop(me) {
 const NET_HIST = { last: null, rx: [], tx: [] };
 const UPDATE_INFO = { available: false, checked: 0 };
 
-function openControl(section) {
+function openControl(section, focus) {
+  if (focus) CP_FOCUS = focus;
   WM.open("control");
   setTimeout(() => document.querySelector(`.cp-item[data-k="${section}"]`)?.click(), 50);
 }

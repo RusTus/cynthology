@@ -131,30 +131,32 @@ def collect() -> dict[str, dict]:
                 fdb.close()
         except Exception:  # noqa: BLE001
             pass
-        dn = f"System drive {d['name']}" if d.get("system") else f"Drive {d['name']}"
+        from . import myhw
+        dn = f"System drive {myhw.where(d['name'], d.get('port'))}" if d.get("system") else f"Drive {myhw.where(d['name'], d.get('port'))}"
+        pin = myhw.hint(d.get("port"))
         if s.get("supported") and s.get("passed") is False:
             issues[f"disk-{d.get('serial') or d['name']}-smart"] = {
-                "level": "critical", "title": f"{dn} is failing (SMART)",
-                "detail": f"{d['model']} (serial {d.get('serial')}) reports a SMART failure. Back up and replace it soon."}
+                "level": "critical", "title": f"{dn} is failing (SMART)", "drive": d["name"],
+                "detail": f"{d['model']} (serial {d.get('serial')}) reports a SMART failure. Back up and replace it soon.{pin}"}
         elif s.get("supported") and s.get("last_test") and s["last_test"].get("passed") is False:
             issues[f"disk-{d.get('serial') or d['name']}-selftest"] = {
-                "level": "critical", "title": f"{dn} failed its self-test",
+                "level": "critical", "title": f"{dn} failed its self-test", "drive": d["name"],
                 "detail": f"{d['model']} (serial {d.get('serial')}): {s['last_test'].get('type')} self-test: "
-                          f"{s['last_test'].get('result')}. Back up and replace it soon."}
+                          f"{s['last_test'].get('result')}. Back up and replace it soon.{pin}"}
         temp, nvme = s.get("temperature"), d["name"].startswith("nvme")
         warn_t, crit_t = (70, 80) if nvme else (55, 63)          # (hard drives age fast above ~55 C)
         if f"disk-{d.get('serial') or d['name']}-hot" in prev:
             warn_t -= 3                          # (cleared only 3 degrees below: no alert ping-pong at the threshold)
         if isinstance(temp, (int, float)) and temp >= warn_t:
             issues[f"disk-{d.get('serial') or d['name']}-hot"] = {
-                "level": "critical" if temp >= crit_t else "warning", "title": f"{dn} is running hot ({temp} °C)",
+                "level": "critical" if temp >= crit_t else "warning", "title": f"{dn} is running hot ({temp} °C)", "drive": d["name"],
                 "detail": f"{d['model']} (serial {d.get('serial')}) is at {temp} °C. Check the fans, the air flow and the "
                           "room temperature: heat shortens a drive's life and can cause errors."}
         if s.get("supported") and (s.get("reallocated") or 0) > 0 and f"disk-{d.get('serial') or d['name']}-smart" not in issues \
                 and f"disk-{d.get('serial') or d['name']}-selftest" not in issues:
             issues[f"disk-{d.get('serial') or d['name']}-realloc"] = {
-                "level": "warning", "title": f"{dn} has reallocated sectors",
-                "detail": f"{d['model']} (serial {d.get('serial')}): {s['reallocated']} reallocated sectors. Keep an eye on it."}
+                "level": "warning", "title": f"{dn} has reallocated sectors", "drive": d["name"],
+                "detail": f"{d['model']} (serial {d.get('serial')}): {s['reallocated']} reallocated sectors. Keep an eye on it.{pin}"}
     try:
         from . import ups
         issues.update(ups.health_issues())

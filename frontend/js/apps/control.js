@@ -14,6 +14,7 @@ const CP_SECTIONS = {
   general: { label: "General", group: "System", icon: "cp_general", desc: "Server name, time zone, time server, language, NTP service", render: (p) => cpGeneral(p) },
   portal: { label: "Login Portal", group: "System", icon: "cp_portal", desc: "Sign-in page, app addresses and ports, your domain name, HSTS", render: (p) => cpPortal(p) },
   info: { label: "Info Center", group: "System", icon: "cp_info", desc: "Hardware and system details", render: (p) => cpInfo(p) },
+  myhw: { label: "My hardware", group: "System", icon: "cp_myhw", desc: "Photos of your motherboard and case, with a pin on each drive port and fan", render: (p) => cpMyHardware(p) },
   wall: { label: "Wall display", group: "System", icon: "cp_wall", desc: "A status page for a TV: health, space, now playing, who is connected", render: (p) => cpWall(p) },
   notify: { label: "Notifications", group: "System", icon: "cp_notify", desc: "Email alerts", render: (p) => cpNotify(p) },
   hardware: { label: "Hardware & Power", group: "System", icon: "cp_power", desc: "Memory compression, power schedule, drive hibernation, UPS, Wake-on-LAN, temperatures, fans, energy use", render: (p) => cpHardware(p) },
