@@ -288,7 +288,7 @@ def frame(win, y: int, x: int, h: int, w: int, title: str = "") -> None:
 def header(win, left: str, right: str, sub: str = "") -> None:
     h, w = win.getmaxyx()
     put(win, 0, 0, " " * w, cp(C_HEAD))
-    put(win, 0, 1, f" {SYM['diamond']} " + left, cp(C_HEAD) | curses.A_BOLD)
+    put(win, 0, 1, f" {SYM['diamond']} " + left, cp(C_HEAD))
     if sub:
         put(win, 0, 5 + len(left), f" /  {sub}", cp(C_HEAD))
     put(win, 0, w - len(right) - 3, right, cp(C_HEAD))
@@ -320,7 +320,7 @@ def draw_status(win, d: dict) -> None:
     y += 2
     if d.get("ip"):
         url = f" https://{d['ip']}:{UI_PORT} "
-        put(win, y, x0, url, cp(C_SEL) | curses.A_BOLD)
+        put(win, y, x0, url, cp(C_SEL))
         if d.get("fqdn"):
             put(win, y, x0 + len(url) + 2, "or", cp(C_MUTED))
             put(win, y, x0 + len(url) + 5, f"https://{d['fqdn']}:{UI_PORT}", cp(C_ACCENT))
@@ -389,12 +389,12 @@ def draw_status(win, d: dict) -> None:
     if iss:
         first = iss[0]
         at = cp(C_BAD) if first.get("level") == "critical" else cp(C_WARN)
-        put(win, y, x0, " ! ", at | curses.A_REVERSE | curses.A_BOLD)
+        put(win, y, x0, " ! ", at | curses.A_REVERSE)
         put(win, y, x0 + 4, first.get("title", ""), at)
         more = f"  {SYM['sep']}  {len(iss) - 1} more" if len(iss) > 1 else ""
         put(win, y, x0 + 5 + len(first.get("title", "")), more + f"  {SYM['sep']}  details in the web interface", cp(C_MUTED))
     else:
-        put(win, y, x0, f" {SYM['ok']} ", cp(C_OK) | curses.A_REVERSE | curses.A_BOLD)
+        put(win, y, x0, f" {SYM['ok']} ", cp(C_OK) | curses.A_REVERSE)
         put(win, y, x0 + 4, "Everything is healthy", cp(C_OK))
     footer(win, [("Enter", "menu"), ("Alt+F2", "shell login")], time.strftime("%a %-d %b  %H:%M"))
 
@@ -432,7 +432,7 @@ class Buttons:
         for i, lab in enumerate(self.labels):
             chosen = i == self.sel
             if focus and chosen:
-                at = cp(C_SEL) | curses.A_BOLD
+                at = cp(C_SEL)
             elif self.choice and chosen:
                 at = cp(C_FIELD) | curses.A_BOLD
             elif focus:
@@ -629,7 +629,7 @@ class Console:
         frame(W, 2, 1, len(MENU) + 4, mw)
         for i, m in enumerate(MENU):
             on = i == sel
-            put(W, 4 + i, 3, (" " + m).ljust(mw - 4), (cp(C_SEL) | curses.A_BOLD) if on and not active else
+            put(W, 4 + i, 3, (" " + m).ljust(mw - 4), cp(C_SEL) if on and not active else
                 (cp(C_ACCENT) | curses.A_BOLD) if on else 0)
         bx, bw = mw + 3, min(Wd - mw - 4, 72)
         bh = H - 4
