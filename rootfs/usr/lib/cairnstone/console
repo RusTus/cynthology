@@ -1,0 +1,5 @@
+#!/bin/sh
+# Cairnstone console on the NAS's own screen (tty1) - see backend/cairnstone/console.py.
+# Falls back to a normal login prompt if the program can't start (so tty1 is never a dead screen).
+cd /opt/cairnstone/backend 2>/dev/null && CYN_STATE=/var/lib/cairnstone /usr/bin/python3 -m cairnstone.console && exit 0
+exec /sbin/agetty --noclear tty1 linux

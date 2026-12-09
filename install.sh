@@ -9,6 +9,8 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST=/opt/cairnstone
 NOSYSTEMD="${CYN_NO_SYSTEMD:-0}"   # used by CI/container tests
 CHROOT="${CYN_CHROOT:-0}"         # set by the ISO installer (late_command): enable services, don't start them
+FRESH=1                           # (first install, not an update: offers a restart at the end)
+{ [ -e /etc/cairnstone-release ] || [ -e /etc/cynthology-release ]; } && FRESH=0
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (sudo bash install.sh)"; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "Cairnstone supports x86-64 (amd64) only"; exit 1; }
@@ -239,6 +241,8 @@ elif [ "$NOSYSTEMD" != 1 ]; then
   for h in /sys/class/scsi_host/host*/link_power_management_policy; do { [ -w "$h" ] && echo max_performance > "$h"; } 2>/dev/null || true; done   # (virtual controllers refuse it)
   systemctl enable --now cairnstone-ui cairnstone-snapshots.timer cairnstone-health.timer cairnstone-backup.timer cairnstone-pkgupdate.timer cairnstone-repl.timer cairnstone-scrub.timer cairnstone-ddns.timer cairnstone-cloudsync.timer cairnstone-m365.timer cairnstone-vmware.timer cairnstone-antivirus.timer cairnstone-pcbackup.timer cairnstone-surveillance.timer cairnstone-search.timer cairnstone-photos.timer cairnstone-autoupdate.timer cairnstone-shield.timer cairnstone-issue cairnstone-netfallback cairnstone-vmports cairnstone-firewall cairnstone-unlock cairnstone-power cairnstone-volumes rtslib-fb-targetctl ssh smbd avahi-daemon docker
   systemctl restart cairnstone-ui   # pick up new code when upgrading
+  # the console on the NAS's own screen (getty@tty1 drop-in): new code - unless someone is logged in there
+  who 2>/dev/null | awk '{print $2}' | grep -qx tty1 || systemctl restart getty@tty1 2>/dev/null || true
   sshd -t 2>/dev/null && systemctl reload ssh 2>/dev/null || true   # (our sshd_config.d drop-in)
   systemctl try-restart cairnstone-webdav 2>/dev/null || true       # (only if WebDAV is on)
   # once: running web servers and packages pick up "can't see other accounts' processes" (cairnstone-procs.conf)
@@ -264,4 +268,15 @@ if [ -n "$ADMIN_USER" ]; then
   echo "Sign in as '$ADMIN_USER' (administrator). The browser warns once about the self-signed certificate - that is expected."
 else
   echo "No regular user account found. Create one (adduser NAME), then: usermod -aG cairnstone-admin NAME"
+fi
+# first install from a terminal: a restart starts every service clean and brings up the console on the screen
+if [ "$FRESH" = 1 ] && [ "$CHROOT" != 1 ] && [ "$NOSYSTEMD" != 1 ] && [ -z "${CYN_NO_RESTART_PROMPT:-}" ] && { : < /dev/tty; } 2>/dev/null; then
+  echo
+  echo "A restart finishes the install: every service starts clean, and the NAS's own screen shows the Cairnstone console."
+  printf "Restart now? [Y/n] " > /dev/tty
+  read -r a < /dev/tty || a=n
+  case "$a" in
+    n|N|no|No|NO) echo "Restart later with: sudo reboot" ;;
+    *) echo "Restarting ..."; systemctl reboot ;;
+  esac
 fi

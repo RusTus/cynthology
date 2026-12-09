@@ -65,7 +65,13 @@ Boot the machine from the ISO and choose **Graphical install**. Answer the scree
    Cairnstone installed.  Open  https://192.168.1.50:5001  (or http://192.168.1.50:5000)
    ```
 
-   Note that address. It is also shown on the NAS's screen from now on.
+   Note that address. It then asks to restart once (say yes): every service starts clean, and the NAS's
+   own screen shows the **Cairnstone console** - the web address, network, storage and health at a glance.
+
+   Press **Enter** on that screen and sign in as an administrator for a menu that works before the web
+   interface does: set the network address (a change undoes itself after 2 minutes unless you keep it),
+   test the network, reset a password or 2-step verification, update, restart or shut down, or open a
+   command line. **Alt+F2** gives a plain login prompt as always.
 
 ## Step 4 - Add the data disks
 

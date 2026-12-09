@@ -62,6 +62,19 @@ def test_installed_and_signed_in(api):
     assert "active" in ssh("systemctl is-active cairnstone-ui smbd")
 
 
+def test_console_on_the_screen():
+    """tty1 shows the Cairnstone console (getty@tty1 drop-in), not a crash loop or the plain login."""
+    if ssh("systemctl is-active getty@tty1").strip() != "active":
+        pytest.skip("this VM has no tty1 console")
+    out = ""
+    for _ in range(20):
+        out = ssh("pgrep -fa 'cairnstone[.]console' || true")
+        if "python" in out:
+            break
+        time.sleep(1)
+    assert "python" in out, "the console isn't running on tty1: " + ssh("sudo journalctl -u getty@tty1 -n 20 --no-pager; sudo cat /run/cairnstone-console.log")
+
+
 def test_create_pool(api):
     free = [d["name"] for d in api.get("/api/storage/disks").json() if d["usage"] == "free" and not d["system"]]
     assert len(free) >= 4, f"need 4 empty drives, have {free}"
