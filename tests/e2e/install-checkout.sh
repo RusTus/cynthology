@@ -9,11 +9,12 @@ echo "==> installing Cairnstone from $(git -C "$REPO" rev-parse --short HEAD)"
 git -C "$REPO" archive --format=tar --prefix=src/ HEAD | "${SSH[@]}" 'rm -rf src && tar x'
 if [ -n "${E2E_VIA_UPDATER:-}" ]; then
   # the way an update really arrives: the INSTALLED version's updater (get.sh, in its own unit like the Update
-  # page starts it) unpacks this checkout and runs its install.sh, then checks that the new version answers
+  # page starts it) unpacks this checkout and runs its install.sh, then checks that the new version answers.
+  # (its log goes under /root: root may not write into the test user's /tmp/install.log - protected_regular)
   "${SSH[@]}" 'cd src && echo 9.9.9-e2e > VERSION && cd .. && tar czf new.tar.gz --transform "s,^src,cyn," src && sudo cp new.tar.gz /root/new.tar.gz'
   "${SSH[@]}" 'G=/usr/lib/cairnstone/get.sh; [ -x $G ] || G=/usr/lib/cynthology/get.sh
     sudo systemd-run --unit=cyn-e2e-update --wait --collect --setenv=CYN_FROM_FILE=/root/new.tar.gz \
-      sh -c "exec $G > /tmp/install.log 2>&1"; rc=$?; sudo chmod 644 /tmp/install.log; tail -15 /tmp/install.log; exit $rc'
+      sh -c "exec $G > /root/e2e-update.log 2>&1"; rc=$?; sudo tail -40 /root/e2e-update.log; exit $rc'
   exit 0
 fi
 # (CYN_TEST_VERSION: install it as that release version - the rollback test needs a numbered version)
