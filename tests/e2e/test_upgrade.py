@@ -104,8 +104,8 @@ def test_after_upgrade():
         assert ssh("readlink /var/lib/cynthology; readlink /opt/cynthology").split() == ["/var/lib/cairnstone", "/opt/cairnstone"]
         assert ssh("ls /etc/systemd/system | grep -c '^cynthology-' || true").strip() == "0"
         assert not ssh("getent group cynthology-admin || true").strip()
-        assert USER in ssh("getent group cairnstone-admin").split(":")[-1].split(","), "the administrator lost the admin group"
+        assert USER in ssh("getent group cairnstone-admin").strip().split(":")[-1].split(","), "the administrator lost the admin group"
         assert c.get("/api/auth/me").json().get("admin") is True
         assert ssh("systemctl is-enabled cairnstone-snapshots.timer cairnstone-volumes").split() == ["enabled", "enabled"]
-    failed = ssh("systemctl list-units --failed --no-legend --plain | grep -i cyn || true").strip()
+    failed = ssh("systemctl list-units --failed --no-legend --plain | grep -iE 'cyn|cairn' || true").strip()
     assert not failed, f"failed units after the upgrade: {failed}"
