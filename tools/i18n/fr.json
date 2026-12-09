@@ -3650,5 +3650,15 @@
 "📌 Pin to taskbar": "📌 Épingler à la barre des tâches",
 "Remove from desktop": "Retirer du bureau",
 "Remove from taskbar": "Retirer de la barre des tâches",
-"Checking for updates…": "Recherche de mises à jour…"
+"Checking for updates…": "Recherche de mises à jour…",
+"Print drive labels": "Imprimer les étiquettes des disques",
+"Plugged into": "Branché sur",
+"not known": "inconnu",
+"Card": "Carte",
+"Reads from this drive only (nothing is written) for a minute: its activity light flickers, and you can feel it vibrate and hear it seek.": "Lit uniquement ce disque (rien n'est écrit) pendant une minute : son voyant d'activité clignote, et on le sent vibrer et on l'entend chercher.",
+"Stopped.": "Arrêté.",
+"Reading from": "Lecture de",
+"Done.": "Terminé.",
+"Find this drive": "Trouver ce disque",
+"Allow pop-ups for this page to print the labels": "Autorisez les fenêtres pop-up pour cette page afin d'imprimer les étiquettes"
 }

@@ -45,3 +45,34 @@ md127 : active raid0 nvme1n1p1[2] nvme0n1p1[1] nvme2n1p1[0]
     assert parse_finish(mdstat, "md126") == "6 h" and parse_finish(mdstat, "md125") == "9 min"
     assert parse_finish(mdstat, "md127") == "" and parse_finish(mdstat, "md1") == ""
     assert parse_finish("md5 : x\n   [=>] resync = 1% finish=4000.0min speed=1K/sec\n", "md5") == "3 days"
+
+
+def test_drive_port_from_by_path():
+    from cairnstone.storage import parse_by_path, port_label
+    p = parse_by_path("pci-0000:00:17.0-ata-5")
+    assert p["kind"] == "sata" and p["n"] == 5 and p["pci"] == "00:17.0"
+    assert parse_by_path("pci-0000:00:17.0-ata-3.0")["n"] == 3
+    assert parse_by_path("pci-0000:00:17.0-ata-5-part1") is None
+    sas = parse_by_path("pci-0000:03:00.0-sas-phy2-lun-0")
+    assert sas["kind"] == "sas" and sas["n"] == 2 and sas["pci"] == "03:00.0"
+    assert parse_by_path("pci-0000:03:00.0-sas-exp0x500605b0000272bf-phy7-lun-0")["n"] == 7
+    assert parse_by_path("pci-0000:01:00.0-nvme-1")["kind"] == "nvme"
+    assert parse_by_path("pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0") is None
+    assert port_label({"kind": "sata", "n": 9, "pci": "00:17.0"}, "Intel SATA") == "SATA port 9 · Intel SATA"
+
+
+def test_find_this_drive_dev(monkeypatch):
+    from fastapi import HTTPException
+    from cairnstone import storage as st
+    monkeypatch.setattr(st, "DEV", True)
+    monkeypatch.setattr(st, "list_disks", lambda: [{"name": "sda"}])
+    r = st.locate("sda", 60)
+    assert r["ok"] and r["seconds"] == 60 and "sda" in st.LOCATING
+    assert st.locate("sda", 9999)["seconds"] == st.LOCATE_MAX
+    st.locate_stop("sda")
+    assert "sda" not in st.LOCATING
+    try:
+        st.locate("nosuch", 60)
+        raise AssertionError("expected 404")
+    except HTTPException as e:
+        assert e.status_code == 404

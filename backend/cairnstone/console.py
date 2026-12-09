@@ -588,6 +588,7 @@ class Console:
         self.last_key = time.time()
         self.msg: tuple[str, int] = ("", 0)
         self.fails = 0
+        self.repaint = 0.0
 
     # --- loops ---
     def run(self) -> None:
@@ -608,6 +609,9 @@ class Console:
                     pass
                 last = time.time()
             curses.curs_set(0)
+            if time.time() - getattr(self, "repaint", 0.0) > 30:   # (repaint all now and then: anything written past us is gone)
+                self.win.clearok(True)
+                self.repaint = time.time()
             draw_status(self.win, self.data)
             self.win.refresh()
             k = getkey(self.win)
@@ -738,6 +742,9 @@ class Console:
         """Menu on the left, page box on the right; returns the page box (y, x, h, w)."""
         W = self.win
         W.erase()
+        if time.time() - getattr(self, "repaint", 0.0) > 30:
+            W.clearok(True)
+            self.repaint = time.time()
         curses.curs_set(0)
         H, Wd = W.getmaxyx()
         header(W, "Cairnstone NAS", self.user, "Console")
@@ -1192,6 +1199,11 @@ def prepare_screen() -> None:
     if DEV:                                       # (screenshots: as it looks with the font loaded)
         SYM = symbols("linux", "utf-8", True)
         return
+    try:                                          # (kernel messages to the logs, not over the screen; see sysctl.d)
+        with open("/proc/sys/kernel/printk", "w") as f:
+            f.write("3 4 1 3")
+    except OSError:
+        pass
     font = False
     try:
         with open("/sys/class/graphics/fb0/virtual_size") as f:

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3514 entries.
+// Generated from the English UI strings (see i18n.js). 3524 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3513,5 +3513,15 @@ i18nAdd("nl", {
 "📌 Pin to taskbar": "📌 Vastmaken aan taakbalk",
 "Remove from desktop": "Verwijderen van bureaublad",
 "Remove from taskbar": "Verwijderen van taakbalk",
-"Checking for updates…": "Zoeken naar updates…"
+"Checking for updates…": "Zoeken naar updates…",
+"Print drive labels": "Schijflabels afdrukken",
+"Plugged into": "Aangesloten op",
+"not known": "onbekend",
+"Card": "Kaart",
+"Reads from this drive only (nothing is written) for a minute: its activity light flickers, and you can feel it vibrate and hear it seek.": "Leest een minuut lang alleen van deze schijf (er wordt niets geschreven): het activiteitslampje knippert en je voelt hem trillen en hoort hem zoeken.",
+"Stopped.": "Gestopt.",
+"Reading from": "Lezen van",
+"Done.": "Klaar.",
+"Find this drive": "Deze schijf vinden",
+"Allow pop-ups for this page to print the labels": "Sta pop-ups toe voor deze pagina om de labels af te drukken"
 });

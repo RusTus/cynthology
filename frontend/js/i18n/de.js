@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3537 entries.
+// Generated from the English UI strings (see i18n.js). 3547 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3536,5 +3536,15 @@ i18nAdd("de", {
 "📌 Pin to taskbar": "📌 An die Taskleiste anheften",
 "Remove from desktop": "Vom Desktop entfernen",
 "Remove from taskbar": "Von der Taskleiste entfernen",
-"Checking for updates…": "Suche nach Updates…"
+"Checking for updates…": "Suche nach Updates…",
+"Print drive labels": "Laufwerksetiketten drucken",
+"Plugged into": "Angeschlossen an",
+"not known": "unbekannt",
+"Card": "Karte",
+"Reads from this drive only (nothing is written) for a minute: its activity light flickers, and you can feel it vibrate and hear it seek.": "Liest eine Minute lang nur von diesem Laufwerk (es wird nichts geschrieben): seine Aktivitätsleuchte flackert, und man spürt es vibrieren und hört es arbeiten.",
+"Stopped.": "Gestoppt.",
+"Reading from": "Lese von",
+"Done.": "Fertig.",
+"Find this drive": "Dieses Laufwerk finden",
+"Allow pop-ups for this page to print the labels": "Pop-ups für diese Seite erlauben, um die Etiketten zu drucken"
 });

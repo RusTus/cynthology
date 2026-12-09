@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3572 entries.
+// Generated from the English UI strings (see i18n.js). 3582 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3571,5 +3571,15 @@ i18nAdd("es", {
 "📌 Pin to taskbar": "📌 Anclar a la barra de tareas",
 "Remove from desktop": "Quitar del escritorio",
 "Remove from taskbar": "Quitar de la barra de tareas",
-"Checking for updates…": "Buscando actualizaciones…"
+"Checking for updates…": "Buscando actualizaciones…",
+"Print drive labels": "Imprimir etiquetas de discos",
+"Plugged into": "Conectado a",
+"not known": "desconocido",
+"Card": "Tarjeta",
+"Reads from this drive only (nothing is written) for a minute: its activity light flickers, and you can feel it vibrate and hear it seek.": "Lee solo de este disco (no se escribe nada) durante un minuto: su luz de actividad parpadea y se nota vibrar y se oye trabajar.",
+"Stopped.": "Detenido.",
+"Reading from": "Leyendo de",
+"Done.": "Hecho.",
+"Find this drive": "Encontrar este disco",
+"Allow pop-ups for this page to print the labels": "Permita las ventanas emergentes en esta página para imprimir las etiquetas"
 });

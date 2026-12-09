@@ -559,7 +559,8 @@ async function storageDisks(p, go) {
     (x.spares || []).forEach((d) => (role[d] = [`Hot spare · ${x.label}`, "info"]));
     (x.failed || []).forEach((d) => (role[d] = [`Failed · ${x.label}`, "bad"]));
   }
-  p.append(h("h2", {}, "Drives"), selftest ? h("label", { class: "check", style: "display:flex;gap:8px;align-items:center;margin:0 0 4px" },
+  p.append(h("div", { style: "display:flex;align-items:center;gap:10px" }, h("h2", { style: "flex:1" }, "Drives"),
+    h("button", { class: "btn", onclick: () => printDriveLabels(disks, role) }, t("Print drive labels"))), selftest ? h("label", { class: "check", style: "display:flex;gap:8px;align-items:center;margin:0 0 4px" },
     h("input", { type: "checkbox", checked: selftest.enabled, onchange: (e) => act(() => API.put("/api/storage/smart-schedule", { enabled: e.target.checked }), "Saved") }),
     t("Automatic self-tests: a short test every week and a long one every month")) : null,
     selftest ? h("div", { class: "muted", style: "font-size:12px;margin-bottom:12px" }, t("The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.")) : null,
@@ -576,6 +577,7 @@ async function storageDisks(p, go) {
         const s = await API.get(`/api/storage/disks/${d.name}/smart`).catch(() => ({ supported: false }));
         const kv = (k, v) => h("div", {}, h("span", { class: "muted" }, k + ": "), v);
         details.replaceChildren(kv("Device", h("span", { class: "mono" }, d.path)), kv("Serial", d.serial || "-"), kv("Type", d.rota ? "Hard drive" : "SSD"),
+          kv(t("Plugged into"), d.port ? d.port.label : t("not known")), locateRow(d),
           s.supported ? [kv("SMART", h("span", { class: "pill " + (s.passed ? "ok" : "bad") }, s.passed ? "Passed" : "FAILING")),
             kv("Temperature", s.temperature != null ? `${s.temperature} °C` : "-"), kv("Power-on hours", s.power_on_hours ?? "-"),
             kv("Reallocated sectors", s.reallocated ?? "-"),
@@ -589,7 +591,8 @@ async function storageDisks(p, go) {
       } },
         h("div", { class: "drive-icon" }, svgIcon(d.rota ? "hdd" : "ssd", 26), h("span", { class: "dot-status " + (cls || "none") })),
         h("div", { style: "flex:1;min-width:0" },
-          h("div", {}, h("b", {}, d.name), h("span", { class: "muted" }, `  ${d.model || "Unknown model"}  ·  ${fmtBytes(d.size)}`)),
+          h("div", {}, h("b", {}, d.name), h("span", { class: "muted" }, `  ${d.model || "Unknown model"}  ·  ${fmtBytes(d.size)}`),
+            d.port ? h("span", { class: "port-tag" }, portShort(d.port)) : null),
           h("div", { class: cls === "bad" ? "err" : "muted", style: "font-size:13px" }, r)),
         driveVitals(d),
         d.usage === "foreign" ? h("button", { class: "btn danger", onclick: (e) => { e.stopPropagation(); eraseDrives([d.name], () => go("drives")); } }, "Erase") : null,
@@ -597,6 +600,62 @@ async function storageDisks(p, go) {
       details);
     return rowEl;
   })));
+}
+
+// Where a drive is plugged in, short: "SATA 5", "Card 2", "M.2"
+function portShort(p) {
+  return p.kind === "sata" ? `SATA ${p.n}` : p.kind === "sas" ? `${t("Card")} ${p.n}` : p.kind === "nvme" ? "M.2" : `${t("Port")} ${p.n}`;
+}
+
+// "Find this drive": the NAS reads from it (never writes) for a minute - its light flickers, you can feel and hear it.
+function locateRow(d) {
+  const msg = h("span", { class: "muted", style: "font-size:12px" },
+    t("Reads from this drive only (nothing is written) for a minute: its activity light flickers, and you can feel it vibrate and hear it seek."));
+  let timer = null;
+  const stopBtn = h("button", { class: "btn hidden", onclick: async (e) => {
+    e.stopPropagation(); clearInterval(timer);
+    await API.del(`/api/storage/disks/${d.name}/locate`).catch(() => null);
+    stopBtn.classList.add("hidden"); findBtn.classList.remove("hidden"); msg.textContent = t("Stopped.");
+  } }, t("Stop"));
+  const findBtn = h("button", { class: "btn primary", onclick: async (e) => {
+    e.stopPropagation();
+    const r = await act(() => API.post(`/api/storage/disks/${d.name}/locate?seconds=60`, {}));
+    if (!r) return;
+    findBtn.classList.add("hidden"); stopBtn.classList.remove("hidden");
+    const tick = () => {
+      const left = Math.max(0, Math.round(r.until - Date.now() / 1000));
+      msg.replaceChildren(h("span", { class: "spinner" }), " ", `${t("Reading from")} ${d.name}${d.port ? ` (${portShort(d.port)})` : ""} · ${left} s`);
+      if (!left) { clearInterval(timer); stopBtn.classList.add("hidden"); findBtn.classList.remove("hidden"); msg.textContent = t("Done."); }
+    };
+    tick(); timer = setInterval(tick, 1000);
+  } }, "🔍 " + t("Find this drive"));
+  return h("div", { class: "toolbar", style: "margin:6px 0;grid-column:1/-1", onclick: (e) => e.stopPropagation() }, findBtn, stopBtn, msg);
+}
+
+// A page to print: one row per drive (port, model, size, serial) and stickers with the serial's last 4 characters.
+function printDriveLabels(disks, role) {
+  const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const order = (d) => [d.port ? { sata: 0, sas: 1, nvme: 2 }[d.port.kind] ?? 3 : 4, d.port ? d.port.pci : "", d.port ? d.port.n : 0];
+  const list = [...disks].sort((a, b) => { const x = order(a), y = order(b); return x[0] - y[0] || String(x[1]).localeCompare(String(y[1])) || x[2] - y[2]; });
+  const host = (window.SYS && SYS.hostname) || location.hostname;
+  const rows = list.map((d) => `<tr><td class="b">${esc(d.port ? portShort(d.port) : "?")}</td><td>${esc(d.port ? d.port.controller : "")}</td>
+    <td>${esc(d.model)}</td><td>${esc(fmtBytes(d.size))}</td><td class="m">${esc(d.serial || "")}</td><td>${esc(d.system ? "System drive" : (role[d.name] || [d.pool || ""])[0])}</td></tr>`).join("");
+  const stickers = list.map((d) => `<div class="st"><div class="p">${esc(d.port ? portShort(d.port) : d.name)}</div>
+    <div class="s">${esc((d.serial || "").slice(-4) || "----")}</div><div class="x">${esc(d.model)} · ${esc(fmtBytes(d.size))}</div></div>`).join("");
+  const w = window.open("", "_blank");
+  if (!w) { toast(t("Allow pop-ups for this page to print the labels")); return; }
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(host)} - drive labels</title><style>
+    body{font:13px system-ui,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin:0 0 14px}
+    table{border-collapse:collapse;width:100%;margin-bottom:22px}td,th{border:1px solid #bbb;padding:5px 8px;text-align:left}th{background:#eee}
+    .b{font-weight:700}.m{font-family:ui-monospace,monospace}.sts{display:flex;flex-wrap:wrap;gap:6px}
+    .st{border:1px dashed #888;width:150px;padding:8px;text-align:center;break-inside:avoid}.st .p{font-weight:700;font-size:15px}
+    .st .s{font:700 26px ui-monospace,monospace;letter-spacing:2px;margin:2px 0}.st .x{font-size:10px;color:#444}
+    @media print{button{display:none}body{margin:10mm}}</style>
+    <button onclick="print()" style="float:right;padding:6px 14px">Print</button>
+    <h1>${esc(host)}: drive map</h1><p class="sub">Printed ${esc(new Date().toLocaleString())}. Cut out the stickers and put each on its drive or tray; the big number is the end of the drive's serial number (also on the drive's own label).</p>
+    <table><tr><th>Port</th><th>Controller</th><th>Model</th><th>Size</th><th>Serial</th><th>Used for</th></tr>${rows}</table>
+    <div class="sts">${stickers}</div>`);
+  w.document.close();
 }
 
 // Used by the setup wizard: jump straight to "Create storage pool".

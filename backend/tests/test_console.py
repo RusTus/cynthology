@@ -33,6 +33,9 @@ class FakeWin:
     def attron(self, a):
         pass
 
+    def clearok(self, *a):
+        pass
+
     def refresh(self):
         pass
 

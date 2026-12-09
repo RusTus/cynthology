@@ -35,11 +35,16 @@ def save_pools(pools: list[dict]) -> None:
 
 
 MOCK_DISKS = [
-    {"name": "nvme0n1", "path": "/dev/nvme0n1", "size": 256060514304, "model": "Samsung 970 EVO", "serial": "S4-MOCK0", "rota": False, "in_use": True, "system": True},
-    {"name": "sda", "path": "/dev/sda", "size": 4000787030016, "model": "WDC WD40EFRX", "serial": "WD-MOCK1", "rota": True, "in_use": False, "system": False},
-    {"name": "sdb", "path": "/dev/sdb", "size": 4000787030016, "model": "WDC WD40EFRX", "serial": "WD-MOCK2", "rota": True, "in_use": False, "system": False},
-    {"name": "sdc", "path": "/dev/sdc", "size": 8001563222016, "model": "ST8000VN004", "serial": "ZA-MOCK3", "rota": True, "in_use": False, "system": False},
-    {"name": "sdd", "path": "/dev/sdd", "size": 8001563222016, "model": "ST8000VN004", "serial": "ZA-MOCK4", "rota": True, "in_use": False, "system": False},
+    {"name": "nvme0n1", "path": "/dev/nvme0n1", "size": 256060514304, "model": "Samsung 970 EVO", "serial": "S4-MOCK0", "rota": False, "in_use": True, "system": True,
+     "port": {"kind": "nvme", "n": 1, "pci": "01:00.0", "controller": "Samsung NVMe controller", "label": "M.2 slot (NVMe 01:00.0)"}},
+    {"name": "sda", "path": "/dev/sda", "size": 4000787030016, "model": "WDC WD40EFRX", "serial": "WD-MOCK1", "rota": True, "in_use": False, "system": False,
+     "port": {"kind": "sata", "n": 1, "pci": "00:17.0", "controller": "Intel SATA controller", "label": "SATA port 1 · Intel SATA controller"}},
+    {"name": "sdb", "path": "/dev/sdb", "size": 4000787030016, "model": "WDC WD40EFRX", "serial": "WD-MOCK2", "rota": True, "in_use": False, "system": False,
+     "port": {"kind": "sata", "n": 2, "pci": "00:17.0", "controller": "Intel SATA controller", "label": "SATA port 2 · Intel SATA controller"}},
+    {"name": "sdc", "path": "/dev/sdc", "size": 8001563222016, "model": "ST8000VN004", "serial": "ZA-MOCK3", "rota": True, "in_use": False, "system": False,
+     "port": {"kind": "sata", "n": 5, "pci": "00:17.0", "controller": "Intel SATA controller", "label": "SATA port 5 · Intel SATA controller"}},
+    {"name": "sdd", "path": "/dev/sdd", "size": 8001563222016, "model": "ST8000VN004", "serial": "ZA-MOCK4", "rota": True, "in_use": False, "system": False,
+     "port": {"kind": "sata", "n": 6, "pci": "00:17.0", "controller": "Intel SATA controller", "label": "SATA port 6 · Intel SATA controller"}},
 ]
 
 
@@ -118,6 +123,87 @@ def _mounts(dev: dict) -> list[str]:
     return out
 
 
+PCI_VENDORS = {"8086": "Intel", "1022": "AMD", "1b21": "ASMedia", "1b4b": "Marvell", "197b": "JMicron",
+               "1000": "Broadcom / LSI", "9005": "Microchip / Adaptec", "1095": "Silicon Image", "144d": "Samsung",
+               "15b7": "Sandisk / WD", "1987": "Phison", "126f": "Silicon Motion", "1c5c": "SK hynix", "c0a9": "Micron/Crucial",
+               "2646": "Kingston", "10de": "NVIDIA", "1af4": "Virtio"}
+_CTRL: dict[str, str] = {}
+
+
+def controller_name(pci: str) -> str:
+    """'Intel SATA controller' for a PCI address like 0000:00:17.0 (lspci when there, else the vendor id)."""
+    if pci in _CTRL:
+        return _CTRL[pci]
+    name = ""
+    try:
+        r = subprocess.run(["lspci", "-s", pci], capture_output=True, text=True, timeout=5)
+        line = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
+        if ": " in line:
+            kind, _, rest = line.split(" ", 1)[1].partition(": ")
+            rest = re.sub(r"\s*\(rev [0-9a-f]+\)$", "", rest).replace(" Corporation", "").replace(" Technology", "")
+            rest = re.sub(r"\s*\[[^]]*\]", "", rest)
+            name = rest if len(rest) <= 60 else rest[:57] + "..."
+    except (OSError, subprocess.SubprocessError, IndexError):
+        pass
+    if not name:
+        try:
+            with open(f"/sys/bus/pci/devices/{pci}/vendor") as f:
+                v = f.read().strip().removeprefix("0x")
+            name = f"{PCI_VENDORS.get(v, 'Unknown')} controller"
+        except OSError:
+            name = "controller"
+    _CTRL[pci] = name
+    return name
+
+
+def parse_by_path(link: str) -> dict | None:
+    """Where a drive is plugged in, from its /dev/disk/by-path name:
+    pci-0000:00:17.0-ata-5(.0) -> SATA port 5; ...-sas-phy2-lun-0 -> card port 2; ...-nvme-1 -> NVMe."""
+    m = re.match(r"pci-((?:[0-9a-f]{4}:)?[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f])-(.*)$", link)
+    if not m or "-part" in link or "-usb-" in link:
+        return None
+    pci, rest = m.group(1), m.group(2)
+    short = pci[5:] if len(pci) > 7 and pci[4] == ":" else pci
+    if a := re.fullmatch(r"ata-(\d+)(?:\.(\d+))?", rest):
+        return {"kind": "sata", "n": int(a.group(1)), "pci": short, "full_pci": pci}
+    if a := re.search(r"sas-(?:exp0x[0-9a-f]+-)?phy(\d+)", rest):
+        return {"kind": "sas", "n": int(a.group(1)), "pci": short, "full_pci": pci}
+    if a := re.fullmatch(r"nvme-(\d+)", rest):
+        return {"kind": "nvme", "n": int(a.group(1)), "pci": short, "full_pci": pci}
+    if a := re.fullmatch(r"scsi-(\d+):(\d+):(\d+):(\d+)", rest):
+        return {"kind": "scsi", "n": int(a.group(2)), "pci": short, "full_pci": pci}
+    return None
+
+
+def port_label(p: dict, controller: str) -> str:
+    if p["kind"] == "sata":
+        return f"SATA port {p['n']} · {controller}"
+    if p["kind"] == "sas":
+        return f"Card port {p['n']} · {controller}"
+    if p["kind"] == "nvme":
+        return f"M.2 / NVMe slot ({p['pci']})"
+    return f"Port {p['n']} · {controller}"
+
+
+def drive_ports() -> dict[str, dict]:
+    """Drive name -> where it is plugged in."""
+    out = {}
+    try:
+        links = os.listdir("/dev/disk/by-path")
+    except OSError:
+        return out
+    for link in sorted(links):
+        p = parse_by_path(link)
+        if not p:
+            continue
+        name = os.path.basename(os.path.realpath(os.path.join("/dev/disk/by-path", link)))
+        if name in out:
+            continue
+        ctrl = controller_name(p.pop("full_pci"))
+        out[name] = {**p, "controller": ctrl, "label": port_label(p, ctrl)}
+    return out
+
+
 def list_disks() -> list[dict]:
     if DEV:
         used = {d for p in load_pools() for d in p["disks"]}
@@ -126,6 +212,7 @@ def list_disks() -> list[dict]:
         return [{**d, "in_use": d["in_use"] or d["name"] in used} for d in MOCK_DISKS]
     out = read_only(["lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,SERIAL,ROTA,TYPE,MOUNTPOINT,FSTYPE,TRAN,HOTPLUG"])
     disks = []
+    ports = drive_ports()
     for d in json.loads(out or '{"blockdevices":[]}')["blockdevices"]:
         test_loop = os.environ.get("CYN_TEST_LOOP") == "1" and d.get("type") == "loop"
         if not test_loop and (d.get("type") != "disk" or d["name"].startswith(("loop", "zram", "sr"))):
@@ -140,6 +227,7 @@ def list_disks() -> list[dict]:
             "rota": bool(d.get("rota")),
             "in_use": bool(children) or bool(d.get("fstype")),
             "system": any(m in ("/", "/boot", "/boot/efi") for m in mounts if m),
+            "port": ports.get(d["name"]),
         })
     return disks
 
@@ -153,6 +241,72 @@ def disks(_=Depends(current_user)):
         usage = "system" if d["system"] else "pool" if d["name"] in pooled else "foreign" if d["in_use"] else "free"
         out.append({**d, "usage": usage, "pool": pooled.get(d["name"])})
     return out
+
+
+LOCATING: dict[str, dict] = {}            # drive name -> {"until": t, "stop": Event}
+LOCATE_MAX = 180
+
+
+def _rebuilding(name: str) -> bool:
+    """A resync/rebuild/check is running on an array that uses this drive (reading it then would slow that)."""
+    try:
+        with open("/proc/mdstat") as f:
+            text = f.read()
+    except OSError:
+        return False
+    for block in text.split("\n\n"):
+        if re.search(r"(resync|recovery|reshape|check)\s*=", block) and re.search(rf"\b{re.escape(name)}(p?\d+)?\[", block):
+            return True
+    return False
+
+
+def _locate_reads(dev: str, until: float, stop) -> None:
+    """Read 1 MiB blocks from all over the drive: its light flickers and you can feel and hear it seek."""
+    import random
+    try:
+        fd = os.open(dev, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        size = os.lseek(fd, 0, os.SEEK_END)
+        blocks = max(1, size // (1 << 20) - 1)
+        while time.time() < until and not stop.is_set():
+            off = random.randrange(blocks) << 20
+            try:
+                os.posix_fadvise(fd, off, 1 << 20, os.POSIX_FADV_DONTNEED)
+                os.pread(fd, 1 << 20, off)
+            except OSError:
+                time.sleep(0.2)
+    finally:
+        os.close(fd)
+
+
+@router.post("/disks/{name}/locate")
+def locate(name: str, seconds: int = 60, _=Depends(require_admin)):
+    """Find this drive in the case: read from it (never write) for a while, so it stands out."""
+    import threading
+    if not re.fullmatch(r"[a-z0-9]+", name) or name not in {d["name"] for d in list_disks()}:
+        raise HTTPException(404, "no such drive")
+    if not DEV and _rebuilding(name):
+        raise HTTPException(409, "This drive's array is rebuilding or being checked - try again when that is done.")
+    seconds = max(10, min(LOCATE_MAX, seconds))
+    old = LOCATING.get(name)
+    if old:
+        old["stop"].set()
+    ev = threading.Event()
+    until = time.time() + seconds
+    LOCATING[name] = {"until": until, "stop": ev}
+    if not DEV:
+        threading.Thread(target=_locate_reads, args=(f"/dev/{name}", until, ev), daemon=True).start()
+    return {"ok": True, "until": until, "seconds": seconds}
+
+
+@router.delete("/disks/{name}/locate")
+def locate_stop(name: str, _=Depends(require_admin)):
+    old = LOCATING.pop(name, None)
+    if old:
+        old["stop"].set()
+    return {"ok": True}
 
 
 @router.get("/disks/{name}/smart")

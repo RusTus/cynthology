@@ -249,6 +249,7 @@ table.kv th { text-transform: none; letter-spacing: 0; font-size: 13px; font-wei
 .drive-row { border-bottom: 1px solid var(--line); } .drive-row:last-child { border-bottom: 0; }
 .drive-main { display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; }
 .drive-main:hover { background: var(--panel-2); }
+.port-tag { margin-left: 10px; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .drive-icon { position: relative; color: var(--muted); }
 .drive-icon .dot-status { position: absolute; right: -3px; bottom: -1px; width: 11px; height: 11px; border: 2px solid var(--panel); }
 .drive-details { padding: 4px 16px 14px 56px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; font-size: 13px; }
