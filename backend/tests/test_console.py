@@ -127,3 +127,15 @@ def test_password_field_hides_the_password(monkeypatch):
     win.move = lambda y, x: None
     f.draw(win, 1, 0, True)
     assert "hunter" not in win.text() and "******" in win.text()
+
+
+def test_family_palette_and_font():
+    esc = C.palette_escape()
+    assert esc.startswith("\x1b]P012171d") and "\x1b]P41b222b" in esc and "\x1b]P62fb6c9" in esc
+    assert C._x256("ffffff") == 231 and C._x256("12171d") in (233, 234)
+    have = lambda p: True  # noqa: E731
+    assert C.pick_font(1920, 1080, have).endswith("Uni2-Terminus32x16.psf.gz")
+    assert C.pick_font(1024, 768, have).endswith("Uni2-Terminus20x10.psf.gz")
+    assert C.pick_font(640, 480, lambda p: False) is None
+    fancy = C.symbols("linux", "UTF-8", font=True)
+    assert fancy["dot"] == "●" and fancy["box"] is None and fancy["bar"] == "┃"

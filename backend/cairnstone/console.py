@@ -26,12 +26,17 @@ IDLE_LOCK = 600                       # signed-in menu goes back to the status p
 VIRTUAL = ("lo", "docker", "br-", "veth", "virbr", "tun", "tap", "wg", "tailscale", "vnet", "macvtap")
 
 
-# The NAS's own monitor is the Linux text console: its font has the line-drawing characters but not
-# ● ✓ ✗ … - those get plain stand-ins there (terminals over SSH show the nicer ones).
-def symbols(term: str, encoding: str) -> dict:
-    if term.startswith("linux") or "utf" not in encoding.lower().replace("-", ""):
-        return {"dot": "*", "ok": "+", "bad": "x", "ell": "...", "sep": "-", "box": None, "full": "#", "empty": "-", "diamond": "*"}
-    return {"dot": "●", "ok": "✓", "bad": "✗", "ell": "…", "sep": "·", "box": "─│┌┐└┘", "full": "█", "empty": "░", "diamond": "◆"}
+# The NAS's own monitor is the Linux text console. With the Terminus font loaded (see load_font) it has
+# ● √ ┃ ♦ and the like; without it, plain stand-ins. Terminals over SSH show the nicer ones.
+def symbols(term: str, encoding: str, font: bool = False) -> dict:
+    if (term.startswith("linux") and not font) or "utf" not in encoding.lower().replace("-", ""):
+        return {"dot": "*", "ok": "+", "bad": "x", "ell": "...", "sep": "-", "box": None, "full": "#", "empty": "-",
+                "diamond": "*", "bar": "|"}
+    fancy = {"dot": "●", "ok": "√", "bad": "×", "ell": "…", "sep": "·", "box": "─│┌┐└┘", "full": "█", "empty": "░",
+             "diamond": "♦", "bar": "┃"}
+    if term.startswith("linux"):
+        fancy["box"] = None
+    return fancy
 
 
 SYM = symbols(os.environ.get("TERM", "linux"), "utf-8")
@@ -212,95 +217,164 @@ HEALTH = Health()
 
 
 # ---------- drawing ----------
+# The Cairnstone family's console look (shared with Cairnstone Web Filter): flat panels on a dark background, no
+# line boxes. On the NAS's own screen the console's 16 colours are redefined to the web interface's dark palette
+# (ESC ] P) and a Terminus font sized to the screen is loaded; over SSH the nearest 256 colours are used.
+HEX = ["12171d", "ff7a68", "3cc98d", "f7b545", "1b222b", "2a3440", "2fb6c9", "c9d1da",
+       "7d8895", "ff7a68", "3cc98d", "f7b545", "5b97cc", "a184e6", "2fb6c9", "ffffff"]
+P_BG, P_RED, P_GREEN, P_AMBER, P_PANEL, P_FIELD, P_TEAL, P_TEXT = range(8)
+P_DIM, P_RED_T, P_GREEN_T, P_AMBER_T, P_BLUE, P_PURPLE, P_TEAL_T, P_WHITE = range(8, 16)
 
-C_ACCENT, C_OK, C_WARN, C_BAD, C_HEAD, C_SEL, C_FIELD, C_MUTED = range(1, 9)
+# colour pairs: text roles 1-8 on the background; +10 on a panel; +30 on a field. 21-27: solid blocks.
+C_TEXT, C_MUTED, C_WHITE, C_ACCENT, C_OK, C_WARN, C_BAD, C_LINK = range(1, 9)
+ROLE_FG = {C_TEXT: P_TEXT, C_MUTED: P_DIM, C_WHITE: P_WHITE, C_ACCENT: P_TEAL_T, C_OK: P_GREEN_T,
+           C_WARN: P_AMBER_T, C_BAD: P_RED_T, C_LINK: P_BLUE}
+ON_PANEL, ON_FIELD = 10, 30
+C_SEL, C_OK_B, C_WARN_B, C_BAD_B, C_FIELD, C_FIELD_DIM, C_FIELD_ACCENT = range(21, 28)
+C_PANEL = C_TEXT + ON_PANEL
+C_HEAD = C_PANEL                      # (the top and bottom bars are panels)
+SOLID = {C_SEL: (P_BG, P_TEAL), C_OK_B: (P_BG, P_GREEN), C_WARN_B: (P_BG, P_AMBER), C_BAD_B: (P_BG, P_RED),
+         C_FIELD: (P_WHITE, P_FIELD), C_FIELD_DIM: (P_DIM, P_FIELD), C_FIELD_ACCENT: (P_TEAL_T, P_FIELD)}
+_PAIR_BOLD: set[int] = set()          # pairs whose bright colour needs A_BOLD (the Linux console has 8 colours)
 
 
-def init_colors() -> None:
+def _x256(hexv: str) -> int:
+    """The nearest xterm-256 colour (cube or grey ramp)."""
+    r, g, b = (int(hexv[i:i + 2], 16) for i in (0, 2, 4))
+    steps = [0, 95, 135, 175, 215, 255]
+    ci = [min(range(6), key=lambda k, v=v: abs(steps[k] - v)) for v in (r, g, b)]
+    cube = 16 + 36 * ci[0] + 6 * ci[1] + ci[2]
+    cd = sum((steps[c] - v) ** 2 for c, v in zip(ci, (r, g, b)))
+    gi = max(0, min(23, round(((r + g + b) / 3 - 8) / 10)))
+    gv = 8 + 10 * gi
+    gd = sum((gv - v) ** 2 for v in (r, g, b))
+    return 232 + gi if gd < cd else cube
+
+
+def palette_escape() -> str:
+    """Linux console: set its 16 colours to the family palette."""
+    return "".join(f"\x1b]P{i:X}{h}" for i, h in enumerate(HEX))
+
+
+def init_colors(linux: bool | None = None) -> None:
     curses.start_color()
-    try:
-        curses.use_default_colors()
-        bg = -1
-    except curses.error:
-        bg = curses.COLOR_BLACK
-    curses.init_pair(C_ACCENT, curses.COLOR_CYAN, bg)
-    curses.init_pair(C_OK, curses.COLOR_GREEN, bg)
-    curses.init_pair(C_WARN, curses.COLOR_YELLOW, bg)
-    curses.init_pair(C_BAD, curses.COLOR_RED, bg)
-    curses.init_pair(C_HEAD, curses.COLOR_BLACK, curses.COLOR_CYAN)
-    curses.init_pair(C_SEL, curses.COLOR_BLACK, curses.COLOR_CYAN)
-    curses.init_pair(C_FIELD, curses.COLOR_WHITE, curses.COLOR_BLUE)
-    curses.init_pair(C_MUTED, curses.COLOR_WHITE, bg)
+    if linux is None:
+        linux = os.environ.get("TERM", "").startswith("linux")
+    many = not linux and curses.COLORS >= 256
+
+    def col(p: int) -> tuple[int, bool]:
+        if many:
+            return _x256(HEX[p]), False
+        return p % 8, p >= 8          # (8-15 = 0-7 drawn bold)
+
+    def pair(n: int, fg: int, bg: int) -> None:
+        f, bold = col(fg)
+        b, _ = col(bg)
+        curses.init_pair(n, f, b)
+        if bold:
+            _PAIR_BOLD.add(n)
+
+    _PAIR_BOLD.clear()
+    for role, fg in ROLE_FG.items():
+        pair(role, fg, P_BG)
+        pair(role + ON_PANEL, fg, P_PANEL)
+        pair(role + ON_FIELD, fg, P_FIELD)
+    for n, (fg, bg) in SOLID.items():
+        pair(n, fg, bg)
 
 
 def cp(n: int) -> int:
     try:
-        return curses.color_pair(n)
+        return curses.color_pair(n) | (curses.A_BOLD if n in _PAIR_BOLD else 0)
     except curses.error:              # (no colours: tests, dumb terminals)
         return 0
 
 
+def _surface(win, y: int, x: int) -> int:
+    """What a cell is painted on: 0 background, ON_PANEL, ON_FIELD."""
+    try:
+        n = curses.pair_number(win.inch(y, x) & curses.A_COLOR)
+    except (curses.error, AttributeError, TypeError):
+        return 0
+    if 11 <= n <= 18:
+        return ON_PANEL
+    if 31 <= n <= 38 or n in (C_FIELD, C_FIELD_DIM, C_FIELD_ACCENT):
+        return ON_FIELD
+    return 0
+
+
 def put(win, y: int, x: int, text: str, attr: int = 0) -> None:
-    """addstr that never raises: clipped to the window."""
+    """addstr that never raises: clipped to the window. Text colours (C_TEXT..C_LINK, or plain/bold/dim) keep the
+    panel or field they are written on; solid pairs (C_SEL...) are drawn as given."""
     h, w = win.getmaxyx()
-    if y < 0 or y >= h or x >= w:
+    if y < 0 or y >= h or x >= w or x < 0:
         return
     text = text[: max(0, w - x - (1 if y == h - 1 else 0))]
+    try:
+        n = curses.pair_number(attr & curses.A_COLOR)
+    except (curses.error, TypeError):
+        n = 0
+    if n <= 8:                                     # a text role: pick it for what is underneath
+        role = n or C_TEXT
+        if role == C_TEXT and attr & curses.A_BOLD and n not in _PAIR_BOLD:
+            role = C_WHITE                         # (bold plain text = a value: white)
+        if attr & curses.A_DIM:
+            role = C_MUTED
+        rest = attr & ~(curses.A_COLOR | curses.A_BOLD | curses.A_DIM)
+        attr = cp(role + _surface(win, y, max(0, x))) | rest
     try:
         win.addstr(y, x, text, attr)
     except curses.error:
         pass
 
 
-def frame(win, y: int, x: int, h: int, w: int, title: str = "") -> None:
+def fill(win, y: int, x: int, h: int, w: int, pair: int = C_PANEL) -> None:
     H, W = win.getmaxyx()
-    if y + h > H or x + w > W or h < 2 or w < 2:
-        return
-    at = cp(C_MUTED) | curses.A_DIM
-    box = SYM["box"]
-    if box:
-        hl, vl, ul, ur, ll, lr = box
-        put(win, y, x, ul + hl * (w - 2) + ur, at)
-        for yy in range(y + 1, y + h - 1):
-            put(win, yy, x, vl, at)
-            put(win, yy, x + w - 1, vl, at)
-        put(win, y + h - 1, x, ll + hl * (w - 2) + lr, at)
-    else:
-        try:
-            win.attron(at)
-            win.hline(y, x + 1, curses.ACS_HLINE, w - 2)
-            win.hline(y + h - 1, x + 1, curses.ACS_HLINE, w - 2)
-            win.vline(y + 1, x, curses.ACS_VLINE, h - 2)
-            win.vline(y + 1, x + w - 1, curses.ACS_VLINE, h - 2)
-            for (yy, xx, ch) in ((y, x, curses.ACS_ULCORNER), (y, x + w - 1, curses.ACS_URCORNER),
-                                 (y + h - 1, x, curses.ACS_LLCORNER), (y + h - 1, x + w - 1, curses.ACS_LRCORNER)):
-                try:
-                    win.addch(yy, xx, ch)
-                except curses.error:
-                    pass
-            win.attroff(at)
-        except (curses.error, TypeError, AttributeError):    # (AttributeError: no terminal started - tests)
-            pass
+    for yy in range(max(0, y), min(H, y + h)):
+        xx = max(0, x)
+        n = min(W, x + w) - xx - (1 if yy == H - 1 and x + w >= W else 0)
+        if n > 0:
+            try:
+                win.addstr(yy, xx, " " * n, cp(pair))
+            except curses.error:
+                pass
+
+
+def frame(win, y: int, x: int, h: int, w: int, title: str = "", pad: int = 3) -> None:
+    """A panel: a flat block a shade lighter than the background, its title in teal capitals."""
+    fill(win, y, x, h, w)
     if title:
-        put(win, y, x + 2, f" {title} ", cp(C_ACCENT) | curses.A_BOLD)
+        put(win, y + 1, x + pad, title.upper(), cp(C_ACCENT))
+
+
+def popup(win, y: int, x: int, h: int, w: int, title: str = "") -> None:
+    """A box over a page: a margin of background around a panel with a teal edge."""
+    fill(win, y - 1, x - 2, h + 2, w + 4, C_TEXT)
+    frame(win, y, x, h, w, title)
+    fill(win, y, x, h, 1, C_SEL)
 
 
 def header(win, left: str, right: str, sub: str = "") -> None:
     h, w = win.getmaxyx()
-    put(win, 0, 0, " " * w, cp(C_HEAD))
-    put(win, 0, 1, f" {SYM['diamond']} " + left, cp(C_HEAD))
+    fill(win, 0, 0, 1, w)
+    name, _, rest = left.partition(" ")
+    x = 2
+    put(win, 0, x, SYM["diamond"] + " ", cp(C_ACCENT))
+    put(win, 0, x + 2, name, cp(C_WHITE))
+    put(win, 0, x + 2 + len(name), " " + rest if rest else "", cp(C_TEXT))
     if sub:
-        put(win, 0, 5 + len(left), f" /  {sub}", cp(C_HEAD))
-    put(win, 0, w - len(right) - 3, right, cp(C_HEAD))
+        put(win, 0, x + 3 + len(left), f"  /  {sub}", cp(C_MUTED))
+    put(win, 0, w - len(right) - 2, right, cp(C_MUTED))
 
 
 def footer(win, keys: list[tuple[str, str]], right: str = "") -> None:
     h, w = win.getmaxyx()
+    fill(win, h - 1, 0, 1, w)
     x = 2
     for k, what in keys:
-        put(win, h - 1, x, k, cp(C_ACCENT) | curses.A_BOLD)
-        put(win, h - 1, x + len(k) + 1, what, cp(C_MUTED))
-        x += len(k) + len(what) + 5
+        put(win, h - 1, x, k, cp(C_ACCENT))
+        put(win, h - 1, x + len(k) + 2, what, cp(C_MUTED))
+        x += len(k) + len(what) + 8
     if right:
         put(win, h - 1, w - len(right) - 2, right, cp(C_MUTED))
 
@@ -309,110 +383,157 @@ def dot(ok: bool | None) -> tuple[str, int]:
     return (SYM["dot"], cp(C_OK)) if ok else (SYM["dot"], cp(C_BAD)) if ok is False else (SYM["dot"], cp(C_WARN))
 
 
+def badge(win, y: int, x: int, text: str, kind: int = C_OK_B) -> int:
+    put(win, y, x, f" {text} ", cp(kind))
+    return x + len(text) + 2
+
+
+def meter(win, y: int, x: int, frac: float, width: int) -> int:
+    """A usage bar drawn in colour, not characters: teal, amber from 80 %, red from 90 %, on a field."""
+    n = max(0, min(width, round(frac * width)))
+    if frac > 0 and n == 0:
+        n = 1
+    put(win, y, x, " " * n, cp(C_BAD_B if frac >= .9 else C_WARN_B if frac >= .8 else C_SEL))
+    put(win, y, x + n, " " * (width - n), cp(C_FIELD))
+    return C_BAD if frac >= .9 else C_WARN if frac >= .8 else C_ACCENT
+
+
+def panel_rows(win, y: int, x: int, rows, label_w: int) -> None:
+    for i, (k, parts) in enumerate(rows):
+        put(win, y + i, x, k, cp(C_MUTED))
+        xx = x + label_w
+        for t, a in parts:
+            if isinstance(a, tuple):               # (a badge)
+                xx = badge(win, y + i, xx, t, a[0])
+                continue
+            put(win, y + i, xx, t, a)
+            xx += len(t)
+
+
 def draw_status(win, d: dict) -> None:
     win.erase()
     H, W = win.getmaxyx()
+    fill(win, 0, 0, H, W, C_TEXT)
     header(win, "Cairnstone NAS", f"version {d['version']}")
-    w = min(W - 4, 96)
+    w = min(W - 6, 98)
     x0 = (W - w) // 2
-    y = 2
+    vols = d.get("volumes", [])
+    nv = max(len(vols), 1)
+    fp_full = d.get("fp_full") or ""
+    fp_w = w - 24
+    fp_lines = [fp_full[:47], fp_full[48:]] if len(fp_full) == 95 and fp_w >= 47 else []
+    need = 6 + max(1, len(fp_lines)) + 1 + 10 + nv + 5 + 2
+    room = H - 2 - need
+    if room < 0 and fp_lines:
+        fp_lines, room = [], room + len(fp_lines) - 1
+    y = 2 + max(0, min(2, room // 3))
     put(win, y, x0, "Manage this NAS from a browser on your network", cp(C_MUTED))
     y += 2
     if d.get("ip"):
-        url = f" https://{d['ip']}:{UI_PORT} "
+        url = f"   https://{d['ip']}:{UI_PORT}   "
         put(win, y, x0, url, cp(C_SEL))
         if d.get("fqdn"):
-            put(win, y, x0 + len(url) + 2, "or", cp(C_MUTED))
-            put(win, y, x0 + len(url) + 5, f"https://{d['fqdn']}:{UI_PORT}", cp(C_ACCENT))
+            alt = f"https://{d['fqdn']}:{UI_PORT}"
+            if x0 + len(url) + 7 + len(alt) <= x0 + w:
+                put(win, y, x0 + len(url) + 3, "or", cp(C_MUTED))
+                put(win, y, x0 + len(url) + 7, alt, cp(C_LINK))
+            else:
+                y += 1
+                put(win, y, x0, "or", cp(C_MUTED))
+                put(win, y, x0 + 4, alt, cp(C_LINK))
     else:
-        put(win, y, x0, " No network address yet - check the cable, or set one: Enter, Network address ", cp(C_WARN) | curses.A_BOLD)
+        put(win, y, x0, " No network address yet: check the cable, or set one (Enter, Network address) ", cp(C_WARN_B))
     y += 2
-    if d.get("fp"):
-        put(win, y, x0, "Certificate fingerprint", cp(C_MUTED))
-        put(win, y, x0 + 25, f"SHA-256 {d['fp']}")
-    y += 2
+    if fp_lines:
+        put(win, y, x0, "Certificate (SHA-256)", cp(C_MUTED))
+        for ln in fp_lines:
+            put(win, y, x0 + 24, ln, cp(C_TEXT))
+            y += 1
+        y += 1
+    elif d.get("fp"):
+        put(win, y, x0, "Certificate (SHA-256)", cp(C_MUTED))
+        put(win, y, x0 + 24, d["fp"], cp(C_TEXT))
+        y += 2
 
-    # NETWORK | SERVICES
-    half = (w - 2) // 2
-    ph = 7
-    frame(win, y, x0, ph, half, "NETWORK")
-    frame(win, y, x0 + half + 2, ph, w - half - 2, "SYSTEM")
+    # NETWORK | SYSTEM
+    narrow = w < 90
+    gap, pad = (2, 2) if narrow else (4, 3)
+    pw = (w - gap) // 2
     p = d.get("port")
     rows = []
     if p:
         ch, at = dot(p["carrier"])
-        rows.append(("Port", [(p["name"], curses.A_BOLD), (f"  {ch} ", at), (fmt_speed(p["speed"]) if p["carrier"] else "no cable", at)]))
-        rows.append(("Address", [(p["addr"] or "none", curses.A_BOLD), (f"  {p['mode']}", cp(C_MUTED))]))
+        rows.append(("Port", [(p["name"], cp(C_WHITE)), ("   ", 0),
+                              (f"{ch} " + (fmt_speed(p["speed"]) or "link" if p["carrier"] else "no cable"), at)]))
+        rows.append(("Address", [(p["addr"] or "none", cp(C_WHITE)), (f"   {p['mode']}", cp(C_MUTED))]))
     else:
         rows.append(("Port", [("no network port found", cp(C_BAD))]))
-    rows.append(("Gateway", [(d.get("gateway") or "none", curses.A_BOLD)]))
-    rows.append(("DNS", [("  ".join(d.get("dns", [])[:2]) or "none", curses.A_BOLD)]))
-    for i, (k, parts) in enumerate(rows):
-        put(win, y + 1 + i, x0 + 2, k, cp(C_MUTED))
-        xx = x0 + 12
-        for t, a in parts:
-            put(win, y + 1 + i, xx, t, a)
-            xx += len(t)
-    sx = x0 + half + 4
-    srows = [("Server name", [(d["host"], curses.A_BOLD)])]
+    rows.append(("Gateway", [(d.get("gateway") or "none", cp(C_WHITE))]))
+    rows.append(("DNS", [("  ".join(d.get("dns", [])[:2]) or "none", cp(C_WHITE))]))
+    srows = [("Server name", [(d["host"], cp(C_WHITE))])]
     for name, ok in d.get("services", [])[:2]:
-        ch, at = dot(ok)
-        srows.append((name.split(" (")[0], [(f"{ch} ", at), ("Running" if ok else "Stopped", at)]))
-    srows.append(("Updates", [(d.get("updates", ""), 0)]))
-    srows.append(("Uptime", [(d.get("uptime", ""), 0)]))
-    for i, (k, parts) in enumerate(srows[: ph - 2]):
-        put(win, y + 1 + i, sx, k, cp(C_MUTED))
-        xx = sx + 15
-        for t, a in parts:
-            put(win, y + 1 + i, xx, t, a)
-            xx += len(t)
+        srows.append((name.split(" (")[0], [("Running", (C_OK_B,))] if ok else [("Stopped", (C_BAD_B,))]))
+    srows.append(("Updates", [(d.get("updates", ""), cp(C_TEXT))]))
+    srows.append(("Uptime", [(d.get("uptime", ""), cp(C_TEXT))]))
+    ph = max(len(rows), len(srows)) + 4
+    frame(win, y, x0, ph, pw, "Network", pad)
+    frame(win, y, x0 + pw + gap, ph, w - pw - gap, "System", pad)
+    panel_rows(win, y + 3, x0 + pad, rows, 10 + pad)
+    panel_rows(win, y + 3, x0 + pw + gap + pad, srows, 12 + pad)
     y += ph + 1
 
     # STORAGE
-    vols = d.get("volumes", [])
-    sh = min(max(len(vols), 1), max(1, H - y - 6)) + 3         # (rows for the volumes - or the "no pool" line - and drives)
-    frame(win, y, x0, sh, w, "STORAGE")
-    bw = max(10, w - 48)
-    for i, (name, frac, free, total) in enumerate(vols[: sh - 3]):
-        at = cp(C_BAD) if frac >= .9 else cp(C_WARN) if frac >= .8 else cp(C_ACCENT)
-        put(win, y + 1 + i, x0 + 2, name[:10], curses.A_BOLD)
-        put(win, y + 1 + i, x0 + 13, bar(frac, bw), at)
-        put(win, y + 1 + i, x0 + 14 + bw, f"{frac * 100:3.0f}%", at)
-        put(win, y + 1 + i, x0 + 20 + bw, f"{fmt_bytes(free)} free of {fmt_bytes(total)}", cp(C_MUTED))
+    show = vols[: max(1, H - y - 8)]
+    sh = max(len(show), 1) + 4 + (1 if len(show) < len(vols) else 0)
+    frame(win, y, x0, sh, w, "Storage", pad)
+    put(win, y + 1, x0 + w - pad - len(d.get("drives", "")), d.get("drives", ""),
+        cp(C_OK) if "healthy" in d.get("drives", "") else cp(C_WARN))
+    tail = 26
+    bw = max(10, w - 2 * pad - 12 - 7 - tail)
+    for i, (name, frac, free, total) in enumerate(show):
+        yy = y + 3 + i
+        put(win, yy, x0 + pad, name[:10], cp(C_WHITE))
+        role = meter(win, yy, x0 + pad + 12, frac, bw)
+        put(win, yy, x0 + pad + 13 + bw, f"{frac * 100:4.0f}%", cp(role))
+        put(win, yy, x0 + pad + 20 + bw, f"{fmt_bytes(free)} free of {fmt_bytes(total)}"[:tail], cp(C_MUTED))
     if not vols:
-        put(win, y + 1, x0 + 2, "No storage pool yet - create one in Storage Manager (web interface)", cp(C_MUTED))
-    put(win, y + sh - 2, x0 + 2, d.get("drives", ""), cp(C_MUTED))
+        put(win, y + 3, x0 + pad, "No storage pool yet: create one in Storage Manager (web interface)", cp(C_MUTED))
+    if len(show) < len(vols):
+        put(win, y + 3 + len(show), x0 + pad, f"and {len(vols) - len(show)} more in Storage Manager", cp(C_MUTED))
     y += sh + 1
 
-    # health line
+    # health
     iss = d.get("issues", [])
     if iss:
-        first = iss[0]
-        at = cp(C_BAD) if first.get("level") == "critical" else cp(C_WARN)
-        put(win, y, x0, " ! ", at | curses.A_REVERSE)
-        put(win, y, x0 + 4, first.get("title", ""), at)
-        more = f"  {SYM['sep']}  {len(iss) - 1} more" if len(iss) > 1 else ""
-        put(win, y, x0 + 5 + len(first.get("title", "")), more + f"  {SYM['sep']}  details in the web interface", cp(C_MUTED))
+        for i, it in enumerate(iss[: max(1, min(3, H - 2 - y))]):
+            bad = it.get("level") == "critical"
+            badge(win, y + i, x0, "!", C_BAD_B if bad else C_WARN_B)
+            put(win, y + i, x0 + 5, it.get("title", "")[: w - 5], cp(C_BAD) if bad else cp(C_WARN))
+        n = min(len(iss), max(1, min(3, H - 2 - y)))
+        if len(iss) > n and y + n < H - 1:
+            put(win, y + n, x0 + 5, f"and {len(iss) - n} more: details in the web interface", cp(C_MUTED))
     else:
-        put(win, y, x0, f" {SYM['ok']} ", cp(C_OK) | curses.A_REVERSE)
-        put(win, y, x0 + 4, "Everything is healthy", cp(C_OK))
+        badge(win, y, x0, SYM["ok"], C_OK_B)
+        put(win, y, x0 + 5, "Everything is healthy", cp(C_OK))
     footer(win, [("Enter", "menu"), ("Alt+F2", "shell login")], time.strftime("%a %-d %b  %H:%M"))
 
 
 # ---------- input widgets ----------
 
 class Field:
-    def __init__(self, label: str, value: str = "", secret: bool = False, width: int = 28):
+    def __init__(self, label: str, value: str = "", secret: bool = False, width: int = 30):
         self.label, self.value, self.secret, self.width = label, value, secret, width
 
     def draw(self, win, y: int, x: int, focus: bool) -> None:
-        put(win, y, x, self.label, cp(C_MUTED))
-        shown = ("*" * len(self.value) if self.secret else self.value)[-(self.width - 2):]
-        put(win, y, x + 12, " " + shown.ljust(self.width - 1), (cp(C_SEL) if focus else cp(C_FIELD)))
+        if focus:
+            put(win, y, x - 2, SYM["bar"], cp(C_ACCENT))
+        put(win, y, x, self.label, cp(C_ACCENT) if focus else cp(C_MUTED))
+        shown = ("*" * len(self.value) if self.secret else self.value)[-(self.width - 3):]
+        put(win, y, x + 14, " " + shown.ljust(self.width - 1), cp(C_FIELD))
         if focus:
             try:
                 curses.curs_set(1)
-                win.move(y, x + 13 + len(shown))
+                win.move(y, x + 15 + len(shown))
             except curses.error:
                 pass
 
@@ -424,24 +545,21 @@ class Field:
 
 
 class Buttons:
-    """A row of buttons. choice=True: one of several options (port, DHCP/Fixed) - the chosen one stays marked."""
+    """A row of buttons. choice=True: one of several options (port, DHCP/Fixed) - the chosen one stays teal."""
     def __init__(self, labels: list[str], choice: bool = False):
         self.labels, self.sel, self.choice = labels, 0, choice
 
     def draw(self, win, y: int, x: int, focus: bool) -> None:
+        if focus:
+            put(win, y, x - 2, SYM["bar"], cp(C_ACCENT))
         for i, lab in enumerate(self.labels):
             chosen = i == self.sel
-            if focus and chosen:
+            if chosen and (focus or self.choice):
                 at = cp(C_SEL)
-            elif self.choice and chosen:
-                at = cp(C_FIELD) | curses.A_BOLD
-            elif focus:
-                at = cp(C_FIELD)
             else:
-                at = curses.A_REVERSE | curses.A_DIM
-            mark = ("(*) " if chosen else "( ) ") if self.choice else ""
-            put(win, y, x, f" {mark}{lab} ", at)
-            x += len(lab) + len(mark) + 4
+                at = cp(C_FIELD)
+            put(win, y, x, f"  {lab}  ", at)
+            x += len(lab) + 6
 
     def key(self, k) -> None:
         if k in (curses.KEY_LEFT, curses.KEY_RIGHT):
@@ -513,16 +631,16 @@ class Console:
             W.erase()
             H, Wd = W.getmaxyx()
             header(W, "Cairnstone NAS", self.data["host"], "Console")
-            bw, bh = 56, 12
-            y0, x0 = max(2, (H - bh) // 2), max(0, (Wd - bw) // 2)
-            frame(W, y0, x0, bh, bw, "SIGN IN")
-            put(W, y0 + 2, x0 + 3, "Sign in as an administrator of this NAS", cp(C_MUTED))
+            bw, bh = min(64, Wd - 4), 14
+            y0, x0 = max(2, (H - bh) // 2 - 1), max(0, (Wd - bw) // 2)
+            frame(W, y0, x0, bh, bw, "Sign in", 4)
+            put(W, y0 + 2, x0 + 4, "An administrator of this NAS", cp(C_MUTED))
             curses.curs_set(0)
-            for i, f in enumerate(fields):
-                f.draw(W, y0 + 4 + i * 2, x0 + 3, focus == i)
-            btn.draw(W, y0 + 9, x0 + 15, focus == 2)
+            btn.draw(W, y0 + 8, x0 + 18, focus == 2)
             if err:
-                put(W, y0 + bh, x0, err, cp(C_BAD))
+                put(W, y0 + 10, x0 + 4, err[: bw - 8], cp(C_BAD))
+            for i, f in enumerate(sorted(range(2), key=lambda j: j == focus)):     # (focused last: its cursor)
+                fields[f].draw(W, y0 + 4 + f * 2, x0 + 4, focus == f)
             footer(W, [("Tab", "next field"), ("Enter", "sign in"), ("Esc", "back to status")])
             if focus == 2:
                 curses.curs_set(0)
@@ -546,7 +664,7 @@ class Console:
                 if not user or not pw:
                     err = "Type the user name and password."
                     continue
-                put(W, y0 + bh, x0, "Checking...".ljust(bw), cp(C_MUTED))
+                put(W, y0 + 10, x0 + 4, "Checking...".ljust(bw - 8), cp(C_MUTED))
                 W.refresh()
                 ok = auth._pam_ok(user, pw) and auth._is_admin(user)
                 if ok and not DEV:
@@ -578,13 +696,11 @@ class Console:
         while True:
             W = self.win
             H, Wd = W.getmaxyx()
-            bw, bh = 64, 8
-            y0, x0 = max(2, (H - bh) // 2), max(0, (Wd - bw) // 2)
-            for yy in range(bh):
-                put(W, y0 + yy, x0, " " * bw)
-            frame(W, y0, x0, bh, bw, title)
-            put(W, y0 + 2, x0 + 3, text, cp(C_MUTED))
-            f.draw(W, y0 + 4, x0 + 3, True)
+            bw, bh = min(Wd - 6, 68), 9
+            y0, x0 = max(2, (H - bh) // 2), max(2, (Wd - bw) // 2)
+            popup(W, y0, x0, bh, bw, title)
+            put(W, y0 + 3, x0 + 4, text[: bw - 8], cp(C_MUTED))
+            f.draw(W, y0 + 5, x0 + 4, True)
             W.refresh()
             k = getkey(W)
             if k == "ESC":
@@ -625,24 +741,30 @@ class Console:
         curses.curs_set(0)
         H, Wd = W.getmaxyx()
         header(W, "Cairnstone NAS", self.user, "Console")
-        mw = 26
-        frame(W, 2, 1, len(MENU) + 4, mw)
+        cw = min(Wd - 4, 110)
+        x0 = (Wd - cw) // 2
+        mw = 28
+        step = 2 if H >= len(MENU) * 2 + 6 else 1
+        frame(W, 2, x0, len(MENU) * step + 1, mw)
         for i, m in enumerate(MENU):
-            on = i == sel
-            put(W, 4 + i, 3, (" " + m).ljust(mw - 4), cp(C_SEL) if on and not active else
-                (cp(C_ACCENT) | curses.A_BOLD) if on else 0)
-        bx, bw = mw + 3, min(Wd - mw - 4, 72)
+            yy = 3 + i * step
+            if i == sel:
+                put(W, yy, x0 + 1, SYM["bar"], cp(C_ACCENT) if not active else cp(C_MUTED))
+                put(W, yy, x0 + 3, (" " + m).ljust(mw - 3), cp(C_SEL) if not active else cp(C_FIELD))
+            else:
+                put(W, yy, x0 + 4, m, cp(C_TEXT))
+        bx, bw = x0 + mw + 3, cw - mw - 3
         bh = H - 4
         frame(W, 2, bx, bh, bw)
         if body:
             body(2, bx, bh, bw)
         else:
-            put(W, 4, bx + 3, MENU[sel].upper(), cp(C_ACCENT) | curses.A_BOLD)
-            put(W, 5, bx + 3, PAGE_INTRO[sel], cp(C_MUTED))
-            put(W, 7, bx + 3, "Enter to open", cp(C_MUTED) | curses.A_DIM)
+            put(W, 3, bx + 3, MENU[sel].upper(), cp(C_ACCENT))
+            put(W, 4, bx + 3, PAGE_INTRO[sel][: bw - 6], cp(C_MUTED))
+            put(W, 6, bx + 3, "Enter to open", cp(C_MUTED))
         msg, until = self.msg
         if msg and time.time() < until:
-            put(W, H - 2, bx + 1, msg[: bw - 2], cp(C_OK))
+            put(W, H - 4, bx + 3, msg[: bw - 6], cp(C_OK))
         footer(W, [("Up/Down", "choose"), ("Tab", "next field"), ("Enter", "open"), ("Esc", "back")] if not active else
                [("Tab", "next field"), ("Left/Right", "choose"), ("Enter", "do it"), ("Esc", "back to the menu")])
         W.refresh()
@@ -657,9 +779,12 @@ class Console:
                 return
 
             def body(y, x, h, w, focus=focus):
-                put(self.win, y + 2, x + 3, title, cp(C_ACCENT) | curses.A_BOLD)
-                put(self.win, y + 3, x + 3, intro[: w - 6], cp(C_MUTED))
-                yy = y + 5
+                put(self.win, y + 1, x + 3, title, cp(C_ACCENT))
+                import textwrap
+                lines = textwrap.wrap(intro, w - 6)[:2]
+                for j, ln in enumerate(lines):
+                    put(self.win, y + 2 + j, x + 3, ln, cp(C_MUTED))
+                yy = y + 3 + len(lines)
                 cur = None
                 for i, it in enumerate(items):
                     if isinstance(it, str):
@@ -708,15 +833,13 @@ class Console:
         W = self.win
         H, Wd = W.getmaxyx()
         bw = min(Wd - 4, max(40, max(len(x) for x in lines) + 6))
-        bh = len(lines) + 5
-        y0, x0 = max(1, (H - bh) // 2), max(0, (Wd - bw) // 2)
-        for yy in range(bh):
-            put(W, y0 + yy, x0, " " * bw)
-        frame(W, y0, x0, bh, bw, title)
+        bh = len(lines) + 6
+        y0, x0 = max(2, (H - bh) // 2), max(2, (Wd - bw) // 2)
+        popup(W, y0, x0, bh, bw, title)
         for i, ln in enumerate(lines):
-            put(W, y0 + 2 + i, x0 + 3, ln, cp(C_BAD) if bad and i == 0 else 0)
+            put(W, y0 + 3 + i, x0 + 4, ln[: bw - 6], cp(C_BAD) if bad and i == 0 else 0)
         if wait:
-            put(W, y0 + bh - 2, x0 + 3, "Press Enter", cp(C_MUTED))
+            put(W, y0 + bh - 2, x0 + 4, "Press Enter", cp(C_MUTED))
         W.refresh()
         if wait:
             W.timeout(-1)
@@ -731,14 +854,12 @@ class Console:
             W = self.win
             H, Wd = W.getmaxyx()
             bw = min(Wd - 4, max(44, max(len(x) for x in lines) + 6))
-            bh = len(lines) + 6
-            y0, x0 = max(1, (H - bh) // 2), max(0, (Wd - bw) // 2)
-            for yy in range(bh):
-                put(W, y0 + yy, x0, " " * bw)
-            frame(W, y0, x0, bh, bw, title)
+            bh = len(lines) + 7
+            y0, x0 = max(2, (H - bh) // 2), max(2, (Wd - bw) // 2)
+            popup(W, y0, x0, bh, bw, title)
             for i, ln in enumerate(lines):
-                put(W, y0 + 2 + i, x0 + 3, ln)
-            b.draw(W, y0 + bh - 2, x0 + 3, True)
+                put(W, y0 + 3 + i, x0 + 4, ln[: bw - 6])
+            b.draw(W, y0 + bh - 2, x0 + 4, True)
             W.refresh()
             k = getkey(W)
             if k == "ESC":
@@ -1011,13 +1132,16 @@ class Console:
             vols = self.data.get("volumes", [])
             for i, (name, frac, free, total) in enumerate(vols[: h - 12]):
                 put(self.win, y + i, x + 3, name[:10], curses.A_BOLD)
-                put(self.win, y + i, x + 14, bar(frac, 20), cp(C_WARN) if frac >= .8 else cp(C_ACCENT))
-                put(self.win, y + i, x + 36, f"{frac * 100:.0f}%  {fmt_bytes(free)} free", cp(C_MUTED))
+                role = meter(self.win, y + i, x + 14, frac, 20)
+                put(self.win, y + i, x + 36, f"{frac * 100:3.0f}%", cp(role))
+                put(self.win, y + i, x + 42, f"{fmt_bytes(free)} free", cp(C_MUTED))
             yy = y + len(vols) + 1
             put(self.win, yy, x + 3, self.data.get("drives", ""), cp(C_MUTED))
             for j, iss in enumerate(self.data.get("issues", [])[:4]):
-                put(self.win, yy + 2 + j, x + 3, "! " + iss.get("title", ""), cp(C_BAD) if iss.get("level") == "critical" else cp(C_WARN))
-            put(self.win, yy + 7, x + 3, "Pools, drives and repairs: Storage Manager in the web interface.", cp(C_MUTED) | curses.A_DIM)
+                bad = iss.get("level") == "critical"
+                badge(self.win, yy + 2 + j, x + 3, "!", C_BAD_B if bad else C_WARN_B)
+                put(self.win, yy + 2 + j, x + 8, iss.get("title", "")[: w - 11], cp(C_BAD) if bad else cp(C_WARN))
+            put(self.win, yy + 7, x + 3, "More in Storage Manager, in the web interface."[: w - 6], cp(C_MUTED))
         self.form(5, "STORAGE", "How full the volumes are, and what needs attention (look only)", [], extra, None)
 
     def page_power(self):
@@ -1045,10 +1169,47 @@ PAGE_INTRO = ["How this NAS gets its address: automatic (DHCP) or fixed", "Is th
               "Restart or shut down cleanly", "A command line as the signed-in administrator"]
 
 
+FONTS = "/usr/share/consolefonts"
+
+
+def pick_font(fb_w: int, fb_h: int, have=os.path.exists) -> str | None:
+    """The biggest Terminus that still gives at least 100 x 30 characters (else 80 x 25)."""
+    sizes = [(32, 16), (28, 14), (24, 12), (22, 11), (20, 10), (16, 8)]
+    for need_w, need_h in ((100, 30), (80, 25)):
+        for ch, cw in sizes:
+            if fb_w // cw >= need_w and fb_h // ch >= need_h:
+                name = os.path.join(FONTS, "Uni2-Terminus16.psf.gz" if ch == 16 else f"Uni2-Terminus{ch}x{cw}.psf.gz")
+                if have(name):
+                    return name
+    return None
+
+
+def prepare_screen() -> None:
+    """The NAS's own screen (TERM=linux): a crisp font sized to the monitor, and the family's colours."""
+    global SYM
+    if not os.environ.get("TERM", "").startswith("linux"):
+        return
+    if DEV:                                       # (screenshots: as it looks with the font loaded)
+        SYM = symbols("linux", "utf-8", True)
+        return
+    font = False
+    try:
+        with open("/sys/class/graphics/fb0/virtual_size") as f:
+            w, h = (int(v) for v in f.read().strip().split(","))
+        name = pick_font(w, h)
+        if name:
+            font = subprocess.run(["setfont", "-C", os.ttyname(0), name], capture_output=True, timeout=10).returncode == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    SYM = symbols("linux", "utf-8", font)
+    os.write(1, palette_escape().encode())
+
+
 def main(stdscr) -> None:
     curses.raw()                      # (Ctrl+C / Ctrl+Z / Ctrl+\ are keys here, not a way out of the console)
     curses.curs_set(0)
     init_colors()
+    stdscr.bkgd(" ", cp(C_TEXT))
     stdscr.keypad(True)
     HEALTH.start()
     Console(stdscr).run()
@@ -1064,6 +1225,7 @@ if __name__ == "__main__":
             pass
     import locale
     locale.setlocale(locale.LC_ALL, "")
+    prepare_screen()
     crashes: list[float] = []
     while True:                                   # (never leave tty1 empty: a crash restarts the screen)
         try:
