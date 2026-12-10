@@ -643,6 +643,8 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
 
     # 1. partition every disk: one GPT partition per tier it belongs to (type FD00 = Linux RAID)
     step(0)
+    # (from here on a failure wipes the drives again, so they show up as free for the next try - not "still hold data")
+    job["made"] = {"vg": vg, "mds": [], "disks": list(body.disks), "mount": mount}
     for name in body.disks:
         dev = f"/dev/{name}"
         _scrub_disk(dev)
