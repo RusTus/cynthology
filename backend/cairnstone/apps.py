@@ -396,7 +396,9 @@ def uninstall(app_id: str, delete_data: bool = False, _=Depends(require_admin)):
         # its data is inside the container: stop it and keep it (Container Manager can start it again)
         subprocess.run(["docker", "compose", "-p", project(app_id), "stop"], cwd=d, capture_output=True, timeout=300)
         return {"ok": True, "kept": True}
-    subprocess.run(["docker", "compose", "-p", project(app_id), "down"], cwd=d, capture_output=True, timeout=300)
+    subprocess.run(["docker", "compose", "-p", project(app_id), "down", "--remove-orphans"], cwd=d, capture_output=True, timeout=300)
+    # (and any container of the app "down" didn't take - e.g. one made by an install still running at the time)
+    subprocess.run(["sh", "-c", f"docker ps -aq --filter name=^/{project(app_id)}- | xargs -r docker rm -f"], capture_output=True, timeout=120)
     if meta.get("https"):
         site = NGINX_APP_SITE.format(id=app_id)
         if os.path.exists(site):
