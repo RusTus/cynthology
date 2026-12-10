@@ -6,9 +6,14 @@
   "fields": [
     {
       "key": "variant",
-      "label": "Hardware: cpu:v0.10.0 (no graphics card - fine, a sentence takes about a second), gpu:v0.10.0-cu128 (NVIDIA graphics card, GeForce 20 series and newer - RTX 50 included; driver installed in Hardware & Power)",
+      "label": "Hardware",
       "default": "cpu:v0.10.0",
-      "pattern": "^(cpu:v0\\.10\\.0|gpu:v0\\.10\\.0-cu128|gpu:v0\\.10\\.0-cu126)$"
+      "pattern": "^(cpu:v0\\.10\\.0|gpu:v0\\.10\\.0-cu128|gpu:v0\\.10\\.0-cu126)$",
+      "options": {
+        "cpu:v0.10.0": "No graphics card - fine, a sentence takes about a second",
+        "gpu:v0.10.0-cu128": "NVIDIA graphics card - GeForce 20 series and newer, RTX 50 included",
+        "gpu:v0.10.0-cu126": "NVIDIA, older setting"
+      }
     }
   ],
   "notes": "Nothing to set up: the Assistant finds it by itself (press the microphone in the Assistant; pick the voice in its Settings). The voices are inside the app - it never goes on the internet. It only listens on the NAS itself (127.0.0.1:8880), not on your network.",

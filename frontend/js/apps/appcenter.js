@@ -297,7 +297,15 @@ WM.register("appcenter", {
         h("div", { class: "muted" }, a.description),
         a.holds_data ? h("div", { class: "note warn" }, "This app keeps its data (websites, mail, databases) inside its container, not in the docker shared folder. ",
           "Snapshots and backups of shared folders don't include it; use the app's own backup. Update it from inside the app.") : null,
-        ...(a.fields || []).map((f) => h("label", {}, h("span", {}, f.label), h("input", { value: ans[f.key], oninput: (e) => (ans[f.key] = e.target.value.trim()) }))),
+        ...(a.fields || []).map((f) => {
+          // a fixed list of answers (pattern "^(a|b|c)$") is a dropdown, not a box to type into
+          const m = /^\^\(([\w.:\\-]+(?:\|[\w.:\\-]+)*)\)\$$/.exec(f.pattern || "");
+          const opts = m ? m[1].split("|").map((v) => v.replace(/\\/g, "")) : null;
+          return h("label", {}, h("span", {}, f.label), opts
+            ? h("select", { onchange: (e) => (ans[f.key] = e.target.value) },
+              opts.map((v) => h("option", { value: v, selected: ans[f.key] === v }, (f.options || {})[v] || v)))
+            : h("input", { value: ans[f.key], oninput: (e) => (ans[f.key] = e.target.value.trim()) }));
+        }),
         h("div", { class: "toolbar", style: "justify-content:flex-end" }, h("button", { class: "btn", onclick: back }, "Cancel"),
           h("button", { class: "btn primary", onclick: go }, "Install"))));
     }
