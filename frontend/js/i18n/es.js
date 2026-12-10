@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3717 entries.
+// Generated from the English UI strings (see i18n.js). 3724 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3716,5 +3716,12 @@ i18nAdd("es", {
 "In a healthy pool": "En un grupo en buen estado",
 "Needs attention": "Requiere atención",
 "Spare or system": "Reserva o sistema",
-"drive": "disco"
+"drive": "disco",
+"not turning": "no gira",
+"No fans found yet - their sensor needs a driver.": "Aún no se han encontrado ventiladores: su sensor necesita un controlador.",
+"Looking…": "Buscando…",
+"Found": "Encontrado",
+"fan readings": "lecturas de ventilador",
+"No fan sensors found. Some boards only report fans in the BIOS.": "No se encontraron sensores de ventilador. Algunas placas solo muestran los ventiladores en la BIOS.",
+"Look for fan sensors": "Buscar sensores de ventilador"
 });

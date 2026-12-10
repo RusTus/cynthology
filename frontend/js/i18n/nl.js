@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3657 entries.
+// Generated from the English UI strings (see i18n.js). 3664 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3656,5 +3656,12 @@ i18nAdd("nl", {
 "In a healthy pool": "In een gezonde pool",
 "Needs attention": "Vraagt aandacht",
 "Spare or system": "Reserve of systeem",
-"drive": "schijf"
+"drive": "schijf",
+"not turning": "draait niet",
+"No fans found yet - their sensor needs a driver.": "Nog geen ventilatoren gevonden – hun sensor heeft een stuurprogramma nodig.",
+"Looking…": "Zoeken…",
+"Found": "Gevonden",
+"fan readings": "ventilatormetingen",
+"No fan sensors found. Some boards only report fans in the BIOS.": "Geen ventilatorsensoren gevonden. Sommige moederborden tonen ventilatoren alleen in het BIOS.",
+"Look for fan sensors": "Zoeken naar ventilatorsensoren"
 });

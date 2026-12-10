@@ -3795,5 +3795,12 @@
 "In a healthy pool": "En un grupo en buen estado",
 "Needs attention": "Requiere atención",
 "Spare or system": "Reserva o sistema",
-"drive": "disco"
+"drive": "disco",
+"not turning": "no gira",
+"No fans found yet - their sensor needs a driver.": "Aún no se han encontrado ventiladores: su sensor necesita un controlador.",
+"Looking…": "Buscando…",
+"Found": "Encontrado",
+"fan readings": "lecturas de ventilador",
+"No fan sensors found. Some boards only report fans in the BIOS.": "No se encontraron sensores de ventilador. Algunas placas solo muestran los ventiladores en la BIOS.",
+"Look for fan sensors": "Buscar sensores de ventilador"
 }

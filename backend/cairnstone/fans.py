@@ -85,6 +85,63 @@ def headers() -> list[dict]:
     return out
 
 
+def fan_inputs() -> list[dict]:
+    """Every fan speed reading on every sensor chip, with or without control: [{id, path, label}]."""
+    out = []
+    try:
+        chips = sorted(os.listdir(HWMON))
+    except OSError:
+        return []
+    for c in chips:
+        base = os.path.join(HWMON, c)
+        name = _read(os.path.join(base, "name")) or c
+        try:
+            files = os.listdir(base)
+        except OSError:
+            continue
+        for x in sorted((f for f in files if re.fullmatch(r"fan\d+_input", f)), key=lambda x: (len(x), x)):
+            out.append({"id": f"{name}/{x.removesuffix('_input')}", "path": os.path.join(base, x),
+                        "label": _read(os.path.join(base, x.replace("_input", "_label"))) or x.removesuffix("_input")})
+    return out
+
+
+# The usual mainboard sensor chips (Nuvoton, ITE). Linux doesn't load their drivers by itself - they sit on the
+# old ISA bus with nothing to announce them - so "Look for fan sensors" tries them, on request only.
+SENSOR_DRIVERS = ("nct6775", "nct6683", "it87")
+MODULES_CONF = "/etc/modules-load.d/cairnstone-fans.conf"
+
+
+def find_sensors() -> dict:
+    """Load the first sensor driver that finds a chip with fans, and keep loading it at start-up."""
+    before = {f["id"] for f in fan_inputs()}
+    if DEV:
+        return {"found": True, "driver": "nct6775", "fans": len(before), "hint": ""}
+    tried = []
+    for mod in SENSOR_DRIVERS:
+        r = subprocess.run(["modprobe", mod], capture_output=True, text=True, timeout=30)
+        tried.append(mod)
+        if r.returncode != 0:
+            continue
+        time.sleep(0.5)
+        now = [f for f in fan_inputs() if f["id"] not in before]
+        if now:
+            with open(MODULES_CONF, "w") as f:
+                f.write(f"# Mainboard fan sensors (Cairnstone: Look for fan sensors)\n{mod}\n")
+            return {"found": True, "driver": mod, "fans": len(now), "hint": ""}
+        subprocess.run(["modprobe", "-r", mod], capture_output=True, timeout=30)   # (nothing of ours: leave it out)
+    log = subprocess.run(["dmesg"], capture_output=True, text=True).stdout
+    hint = ""
+    if re.search(r"(nct6775|nct6683|it87).*(resource conflict|ACPI)", log, re.I) or re.search(r"ACPI Warning: SystemIO range.*conflicts", log):
+        hint = ("The sensor chip is there, but the BIOS has claimed it (an ACPI resource conflict). Some boards let it go "
+                "with the start-up option acpi_enforce_resources=lax.")
+    return {"found": bool(before), "driver": "", "fans": len(before), "tried": tried, "hint": hint}
+
+
+@router.post("/sensors")
+def post_sensors(_=Depends(require_admin)):
+    return find_sensors()
+
+
 def rpm(path: str) -> int | None:
     v = _read(path)
     return int(v) if v and v.lstrip("-").isdigit() else None

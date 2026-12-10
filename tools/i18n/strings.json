@@ -3795,5 +3795,12 @@
 "In a healthy pool",
 "Needs attention",
 "Spare or system",
-"drive"
+"drive",
+"not turning",
+"No fans found yet - their sensor needs a driver.",
+"Looking…",
+"Found",
+"fan readings",
+"No fan sensors found. Some boards only report fans in the BIOS.",
+"Look for fan sensors"
 ]

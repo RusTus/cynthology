@@ -80,7 +80,8 @@ async function cpMyHardware(p) {
     const used = new Set(photo().pins.map((q) => q.bind));
     const ports = Object.entries(data.live.ports).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
       .map(([k, d]) => ({ kind: k.split(":")[0], bind: k, text: `${myhwShort(k)} - ${d.drive}, ${d.model || ""} ${fmtBytes(d.size)}`, used: used.has(k) }));
-    const fans = Object.entries(data.live.fans).map(([k, f]) => ({ kind: "fan", bind: k, text: `${t("Fan")}: ${f.label}`, used: used.has(k) }));
+    const fans = Object.entries(data.live.fans).map(([k, f]) => ({ kind: "fan", bind: k,
+      text: `${t("Fan")}: ${f.label}${f.rpm != null ? ` (${f.rpm ? `${f.rpm} rpm` : t("not turning")})` : ""}`, used: used.has(k) }));
     return [...ports, ...fans, { kind: "temp", bind: "cpu", text: t("Processor temperature") }, { kind: "temp", bind: "drive", text: t("Hottest drive temperature") },
       { kind: "sata", bind: "", text: t("An empty SATA port (number)…") }, { kind: "note", bind: "", text: t("Just a label") }];
   };
@@ -97,6 +98,13 @@ async function cpMyHardware(p) {
       h("label", {}, t("What's here?"), h("select", { onchange: (e) => { sel = +e.target.value; sync(); } },
         opts.map((o, i) => h("option", { value: i, selected: i === sel, translate: "no" }, (o.used && i !== cur0 ? "✓ " : "") + o.text)))),
       numRow, h("label", {}, t("Name on the photo (optional)"), label),
+      Object.keys(data.live.fans).length ? null : findFans(async () => {
+        data = await API.get("/api/myhardware");
+        const again = editor(pin, onDone);
+        again.style.cssText = box.style.cssText;
+        box.replaceWith(again);
+        drawSide();
+      }),
       h("div", { style: "display:flex;gap:8px;justify-content:space-between" },
         h("button", { class: "btn danger", onclick: () => onDone("delete") }, t("Remove pin")),
         h("span", { style: "display:flex;gap:8px" },
@@ -261,4 +269,19 @@ async function cpMyHardware(p) {
     }
   }, 10000);
   setTimeout(() => { focus = null; }, 15000);
+}
+
+
+// Linux leaves most mainboards' sensor chips alone until asked: try the usual drivers (on request only).
+function findFans(after) {
+  const msg = h("span", { class: "muted", style: "font-size:12px" }, t("No fans found yet - their sensor needs a driver."));
+  const btn = h("button", { class: "btn", onclick: async () => {
+    btn.disabled = true; msg.replaceChildren(h("span", { class: "spinner" }), " ", t("Looking…"));
+    const r = await API.post("/api/hardware/fans/sensors", {}).catch((e) => ({ error: e.message }));
+    btn.disabled = false;
+    if (r.error) return msg.replaceChildren(h("span", { class: "err" }, r.error));
+    if (r.found && r.fans) { toast(`${t("Found")} ${r.fans} ${t("fan readings")}`); return after(); }
+    msg.replaceChildren(h("span", { class: "err" }, r.hint || t("No fan sensors found. Some boards only report fans in the BIOS.")));
+  } }, "🌀 " + t("Look for fan sensors"));
+  return h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, btn, msg);
 }

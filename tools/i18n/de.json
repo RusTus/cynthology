@@ -3795,5 +3795,12 @@
 "In a healthy pool": "In einem gesunden Pool",
 "Needs attention": "Braucht Aufmerksamkeit",
 "Spare or system": "Reserve oder System",
-"drive": "Laufwerk"
+"drive": "Laufwerk",
+"not turning": "dreht nicht",
+"No fans found yet - their sensor needs a driver.": "Noch keine Lüfter gefunden – ihr Sensor braucht einen Treiber.",
+"Looking…": "Suche…",
+"Found": "Gefunden",
+"fan readings": "Lüfterwerte",
+"No fan sensors found. Some boards only report fans in the BIOS.": "Keine Lüftersensoren gefunden. Manche Mainboards zeigen Lüfter nur im BIOS.",
+"Look for fan sensors": "Nach Lüftersensoren suchen"
 }

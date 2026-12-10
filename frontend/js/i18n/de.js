@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3681 entries.
+// Generated from the English UI strings (see i18n.js). 3688 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3680,5 +3680,12 @@ i18nAdd("de", {
 "In a healthy pool": "In einem gesunden Pool",
 "Needs attention": "Braucht Aufmerksamkeit",
 "Spare or system": "Reserve oder System",
-"drive": "Laufwerk"
+"drive": "Laufwerk",
+"not turning": "dreht nicht",
+"No fans found yet - their sensor needs a driver.": "Noch keine Lüfter gefunden – ihr Sensor braucht einen Treiber.",
+"Looking…": "Suche…",
+"Found": "Gefunden",
+"fan readings": "Lüfterwerte",
+"No fan sensors found. Some boards only report fans in the BIOS.": "Keine Lüftersensoren gefunden. Manche Mainboards zeigen Lüfter nur im BIOS.",
+"Look for fan sensors": "Nach Lüftersensoren suchen"
 });

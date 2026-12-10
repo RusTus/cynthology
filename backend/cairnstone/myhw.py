@@ -135,9 +135,8 @@ def live() -> dict:
                     "alerts": [v["title"] for v in issues.values() if d["name"] in (v.get("drives") or [v.get("drive")])]}
     fl = {}
     try:
-        for h in fans.headers():
-            for f in h["fans"]:
-                fl[f["id"]] = {"label": f["label"], "rpm": fans.rpm(f["path"])}
+        for f in fans.fan_inputs():           # (every fan with a speed reading - controllable or not)
+            fl[f["id"]] = {"label": f["label"], "rpm": fans.rpm(f["path"])}
     except Exception:  # noqa: BLE001
         pass
     try:

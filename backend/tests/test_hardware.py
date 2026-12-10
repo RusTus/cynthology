@@ -134,3 +134,16 @@ def test_system_details_parsing():
         {"field": "L2 cache:", "data": "3 MiB (6 instances)"}]})
     assert cpu["cores"] == 6 and cpu["threads"] == 12 and cpu["max_mhz"] == 4400 and cpu["virtualization"] == "VT-x"
     assert cpu["caches"] == {"L2": "3 MiB", "L3": "12 MiB"}
+
+
+def test_fan_inputs_include_fans_without_control(tmp_path, monkeypatch):
+    from cairnstone import fans
+    a = tmp_path / "hwmon0"; a.mkdir()
+    (a / "name").write_text("nct6683\n")                 # read-only chip: speeds, no pwm
+    (a / "fan1_input").write_text("812\n"); (a / "fan2_input").write_text("0\n"); (a / "fan2_label").write_text("CHA_FAN1\n")
+    (a / "fan10_input").write_text("640\n")
+    monkeypatch.setattr(fans, "HWMON", str(tmp_path))
+    got = fans.fan_inputs()
+    assert [f["id"] for f in got] == ["nct6683/fan1", "nct6683/fan2", "nct6683/fan10"]
+    assert got[1]["label"] == "CHA_FAN1" and fans.rpm(got[0]["path"]) == 812
+    assert fans.headers() == []                          # (nothing to control)

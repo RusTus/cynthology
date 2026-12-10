@@ -1377,7 +1377,8 @@ async function fanBox(box, card) {
   const probing = d.probe.running;
   box.replaceChildren(card(h("b", {}, t("Fan speed")),
     h("div", { class: "muted", style: "font-size:12px" }, t("Let the NAS set the fans from the drives' and processor's temperature - quiet when idle. Nothing changes until you switch it on here; BIOS gives the fans back to the mainboard.")),
-    !d.headers.length ? h("div", { class: "note" }, t("This machine doesn't offer fan control to the system (no fan headers found). Many mainboards only allow it in the BIOS; server boards with IPMI aren't supported yet."))
+    !d.headers.length ? h("div", { class: "note" }, t("This machine doesn't offer fan control to the system (no fan headers found). Many mainboards only allow it in the BIOS; server boards with IPMI aren't supported yet."),
+      h("div", { style: "margin-top:8px" }, findFans(() => fanBox(box, card))))
     : probing ? h("div", { class: "note" }, `${t("Testing the fans")}… ${d.probe.done} / ${d.probe.total} - ${t("they'll speed up and slow down for a minute.")}`)
     : !d.probed ? h("div", { style: "display:grid;gap:8px" },
         h("div", {}, `${d.headers.length} ${t("fan header(s) found.")} ` + t("First find out which fans they control: each is run at full speed and at 40 % for a few seconds, then put back.")),
