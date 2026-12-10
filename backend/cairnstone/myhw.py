@@ -57,7 +57,7 @@ def port_key(port: dict | None) -> str | None:
 
 def short(key: str) -> str:
     kind, _, n = key.partition(":")
-    return {"sata": f"SATA {n}", "card": f"Card {n}", "nvme": "M.2"}.get(kind, key)
+    return {"sata": f"SATA {n}", "card": f"Card {n}", "nvme": f"M.2 {n}"}.get(kind, key)
 
 
 def pins() -> list[dict]:

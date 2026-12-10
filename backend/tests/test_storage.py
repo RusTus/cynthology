@@ -76,3 +76,19 @@ def test_find_this_drive_dev(monkeypatch):
         raise AssertionError("expected 404")
     except HTTPException as e:
         assert e.status_code == 404
+
+
+def test_each_nvme_drive_gets_its_own_slot_number():
+    # every NVMe controller calls its drive "nvme-1": three drives must still be M.2 1, 2 and 3
+    from cairnstone.storage import parse_by_path
+    ports = {n: parse_by_path(f"pci-0000:{pci}-nvme-1") for n, pci in
+             (("nvme2n1", "0a:00.0"), ("nvme0n1", "01:00.0"), ("nvme1n1", "04:00.0"))}
+    ports["sda"] = parse_by_path("pci-0000:00:17.0-ata-1")
+    from cairnstone.storage import number_nvme, parse_by_path
+    from cairnstone import myhw
+    number_nvme(ports)
+    assert [ports[n]["n"] for n in ("nvme0n1", "nvme1n1", "nvme2n1")] == [1, 2, 3]
+    assert ports["sda"]["n"] == 1
+    keys = {myhw.port_key(p) for p in ports.values()}
+    assert keys == {"nvme:1", "nvme:2", "nvme:3", "sata:1"}
+    assert myhw.short("nvme:3") == "M.2 3"

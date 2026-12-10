@@ -181,7 +181,7 @@ def port_label(p: dict, controller: str) -> str:
     if p["kind"] == "sas":
         return f"Card port {p['n']} · {controller}"
     if p["kind"] == "nvme":
-        return f"M.2 / NVMe slot ({p['pci']})"
+        return f"M.2 slot {p['n']} (NVMe {p['pci']})"
     return f"Port {p['n']} · {controller}"
 
 
@@ -199,9 +199,21 @@ def drive_ports() -> dict[str, dict]:
         name = os.path.basename(os.path.realpath(os.path.join("/dev/disk/by-path", link)))
         if name in out:
             continue
+        out[name] = p
+    number_nvme(out)
+    for name, p in out.items():
         ctrl = controller_name(p.pop("full_pci"))
         out[name] = {**p, "controller": ctrl, "label": port_label(p, ctrl)}
     return out
+
+
+def number_nvme(ports: dict[str, dict]) -> None:
+    """Each NVMe drive is its own controller and Linux calls every one of them "nvme-1": number the M.2 slots
+    1, 2, 3... by their PCI address instead (fixed by the board's wiring), so each drive has its own place."""
+    slots = sorted({p["full_pci"] for p in ports.values() if p["kind"] == "nvme"})
+    for p in ports.values():
+        if p["kind"] == "nvme":
+            p["n"] = slots.index(p["full_pci"]) + 1
 
 
 def list_disks() -> list[dict]:

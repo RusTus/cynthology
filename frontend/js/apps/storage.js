@@ -175,7 +175,7 @@ function bayPanel(disks, pools, go) {
   const role = driveRoles(disks, pools);
   const isM2 = (d) => d.port?.kind === "nvme" || d.name.startsWith("nvme");
   const bays = disks.filter((d) => !isM2(d) && !d.system).sort((a, b) => (a.port?.n ?? 99) - (b.port?.n ?? 99) || a.name.localeCompare(b.name));
-  const m2 = disks.filter(isM2);
+  const m2 = disks.filter(isM2).sort((a, b) => (a.port?.n ?? 99) - (b.port?.n ?? 99));
   const temps = {};
   const tip = (d) => [`${d.name} · ${d.model || t("Unknown model")} · ${fmtBytes(d.size)}`, role[d.name].text, d.port ? d.port.label : ""].filter(Boolean).join("\n");
   const bay = (d, i) => {
@@ -191,7 +191,7 @@ function bayPanel(disks, pools, go) {
       h("div", { class: "sm-feet" }, h("span"), h("span"))) : h("p", { class: "muted" }, t("No data drives yet.")),
     m2.length ? h("div", { class: "sm-m2" }, h("div", { class: "sm-chassis-name" }, t("M.2 slots")),
       h("div", { class: "sm-m2-board" }, m2.map((d, i) => h("button", { class: `sm-stick s-${role[d.name].cls}`, title: tip(d), onclick: () => open(d) },
-        h("i", { class: "sm-led" }), h("b", {}, String(i + 1)))))) : null);
+        h("i", { class: "sm-led" }), h("b", {}, String(d.port?.n ?? i + 1)))))) : null);
   const legend = h("div", { class: "sm-legend muted" },
     [["ok", "In a healthy pool"], ["warn", "Needs attention"], ["bad", "Failed"], ["info", "Spare or system"], ["idle", "Not used"]]
       .map(([c, l]) => h("span", {}, h("i", { class: `sm-dot s-${c}` }), t(l))));
@@ -784,7 +784,7 @@ function speedRow(d) {
 
 // Where a drive is plugged in, short: "SATA 5", "Card 2", "M.2"
 function portShort(p) {
-  return p.kind === "sata" ? `SATA ${p.n}` : p.kind === "sas" ? `${t("Card")} ${p.n}` : p.kind === "nvme" ? "M.2" : `${t("Port")} ${p.n}`;
+  return p.kind === "sata" ? `SATA ${p.n}` : p.kind === "sas" ? `${t("Card")} ${p.n}` : p.kind === "nvme" ? `M.2 ${p.n}` : `${t("Port")} ${p.n}`;
 }
 
 // "Find this drive": the NAS reads from it (never writes) for a minute - its light flickers, you can feel and hear it.

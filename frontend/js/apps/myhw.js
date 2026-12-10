@@ -12,7 +12,7 @@ function myhwPortKey(port) {
 
 function myhwShort(key) {
   const [k, n] = String(key || "").split(":");
-  return { sata: `SATA ${n}`, card: `${t("Card")} ${n}`, nvme: "M.2" }[k] || key;
+  return { sata: `SATA ${n}`, card: `${t("Card")} ${n}`, nvme: `M.2 ${n}` }[k] || key;
 }
 
 async function myhwShrink(file) {
