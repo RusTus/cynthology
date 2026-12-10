@@ -3738,5 +3738,13 @@
 "Part number": "Référence",
 "rated": "nominale",
 "The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "La mémoire tourne en dessous de sa vitesse nominale. C'est le réglage sûr par défaut ; pour la pleine vitesse, activez XMP (cartes Intel) ou DOCP / EXPO (cartes AMD) dans le BIOS.",
-"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Pour lister chaque barrette de mémoire, Cairnstone a besoin de dmidecode - un petit outil Debian qui lit la liste de la carte mère."
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Pour lister chaque barrette de mémoire, Cairnstone a besoin de dmidecode - un petit outil Debian qui lit la liste de la carte mère.",
+"Not quite - reword it": "Pas tout à fait - reformuler",
+"Back to the photo with your wording filled in, to change a word or two": "Retour à la photo avec votre texte déjà saisi, pour changer un mot ou deux",
+"Wording tips": "Conseils de formulation",
+"Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\".": "Dites exactement quoi et où : \"un chapeau de cowboy rouge sur la tête de l'homme\" marche mieux que \"fais-en un cowboy\".",
+"One change at a time - then change the result again for the next one.": "Un changement à la fois - puis modifiez le résultat pour le suivant.",
+"Name who you mean: \"the woman on the left\", \"the dog\".": "Précisez de qui il s'agit : \"la femme à gauche\", \"le chien\".",
+"Say what should stay: \"keep their faces and clothes the same\".": "Dites ce qui doit rester : \"garde les mêmes visages et vêtements\".",
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Pas bon ? \"Pas tout à fait - reformuler\" remet votre texte pour changer un mot ou deux. Qwen suit le mieux les demandes concernant des personnes."
 }

@@ -3738,5 +3738,13 @@
 "Part number": "Onderdeelnummer",
 "rated": "nominaal",
 "The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "Het geheugen draait langzamer dan zijn nominale snelheid. Dat is de veilige standaard; zet voor de volle snelheid XMP (Intel-borden) of DOCP / EXPO (AMD-borden) aan in het BIOS.",
-"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Om elk geheugenmodule te tonen heeft Cairnstone dmidecode nodig - een klein Debian-hulpmiddel dat de lijst van het moederbord uitleest."
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Om elk geheugenmodule te tonen heeft Cairnstone dmidecode nodig - een klein Debian-hulpmiddel dat de lijst van het moederbord uitleest.",
+"Not quite - reword it": "Niet helemaal - anders verwoorden",
+"Back to the photo with your wording filled in, to change a word or two": "Terug naar de foto met uw tekst al ingevuld, om een woord of twee te veranderen",
+"Wording tips": "Tips voor het verwoorden",
+"Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\".": "Zeg precies wat en waar: \"een rode cowboyhoed op het hoofd van de man\" werkt beter dan \"maak hem een cowboy\".",
+"One change at a time - then change the result again for the next one.": "Eén verandering tegelijk - verander daarna het resultaat voor de volgende.",
+"Name who you mean: \"the woman on the left\", \"the dog\".": "Zeg wie u bedoelt: \"de vrouw links\", \"de hond\".",
+"Say what should stay: \"keep their faces and clothes the same\".": "Zeg wat moet blijven: \"houd hun gezichten en kleding hetzelfde\".",
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Niet goed? \"Niet helemaal - anders verwoorden\" haalt uw tekst terug om een woord of twee te veranderen. Qwen volgt verzoeken over mensen het best."
 }

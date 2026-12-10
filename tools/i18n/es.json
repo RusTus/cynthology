@@ -3738,5 +3738,13 @@
 "Part number": "Número de pieza",
 "rated": "nominal",
 "The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "La memoria funciona por debajo de su velocidad nominal. Es el valor seguro por defecto; para usar la velocidad completa, active XMP (placas Intel) o DOCP / EXPO (placas AMD) en la BIOS.",
-"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Para mostrar cada módulo de memoria, Cairnstone necesita dmidecode, una pequeña herramienta de Debian que lee la lista de la placa base."
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Para mostrar cada módulo de memoria, Cairnstone necesita dmidecode, una pequeña herramienta de Debian que lee la lista de la placa base.",
+"Not quite - reword it": "No del todo: reformular",
+"Back to the photo with your wording filled in, to change a word or two": "Volver a la foto con su texto ya escrito, para cambiar una o dos palabras",
+"Wording tips": "Consejos de redacción",
+"Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\".": "Diga exactamente qué y dónde: \"un sombrero vaquero rojo en la cabeza del hombre\" funciona mejor que \"hazlo vaquero\".",
+"One change at a time - then change the result again for the next one.": "Un cambio cada vez; luego cambie el resultado para el siguiente.",
+"Name who you mean: \"the woman on the left\", \"the dog\".": "Diga a quién se refiere: \"la mujer de la izquierda\", \"el perro\".",
+"Say what should stay: \"keep their faces and clothes the same\".": "Diga qué debe quedarse: \"mantén iguales sus caras y su ropa\".",
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "¿No está bien? \"No del todo: reformular\" recupera su texto para cambiar una o dos palabras. Qwen sigue mejor las peticiones sobre personas."
 }

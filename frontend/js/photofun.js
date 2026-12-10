@@ -23,6 +23,18 @@ function photoFunWatch(job) {
   PhotoFun.watching.set(job.id, setTimeout(tick, 4000));
 }
 
+// The AI can't say which part of a request it didn't follow - it just draws its best guess - so: how to word it.
+function funTips() {
+  return h("details", { class: "fun-tips", style: "font-size:12px" }, h("summary", { class: "muted" }, t("Wording tips")),
+    h("ul", { style: "margin:6px 0 0;padding-left:18px;display:grid;gap:3px" },
+      [t("Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\"."),
+        t("One change at a time - then change the result again for the next one."),
+        t("Name who you mean: \"the woman on the left\", \"the dog\"."),
+        t("Say what should stay: \"keep their faces and clothes the same\"."),
+        t("Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.")]
+        .map((x) => h("li", {}, x))));
+}
+
 function funTime(s) {
   if (s < 90) return `${Math.max(5, Math.round(s / 5) * 5)} ${t("seconds")}`;
   return `${Math.round(s / 60)} ${t("minutes")}`;
@@ -133,10 +145,11 @@ async function photoFunDialog(path, name) {
       } catch (e) { toast(e.message); go.disabled = false; }
     } }, "✨ " + t("Make it"));
     body.replaceChildren(h("div", { class: "fun-grid" }, h("div", {}, orig, h("div", { class: "muted", translate: "no", style: "font-size:12px;margin-top:4px;word-break:break-all" }, name)),
-      h("div", { style: "display:grid;gap:10px;align-content:start" }, ask, ideas, secondLine, pickModel, line,
+      h("div", { style: "display:grid;gap:10px;align-content:start" }, ask, funTips(), ideas, secondLine, pickModel, line,
         h("div", { class: "muted", style: "font-size:12px" }, t("Your photo stays on the NAS and isn't changed - the result is a new picture next to it. AI makes things up: faces and small details can come out a little different.")))),
       h("div", { class: "toolbar", style: "justify-content:flex-end" }, h("button", { class: "btn", onclick: close }, t("Cancel")), go));
     ask.focus();
+    ask.setSelectionRange(ask.value.length, ask.value.length);
   };
 
   const follow = (j) => {
@@ -171,7 +184,7 @@ async function photoFunDialog(path, name) {
       h("div", { class: "toolbar", style: "justify-content:flex-end;flex-wrap:wrap" },
         h("button", { class: "btn", onclick: close }, t("Close")),
         h("button", { class: "btn", onclick: () => openViewer([{ name: j.result.split("/").pop(), path: j.result }], 0) }, t("Open")),
-        h("button", { class: "btn", onclick: form }, t("Change something else")),
+        h("button", { class: "btn", onclick: form, title: t("Back to the photo with your wording filled in, to change a word or two") }, "✎ " + t("Not quite - reword it")),
         h("button", { class: "btn primary", onclick: async () => {
           try { follow(await API.post("/api/photofun", { path, prompt: lastPrompt, path2: second ? second.path : "", model })); } catch (e) { toast(e.message); }
         } }, "↻ " + t("Another go"))));

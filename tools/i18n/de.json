@@ -3738,5 +3738,13 @@
 "Part number": "Teilenummer",
 "rated": "ausgelegt für",
 "The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "Der Arbeitsspeicher läuft langsamer als ausgelegt. Das ist die sichere Voreinstellung; für die volle Geschwindigkeit schalten Sie im BIOS XMP (Intel-Boards) bzw. DOCP / EXPO (AMD-Boards) ein.",
-"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Um jedes Speichermodul aufzulisten, braucht Cairnstone dmidecode - ein kleines Debian-Werkzeug, das die Liste des Mainboards ausliest."
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Um jedes Speichermodul aufzulisten, braucht Cairnstone dmidecode - ein kleines Debian-Werkzeug, das die Liste des Mainboards ausliest.",
+"Not quite - reword it": "Nicht ganz - umformulieren",
+"Back to the photo with your wording filled in, to change a word or two": "Zurück zum Foto, Ihr Text ist schon eingetragen - ändern Sie ein, zwei Wörter",
+"Wording tips": "Tipps zur Formulierung",
+"Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\".": "Sagen Sie genau was und wo: \"ein roter Cowboyhut auf dem Kopf des Mannes\" klappt besser als \"mach ihn zum Cowboy\".",
+"One change at a time - then change the result again for the next one.": "Eine Änderung nach der anderen - dann das Ergebnis für die nächste noch einmal ändern.",
+"Name who you mean: \"the woman on the left\", \"the dog\".": "Sagen Sie, wen Sie meinen: \"die Frau links\", \"der Hund\".",
+"Say what should stay: \"keep their faces and clothes the same\".": "Sagen Sie, was bleiben soll: \"Gesichter und Kleidung gleich lassen\".",
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Nicht richtig? \"Nicht ganz - umformulieren\" holt Ihren Text zurück, um ein, zwei Wörter zu ändern. Qwen setzt Wünsche zu Personen am besten um."
 }

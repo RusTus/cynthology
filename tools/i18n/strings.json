@@ -3738,5 +3738,13 @@
 "Part number",
 "rated",
 "The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.",
-"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list."
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.",
+"Not quite - reword it",
+"Back to the photo with your wording filled in, to change a word or two",
+"Wording tips",
+"Say exactly what and where: \"a red cowboy hat on the man's head\" works better than \"make him a cowboy\".",
+"One change at a time - then change the result again for the next one.",
+"Name who you mean: \"the woman on the left\", \"the dog\".",
+"Say what should stay: \"keep their faces and clothes the same\".",
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best."
 ]
