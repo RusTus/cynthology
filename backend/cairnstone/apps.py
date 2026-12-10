@@ -415,7 +415,7 @@ def uninstall(app_id: str, delete_data: bool = False, _=Depends(require_admin)):
 # Each chosen shared folder is given to the container at the same path it has on the NAS (/volume1/Movies),
 # read-only, so paths in the app match File Station. Catalog apps say "media_folders": true.
 
-_VOL = re.compile(r"^([ \t]*)-[ \t]*['\"]?(/[^:'\"\n]+):(/[^:'\"\n]+?)(?::r[ow])?['\"]?[ \t]*$", re.M)
+_VOL = re.compile(r"^([ \t]*)-[ \t]*['\"]?(/(?!(?:dev|proc|sys|run)(?:/|:))[^:'\"\n]+):(/[^:'\"\n]+?)(?::r[ow])?['\"]?[ \t]*$", re.M)
 
 
 def media_folders(text: str) -> list[str]:

@@ -546,7 +546,7 @@ def gpu_compose(indent: str, compute: bool = False) -> str:
     if v["kind"] == "nvidia" or compute:
         lines = ["deploy:", "  resources:", "    reservations:", "      devices:", "        - driver: nvidia",
                  "          count: all", "          capabilities: [gpu, video, compute, utility]"]
-    elif v["dri"]:
+    elif v["dri"] and v["kind"] in ("intel", "amd", "other"):   # (not an NVIDIA card waiting for its driver)
         import grp
         gids = []
         for g in ("render", "video"):

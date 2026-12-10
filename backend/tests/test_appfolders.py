@@ -99,3 +99,20 @@ def test_install_first_clears_leftover_containers_of_the_app():
     cmd = apps._fresh({"id": "comfyui"}, ["docker", "compose", "-p", "app-comfyui", "up", "-d"])
     assert cmd[:2] == ["sh", "-c"] and "name=^/app-comfyui-" in cmd[2] and "docker rm -f" in cmd[2]
     assert cmd[3:] == ["sh", "docker", "compose", "-p", "app-comfyui", "up", "-d"]
+
+
+def test_device_lines_are_not_media_folders():
+    text = ("services:\n  jellyfin:\n    devices:\n      - /dev/dri:/dev/dri\n    volumes:\n"
+            "      - ./config:/config\n      - /volume1/video:/media/video:ro\n")
+    assert apps.media_folders(text) == []
+    t = apps.set_media_folders(text, ["/volume1/Movies"])
+    assert "- /dev/dri:/dev/dri" in t
+    assert t.index("/volume1/Movies:/volume1/Movies:ro") > t.index("/volume1/video")
+    assert apps.media_folders(t) == ["/volume1/Movies"]
+
+
+def test_gpu_compose_skips_nvidia_without_driver(monkeypatch):
+    from cairnstone import hardware
+    monkeypatch.setattr(hardware, "video_accel", lambda: {"kind": None, "name": "", "dri": ["/dev/dri/renderD128"],
+                                                          "nvidia_runtime": False, "jellyfin_setting": ""})
+    assert hardware.gpu_compose("    ") == ""
