@@ -214,6 +214,7 @@ WM.register("appcenter", {
         a.running && appUrl(a) ? h("a", { class: "btn primary", href: appUrl(a), target: "_blank" }, "Open") : h("span", { class: "pill" + (a.running ? " ok" : "") }, a.running ? "Running" : (a.status || "Stopped")),
         a.notes ? h("button", { class: "btn", onclick: () => modal(a.name, notesView(a.notes)) }, "Info") : null,
         a.id === "openwebui" ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null,
+        a.media_folders ? h("button", { class: "btn", onclick: () => mediaFolders(a) }, t("Media folders")) : null,
         h("button", { class: "btn danger", onclick: async () => {
           if (a.holds_data) {
             if (!confirm(`Stop ${a.name}?\n\nIts data lives inside its container and is kept; start it again in Container Manager → Projects → ${a.project}.`)) return;
@@ -224,6 +225,33 @@ WM.register("appcenter", {
           if (!how) return;
           await uninstallRun(a.name, () => API.post(`/api/apps/${a.id}/uninstall?delete_data=${how === "erase"}`)); back();
         } }, a.holds_data ? "Stop" : "Uninstall")];
+    }
+
+    // Which shared folders a media app (Jellyfin, Plex) may see - each at its own path, read-only.
+    async function mediaFolders(a) {
+      const r = await API.get(`/api/apps/${a.id}/folders`);
+      const on = new Set(r.chosen);
+      const fixedNames = new Set(r.fixed.map((f) => f.name));
+      let every = r.all;
+      const allBox = h("label", { class: "check", style: "margin-top:10px" },
+        h("input", { type: "checkbox", checked: every, onchange: (e) => { every = e.target.checked; list.hidden = every; } }),
+        h("b", {}, t("All shared folders")), h("span", { class: "muted", style: "margin-left:6px" }, t("(new ones are added automatically)")));
+      const list = h("div", { style: "display:grid;gap:6px;max-height:320px;overflow:auto;margin:10px 0", hidden: every },
+        r.shares.filter((s) => !fixedNames.has(s.name)).map((s) => h("label", { class: "check" },
+          h("input", { type: "checkbox", checked: on.has(s.path), onchange: (e) => e.target.checked ? on.add(s.path) : on.delete(s.path) }),
+          h("span", { translate: "no" }, s.name), h("span", { class: "muted mono", style: "font-size:12px;margin-left:8px" }, s.path))));
+      const close = modal(`${a.name}: ${t("Media folders")}`, h("div", {},
+        h("p", { class: "muted", style: "margin:0" }, t("Tick the shared folders the app may see. Each one appears in the app at the same path as on the NAS (e.g. /volume1/Movies), read-only: the app can play the files but never change or delete them.")),
+        allBox, list,
+        h("p", { class: "muted", style: "font-size:12px;margin:0 0 6px" }, t("Then in the app, add a library and pick the folder or any subfolder under /volume1.")),
+        r.fixed.length ? h("p", { class: "muted", style: "font-size:12px;margin:0" }, t("Always there:") + " ",
+          r.fixed.map((f) => `${f.name} → ${f.inside}`).join(", ")) : null,
+        h("p", { class: "muted", style: "font-size:12px" }, t("Saving restarts the app (a few seconds)."))),
+        [[t("Cancel"), null, ""], [t("Save"), async () => {
+          const names = r.shares.filter((s) => on.has(s.path)).map((s) => s.name);
+          await act(() => API.put(`/api/apps/${a.id}/folders`, { all: every, shares: names }), t("Saved - the app is restarting"));
+          close();
+        }, "primary"]]);
     }
 
     function containerInstall(a, back) {

@@ -157,7 +157,7 @@ def blocked(meta: dict) -> str | None:
 def _app_view(meta: dict, status: dict) -> dict:
     inst = _install_meta(meta["id"])
     st = status.get(project(meta["id"]), "")
-    out = {k: meta.get(k) for k in ("id", "name", "description", "port", "path", "scheme", "holds_data")}
+    out = {k: meta.get(k) for k in ("id", "name", "description", "port", "path", "scheme", "holds_data", "media_folders")}
     out["blocked"] = None if inst is not None else blocked(meta)
     out["fields"] = [{**f, "default": fill(f.get("default", ""), "")} for f in meta.get("fields", [])]
     out.update(installed=inst is not None, running="running" in st, status=st or ("not started" if inst is not None else ""),
@@ -283,10 +283,16 @@ def _start_cmd(meta: dict) -> list[str]:
 def _write_app(meta: dict, secret: str, notes: str, fields: dict) -> str:
     compose = fill(meta["compose"], secret, lambda n: shares_mod.ensure_share(n, [], f"Created for {meta['name']}"), fields)
     _grant_shares(meta)
+    if meta.get("media_folders"):            # (like on a Synology: every shared folder can be picked in the app)
+        try:
+            compose = set_media_folders(compose, [s["path"] for s in _share_list()])
+        except ValueError:
+            pass
     d = _app_dir(meta["id"], create=True)
     os.makedirs(d, exist_ok=True)
     write_atomic(os.path.join(d, "compose.yaml"), compose)
-    write_json(os.path.join(d, META), {"id": meta["id"], "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data"))})
+    write_json(os.path.join(d, META), {"id": meta["id"], "notes": notes, "secret": secret, "holds_data": bool(meta.get("holds_data")),
+                                       **({"media_all": True} if meta.get("media_folders") else {})})
     os.chmod(os.path.join(d, META), 0o600)
     return d
 
@@ -381,3 +387,137 @@ def uninstall(app_id: str, delete_data: bool = False, _=Depends(require_admin)):
     else:   # keep the data for a later reinstall
         os.replace(os.path.join(d, "compose.yaml"), os.path.join(d, "compose.yaml.removed"))
     return {"ok": True}
+
+
+# ---------- media folders (Jellyfin, Plex: which shared folders the app may see) ----------
+# Each chosen shared folder is given to the container at the same path it has on the NAS (/volume1/Movies),
+# read-only, so paths in the app match File Station. Catalog apps say "media_folders": true.
+
+_VOL = re.compile(r"^([ \t]*)-[ \t]*['\"]?(/[^:'\"\n]+):(/[^:'\"\n]+?)(?::r[ow])?['\"]?[ \t]*$", re.M)
+
+
+def media_folders(text: str) -> list[str]:
+    """The host paths given at their own path (a media folder line)."""
+    return [m.group(2).rstrip("/") for m in _VOL.finditer(text) if m.group(2).rstrip("/") == m.group(3).rstrip("/")]
+
+
+def set_media_folders(text: str, paths: list[str]) -> str:
+    """compose.yaml with exactly these media folder lines (others left alone). New ones go after the last folder line."""
+    for p in paths:
+        if not re.fullmatch(r"/[A-Za-z0-9._/ -]+", p) or ".." in p.split("/"):
+            raise ValueError("unexpected folder path")
+    keep = set(paths)
+    out, have = [], set()
+    for ln in text.split("\n"):
+        m = _VOL.fullmatch(ln)
+        if m and m.group(2).rstrip("/") == m.group(3).rstrip("/"):
+            p = m.group(2).rstrip("/")
+            if p not in keep or p in have:
+                continue                    # (dropped, or a duplicate)
+            have.add(p)
+        out.append(ln)
+    text = "\n".join(out)
+    add = [p for p in paths if p not in have]
+    if not add:
+        return text
+    lines = list(_VOL.finditer(text))
+    if not lines:
+        raise ValueError("can't find the app's folders in its compose file - add the folder in Container Manager")
+    last = lines[-1]
+    return text[:last.end()] + "".join(f"\n{last.group(1)}- {p}:{p}:ro" for p in add) + text[last.end():]
+
+
+def _share_list() -> list[dict]:
+    return [{"name": s["name"], "path": s["path"].rstrip("/")} for s in shares_mod.load()
+            if not s.get("cipher") and s["name"] not in ("docker", "homes") and s.get("path")]
+
+
+@router.get("/{app_id}/folders")
+def get_folders(app_id: str, _=Depends(require_admin)):
+    meta = catalog().get(app_id)
+    if not meta or not meta.get("media_folders"):
+        raise HTTPException(404, "this app doesn't take media folders")
+    if DEV:
+        chosen = _dev_installed.get(app_id, {}).get("folders", [])
+        every = _dev_installed.get(app_id, {}).get("media_all", True)
+    else:
+        every = bool((_install_meta(app_id) or {}).get("media_all", True))     # (installed before the choice: all)
+        d = _app_dir(app_id)
+        try:
+            text = open(os.path.join(d, "compose.yaml")).read()
+        except OSError:
+            raise HTTPException(404, "not installed")
+        chosen = media_folders(text)
+    shares = _share_list()
+    by_path = {s["path"]: s["name"] for s in shares}
+    # (folders the app had from the start, under another name inside it: /volume1/video -> /media/video)
+    fixed = [] if DEV else [{"name": by_path[m.group(2).rstrip("/")], "inside": m.group(3)} for m in _VOL.finditer(text)
+                            if m.group(2).rstrip("/") in by_path and m.group(2).rstrip("/") != m.group(3).rstrip("/")]
+    return {"shares": shares, "chosen": chosen, "fixed": fixed, "all": every}
+
+
+class Folders(BaseModel):
+    all: bool = False                     # every shared folder, now and later
+    shares: list[str] = []
+
+
+@router.put("/{app_id}/folders")
+def put_folders(app_id: str, body: Folders, _=Depends(require_admin)):
+    meta = catalog().get(app_id)
+    if not meta or not meta.get("media_folders"):
+        raise HTTPException(404, "this app doesn't take media folders")
+    known = {s["name"]: s["path"] for s in _share_list()}
+    bad = [n for n in body.shares if n not in known]
+    if bad:
+        raise HTTPException(400, "no such shared folder: " + ", ".join(bad))
+    paths = list(known.values()) if body.all else [known[n] for n in body.shares]
+    if DEV:
+        _dev_installed.setdefault(app_id, {}).update(folders=paths, media_all=body.all)
+        return {"ok": True, "job": None}
+    d = _app_dir(app_id)
+    f = os.path.join(d, "compose.yaml") if d else ""
+    if not f or not os.path.isfile(f):
+        raise HTTPException(404, "not installed")
+    try:
+        new = set_media_folders(open(f).read(), paths)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _set_media_all(d, body.all)
+    if new == open(f).read():
+        return {"ok": True, "job": None}
+    write_atomic(f, new)
+    jid = ct.start_job(f"{meta['name']}: media folders", ["docker", "compose", "-p", project(app_id), "up", "-d"], cwd=d)
+    return {"ok": True, "job": jid}
+
+
+def _set_media_all(d: str, on: bool) -> None:
+    p = os.path.join(d, META)
+    try:
+        m = json.load(open(p))
+    except (OSError, ValueError):
+        m = {}
+    if bool(m.get("media_all")) != on:
+        m["media_all"] = on
+        write_json(p, m)
+        os.chmod(p, 0o600)
+
+
+def refresh_media_apps() -> None:
+    """A shared folder was added or removed: apps set to "all shared folders" follow (restarted only if changed)."""
+    if DEV:
+        return
+    paths = [s["path"] for s in _share_list()]
+    for app_id, meta in catalog().items():
+        inst = _install_meta(app_id)
+        if not meta.get("media_folders") or inst is None or not inst.get("media_all", True):
+            continue
+        d = _app_dir(app_id)
+        f = os.path.join(d, "compose.yaml")
+        try:
+            old = open(f).read()
+            new = set_media_folders(old, paths)
+        except (OSError, ValueError):
+            continue
+        if new != old:
+            write_atomic(f, new)
+            ct.start_job(f"{meta['name']}: media folders", ["docker", "compose", "-p", project(app_id), "up", "-d"], cwd=d)

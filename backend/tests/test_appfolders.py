@@ -1,0 +1,54 @@
+from cairnstone import apps
+
+COMPOSE = """services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - /volume1/video:/media/video:ro
+      - /volume1/music:/media/music:ro
+"""
+
+
+def test_media_folders_added_and_removed():
+    t = apps.set_media_folders(COMPOSE, ["/volume1/MOVIES", "/volume2/TV Shows"])
+    assert "      - /volume1/MOVIES:/volume1/MOVIES:ro\n      - /volume2/TV Shows:/volume2/TV Shows:ro\n" in t
+    assert apps.media_folders(t) == ["/volume1/MOVIES", "/volume2/TV Shows"]
+    assert "/volume1/video:/media/video:ro" in t                  # (the app's own folders stay)
+    t2 = apps.set_media_folders(t, ["/volume2/TV Shows"])
+    assert apps.media_folders(t2) == ["/volume2/TV Shows"] and "MOVIES" not in t2
+    assert apps.set_media_folders(t2, []) .strip() == COMPOSE.strip()
+    for bad in ("/volume1/../etc", "/volume1/x\n      - /:/host", "relative"):
+        try:
+            apps.set_media_folders(COMPOSE, [bad])
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+
+
+def test_media_folders_in_catalog():
+    cat = apps.catalog()
+    assert cat["jellyfin"].get("media_folders") and cat["plex"].get("media_folders")
+
+
+def test_new_shared_folder_reaches_apps_set_to_all(tmp_path, monkeypatch):
+    import json
+    d = tmp_path / "app-jellyfin"
+    d.mkdir()
+    (d / "compose.yaml").write_text(COMPOSE)
+    (d / apps.META).write_text(json.dumps({"id": "jellyfin"}))          # (installed before the choice existed)
+    monkeypatch.setattr(apps, "DEV", False)
+    monkeypatch.setattr(apps, "_app_dir", lambda i, create=False: str(d) if i == "jellyfin" else str(tmp_path / "none"))
+    monkeypatch.setattr(apps, "_install_meta", lambda i: json.load(open(d / apps.META)) if i == "jellyfin" else None)
+    monkeypatch.setattr(apps, "_share_list", lambda: [{"name": "MOVIES", "path": "/volume1/MOVIES"}, {"name": "TV", "path": "/volume1/TV"}])
+    jobs = []
+    monkeypatch.setattr(apps.ct, "start_job", lambda *a, **k: jobs.append(a) or "j1")
+    apps.refresh_media_apps()
+    assert apps.media_folders((d / "compose.yaml").read_text()) == ["/volume1/MOVIES", "/volume1/TV"] and len(jobs) == 1
+    apps.refresh_media_apps()
+    assert len(jobs) == 1                                               # (nothing changed: no restart)
+    (d / apps.META).write_text(json.dumps({"id": "jellyfin", "media_all": False}))
+    monkeypatch.setattr(apps, "_share_list", lambda: [{"name": "MOVIES", "path": "/volume1/MOVIES"}])
+    apps.refresh_media_apps()
+    assert "/volume1/TV" in (d / "compose.yaml").read_text() and len(jobs) == 1   # (chosen by hand: left alone)

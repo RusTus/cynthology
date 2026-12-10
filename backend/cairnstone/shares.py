@@ -165,6 +165,11 @@ def write_configs(shares: list[dict]) -> None:
         write_rsyncd()                     # rsync server modules follow the shared folders
     except Exception as e:
         print("rsyncd.conf:", e)
+    try:
+        from .apps import refresh_media_apps
+        refresh_media_apps()               # (Jellyfin/Plex set to "all shared folders" get a new folder too)
+    except Exception as e:  # noqa: BLE001
+        print("media apps:", e)
     if os.path.exists(AVAHI_FILE):   # older versions announced Time Machine themselves; Samba does it now
         os.remove(AVAHI_FILE)
     run(["smbcontrol", "all", "reload-config"], check=False)

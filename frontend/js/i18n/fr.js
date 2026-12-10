@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3579 entries.
+// Generated from the English UI strings (see i18n.js). 3586 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3578,5 +3578,12 @@ i18nAdd("fr", {
 "Your own photos, with a pin on each port": "Vos propres photos, avec un repère sur chaque port",
 "asleep": "en veille",
 "empty": "vide",
-"need attention": "à vérifier"
+"need attention": "à vérifier",
+"Media folders": "Dossiers multimédias",
+"Tick the shared folders the app may see. Each one appears in the app at the same path as on the NAS (e.g. /volume1/Movies), read-only: the app can play the files but never change or delete them.": "Cochez les dossiers partagés que l'application peut voir. Chacun apparaît dans l'application au même chemin que sur le NAS (ex. /volume1/Movies), en lecture seule : l'application peut lire les fichiers mais jamais les modifier ni les supprimer.",
+"Always there:": "Toujours présents :",
+"Saving restarts the app (a few seconds).": "L'enregistrement redémarre l'application (quelques secondes).",
+"Saved - the app is restarting": "Enregistré - l'application redémarre",
+"(new ones are added automatically)": "(les nouveaux sont ajoutés automatiquement)",
+"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Ensuite, dans l'application, ajoutez une médiathèque et choisissez le dossier ou un sous-dossier sous /volume1."
 });

@@ -3706,5 +3706,12 @@
 "Your own photos, with a pin on each port": "Je eigen foto's, met een speld op elke poort",
 "asleep": "slaapt",
 "empty": "leeg",
-"need attention": "vragen aandacht"
+"need attention": "vragen aandacht",
+"Media folders": "Mediamappen",
+"Tick the shared folders the app may see. Each one appears in the app at the same path as on the NAS (e.g. /volume1/Movies), read-only: the app can play the files but never change or delete them.": "Vink de gedeelde mappen aan die de app mag zien. Elke map verschijnt in de app onder hetzelfde pad als op de NAS (bijv. /volume1/Movies), alleen-lezen: de app kan de bestanden afspelen maar nooit wijzigen of verwijderen.",
+"Always there:": "Altijd aanwezig:",
+"Saving restarts the app (a few seconds).": "Opslaan herstart de app (een paar seconden).",
+"Saved - the app is restarting": "Opgeslagen - de app wordt herstart",
+"(new ones are added automatically)": "(nieuwe worden automatisch toegevoegd)",
+"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Voeg daarna in de app een bibliotheek toe en kies de map of een submap onder /volume1."
 }
