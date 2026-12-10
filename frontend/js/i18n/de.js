@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3600 entries.
+// Generated from the English UI strings (see i18n.js). 3603 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3599,5 +3599,8 @@ i18nAdd("de", {
 "Saving restarts the app (a few seconds).": "Beim Speichern startet die App neu (einige Sekunden).",
 "Saved - the app is restarting": "Gespeichert - die App startet neu",
 "(new ones are added automatically)": "(neue werden automatisch hinzugefügt)",
-"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Fügen Sie dann in der App eine Mediathek hinzu und wählen Sie den Ordner oder einen Unterordner unter /volume1."
+"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Fügen Sie dann in der App eine Mediathek hinzu und wählen Sie den Ordner oder einen Unterordner unter /volume1.",
+"All shared folders, read only": "Alle freigegebenen Ordner, nur lesen",
+"Read & write": "Lesen und schreiben",
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Wählen Sie die freigegebenen Ordner, die der Medienserver öffnen darf. Die Stufe gilt für alle Unterordner. Lesen erlaubt das Abspielen der Dateien; Lesen und schreiben erlaubt außerdem, dort Untertitel, Bilder und Aufnahmen zu speichern. Andere Ordner bleiben für ihn verschlossen."
 });

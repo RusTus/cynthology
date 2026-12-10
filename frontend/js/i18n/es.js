@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3635 entries.
+// Generated from the English UI strings (see i18n.js). 3638 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3634,5 +3634,8 @@ i18nAdd("es", {
 "Saving restarts the app (a few seconds).": "Al guardar se reinicia la aplicación (unos segundos).",
 "Saved - the app is restarting": "Guardado: la aplicación se está reiniciando",
 "(new ones are added automatically)": "(las nuevas se añaden automáticamente)",
-"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Después, en la aplicación, añada una biblioteca y elija la carpeta o cualquier subcarpeta en /volume1."
+"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Después, en la aplicación, añada una biblioteca y elija la carpeta o cualquier subcarpeta en /volume1.",
+"All shared folders, read only": "Todas las carpetas compartidas, solo lectura",
+"Read & write": "Lectura y escritura",
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Elija las carpetas compartidas que el servidor multimedia puede abrir. El nivel se aplica a todas las subcarpetas. Lectura le permite reproducir los archivos; Lectura y escritura también le permite guardar ahí subtítulos, imágenes y grabaciones. Las demás carpetas siguen cerradas para él."
 });

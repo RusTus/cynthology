@@ -213,7 +213,8 @@ def installed_list() -> list[dict]:
         standin = os.path.exists(os.path.join(PKG_DIR, name, "cynthology-standin"))
         out.append({"package": name, "dname": info.get("displayname") or name, "version": info.get("version"),
                     "desc": info.get("description", ""), "running": standin or _running(name), "url": _open_url(name, info),
-                    "startable": not standin and info.get("startable", "yes") != "no", "standin": standin})
+                    "startable": not standin and info.get("startable", "yes") != "no", "standin": standin,
+                    "media": name.lower() in MEDIA_SERVERS})
     # built-in modules: which installed packages rely on them
     names = {p["package"]: p["dname"] for p in out}
     from . import php83
@@ -730,27 +731,96 @@ def _media_users() -> list[str]:
     return out
 
 
+MEDIA_CFG = os.path.join(STATE_DIR, "media-access.json")
+
+
+def media_cfg() -> dict:
+    """{package account: {"all": bool, "shares": {share: "r" | "rw"}}} - no entry: every shared folder, read only."""
+    try:
+        return json.load(open(MEDIA_CFG))
+    except (OSError, ValueError):
+        return {}
+
+
+def _want(cfg: dict, user: str, share: str) -> str:
+    c = cfg.get(user) or {"all": True}
+    if c.get("all", True):
+        return "r"
+    return (c.get("shares") or {}).get(share, "")
+
+
+def _have(acl: str, user: str) -> str:
+    m = re.search(rf"^user:{re.escape(user)}:(\S+)", acl, re.M)
+    return "" if not m else "rw" if "w" in m.group(1) else "r"
+
+
 def media_share_access(users: list[str] | None = None) -> list[str]:
-    """Media server packages (Jellyfin, Plex, Emby from the package sources) may read every shared folder, as on a
-    Synology - a package account is outside the users group, so without its own entry it sees the shared folders'
-    names but can't open them. Read only; the docker folder (app passwords) and homes are left out. Each folder
-    is done once (its own entry is checked first), so a big library isn't walked again at every start."""
+    """Media server packages (Jellyfin, Plex, Emby from the package sources) get the shared folders chosen for them
+    (Package Center > Media folders) - by default every one, read only, as on a Synology: a package account is outside
+    the users group, so without its own entry it sees the shared folders' names but can't open them. The docker folder
+    (app passwords) and homes are never given. A folder is walked only when its level changes (checked on the folder
+    itself first), so a big library isn't walked again at every start."""
     from . import shares as shares_mod
+    cfg = media_cfg()
     done = []
     for user in users if users is not None else _media_users():
         for sh in shares_mod.load():
             path = sh.get("path") or ""
             if sh.get("homes") or sh["name"] == "docker" or not os.path.isdir(path) or os.path.islink(path):
                 continue
-            acl = subprocess.run(["getfacl", "-cp", path], capture_output=True, text=True).stdout
-            if re.search(rf"^user:{re.escape(user)}:", acl, re.M):
-                continue
+            want = _want(cfg, user, sh["name"])
+            have = _have(subprocess.run(["getfacl", "-cp", path], capture_output=True, text=True).stdout, user)
+            if want == have or (have and want == "r" and (cfg.get(user) or {"all": True}).get("all", True)):
+                continue                  # (all-read: a hand-given write entry is left as it is)
             try:
-                shares_mod.setfacl_tree(["-m", f"u:{user}:rX,d:u:{user}:rX"], path)
-                done.append(f"{user}:{sh['name']}")
+                if want:
+                    spec = f"u:{user}:{'rwX' if want == 'rw' else 'rX'}"
+                    shares_mod.setfacl_tree(["-m", f"{spec},d:{spec}"], path)
+                else:
+                    shares_mod.setfacl_tree(["-x", f"u:{user},d:u:{user}"], path)
+                done.append(f"{user}:{sh['name']}:{want or '-'}")
             except Exception as e:  # noqa: BLE001
                 print("media access:", sh["name"], e)
     return done
+
+
+def _media_user(name: str) -> str:
+    if name.lower() not in MEDIA_SERVERS or not os.path.isdir(_pkg_path(name)):
+        raise HTTPException(404, "not a media server package")
+    return _privilege(_pkg_path(name), name)[0]
+
+
+@router.get("/installed/{name}/folders")
+def get_media_folders(name: str, _=Depends(require_admin)):
+    from . import shares as shares_mod
+    user = _media_user(name)
+    c = media_cfg().get(user) or {"all": True}
+    return {"account": user, "all": c.get("all", True), "levels": c.get("shares") or {},
+            "shares": [sh["name"] for sh in shares_mod.load() if not sh.get("homes") and sh["name"] != "docker"]}
+
+
+class MediaFolders(BaseModel):
+    all: bool = True                       # every shared folder, read only (and new ones)
+    shares: dict[str, str] = {}            # otherwise: share -> "r" | "rw" (not listed: no access)
+
+
+@router.put("/installed/{name}/folders")
+def put_media_folders(name: str, body: MediaFolders, _=Depends(require_admin)):
+    from . import shares as shares_mod
+    from .util import write_json
+    user = _media_user(name)
+    known = {sh["name"] for sh in shares_mod.load() if not sh.get("homes") and sh["name"] != "docker"}
+    bad = [k for k, v in body.shares.items() if k not in known or v not in ("r", "rw", "")]
+    if bad:
+        raise HTTPException(400, "unknown shared folder or level: " + ", ".join(bad))
+    cfg = media_cfg()
+    cfg[user] = {"all": body.all, "shares": {k: v for k, v in body.shares.items() if v}}
+    write_json(MEDIA_CFG, cfg)
+    if DEV:
+        return {"ok": True}
+    import threading
+    threading.Thread(target=media_share_access, args=([user],), name="media-share-access", daemon=True).start()
+    return {"ok": True}
 
 
 def media_share_access_bg() -> None:

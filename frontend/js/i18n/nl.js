@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3576 entries.
+// Generated from the English UI strings (see i18n.js). 3579 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3575,5 +3575,8 @@ i18nAdd("nl", {
 "Saving restarts the app (a few seconds).": "Opslaan herstart de app (een paar seconden).",
 "Saved - the app is restarting": "Opgeslagen - de app wordt herstart",
 "(new ones are added automatically)": "(nieuwe worden automatisch toegevoegd)",
-"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Voeg daarna in de app een bibliotheek toe en kies de map of een submap onder /volume1."
+"Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Voeg daarna in de app een bibliotheek toe en kies de map of een submap onder /volume1.",
+"All shared folders, read only": "Alle gedeelde mappen, alleen-lezen",
+"Read & write": "Lezen en schrijven",
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Kies de gedeelde mappen die de mediaserver mag openen. Het niveau geldt voor alle submappen. Lezen laat hem de bestanden afspelen; Lezen en schrijven laat hem er ook ondertitels, afbeeldingen en opnamen opslaan. Andere mappen blijven voor hem dicht."
 });

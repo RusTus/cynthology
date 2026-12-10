@@ -68,5 +68,12 @@ def test_media_packages_may_read_shared_folders(tmp_path, monkeypatch):
         cmd, 0, stdout="user:sc-jellyfin:r-x\n" if cmd[-1] in has else "user::rwx\n"))
     calls = []
     monkeypatch.setattr(shares, "setfacl_tree", lambda args, path: calls.append((args, path)))
-    assert spk.media_share_access(["sc-jellyfin"]) == ["sc-jellyfin:MOVIES"]
+    monkeypatch.setattr(spk, "MEDIA_CFG", str(tmp_path / "media.json"))
+    assert spk.media_share_access(["sc-jellyfin"]) == ["sc-jellyfin:MOVIES:r"]
     assert calls == [(["-m", "u:sc-jellyfin:rX,d:u:sc-jellyfin:rX"], str(tmp_path / "MOVIES"))]
+    # chosen by hand: MOVIES read & write, TV taken away, nothing else
+    (tmp_path / "media.json").write_text('{"sc-jellyfin": {"all": false, "shares": {"MOVIES": "rw"}}}')
+    calls.clear()
+    assert spk.media_share_access(["sc-jellyfin"]) == ["sc-jellyfin:MOVIES:rw", "sc-jellyfin:TV:-"]
+    assert calls == [(["-m", "u:sc-jellyfin:rwX,d:u:sc-jellyfin:rwX"], str(tmp_path / "MOVIES")),
+                     (["-x", "u:sc-jellyfin,d:u:sc-jellyfin"], str(tmp_path / "TV"))]

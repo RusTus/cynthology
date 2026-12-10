@@ -99,6 +99,7 @@ WM.register("appcenter", {
                   h("p", { class: "muted" }, t(m.note))));
               } }, "Info") : null,
               p.url && p.running ? h("a", { class: "btn primary", target: "_blank", href: `${p.url.protocol}://${location.hostname}:${p.url.port}${p.url.path}` }, "Open") : null,
+              p.media ? h("button", { class: "btn", onclick: () => pkgMediaFolders(p) }, t("Media folders")) : null,
               p.startable ? h("button", { class: "btn", onclick: async () => { await act(() => API.post(`/api/packages/installed/${p.package}/${p.running ? "stop" : "start"}`)); renderInstalled(); } }, p.running ? "Stop" : "Run") : null,
               p.standin && p.used_by && p.used_by.length ? null : h("button", { class: "btn danger", onclick: async () => {
                 const how = await uninstallAsk(p.dname, t("Its settings and data are kept, so a later reinstall picks up where you left off."),
@@ -250,6 +251,29 @@ WM.register("appcenter", {
         [[t("Cancel"), null, ""], [t("Save"), async () => {
           const names = r.shares.filter((s) => on.has(s.path)).map((s) => s.name);
           await act(() => API.put(`/api/apps/${a.id}/folders`, { all: every, shares: names }), t("Saved - the app is restarting"));
+          close();
+        }, "primary"]]);
+    }
+
+    // Which shared folders a media server package (Jellyfin...) may open, and whether it may write there - e.g. one
+    // media folder read & write (subtitles, artwork, Live TV recordings), nothing else. Covers every subfolder.
+    async function pkgMediaFolders(p) {
+      const r = await API.get(`/api/packages/installed/${encodeURIComponent(p.package)}/folders`);
+      const lv = Object.fromEntries(r.shares.map((n) => [n, r.all ? "r" : (r.levels[n] || "")]));
+      let every = r.all;
+      const allBox = h("label", { class: "check", style: "margin-top:10px" },
+        h("input", { type: "checkbox", checked: every, onchange: (e) => { every = e.target.checked; list.hidden = every; } }),
+        h("span", {}, h("b", {}, t("All shared folders, read only")), " ", h("span", { class: "muted" }, t("(new ones are added automatically)"))));
+      const list = h("div", { style: "display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;max-height:320px;overflow:auto;margin:10px 0", hidden: every },
+        r.shares.flatMap((n) => [h("span", { translate: "no" }, n),
+          h("select", { onchange: (e) => { lv[n] = e.target.value; } },
+            [["", t("No access")], ["r", t("Read")], ["rw", t("Read & write")]].map(([v, l]) => h("option", { value: v, selected: lv[n] === v }, l)))]));
+      const close = modal(`${p.dname}: ${t("Media folders")}`, h("div", {},
+        h("p", { class: "muted", style: "margin:0" }, t("Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.")),
+        allBox, list,
+        h("p", { class: "muted", style: "font-size:12px;margin:0" }, t("Then in the app, add a library and pick the folder or any subfolder under /volume1."))),
+        [[t("Cancel"), null, ""], [t("Save"), async () => {
+          await act(() => API.put(`/api/packages/installed/${encodeURIComponent(p.package)}/folders`, { all: every, shares: lv }), t("Saved"));
           close();
         }, "primary"]]);
     }
