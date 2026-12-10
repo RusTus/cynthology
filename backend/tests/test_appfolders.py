@@ -92,3 +92,10 @@ def test_install_questions_pick_for_the_graphics_card(monkeypatch):
     monkeypatch.setattr(hardware, "nvidia_state", lambda: {"plan": "nvidia-open", "cards": ["GeForce RTX 3060"]})
     monkeypatch.setattr(hardware, "nvidia_compute", lambda: "GeForce RTX 3060")
     assert apps.graphics_card() == {"kind": "new", "card": "GeForce RTX 3060", "ready": True}
+
+
+def test_install_first_clears_leftover_containers_of_the_app():
+    from cairnstone import apps
+    cmd = apps._fresh({"id": "comfyui"}, ["docker", "compose", "-p", "app-comfyui", "up", "-d"])
+    assert cmd[:2] == ["sh", "-c"] and "name=^/app-comfyui-" in cmd[2] and "docker rm -f" in cmd[2]
+    assert cmd[3:] == ["sh", "docker", "compose", "-p", "app-comfyui", "up", "-d"]

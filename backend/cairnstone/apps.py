@@ -292,6 +292,14 @@ def _start_cmd(meta: dict) -> list[str]:
             "set -e; " + https_script(meta) + '"$@"', "sh", *compose]
 
 
+def _fresh(meta: dict, cmd: list[str]) -> list[str]:
+    """For an install: first remove containers an earlier try left with this app's names (a stopped "first-model"
+    helper, a half-made container) - otherwise Docker refuses with "the container name ... is already in use".
+    Only containers go: the app's files and data are in its folder and stay."""
+    proj = project(meta["id"])
+    return ["sh", "-c", f"docker ps -aq --filter name=^/{proj}- | xargs -r docker rm -f >/dev/null; exec \"$@\"", "sh", *cmd]
+
+
 def _write_app(meta: dict, secret: str, notes: str, fields: dict) -> str:
     compose = fill(meta["compose"], secret, lambda n: shares_mod.ensure_share(n, [], f"Created for {meta['name']}"), fields)
     _grant_shares(meta)
@@ -369,7 +377,7 @@ def install(app_id: str, body: InstallBody | None = None, _=Depends(require_admi
                                  "(another app, Web Station or a system service). Stop it first, or install the app "
                                  "from Container Manager with different ports.")
     d = _write_app(meta, secret, notes, fields)
-    jid = ct.start_job(f"Install {meta['name']}", _start_cmd(meta), cwd=d)
+    jid = ct.start_job(f"Install {meta['name']}", _fresh(meta, _start_cmd(meta)), cwd=d)
     return {"ok": True, "job": jid, "notes": notes}
 
 
