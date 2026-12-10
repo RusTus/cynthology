@@ -3802,5 +3802,8 @@
 "Found": "Gevonden",
 "fan readings": "ventilatormetingen",
 "No fan sensors found. Some boards only report fans in the BIOS.": "Geen ventilatorsensoren gevonden. Sommige moederborden tonen ventilatoren alleen in het BIOS.",
-"Look for fan sensors": "Zoeken naar ventilatorsensoren"
+"Look for fan sensors": "Zoeken naar ventilatorsensoren",
+"This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?": "Dit laadt de gebruikelijke sensorstuurprogramma's van het moederbord (Nuvoton, ITE) om de ventilatoren te vinden. Dat is veilig op bijna elk bord, maar op een zeldzaam bord kan de NAS vastlopen – een herstart lost dat dan op, en er wordt niets veranderd. Doe het als de NAS niet druk bezig is. Nu zoeken?",
+"QNAP volume found": "QNAP-volume gevonden",
+"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "De schijven worden hier alleen gelezen – er wordt niets op geschreven, dus ze werken daarna nog steeds in de QNAP. Volumes in een QNAP-opslagpool gebruiken QNAP's eigen formaat, dat gewone Linux niet altijd kan openen; opent het niet, dan is er niets veranderd."
 }

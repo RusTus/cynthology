@@ -276,6 +276,7 @@ async function cpMyHardware(p) {
 function findFans(after) {
   const msg = h("span", { class: "muted", style: "font-size:12px" }, t("No fans found yet - their sensor needs a driver."));
   const btn = h("button", { class: "btn", onclick: async () => {
+    if (!confirm(t("This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?"))) return;
     btn.disabled = true; msg.replaceChildren(h("span", { class: "spinner" }), " ", t("Looking…"));
     const r = await API.post("/api/hardware/fans/sensors", {}).catch((e) => ({ error: e.message }));
     btn.disabled = false;

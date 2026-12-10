@@ -92,3 +92,11 @@ def test_each_nvme_drive_gets_its_own_slot_number():
     keys = {myhw.port_key(p) for p in ports.values()}
     assert keys == {"nvme:1", "nvme:2", "nvme:3", "sata:1"}
     assert myhw.short("nvme:3") == "M.2 3"
+
+
+def test_other_nas_volumes_open_read_only():
+    from cairnstone.storage import lvm_read_only_args, is_qnap_vg
+    a = lvm_read_only_args("vg288")
+    assert a[0] == "--config" and "metadata_read_only = 1" in a[1] and '"vg288"' in a[1] and "thin_check" not in a[1]
+    assert 'thin_check_executable = ""' in lvm_read_only_args("vg288", check=False)[1]
+    assert is_qnap_vg(["lv1", "lv544", "tp1"]) and not is_qnap_vg(["volume_1", "syno_vg_reserved_area"])

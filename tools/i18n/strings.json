@@ -3802,5 +3802,8 @@
 "Found",
 "fan readings",
 "No fan sensors found. Some boards only report fans in the BIOS.",
-"Look for fan sensors"
+"Look for fan sensors",
+"This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?",
+"QNAP volume found",
+"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed."
 ]

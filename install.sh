@@ -110,6 +110,12 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
     fi
     [ -z "$NEWGRUB" ] || update-grub >/dev/null 2>&1 || true
   fi
+  # RAID arrays start "auto-read-only": nothing is written to a drive set until something writes to it - so drives
+  # from another NAS (looked at, not taken over) go back into it untouched, even after a restart with them inside
+  if [ ! -e /etc/modprobe.d/cairnstone-md.conf ]; then
+    echo "options md_mod start_ro=1" > /etc/modprobe.d/cairnstone-md.conf
+    [ -n "${CYN_CHROOT:-}" ] || update-initramfs -u >/dev/null 2>&1 || true
+  fi
   # Intel 10 GbE (X520 etc.): accept SFP+ modules that aren't Intel-branded - otherwise the port stays down
   if [ ! -e /etc/modprobe.d/cairnstone-ixgbe.conf ]; then
     echo "options ixgbe allow_unsupported_sfp=1" > /etc/modprobe.d/cairnstone-ixgbe.conf

@@ -1695,6 +1695,7 @@ def other_volumes() -> list[dict]:
     if DEV:
         return [v for v in MOCK_OTHER if not any(p.get("origin_id") == v["id"] for p in load_pools())] \
             if os.environ.get("CYN_MOCK_FOREIGN") else []
+    md_start_read_only()
     if not _scanned:
         run(["mdadm", "--assemble", "--scan"], check=False)
         _scanned.append(True)
@@ -1745,13 +1746,56 @@ def other_volumes() -> list[dict]:
         elif t:
             entry(os.path.basename(a["dev"]), a["dev"], f"{os.path.basename(a['dev'])} ({a['name'] or 'RAID'})", None, None, [a])
     for vg, members in sorted(by_vg.items()):
-        run(["vgchange", "-ay", vg], check=False)
-        for ln in read_only(["lvs", "--noheadings", "--separator", "|", "-o", "lv_name,lv_path", vg]).splitlines():
-            parts = [x.strip() for x in ln.split("|")]
-            if len(parts) != 2 or parts[0].startswith("syno_") or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", parts[0]):
+        activate_foreign_vg(vg)
+        lvs = [[x.strip() for x in ln.split("|")] for ln in
+               read_only(["lvs", "--noheadings", "--separator", "|", "-o", "lv_name,lv_path,lv_attr", vg]).splitlines()]
+        qnap = is_qnap_vg([x[0] for x in lvs if x])
+        for parts in lvs:
+            if len(parts) != 3 or parts[0].startswith("syno_") or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", parts[0]):
                 continue                                    # (syno_vg_reserved_area: DSM's own)
+            if parts[2][:1] == "t" or (qnap and re.fullmatch(r"lv5\d\d", parts[0])):
+                continue                                    # (a thin pool holds volumes, it isn't one; lv544: QNAP's reserve)
             entry(f"{vg}-{parts[0]}", parts[1], f"{parts[0]} ({vg})", vg, parts[0], members)
+            if qnap:
+                out[-1]["kind"] = "qnap"
     return out
+
+
+def is_qnap_vg(lv_names: list[str]) -> bool:
+    """QNAP QTS: a thin pool tp1 and a reserved lv544 (or lv5xx) next to the volumes lv1, lv2... (pure; tested)."""
+    return any(re.fullmatch(r"tp\d+", n) for n in lv_names) and any(re.fullmatch(r"lv\d+", n) for n in lv_names)
+
+
+def md_start_read_only() -> None:
+    """Arrays the NAS starts from now on begin "auto-read-only": nothing at all is written to their drives (not even the
+    in-use mark, nor a resync after an unclean shutdown) until something writes to the array. Cairnstone's own pools
+    switch to normal the moment they are mounted; another NAS's drives that are only looked at stay untouched - so they
+    still go back into that NAS as they were."""
+    if DEV:
+        return
+    try:
+        with open("/sys/module/md_mod/parameters/start_ro", "w") as f:
+            f.write("1")
+    except OSError:
+        pass
+
+
+def lvm_read_only_args(vg: str, check: bool = True) -> list[str]:
+    """LVM settings for another NAS's volume group: its records are never rewritten (LVM otherwise "repairs" metadata it
+    finds out of step), and its volumes - thin pools too - are opened read-only (pure; tested)."""
+    cfg = f'global {{ metadata_read_only = 1 }} activation {{ read_only_volume_list = [ "{vg}" ] }}'
+    if not check:
+        cfg += ' global { thin_check_executable = "" }'
+    return ["--config", cfg]
+
+
+def activate_foreign_vg(vg: str) -> None:
+    if DEV or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,128}", vg):
+        return
+    r = subprocess.run(["vgchange", "-ay", *lvm_read_only_args(vg), vg], capture_output=True, text=True)
+    if r.returncode != 0 and "thin" in (r.stderr + r.stdout).lower():
+        # QNAP's thin pools carry extras the standard checker rejects; read-only, nothing can be harmed by skipping it
+        subprocess.run(["vgchange", "-ay", *lvm_read_only_args(vg, check=False), vg], capture_output=True, text=True)
 
 
 def _other(vid: str) -> dict:

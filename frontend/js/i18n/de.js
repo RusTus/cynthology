@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3688 entries.
+// Generated from the English UI strings (see i18n.js). 3691 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3687,5 +3687,8 @@ i18nAdd("de", {
 "Found": "Gefunden",
 "fan readings": "Lüfterwerte",
 "No fan sensors found. Some boards only report fans in the BIOS.": "Keine Lüftersensoren gefunden. Manche Mainboards zeigen Lüfter nur im BIOS.",
-"Look for fan sensors": "Nach Lüftersensoren suchen"
+"Look for fan sensors": "Nach Lüftersensoren suchen",
+"This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?": "Dies lädt die üblichen Mainboard-Sensortreiber (Nuvoton, ITE), um die Lüfter zu finden. Das ist auf fast jedem Board sicher, auf einem seltenen kann es das NAS einfrieren – ein Neustart behebt das dann, und nichts wird verändert. Am besten, wenn das NAS nicht beschäftigt ist. Jetzt suchen?",
+"QNAP volume found": "QNAP-Volume gefunden",
+"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "Die Laufwerke werden hier nur gelesen – nichts wird auf sie geschrieben, sie funktionieren danach also weiter im QNAP. Volumes in einem QNAP-Speicherpool nutzen QNAPs eigenes Format, das normales Linux nicht immer öffnen kann; öffnet es sich nicht, wurde nichts verändert."
 });
