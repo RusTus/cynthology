@@ -90,12 +90,6 @@ async def https_redirect(request: Request, call_next):
 
 
 @app.on_event("startup")
-def md_read_only_start():
-    from . import storage
-    storage.md_start_read_only()     # (drives from another NAS, plugged in later: their arrays start untouched)
-
-
-@app.on_event("startup")
 def settings_history_start():
     settingshistory.before_request()     # changes made while the web interface was down: recorded as "system"
 

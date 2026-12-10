@@ -504,6 +504,7 @@ def _save_mdadm_conf(initramfs: bool = False) -> None:
                 break
     if initramfs:
         run(["update-initramfs", "-u"], check=False)
+        os.sync()                                        # (a half-written start-up image stops the NAS starting)
 
 
 def _blank(md: str) -> None:
@@ -1695,9 +1696,12 @@ def other_volumes() -> list[dict]:
     if DEV:
         return [v for v in MOCK_OTHER if not any(p.get("origin_id") == v["id"] for p in load_pools())] \
             if os.environ.get("CYN_MOCK_FOREIGN") else []
-    md_start_read_only()
     if not _scanned:
-        run(["mdadm", "--assemble", "--scan"], check=False)
+        md_start_read_only(True)                 # (only while looking for another NAS's arrays)
+        try:
+            run(["mdadm", "--assemble", "--scan"], check=False)
+        finally:
+            md_start_read_only(False)
         _scanned.append(True)
     _assemble_strays()
     own = {os.path.realpath(a["md"]) for p in load_pools() for a in p.get("arrays", [])} | \
@@ -1766,16 +1770,15 @@ def is_qnap_vg(lv_names: list[str]) -> bool:
     return any(re.fullmatch(r"tp\d+", n) for n in lv_names) and any(re.fullmatch(r"lv\d+", n) for n in lv_names)
 
 
-def md_start_read_only() -> None:
-    """Arrays the NAS starts from now on begin "auto-read-only": nothing at all is written to their drives (not even the
-    in-use mark, nor a resync after an unclean shutdown) until something writes to the array. Cairnstone's own pools
-    switch to normal the moment they are mounted; another NAS's drives that are only looked at stay untouched - so they
-    still go back into that NAS as they were."""
+def md_start_read_only(on: bool) -> None:
+    """While on, arrays that start begin "auto-read-only": nothing is written to their drives (not the in-use mark, not a
+    resync after an unclean shutdown) until something writes to the array - so another NAS's drives that are only looked
+    at go back into it as they were. Only for the scan for such arrays; never left on (start-up is left as Linux has it)."""
     if DEV:
         return
     try:
         with open("/sys/module/md_mod/parameters/start_ro", "w") as f:
-            f.write("1")
+            f.write("1" if on else "0")
     except OSError:
         pass
 

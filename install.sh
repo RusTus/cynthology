@@ -57,6 +57,19 @@ apt-cache show systemd-zram-generator >/dev/null 2>&1 && apt-get install -y -q -
 
 # Network card firmware (a card added later must work without a network to fetch it): Realtek,
 # Broadcom/QLogic. From Debian's non-free-firmware section, when it is enabled (the installer does).
+# Rebuild the start-up image (initramfs) only with room to spare on /boot, and flush it to disk before going on:
+# a half-written one stops the NAS from starting at all.
+safe_initramfs() {
+  cur=$(ls -1 /boot/initrd.img-* 2>/dev/null | xargs -r du -k 2>/dev/null | sort -n | tail -1 | cut -f1)
+  free=$(df -Pk /boot 2>/dev/null | awk 'NR==2 {print $4}')
+  if [ -n "$cur" ] && [ -n "$free" ] && [ "$free" -lt $(( cur * 2 + 20480 )) ]; then
+    echo "Not enough room on /boot to rebuild the start-up image safely (${free} KB free) - skipped" >&2
+    return 0
+  fi
+  update-initramfs -u >/dev/null 2>&1 || echo "update-initramfs failed" >&2
+  sync
+}
+
 if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
   for p in firmware-realtek firmware-bnx2 firmware-bnx2x; do
     apt-cache show "$p" >/dev/null 2>&1 && apt-get install -y -q --no-install-recommends "$p" || true
@@ -110,16 +123,15 @@ if [ "$VIRT" = none ] || [ -z "$VIRT" ]; then
     fi
     [ -z "$NEWGRUB" ] || update-grub >/dev/null 2>&1 || true
   fi
-  # RAID arrays start "auto-read-only": nothing is written to a drive set until something writes to it - so drives
-  # from another NAS (looked at, not taken over) go back into it untouched, even after a restart with them inside
-  if [ ! -e /etc/modprobe.d/cairnstone-md.conf ]; then
-    echo "options md_mod start_ro=1" > /etc/modprobe.d/cairnstone-md.conf
-    [ -n "${CYN_CHROOT:-}" ] || update-initramfs -u >/dev/null 2>&1 || true
+  # (1.21.91 made RAID arrays start read-only at boot: not any more - take it out of the start-up image again)
+  if [ -e /etc/modprobe.d/cairnstone-md.conf ]; then
+    rm -f /etc/modprobe.d/cairnstone-md.conf
+    [ -n "${CYN_CHROOT:-}" ] || safe_initramfs
   fi
   # Intel 10 GbE (X520 etc.): accept SFP+ modules that aren't Intel-branded - otherwise the port stays down
   if [ ! -e /etc/modprobe.d/cairnstone-ixgbe.conf ]; then
     echo "options ixgbe allow_unsupported_sfp=1" > /etc/modprobe.d/cairnstone-ixgbe.conf
-    [ -n "${CYN_CHROOT:-}" ] || update-initramfs -u >/dev/null 2>&1 || true
+    [ -n "${CYN_CHROOT:-}" ] || safe_initramfs
   fi
 fi
 
