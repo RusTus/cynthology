@@ -107,3 +107,30 @@ def test_install_checks_the_internet_names_first():
         return [("ok",)]
     assert hw.unreachable(hw.NVIDIA_HOSTS, resolve) == ["deb.debian.org"]
     assert hw.unreachable(hw.NVIDIA_HOSTS, lambda h, p: [("ok",)]) == []
+
+
+def test_nvidia_card_memory_and_load():
+    from cairnstone import hardware
+    c = hardware.parse_smi("NVIDIA GeForce RTX 3060, 12288, 5321, 37, 54, [N/A], 580.95.05, 00000000:01:00.0\n")
+    assert c == [{"name": "NVIDIA GeForce RTX 3060", "mem_total": 12288.0, "mem_used": 5321.0, "busy": 37.0, "temp": 54.0,
+                  "watts": None, "driver": "580.95.05", "slot": "0000:01:00.0"}]
+    assert hardware.parse_smi("") == []
+
+
+def test_system_details_parsing():
+    from cairnstone import hardware
+    slots = hardware.memory_slots(hardware.DEV_DMI17)
+    assert [s["slot"] for s in slots] == ["DIMM_A1", "DIMM_A2", "DIMM_B1", "DIMM_B2"]
+    assert slots[0] == {"slot": "DIMM_A1", "size": "16 GB", "type": "DDR4", "form": "DIMM", "speed": "2133 MT/s",
+                        "rated": "3200 MT/s", "maker": "Corsair", "part": "CMK32GX4M2E3200C16"}
+    assert slots[1]["size"] == "" and slots[1]["maker"] == ""
+    assert all("Serial Number" not in r for r in hardware.parse_dmi(hardware.DEV_DMI17))     # (serials never shown)
+    cpu = hardware.parse_lscpu({"lscpu": [
+        {"field": "Model name:", "data": "Intel(R) Core(TM) i5-11400", "children": [
+            {"field": "Thread(s) per core:", "data": "2"}, {"field": "Core(s) per socket:", "data": "6"},
+            {"field": "Socket(s):", "data": "1"}, {"field": "CPU max MHz:", "data": "4400.0000"}]},
+        {"field": "Virtualization:", "data": "VT-x"},
+        {"field": "Caches (sum of all):", "data": None, "children": [{"field": "L3:", "data": "12 MiB (1 instance)"}]},
+        {"field": "L2 cache:", "data": "3 MiB (6 instances)"}]})
+    assert cpu["cores"] == 6 and cpu["threads"] == 12 and cpu["max_mhz"] == 4400 and cpu["virtualization"] == "VT-x"
+    assert cpu["caches"] == {"L2": "3 MiB", "L3": "12 MiB"}

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3583 entries.
+// Generated from the English UI strings (see i18n.js). 3600 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3582,5 +3582,22 @@ i18nAdd("nl", {
 "No NVIDIA graphics card found - the version without one is chosen.": "Geen NVIDIA-videokaart gevonden - de versie zonder kaart is gekozen.",
 "Found:": "Gevonden:",
 "the matching version is chosen.": "de passende versie is gekozen.",
-"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installeer eerst het stuurprogramma in Configuratiescherm > Hardware en energie en daarna deze app om de kaart te gebruiken."
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installeer eerst het stuurprogramma in Configuratiescherm > Hardware en energie en daarna deze app om de kaart te gebruiken.",
+"Graphics memory": "Videogeheugen",
+"In use": "In gebruik",
+"Power": "Vermogen",
+"NVIDIA driver": "NVIDIA-stuurprogramma",
+"System details": "Systeemdetails",
+"Cores / threads": "Kernen / threads",
+"Top speed": "Topsnelheid",
+"supported": "ondersteund",
+"Installed": "Geïnstalleerd",
+"Most the board takes": "Maximaal op het moederbord",
+"Slots": "Sleuven",
+"Slot": "Sleuf",
+"Maker": "Fabrikant",
+"Part number": "Onderdeelnummer",
+"rated": "nominaal",
+"The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "Het geheugen draait langzamer dan zijn nominale snelheid. Dat is de veilige standaard; zet voor de volle snelheid XMP (Intel-borden) of DOCP / EXPO (AMD-borden) aan in het BIOS.",
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Om elk geheugenmodule te tonen heeft Cairnstone dmidecode nodig - een klein Debian-hulpmiddel dat de lijst van het moederbord uitleest."
 });

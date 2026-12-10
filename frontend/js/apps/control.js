@@ -731,6 +731,38 @@ async function cpAdvisor(p, fresh = false) {
 }
 
 // Hardware & Power (backend hardware.py)
+// System details, like CPU-Z: processor, each memory stick by slot, motherboard and BIOS (no serial numbers).
+async function detailsBox(x, card) {
+  const d = await API.get("/api/hardware/details");
+  const GB = (b) => (b / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB";
+  const rows = (pairs) => h("table", {}, pairs.filter(([, v]) => v).map(([k, v]) => h("tr", {}, h("td", { class: "muted", style: "width:38%" }, k), h("td", { translate: "no" }, v))));
+  const c = d.cpu || {};
+  const used = d.slots.filter((s) => s.size);
+  x.append(
+    card(h("b", {}, t("Processor")), rows([
+      [t("Model"), c.model], [t("Cores / threads"), c.cores ? `${c.cores} / ${c.threads}` : ""],
+      [t("Top speed"), c.max_mhz ? `${(c.max_mhz / 1000).toFixed(2)} GHz` : ""],
+      [t("Cache"), Object.entries(c.caches || {}).map(([k, v]) => `${k} ${v}`).join(" · ")],
+      [t("Virtual machines"), c.virtualization ? `${t("supported")} (${c.virtualization})` : ""]])),
+    card(h("b", {}, t("Memory")), rows([[t("Installed"), GB(d.memory_total)], [t("Most the board takes"), d.max_memory],
+      [t("Slots"), d.slots.length ? `${used.length} ${t("of")} ${d.slots.length} ${t("in use")}` : ""]]),
+      d.tool ? h("table", { style: "margin-top:8px" },
+        h("tr", {}, [t("Slot"), t("Size"), t("Type"), t("Speed"), t("Maker"), t("Part number")].map((l) => h("th", {}, l))),
+        d.slots.map((s) => h("tr", { class: s.size ? "" : "muted" },
+          h("td", { translate: "no" }, s.slot), h("td", {}, s.size || t("empty")), h("td", {}, [s.type, s.form].filter(Boolean).join(" ")),
+          h("td", { title: s.rated ? `${t("rated")} ${s.rated}` : "" }, s.speed || s.rated,
+            s.rated && s.speed && s.rated !== s.speed ? h("span", { class: "muted" }, ` (${t("rated")} ${s.rated})`) : null),
+          h("td", { translate: "no" }, s.maker), h("td", { translate: "no", class: "mono", style: "font-size:12px" }, s.part))))
+        : null,
+      used.some((s) => s.speed && s.rated && parseInt(s.speed) < parseInt(s.rated)) ? h("div", { class: "note", style: "margin-top:8px" },
+        t("The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.")) : null,
+      d.tool ? null : h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" },
+          h("span", { class: "muted", style: "font-size:12px" }, t("To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.")),
+          h("button", { class: "btn", onclick: async () => { await act(() => API.post("/api/hardware/details/tool"), t("Installed")); x.replaceChildren(); detailsBox(x, card); } }, t("Get it")))),
+    card(h("b", {}, t("Motherboard")), rows([[t("Maker"), d.board.maker], [t("Model"), d.board.model], [t("Version"), d.board.version],
+      ["BIOS", [d.bios.maker, d.bios.version, d.bios.date].filter(Boolean).join(" · ")]])));
+}
+
 async function cpHardware(p, tab = "general") {
   const d = await API.get("/api/hardware");
   const f = { hibernate_minutes: d.hibernate_minutes, schedule: d.schedule.map((e) => ({ ...e })), wol: [...d.wol] };
@@ -810,6 +842,17 @@ async function cpHardware(p, tab = "general") {
     h("table", {}, d.graphics.map((g) => h("tr", {},
       h("td", { translate: "no" }, `${VEND[g.vendor] || ""} ${g.name}`.trim()),
       h("td", { class: "muted", translate: "no" }, g.driver ? `${t("driver")}: ${g.driver}` : t("no driver"))))),
+    (d.gpu_live || []).map((c) => h("div", { class: "gpu-live", style: "display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0;font-size:13px" },
+      h("b", { style: "grid-column:1/-1", translate: "no" }, c.name),
+      c.mem_total != null ? [h("span", { class: "muted" }, t("Graphics memory")),
+        h("div", { style: "display:flex;align-items:center;gap:8px" },
+          h("div", { class: "bar", style: "flex:1;max-width:220px" }, h("div", { style: `width:${Math.round(100 * (c.mem_used || 0) / c.mem_total)}%` })),
+          h("span", { translate: "no" }, `${((c.mem_used || 0) / 1024).toFixed(1)} / ${(c.mem_total / 1024).toFixed(0)} GB`))] : null,
+      c.busy != null ? [h("span", { class: "muted" }, t("In use")), h("span", {}, `${c.busy.toFixed(0)} %`)] : null,
+      c.temp != null ? [h("span", { class: "muted" }, t("Temperature")),
+        h("span", {}, h("span", { class: "pill " + (c.temp >= 85 ? "bad" : c.temp >= 75 ? "warn" : "ok") }, `${c.temp.toFixed(0)} °C`))] : null,
+      c.watts != null ? [h("span", { class: "muted" }, t("Power")), h("span", {}, `${c.watts.toFixed(0)} W`)] : null,
+      [h("span", { class: "muted" }, t("NVIDIA driver")), h("span", { translate: "no" }, c.driver)])),
     h("div", { class: "muted", style: "font-size:12px" }, "Intel and AMD graphics work out of the box for hardware video transcoding (Jellyfin, Immich, Surveillance)."),
     nv ? h("div", { style: "display:grid;gap:8px;margin-top:6px" },
       nv.needs_newer && !nv.installing ? h("div", { style: "display:grid;gap:6px" },
@@ -859,6 +902,7 @@ async function cpHardware(p, tab = "general") {
   const upsBox = () => { const x = h("div"); cpUps(x); return x; };
   const tabs = {
     general: [t("General"), () => [zram, wol, apply("general"), recovery, env, fanCtl, gfx, mem]],
+    details: [t("System details"), () => { const x = h("div"); detailsBox(x, card); return [x]; }],
     power: [t("Power Schedule"), () => [pw, apply("power")]],
     hibernation: [t("Drive Hibernation"), () => [hib, apply("hibernation")]],
     ups: ["UPS", () => [upsBox()]],

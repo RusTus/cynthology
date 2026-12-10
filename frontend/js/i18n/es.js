@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3642 entries.
+// Generated from the English UI strings (see i18n.js). 3660 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3641,5 +3641,23 @@ i18nAdd("es", {
 "No NVIDIA graphics card found - the version without one is chosen.": "No se encontró ninguna tarjeta gráfica NVIDIA: se elige la versión sin tarjeta.",
 "Found:": "Encontrada:",
 "the matching version is chosen.": "se elige la versión adecuada.",
-"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "instale primero su controlador en Panel de control > Hardware y energía y después esta aplicación para usar la tarjeta."
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "instale primero su controlador en Panel de control > Hardware y energía y después esta aplicación para usar la tarjeta.",
+"Graphics memory": "Memoria gráfica",
+"In use": "En uso",
+"Power": "Potencia",
+"NVIDIA driver": "Controlador NVIDIA",
+"System details": "Detalles del sistema",
+"Cores / threads": "Núcleos / hilos",
+"Top speed": "Velocidad máxima",
+"Cache": "Caché",
+"supported": "compatible",
+"Installed": "Instalada",
+"Most the board takes": "Máximo de la placa",
+"Slots": "Ranuras",
+"Slot": "Ranura",
+"Maker": "Fabricante",
+"Part number": "Número de pieza",
+"rated": "nominal",
+"The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "La memoria funciona por debajo de su velocidad nominal. Es el valor seguro por defecto; para usar la velocidad completa, active XMP (placas Intel) o DOCP / EXPO (placas AMD) en la BIOS.",
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Para mostrar cada módulo de memoria, Cairnstone necesita dmidecode, una pequeña herramienta de Debian que lee la lista de la placa base."
 });

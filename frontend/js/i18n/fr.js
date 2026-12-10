@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3593 entries.
+// Generated from the English UI strings (see i18n.js). 3610 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3592,5 +3592,22 @@ i18nAdd("fr", {
 "No NVIDIA graphics card found - the version without one is chosen.": "Aucune carte graphique NVIDIA trouvée - la version sans carte est choisie.",
 "Found:": "Trouvée :",
 "the matching version is chosen.": "la version adaptée est choisie.",
-"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installez d'abord son pilote dans Panneau de configuration > Matériel et alimentation, puis cette application pour utiliser la carte."
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installez d'abord son pilote dans Panneau de configuration > Matériel et alimentation, puis cette application pour utiliser la carte.",
+"Graphics memory": "Mémoire graphique",
+"In use": "Utilisation",
+"Power": "Puissance",
+"NVIDIA driver": "Pilote NVIDIA",
+"System details": "Détails du système",
+"Cores / threads": "Cœurs / threads",
+"Top speed": "Fréquence max.",
+"supported": "pris en charge",
+"Installed": "Installée",
+"Most the board takes": "Maximum de la carte mère",
+"Slots": "Emplacements",
+"Slot": "Emplacement",
+"Maker": "Fabricant",
+"Part number": "Référence",
+"rated": "nominale",
+"The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "La mémoire tourne en dessous de sa vitesse nominale. C'est le réglage sûr par défaut ; pour la pleine vitesse, activez XMP (cartes Intel) ou DOCP / EXPO (cartes AMD) dans le BIOS.",
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Pour lister chaque barrette de mémoire, Cairnstone a besoin de dmidecode - un petit outil Debian qui lit la liste de la carte mère."
 });

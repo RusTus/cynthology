@@ -265,6 +265,41 @@ def graphics() -> list[dict]:
     return out
 
 
+GPU_Q = "name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw,driver_version,pci.bus_id"
+
+
+def parse_smi(text: str) -> list[dict]:
+    """nvidia-smi's CSV (GPU_Q, noheader, nounits) as [{name, mem_total, mem_used (MiB), busy %, temp °C, watts,
+    driver, slot}] - a value a card doesn't report ("[N/A]") is None. (pure; unit tested)"""
+    def num(v):
+        try:
+            return float(v)
+        except ValueError:
+            return None
+    out = []
+    for line in text.strip().splitlines():
+        f = [x.strip() for x in line.split(",")]
+        if len(f) < 8:
+            continue
+        out.append({"name": f[0], "mem_total": num(f[1]), "mem_used": num(f[2]), "busy": num(f[3]), "temp": num(f[4]),
+                    "watts": num(f[5]), "driver": f[6], "slot": f[7].lower()[-12:]})
+    return out
+
+
+def nvidia_live() -> list[dict]:
+    """Memory, load and temperature of each NVIDIA card (needs its driver; [] without)."""
+    if DEV:
+        return parse_smi("NVIDIA GeForce RTX 3060, 12288, 5321, 37, 54, 41.20, 580.95.05, 00000000:01:00.0")
+    if not shutil.which("nvidia-smi"):
+        return []
+    try:
+        r = subprocess.run(["nvidia-smi", f"--query-gpu={GPU_Q}", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return parse_smi(r.stdout) if r.returncode == 0 else []
+
+
 def secure_boot() -> bool:
     """Secure Boot on? (then a driver built here, like NVIDIA's, only loads once its key is enrolled)"""
     import glob
@@ -563,6 +598,142 @@ def boot() -> None:
     set_wake_alarm(cfg)
 
 
+# ---------- System details (like CPU-Z): processor, memory sticks, motherboard, BIOS ----------
+
+def parse_lscpu(data: dict) -> dict:
+    """lscpu -J (fields may be nested) -> the processor's details. (pure; unit tested)"""
+    f: dict = {}
+
+    def walk(items):
+        for it in items or []:
+            f.setdefault(it.get("field", "").rstrip(":"), it.get("data", ""))
+            walk(it.get("children"))
+    walk(data.get("lscpu"))
+
+    def n(k):
+        try:
+            return int(float(f.get(k) or 0))
+        except ValueError:
+            return 0
+    sockets, cores, tpc = n("Socket(s)") or 1, n("Core(s) per socket"), n("Thread(s) per core") or 1
+    caches = {k.split()[0]: re.sub(r"\s*\(.*\)", "", v or "") for k, v in f.items() if re.match(r"^L[1-3][di]?( cache)?$", k) and v}
+    return {"model": f.get("Model name", ""), "sockets": sockets, "cores": cores * sockets, "threads": cores * sockets * tpc,
+            "max_mhz": n("CPU max MHz"), "caches": caches,
+            "virtualization": f.get("Virtualization", "")}
+
+
+def parse_dmi(text: str) -> list[dict]:
+    """dmidecode output -> one dict per record (key: value lines). Serial numbers are left out. (pure; unit tested)"""
+    out, cur = [], None
+    for line in text.splitlines():
+        if line.startswith("Handle "):
+            cur = {}
+            out.append(cur)
+        elif cur is not None and line.startswith("\t") and not line.startswith("\t\t") and ":" in line:
+            k, v = line.strip().split(":", 1)
+            if "serial" not in k.lower() and "asset tag" not in k.lower():
+                cur[k.strip()] = v.strip()
+    return [r for r in out if r]
+
+
+def _junk(v: str) -> str:
+    return "" if not v or v.lower() in ("unknown", "not specified", "none", "to be filled by o.e.m.", "default string",
+                                        "not provided", "undefined") else v
+
+
+def memory_slots(text: str) -> list[dict]:
+    """dmidecode -t 17 -> every memory slot: {slot, size, type, speed, maker, part} (size "" = empty). (pure)"""
+    slots = []
+    for r in parse_dmi(text):
+        if "Size" not in r:
+            continue
+        size = "" if r["Size"].lower().startswith("no module") else r["Size"]
+        slots.append({"slot": _junk(r.get("Locator", "")) or _junk(r.get("Bank Locator", "")), "size": size,
+                      "type": _junk(r.get("Type", "")) if size else "", "form": _junk(r.get("Form Factor", "")) if size else "",
+                      "speed": _junk(r.get("Configured Memory Speed", "") or r.get("Configured Clock Speed", "")) if size else "",
+                      "rated": _junk(r.get("Speed", "")) if size else "",
+                      "maker": _junk(r.get("Manufacturer", "")) if size else "", "part": _junk(r.get("Part Number", "")) if size else ""})
+    return slots
+
+
+def _dmidecode(t: str) -> str:
+    try:
+        return subprocess.run(["dmidecode", "-t", t], capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _sysid(name: str) -> str:
+    try:
+        return _junk(open(f"/sys/class/dmi/id/{name}").read().strip())
+    except OSError:
+        return ""
+
+
+DEV_DMI17 = """Handle 0x0040, DMI type 17, 92 bytes
+Memory Device
+\tSize: 16 GB
+\tForm Factor: DIMM
+\tLocator: DIMM_A1
+\tType: DDR4
+\tSpeed: 3200 MT/s
+\tManufacturer: Corsair
+\tSerial Number: 00000000
+\tPart Number: CMK32GX4M2E3200C16
+\tConfigured Memory Speed: 2133 MT/s
+
+Handle 0x0041, DMI type 17, 92 bytes
+Memory Device
+\tSize: No Module Installed
+\tLocator: DIMM_A2
+
+Handle 0x0042, DMI type 17, 92 bytes
+Memory Device
+\tSize: 16 GB
+\tForm Factor: DIMM
+\tLocator: DIMM_B1
+\tType: DDR4
+\tSpeed: 3200 MT/s
+\tManufacturer: Corsair
+\tPart Number: CMK32GX4M2E3200C16
+\tConfigured Memory Speed: 2133 MT/s
+
+Handle 0x0043, DMI type 17, 92 bytes
+Memory Device
+\tSize: No Module Installed
+\tLocator: DIMM_B2
+"""
+
+
+@router.get("/details")
+def details(_=Depends(require_admin)):
+    try:
+        cpu = parse_lscpu(json.loads(subprocess.run(["lscpu", "-J"], capture_output=True, text=True, timeout=10).stdout or "{}"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        cpu = {}
+    tool = DEV or bool(shutil.which("dmidecode"))
+    slots = memory_slots(DEV_DMI17 if DEV else _dmidecode("17")) if tool else []
+    arr = [{"Maximum Capacity": "128 GB"}] if DEV else parse_dmi(_dmidecode("16")) if tool else []
+    return {"cpu": cpu, "memory_total": psutil.virtual_memory().total, "tool": tool, "slots": slots,
+            "max_memory": next((_junk(r.get("Maximum Capacity", "")) for r in arr if r.get("Maximum Capacity")), ""),
+            "board": {"maker": _sysid("board_vendor"), "model": _sysid("board_name"), "version": _sysid("board_version")}
+            if not DEV else {"maker": "ASUSTeK COMPUTER INC.", "model": "PRIME B560M-A", "version": "Rev 1.xx"},
+            "bios": {"maker": _sysid("bios_vendor"), "version": _sysid("bios_version"), "date": _sysid("bios_date")}
+            if not DEV else {"maker": "American Megatrends Inc.", "version": "1601", "date": "08/24/2023"}}
+
+
+@router.post("/details/tool")
+def details_tool(_=Depends(require_admin)):
+    """Memory sticks need dmidecode (a small Debian tool that reads the motherboard's own list) - installed on request."""
+    if DEV or shutil.which("dmidecode"):
+        return {"ok": True}
+    r = subprocess.run(["apt-get", "install", "-y", "-q", "--no-install-recommends", "dmidecode"], capture_output=True, text=True,
+                       env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"}, timeout=600)
+    if r.returncode != 0:
+        raise HTTPException(500, "couldn't install dmidecode: " + (r.stderr or r.stdout).strip()[-300:])
+    return {"ok": True}
+
+
 # ---------- API ----------
 
 class Entry(BaseModel):
@@ -608,7 +779,7 @@ def get_hw(_=Depends(require_admin)):
             "next_startup": int(nxt_on.timestamp()) if nxt_on else None,
             "alarm_set": wake_alarm() if not DEV else (int(nxt_on.timestamp()) if nxt_on else None),
             "next_shutdown": int(nxt_off.timestamp()) if nxt_off else None,
-            "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state(),
+            "temps": temps, "fans": fans, "graphics": graphics(), "nvidia": nvidia_state(), "gpu_live": nvidia_live(),
             "memtest": memtest_state(), "zram": zram_state(), "ram_mb": psutil.virtual_memory().total // 2**20}
 
 

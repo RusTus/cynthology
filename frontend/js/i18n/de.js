@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3607 entries.
+// Generated from the English UI strings (see i18n.js). 3624 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3606,5 +3606,22 @@ i18nAdd("de", {
 "No NVIDIA graphics card found - the version without one is chosen.": "Keine NVIDIA-Grafikkarte gefunden - die Version ohne Grafikkarte ist gewählt.",
 "Found:": "Gefunden:",
 "the matching version is chosen.": "die passende Version ist gewählt.",
-"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installieren Sie zuerst ihren Treiber unter Systemsteuerung > Hardware & Energie und dann diese App, um die Karte zu nutzen."
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installieren Sie zuerst ihren Treiber unter Systemsteuerung > Hardware & Energie und dann diese App, um die Karte zu nutzen.",
+"Graphics memory": "Grafikspeicher",
+"In use": "Auslastung",
+"Power": "Leistung",
+"NVIDIA driver": "NVIDIA-Treiber",
+"System details": "Systemdetails",
+"Cores / threads": "Kerne / Threads",
+"Top speed": "Höchsttakt",
+"supported": "unterstützt",
+"Installed": "Eingebaut",
+"Most the board takes": "Höchstens auf dem Board",
+"Slots": "Steckplätze",
+"Slot": "Steckplatz",
+"Maker": "Hersteller",
+"Part number": "Teilenummer",
+"rated": "ausgelegt für",
+"The memory runs below its rated speed. That's the safe default; to use the full speed, turn on XMP (Intel boards) or DOCP / EXPO (AMD boards) in the BIOS.": "Der Arbeitsspeicher läuft langsamer als ausgelegt. Das ist die sichere Voreinstellung; für die volle Geschwindigkeit schalten Sie im BIOS XMP (Intel-Boards) bzw. DOCP / EXPO (AMD-Boards) ein.",
+"To list each memory stick, Cairnstone needs dmidecode - a small Debian tool that reads the motherboard's own list.": "Um jedes Speichermodul aufzulisten, braucht Cairnstone dmidecode - ein kleines Debian-Werkzeug, das die Liste des Mainboards ausliest."
 });
