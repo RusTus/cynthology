@@ -493,6 +493,29 @@ def _part(dev: str, n: int) -> str:
     return f"{dev}p{n}" if dev[-1].isdigit() else f"{dev}{n}"
 
 
+def recent_io_errors_text(name: str, label: str, lines: list[str]) -> str:
+    """The message when a drive's new partitions don't show up and the kernel logged errors for it. (pure)"""
+    n = len(lines)
+    return (f"{label} gave {n} read/write error{'s' if n != 1 else ''} while it was being prepared, so the system "
+            f"couldn't use it. The drive - or its cable or port - is most likely failing. Leave {name} out of the pool "
+            f"(or try it on another cable and port), and check its health in Storage Manager > Drives. "
+            f"Latest: {lines[-1][:200]}")
+
+
+def _recent_io_errors(dev: str, minutes: int = 15) -> str:
+    """A plain explanation if the kernel logged I/O errors for this drive in the last few minutes ("" if none)."""
+    name = os.path.basename(dev)
+    try:
+        from . import diskerrors, myhw
+        hits = diskerrors.parse_kernel(diskerrors._journal(time.time() - minutes * 60))
+        port = (myhw.where(name).split("(", 1) + [""])[1].rstrip(")")        # ("SATA 9")
+        mine = [h["line"] for h in hits if re.sub(r"(?<=[a-z])\d+$|(?<=\d)p\d+$", "", h["dev"]) == name
+                or (port and h["dev"].startswith("ata") and myhw.where(h["dev"]).endswith(f"({port})"))]
+        return recent_io_errors_text(name, myhw.where(name), mine) if mine else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _wait_for_parts(dev: str, nums: list[int], timeout: float = 30) -> None:
     """Wait until the kernel shows the new partitions. Drives that held old arrays can be slow to let go of
     their old partition table: ask again (partprobe, then partx) until they appear, or say why not."""
@@ -504,6 +527,9 @@ def _wait_for_parts(dev: str, nums: list[int], timeout: float = 30) -> None:
         if not missing:
             return
         if time.monotonic() > end:
+            sick = _recent_io_errors(dev)
+            if sick:
+                raise RuntimeError(sick)
             raise RuntimeError(f"{os.path.basename(dev)}: the system did not pick up its new partitions "
                                f"({', '.join(missing)}){': ' + why if why else ''}. Restart the NAS and try again.")
         r = subprocess.run(["partprobe", dev], capture_output=True, text=True)

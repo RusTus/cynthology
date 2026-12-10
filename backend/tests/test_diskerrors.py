@@ -77,3 +77,15 @@ def test_kernel_ignores_optical_floppy_loop():
     lines = [(1.0, "I/O error, dev sr0, sector 0 op 0x0:(READ)"), (2.0, "Buffer I/O error on dev fd0, logical block 0"),
              (3.0, "I/O error, dev loop3, sector 8"), (4.0, "I/O error, dev sdb, sector 8")]
     assert [h["dev"] for h in diskerrors.parse_kernel(lines)] == ["sdb"]
+
+
+def test_failing_drive_named_when_its_partitions_dont_appear(monkeypatch):
+    from cairnstone import diskerrors, myhw, storage
+    monkeypatch.setattr(diskerrors, "_journal", lambda since: [
+        (1.0, "kernel: I/O error, dev sdf, sector 2048 op 0x1:(WRITE) flags 0x800 phys_seg 1 prio class 2"),
+        (2.0, "kernel: ata9.00: failed command: WRITE FPDMA QUEUED"),
+        (3.0, "kernel: I/O error, dev sdc, sector 8 op 0x0:(READ)")])
+    monkeypatch.setattr(myhw, "where", lambda name, port=None: {"sdf": "sdf (SATA 9)", "ata9.00": "ata9.00 (SATA 9)"}.get(name, name))
+    msg = storage._recent_io_errors("/dev/sdf")
+    assert msg.startswith("sdf (SATA 9) gave 2 read/write errors") and "Leave sdf out of the pool" in msg
+    assert storage._recent_io_errors("/dev/sda") == ""
