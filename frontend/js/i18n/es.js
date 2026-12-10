@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3668 entries.
+// Generated from the English UI strings (see i18n.js). 3670 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3667,5 +3667,7 @@ i18nAdd("es", {
 "One change at a time - then change the result again for the next one.": "Un cambio cada vez; luego cambie el resultado para el siguiente.",
 "Name who you mean: \"the woman on the left\", \"the dog\".": "Diga a quién se refiere: \"la mujer de la izquierda\", \"el perro\".",
 "Say what should stay: \"keep their faces and clothes the same\".": "Diga qué debe quedarse: \"mantén iguales sus caras y su ropa\".",
-"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "¿No está bien? \"No del todo: reformular\" recupera su texto para cambiar una o dos palabras. Qwen sigue mejor las peticiones sobre personas."
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "¿No está bien? \"No del todo: reformular\" recupera su texto para cambiar una o dos palabras. Qwen sigue mejor las peticiones sobre personas.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't be part of a storage pool or hold an ordinary file system. It isn't broken - it's a special data-centre drive.": "un disco SMR «host-managed»: solo acepta escrituras en orden estricto, así que no puede formar parte de un grupo de almacenamiento ni tener un sistema de archivos normal. No está averiado: es un disco especial para centros de datos.",
+"Host-managed SMR drive - can't be used in a pool (it isn't broken)": "Disco SMR host-managed: no se puede usar en un grupo (no está averiado)"
 });

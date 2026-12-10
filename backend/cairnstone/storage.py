@@ -228,8 +228,23 @@ def list_disks() -> list[dict]:
             "in_use": bool(children) or bool(d.get("fstype")),
             "system": any(m in ("/", "/boot", "/boot/efi") for m in mounts if m),
             "port": ports.get(d["name"]),
+            "zoned": _zoned(d["name"]),
         })
     return disks
+
+
+ZONED_WHY = ("{name} is a host-managed SMR drive (zoned): it only takes writes in strict order, so it can't be part of "
+             "a storage pool or hold an ordinary file system. Build the pool from the other drives.")
+
+
+def _zoned(name: str) -> str:
+    """"host-managed" for drives that only take writes in order (zoned SMR, e.g. HGST Ultrastar HC620 "HSH72...") -
+    no partitions, no RAID, no ordinary file system on them; "host-aware" / "" otherwise."""
+    try:
+        z = open(f"/sys/block/{name}/queue/zoned").read().strip()
+    except OSError:
+        return ""
+    return "" if z == "none" else z
 
 
 @router.get("/disks")
@@ -238,7 +253,8 @@ def disks(_=Depends(current_user)):
     pooled = _pooled_disks()
     out = []
     for d in list_disks():
-        usage = "system" if d["system"] else "pool" if d["name"] in pooled else "foreign" if d["in_use"] else "free"
+        usage = ("system" if d["system"] else "pool" if d["name"] in pooled else "zoned" if d.get("zoned") == "host-managed"
+                 else "foreign" if d["in_use"] else "free")
         out.append({**d, "usage": usage, "pool": pooled.get(d["name"])})
     return out
 
@@ -546,6 +562,8 @@ def _free_disks(names: list[str]) -> dict[str, dict]:
             raise HTTPException(400, f"unknown disk {name}")
         if known[name]["system"] or known[name]["in_use"]:
             raise HTTPException(400, f"disk {name} is in use")
+        if known[name].get("zoned") == "host-managed":
+            raise HTTPException(400, ZONED_WHY.format(name=name))
     return {n: known[n] for n in names}
 
 

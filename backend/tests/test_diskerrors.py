@@ -89,3 +89,17 @@ def test_failing_drive_named_when_its_partitions_dont_appear(monkeypatch):
     msg = storage._recent_io_errors("/dev/sdf")
     assert msg.startswith("sdf (SATA 9) gave 2 read/write errors") and "Leave sdf out of the pool" in msg
     assert storage._recent_io_errors("/dev/sda") == ""
+
+
+def test_host_managed_smr_drive_is_not_offered_for_a_pool(monkeypatch):
+    from fastapi import HTTPException
+    from cairnstone import storage
+    monkeypatch.setattr(storage, "list_disks", lambda: [{"name": "sdf", "size": 14 * 10**12, "system": False, "in_use": False,
+                                                         "zoned": "host-managed", "model": "HGST HSH721414ALE6M0"}])
+    monkeypatch.setattr(storage, "_pooled_disks", lambda: {})
+    assert storage.disks()[0]["usage"] == "zoned"
+    try:
+        storage._free_disks(["sdf"])
+        raise AssertionError("should refuse")
+    except HTTPException as e:
+        assert "host-managed SMR" in e.detail

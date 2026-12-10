@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3608 entries.
+// Generated from the English UI strings (see i18n.js). 3610 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3607,5 +3607,7 @@ i18nAdd("nl", {
 "One change at a time - then change the result again for the next one.": "Eén verandering tegelijk - verander daarna het resultaat voor de volgende.",
 "Name who you mean: \"the woman on the left\", \"the dog\".": "Zeg wie u bedoelt: \"de vrouw links\", \"de hond\".",
 "Say what should stay: \"keep their faces and clothes the same\".": "Zeg wat moet blijven: \"houd hun gezichten en kleding hetzelfde\".",
-"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Niet goed? \"Niet helemaal - anders verwoorden\" haalt uw tekst terug om een woord of twee te veranderen. Qwen volgt verzoeken over mensen het best."
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Niet goed? \"Niet helemaal - anders verwoorden\" haalt uw tekst terug om een woord of twee te veranderen. Qwen volgt verzoeken over mensen het best.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't be part of a storage pool or hold an ordinary file system. It isn't broken - it's a special data-centre drive.": "een host-managed SMR-schijf: die accepteert schrijfacties alleen in strikte volgorde, dus hij kan geen deel uitmaken van een opslagpool of een gewoon bestandssysteem dragen. Hij is niet kapot - het is een speciale datacenterschijf.",
+"Host-managed SMR drive - can't be used in a pool (it isn't broken)": "Host-managed SMR-schijf - niet bruikbaar in een pool (hij is niet kapot)"
 });

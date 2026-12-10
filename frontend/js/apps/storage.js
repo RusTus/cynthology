@@ -495,8 +495,9 @@ async function addDiskDialog(p, pool, spare = false) {
 
 async function createPoolWizard(p) {
   const disks = await API.get("/api/storage/disks");
-  const free = disks.filter((d) => !d.in_use && !d.system);
+  const free = disks.filter((d) => !d.in_use && !d.system && d.usage !== "zoned");
   const leftover = disks.filter((d) => d.usage === "foreign");
+  const zoned = disks.filter((d) => d.usage === "zoned");
   const state = { raid: "shr", disks: new Set(free.map((d) => d.name)), fs: "btrfs", label: "" };
   const raidBox = h("div", { class: "raid-opts" });
   const preview = h("div");
@@ -529,6 +530,8 @@ async function createPoolWizard(p) {
           h("input", { type: "checkbox", checked: true, onchange: (e) => { e.target.checked ? state.disks.add(d.name) : state.disks.delete(d.name); refresh(); } }),
           h("span", {}, `${d.name} – ${d.model || "Unknown"}`), h("span", { class: "muted" }, fmtBytes(d.size)),
           h("span", { class: "pill" }, d.rota ? "HDD" : "SSD"))) : h("p", { class: "muted" }, "No unused drives.")),
+        zoned.length ? h("div", { class: "note", style: "margin-top:8px" }, zoned.map((d) => `${d.name}${d.model ? ` (${d.model})` : ""}`).join(", ") + " - " +
+          t("a host-managed SMR drive: it only takes writes in strict order, so it can't be part of a storage pool or hold an ordinary file system. It isn't broken - it's a special data-centre drive.")) : null,
         leftover.length ? h("div", { class: "note warn", style: "margin-top:8px" },
           `${leftover.map((d) => d.name).join(", ")} still hold${leftover.length > 1 ? "" : "s"} data (e.g. a storage pool from an earlier installation). `,
           "To keep that data, import the pool on the Overview page. To use the drive(s) here, erase them first. ",
@@ -566,6 +569,7 @@ async function storageDisks(p, go) {
     selftest ? h("div", { class: "muted", style: "font-size:12px;margin-bottom:12px" }, t("The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.")) : null,
     h("div", { class: "drive-list" }, disks.map((d) => {
     const [r, cls] = d.system ? ["System drive", "info"] : role[d.name] || (d.usage === "pool" ? [d.pool, "ok"]
+      : d.usage === "zoned" ? [t("Host-managed SMR drive - can't be used in a pool (it isn't broken)"), "warn"]
       : d.usage === "foreign" ? ["Contains data from another system or an earlier installation", "warn"] : ["Not used - available for a pool", ""]);
     const details = h("div", { class: "drive-details hidden" });
     const rowEl = h("div", { class: "drive-row" },

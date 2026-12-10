@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3632 entries.
+// Generated from the English UI strings (see i18n.js). 3634 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3631,5 +3631,7 @@ i18nAdd("de", {
 "One change at a time - then change the result again for the next one.": "Eine Änderung nach der anderen - dann das Ergebnis für die nächste noch einmal ändern.",
 "Name who you mean: \"the woman on the left\", \"the dog\".": "Sagen Sie, wen Sie meinen: \"die Frau links\", \"der Hund\".",
 "Say what should stay: \"keep their faces and clothes the same\".": "Sagen Sie, was bleiben soll: \"Gesichter und Kleidung gleich lassen\".",
-"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Nicht richtig? \"Nicht ganz - umformulieren\" holt Ihren Text zurück, um ein, zwei Wörter zu ändern. Qwen setzt Wünsche zu Personen am besten um."
+"Not right? \"Not quite - reword it\" brings your words back to change a word or two. Qwen follows requests about people best.": "Nicht richtig? \"Nicht ganz - umformulieren\" holt Ihren Text zurück, um ein, zwei Wörter zu ändern. Qwen setzt Wünsche zu Personen am besten um.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't be part of a storage pool or hold an ordinary file system. It isn't broken - it's a special data-centre drive.": "eine Host-managed-SMR-Festplatte: Sie nimmt Schreibvorgänge nur in strikter Reihenfolge an und kann deshalb nicht Teil eines Speicherpools sein oder ein normales Dateisystem tragen. Sie ist nicht defekt - es ist eine spezielle Rechenzentrumsplatte.",
+"Host-managed SMR drive - can't be used in a pool (it isn't broken)": "Host-managed-SMR-Festplatte - nicht in einem Pool nutzbar (sie ist nicht defekt)"
 });
