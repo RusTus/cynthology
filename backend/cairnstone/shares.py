@@ -168,6 +168,8 @@ def write_configs(shares: list[dict]) -> None:
     try:
         from .apps import refresh_media_apps
         refresh_media_apps()               # (Jellyfin/Plex set to "all shared folders" get a new folder too)
+        from .spk import media_share_access_bg
+        media_share_access_bg()            # (and media server packages may read it)
     except Exception as e:  # noqa: BLE001
         print("media apps:", e)
     if os.path.exists(AVAHI_FILE):   # older versions announced Time Machine themselves; Samba does it now

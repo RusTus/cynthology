@@ -712,8 +712,56 @@ def media_access(name: str, user: str) -> None:
             run(["usermod", "-aG", g, user], check=False)
 
 
+MEDIA_SERVERS = MEDIA_PKGS - {"ffmpeg", "ffmpeg6", "ffmpeg7", "ffmpeg8"}
+
+
+def _media_users() -> list[str]:
+    out = []
+    if DEV or not os.path.isdir(PKG_DIR):
+        return out
+    for name in os.listdir(PKG_DIR):
+        if name.lower() in MEDIA_SERVERS:
+            try:
+                user = _privilege(_pkg_path(name), name)[0]
+            except HTTPException:
+                continue
+            if subprocess.run(["id", user], capture_output=True).returncode == 0:
+                out.append(user)
+    return out
+
+
+def media_share_access(users: list[str] | None = None) -> list[str]:
+    """Media server packages (Jellyfin, Plex, Emby from the package sources) may read every shared folder, as on a
+    Synology - a package account is outside the users group, so without its own entry it sees the shared folders'
+    names but can't open them. Read only; the docker folder (app passwords) and homes are left out. Each folder
+    is done once (its own entry is checked first), so a big library isn't walked again at every start."""
+    from . import shares as shares_mod
+    done = []
+    for user in users if users is not None else _media_users():
+        for sh in shares_mod.load():
+            path = sh.get("path") or ""
+            if sh.get("homes") or sh["name"] == "docker" or not os.path.isdir(path) or os.path.islink(path):
+                continue
+            acl = subprocess.run(["getfacl", "-cp", path], capture_output=True, text=True).stdout
+            if re.search(rf"^user:{re.escape(user)}:", acl, re.M):
+                continue
+            try:
+                shares_mod.setfacl_tree(["-m", f"u:{user}:rX,d:u:{user}:rX"], path)
+                done.append(f"{user}:{sh['name']}")
+            except Exception as e:  # noqa: BLE001
+                print("media access:", sh["name"], e)
+    return done
+
+
+def media_share_access_bg() -> None:
+    import threading
+    if not DEV:
+        threading.Thread(target=media_share_access, name="media-share-access", daemon=True).start()
+
+
 def ensure_media_access() -> None:
     """At startup: also for media packages installed before this existed."""
+    media_share_access_bg()
     if DEV or not os.path.isdir(PKG_DIR):
         return
     for name in os.listdir(PKG_DIR):
@@ -724,6 +772,8 @@ def ensure_media_access() -> None:
                 continue
             if subprocess.run(["id", user], capture_output=True).returncode == 0:
                 media_access(name, user)
+    if name.lower() in MEDIA_SERVERS:
+        media_share_access_bg()
 
 
 def _fresh_install(d: str, info: dict, wizard: dict) -> dict:

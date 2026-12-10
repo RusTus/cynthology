@@ -52,3 +52,21 @@ def test_new_shared_folder_reaches_apps_set_to_all(tmp_path, monkeypatch):
     monkeypatch.setattr(apps, "_share_list", lambda: [{"name": "MOVIES", "path": "/volume1/MOVIES"}])
     apps.refresh_media_apps()
     assert "/volume1/TV" in (d / "compose.yaml").read_text() and len(jobs) == 1   # (chosen by hand: left alone)
+
+
+def test_media_packages_may_read_shared_folders(tmp_path, monkeypatch):
+    import subprocess
+    from cairnstone import shares, spk
+    for n in ("MOVIES", "docker", "home", "TV"):
+        (tmp_path / n).mkdir()
+    monkeypatch.setattr(shares, "load", lambda: [{"name": "MOVIES", "path": str(tmp_path / "MOVIES")},
+                                                 {"name": "docker", "path": str(tmp_path / "docker")},
+                                                 {"name": "homes", "homes": True, "path": str(tmp_path / "home")},
+                                                 {"name": "TV", "path": str(tmp_path / "TV")}])
+    has = {str(tmp_path / "TV")}                                           # (TV already has the entry)
+    monkeypatch.setattr(spk.subprocess, "run", lambda cmd, **k: subprocess.CompletedProcess(
+        cmd, 0, stdout="user:sc-jellyfin:r-x\n" if cmd[-1] in has else "user::rwx\n"))
+    calls = []
+    monkeypatch.setattr(shares, "setfacl_tree", lambda args, path: calls.append((args, path)))
+    assert spk.media_share_access(["sc-jellyfin"]) == ["sc-jellyfin:MOVIES"]
+    assert calls == [(["-m", "u:sc-jellyfin:rX,d:u:sc-jellyfin:rX"], str(tmp_path / "MOVIES"))]
