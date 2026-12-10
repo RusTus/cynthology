@@ -131,6 +131,7 @@ def test_pool_in_use_by_data_outside_shared_folders(tmp_path, monkeypatch):
     (m / "lost+found").mkdir()
     (m / ".cynthology-work").mkdir()
     (m / ".cynthology-work" / "tmp").write_bytes(b"scratch")
+    (m / ".cynthology-pool.json").write_text("{}")        # (the NAS's own name tag on the pool: not the owner's data)
     monkeypatch.setattr(storage, "DEV", True)
     from cairnstone import shares
     monkeypatch.setattr(shares, "load", lambda: [{"name": "Media", "path": str(m / "Media")}])

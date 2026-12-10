@@ -2471,7 +2471,9 @@ def pool_users(pool: dict) -> list[str]:
     return out
 
 
-POOL_SCRATCH = {"lost+found", ".cynthology-work", "@cynthology"}   # (@cynthology: copies of the settings, also kept on other pools)
+POOL_SCRATCH = {"lost+found", ".cynthology-work", "@cynthology", "@cyn-uploads", POOL_META}
+# (@cynthology: copies of the settings, also kept on other pools; @cyn-uploads: unfinished uploads;
+#  POOL_META: the pool's own name tag, written by the NAS - none of them is the owner's data)
 POOL_DATA = {"@vms": "virtual machines", "@mail": "the mail server's mailboxes", "@cyn-dav": "calendars and contacts",
              "@docker": "Docker's data (Container Manager)", "@vault": "the Backup Vault's data"}
 
