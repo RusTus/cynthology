@@ -141,8 +141,134 @@ async function storageOverview(p, go) {
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, fmtBytes(used)), h("div", { class: "muted" }, "used")),
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, String(pools.length)), h("div", { class: "muted" }, "storage pool(s)")),
       h("div", { class: "stat" }, h("div", { class: "stat-num" }, String(disks.filter((d) => !d.system).length)), h("div", { class: "muted" }, "data drive(s)"))) : null,
-    h("div", { class: "cards", style: "margin-top:14px" }, pools.map((x) => poolCard(x, fc && fc.volumes.find((v) => v.id === x.id || v.label === x.label)))),
+    h("div", { class: "cards", style: "margin-top:14px" }, pools.map((x) => poolCard(x, fc && fc.volumes.find((v) => v.id === x.id || v.label === x.label), go))),
+    h("div", { class: "sm-two" }, bayPanel(disks, pools, go), upcomingPanel(go)),
     fc ? forecastCard(fc, go) : null);
+}
+
+// ---------- overview: a picture of the NAS with a light per drive (or the owner's own photo with live pins) ----------
+
+// Each drive's role and light: pool member (the pool's state), hot spare, failed, not used...
+function driveRoles(disks, pools) {
+  const role = {};
+  for (const x of pools) {
+    const c = statusClass(x.status);
+    x.disks.forEach((d) => (role[d] = { text: x.label, cls: c === "bad" ? "bad" : c === "warn" ? "warn" : "ok" }));
+    (x.spares || []).forEach((d) => (role[d] = { text: `${t("Hot spare")} · ${x.label}`, cls: "info" }));
+    (x.failed || []).forEach((d) => (role[d] = { text: `${t("Failed")} · ${x.label}`, cls: "bad" }));
+  }
+  for (const d of disks) {
+    if (role[d.name]) continue;
+    role[d.name] = d.system ? { text: t("System drive"), cls: "info" }
+      : d.usage === "zoned" ? { text: t("Host-managed SMR drive"), cls: "idle" }
+      : d.usage === "foreign" ? { text: t("Holds data from another system"), cls: "warn" }
+      : { text: t("Not used"), cls: "idle" };
+  }
+  return role;
+}
+
+let SM_PICK = null;     // the drive to open when the Drives page draws (clicked on the overview picture)
+
+function bayPanel(disks, pools, go) {
+  const panel = h("div", { class: "card sm-panel" }, h("div", { class: "sm-panel-head" }, h("b", {}, t("Drives in this NAS"))));
+  const open = (d) => { SM_PICK = d.name; go("drives"); };
+  const role = driveRoles(disks, pools);
+  const isM2 = (d) => d.port?.kind === "nvme" || d.name.startsWith("nvme");
+  const bays = disks.filter((d) => !isM2(d) && !d.system).sort((a, b) => (a.port?.n ?? 99) - (b.port?.n ?? 99) || a.name.localeCompare(b.name));
+  const m2 = disks.filter(isM2);
+  const temps = {};
+  const tip = (d) => [`${d.name} · ${d.model || t("Unknown model")} · ${fmtBytes(d.size)}`, role[d.name].text, d.port ? d.port.label : ""].filter(Boolean).join("\n");
+  const bay = (d, i) => {
+    const tt = h("span", { class: "sm-bay-temp" });
+    temps[d.name] = tt;
+    return h("button", { class: `sm-bay s-${role[d.name].cls}`, title: tip(d), onclick: () => open(d) },
+      h("i", { class: "sm-led" }), h("span", { class: "sm-bay-grip" }), h("b", {}, d.port ? portShort(d.port).replace(/^SATA /, "") : String(i + 1)), tt);
+  };
+  const drawn = h("div", { class: "sm-picture" },
+    bays.length ? h("div", { class: "sm-chassis" },
+      h("div", { class: "sm-chassis-name", id: "sm-host" }, t("This NAS")),
+      h("div", { class: "sm-bays", style: `grid-template-columns:repeat(${Math.min(bays.length, 8)}, 1fr)` }, bays.map(bay)),
+      h("div", { class: "sm-feet" }, h("span"), h("span"))) : h("p", { class: "muted" }, t("No data drives yet.")),
+    m2.length ? h("div", { class: "sm-m2" }, h("div", { class: "sm-chassis-name" }, t("M.2 slots")),
+      h("div", { class: "sm-m2-board" }, m2.map((d, i) => h("button", { class: `sm-stick s-${role[d.name].cls}`, title: tip(d), onclick: () => open(d) },
+        h("i", { class: "sm-led" }), h("b", {}, String(i + 1)))))) : null);
+  const legend = h("div", { class: "sm-legend muted" },
+    [["ok", "In a healthy pool"], ["warn", "Needs attention"], ["bad", "Failed"], ["info", "Spare or system"], ["idle", "Not used"]]
+      .map(([c, l]) => h("span", {}, h("i", { class: `sm-dot s-${c}` }), t(l))));
+  const body = h("div", {}, drawn, legend);
+  panel.append(body);
+  API.get("/api/system/info").then((i) => { const el = panel.querySelector("#sm-host"); if (el && i.hostname) el.textContent = i.hostname; }).catch(() => {});
+  for (const d of bays) {
+    API.get(`/api/storage/disks/${d.name}/smart?let_sleep=true`).then((s) => {
+      temps[d.name].textContent = s.asleep ? "💤" : s.temperature != null ? `${s.temperature}°` : "";
+      if (s.temperature >= 55) temps[d.name].classList.add("hot");
+    }).catch(() => {});
+  }
+  // Their own photo, when they have put one in My hardware (drive bays first, then the case, then the board)
+  API.get("/api/myhardware").then(async (m) => {
+    const ph = ["bays", "case", "board"].map((k) => m.photos.find((x) => x.id === k && x.has && x.pins.some((q) => ["sata", "card", "nvme"].includes(q.kind)))).find(Boolean);
+    if (!ph) return;
+    const r = await fetch(`/api/myhardware/photos/${ph.id}?v=${ph.v}`, { headers: { Authorization: `Bearer ${API.token}` } });
+    if (!r.ok) return;
+    const img = h("img", { src: URL.createObjectURL(await r.blob()), alt: "", draggable: false });
+    const layer = h("div", { class: "myhw-pins" });
+    for (const pin of ph.pins) {
+      const dr = m.live.ports[pin.bind];
+      const drive = ["sata", "card", "nvme"].includes(pin.kind);
+      if (!drive && pin.kind !== "fan") continue;
+      const f = pin.kind === "fan" ? m.live.fans[pin.bind] : null;
+      const st = drive ? (dr ? dr.status : "empty") : (!f ? "idle" : f.rpm === 0 ? "warn" : "ok");
+      const val = drive ? (dr ? (dr.asleep ? t("asleep") : dr.temp != null ? `${dr.temp}°` : dr.drive) : t("empty")) : f?.rpm != null ? `${f.rpm} rpm` : "-";
+      const label = pin.label || (drive ? myhwShort(pin.bind) : f?.label || t("Fan"));
+      const crowd = ph.pins.some((q) => q !== pin && Math.abs(q.x - pin.x) < 0.14 && Math.abs(q.y - pin.y) < 0.05);
+      const d = dr && disks.find((x) => x.name === dr.drive);
+      layer.append(h("div", { class: `myhw-pin s-${st}${crowd ? " crowd" : ""}${pin.x > 0.6 ? " left" : ""}`, style: `left:${pin.x * 100}%;top:${pin.y * 100}%`,
+        title: [label, ...(dr ? [`${dr.drive} · ${dr.model || ""} · ${fmtBytes(dr.size)}`, ...(dr.alerts || [])] : [])].join("\n"),
+        onclick: () => (d ? open(d) : openControl("myhw")) },
+        h("i"), h("span", { class: "tag", translate: "no" }, h("b", {}, label), h("em", {}, val))));
+    }
+    const photo = h("div", { class: "sm-photo" }, h("div", { class: "myhw-frame" }, img, layer));
+    let showPhoto = true;
+    try { showPhoto = localStorage.getItem("sm-picture") !== "drawn"; } catch { /* (private window) */ }
+    const flip = h("button", { class: "btn small" });
+    const apply = () => {
+      body.replaceChildren(showPhoto ? photo : drawn, showPhoto ? null : legend);
+      flip.textContent = showPhoto ? t("Show drawing") : t("Show my photo");
+    };
+    flip.onclick = () => { showPhoto = !showPhoto; try { localStorage.setItem("sm-picture", showPhoto ? "photo" : "drawn"); } catch { /* */ } apply(); };
+    panel.querySelector(".sm-panel-head").append(flip, h("button", { class: "btn small", onclick: () => openControl("myhw") }, t("Edit pins")));
+    apply();
+  }).catch(() => {});
+  return panel;
+}
+
+// ---------- overview: when the routine checks run next ----------
+function whenText(ts) {
+  const days = Math.round((ts * 1000 - Date.now()) / 86400000);
+  const date = new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return days <= 0 ? t("today or tomorrow") : days === 1 ? `${t("tomorrow")} (${date})` : `${t("in")} ${days} ${t("days")} (${date})`;
+}
+
+function upcomingPanel(go) {
+  const list = h("div", { class: "sm-upcoming" }, h("span", { class: "muted" }, t("Loading…")));
+  const panel = h("div", { class: "card sm-panel" }, h("div", { class: "sm-panel-head" }, h("b", {}, t("Coming up"))), list,
+    h("div", { class: "muted", style: "font-size:12px;margin-top:10px" },
+      t("Both run on their own, at low priority, and the NAS stays usable. Change them on a pool's page and on Drives.")));
+  API.get("/api/storage/upcoming").then((u) => {
+    const row = (icon, what, when, off, key) => h("button", { class: "sm-up-row" + (off ? " off" : ""), onclick: () => go(key) },
+      h("span", { class: "sm-up-icon" }, icon), h("span", { style: "flex:1" }, h("b", {}, what), h("div", { class: "muted" }, when)));
+    const rows = [];
+    if (u.scrub_schedule === "off") rows.push(row("🧹", t("Data scrubbing"), t("Off"), true, "pools"));
+    for (const s of u.scrub) rows.push(row("🧹", `${t("Data scrubbing")} · ${s.label}`,
+      s.running ? t("Running now") : `${whenText(s.next)} · ${t(u.scrub_schedule === "quarterly" ? "every 3 months" : "every month")}`, false, `pool:${s.pool}`));
+    if (!u.smart_on) rows.push(row("🩺", t("Drive self-tests"), t("Off"), true, "drives"));
+    else {
+      rows.push(row("🩺", t("Quick self-test, every drive"), `${whenText(u.short)} · ${t("every week")}`, false, "drives"));
+      rows.push(row("🔬", t("Full self-test, every drive"), `${whenText(u.long)} · ${t("every month")}`, false, "drives"));
+    }
+    list.replaceChildren(...(rows.length ? rows : [h("span", { class: "muted" }, t("Nothing scheduled."))]));
+  }).catch(() => list.replaceChildren(h("span", { class: "muted" }, "-")));
+  return panel;
 }
 
 // Forecasts (forecast.py): when each volume fills up, drives whose warning signs are rising.
@@ -418,18 +544,19 @@ function cacheWizard(x, free, reload) {
     }, "primary"]]);
 }
 
-function poolCard(x, fcv) {
+function poolCard(x, fcv, go) {
   const pct = x.total ? Math.round((x.used / x.total) * 100) : 0;
   const cls = statusClass(x.status);
-  return h("div", { class: "card" },
-    h("div", {}, h("b", {}, x.label), " ", h("span", { class: "pill " + cls }, x.status)),
-    h("div", { class: "muted" }, `${x.mount} · ${RAID_LABEL[x.raid] || x.raid} · ${(x.fs || "btrfs").toUpperCase()}`),
-    h("div", { class: "bar" }, h("div", { style: `width:${pct}%` })),
-    h("div", { class: "muted" }, `${fmtBytes(x.used)} used of ${fmtBytes(x.total)}`),
-    fcWhen(fcv),
-    h("div", { class: "muted" }, `Drives: ${x.disks.join(", ")}`),
-    x.spares?.length ? h("div", { class: "muted" }, `Hot spare: ${x.spares.join(", ")}`) : null,
-    x.failed?.length ? h("div", { class: "err" }, `Failed: ${x.failed.join(", ")}`) : null);
+  return h("div", { class: "card sm-vol" + (go ? " click" : ""), onclick: go ? () => go(`pool:${x.id}`) : null },
+    h("div", { class: "sm-vol-icon" }, svgIcon("storage", 22), h("span", { class: "dot-status " + cls })),
+    h("div", { style: "flex:1;min-width:0" },
+      h("div", {}, h("b", {}, x.label), " ", h("span", { class: "pill " + cls }, x.status)),
+      h("div", { class: "muted", style: "font-size:12px" }, `${x.mount} · ${RAID_LABEL[x.raid] || x.raid} · ${(x.fs || "btrfs").toUpperCase()} · ${x.disks.length} ${t(x.disks.length === 1 ? "drive" : "drives")}`),
+      h("div", { class: "bar", style: "margin:8px 0 4px" }, h("div", { style: `width:${pct}%` })),
+      h("div", { style: "font-size:13px" }, h("span", { class: "sm-used" }, fmtBytes(x.used)), h("span", { class: "muted" }, ` ${t("used")}  |  ${fmtBytes(Math.max(0, x.total - x.used))} ${t("free")}`)),
+      fcWhen(fcv),
+      x.spares?.length ? h("div", { class: "muted", style: "font-size:12px" }, `${t("Hot spare")}: ${x.spares.join(", ")}`) : null,
+      x.failed?.length ? h("div", { class: "err" }, `${t("Failed")}: ${x.failed.join(", ")}`) : null));
 }
 
 const RAID_LABEL = { basic: "Basic", raid0: "RAID 0", raid1: "RAID 1", raid5: "RAID 5", raid6: "RAID 6", raid10: "RAID 10", shr: "SHR", shr2: "SHR-2" };
@@ -445,31 +572,51 @@ const RAID_HELP = {
 };
 
 async function storagePools(p) {
-  const pools = await API.get("/api/storage/pools");
-  p.append(h("h2", {}, "Storage Pools"),
-    h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: () => createPoolWizard(p) }, "+ Create")),
-    pools.length ? h("table", {},
-      h("tr", {}, h("th", {}, "Name"), h("th", {}, "Type"), h("th", {}, "Drives"), h("th", {}, "Capacity"), h("th", {}, "Status"), h("th", {})),
-      pools.map((x) => h("tr", {},
-        h("td", {}, h("b", {}, x.label), h("div", { class: "muted" }, x.mount)),
-        h("td", {}, RAID_LABEL[x.raid], h("div", { class: "muted" }, (x.fs || "btrfs").toUpperCase())),
-        h("td", {}, x.disks.join(", "),
-          x.spares?.length ? h("div", { class: "muted" }, "Hot spare: ", x.spares.map((d) => h("span", {}, d, " ",
-            h("a", { href: "#", title: "Remove hot spare", onclick: async (e) => {
-              e.preventDefault();
-              if (!confirm(`Remove hot spare ${d} from ${x.label}?`)) return;
-              await act(() => API.post(`/api/storage/pools/${x.id}/spare/remove`, { disk: d }), "Hot spare removed"); p.replaceChildren(); storagePools(p);
-            } }, "✕")))) : null,
-          x.failed?.length ? h("div", { class: "err" }, `Failed: ${x.failed.join(", ")} `,
-            h("a", { href: "#", onclick: async (e) => { e.preventDefault(); await act(() => API.post(`/api/storage/pools/${x.id}/remove-failed`), "Failed drive detached - you can pull it now"); p.replaceChildren(); storagePools(p); } }, "Detach")) : null),
-        h("td", {}, fmtBytes(x.total)),
-        h("td", {}, h("span", { class: "pill " + statusClass(x.status) }, x.status),
-          x.status.startsWith("optimizing") ? h("div", { class: "muted", style: "font-size:12px" }, "first sync - the pool is ready to use") : null,
-          x.status.startsWith("expanding") ? h("div", { class: "muted", style: "font-size:12px" }, "growing onto the new drive - usable meanwhile") : null),
-        h("td", {},
-          h("button", { class: "btn", onclick: () => addDiskDialog(p, x) }, x.status === "degraded" ? "Repair" : "Add drive"), " ",
-          ["raid0", "basic"].includes(x.raid) ? null : h("button", { class: "btn", onclick: () => addDiskDialog(p, x, true) }, "Add hot spare"), " ",
-          x.fs !== "ext4" ? h("button", { class: "btn", onclick: () => act(() => API.post(`/api/storage/pools/${x.id}/scrub`), "Data scrub started") }, "Scrub") : null))))
+  const [pools, disks] = await Promise.all([API.get("/api/storage/pools"), API.get("/api/storage/disks").catch(() => [])]);
+  const reload = () => { p.replaceChildren(); storagePools(p); };
+  const byName = Object.fromEntries(disks.map((d) => [d.name, d]));
+  const role = driveRoles(disks, pools);
+  p.append(h("div", { style: "display:flex;align-items:center;gap:10px" }, h("h2", { style: "flex:1" }, t("Storage Pools")),
+    h("button", { class: "btn primary", onclick: () => createPoolWizard(p) }, "+ " + t("Create"))),
+    pools.length ? h("div", { class: "sm-pools" }, pools.map((x) => {
+      const pct = x.total ? Math.round((x.used / x.total) * 100) : 0;
+      const cls = statusClass(x.status);
+      const members = [...x.disks.map((d) => [d, t("Data")]), ...(x.spares || []).map((d) => [d, t("Hot spare")]), ...(x.failed || []).map((d) => [d, t("Failed")])];
+      const drv = (name, what) => {
+        const d = byName[name] || { name };
+        const r = role[name] || { cls: "idle" };
+        return h("tr", {},
+          h("td", {}, h("span", { class: `sm-dot s-${r.cls}` }), " ", h("b", {}, name)),
+          h("td", { class: "muted" }, d.port ? portShort(d.port) : "-"),
+          h("td", {}, d.model || "-"), h("td", {}, d.size ? fmtBytes(d.size) : "-"),
+          h("td", {}, what === t("Hot spare") ? h("span", {}, what, " ", h("a", { href: "#", title: t("Remove hot spare"), onclick: async (e) => {
+            e.preventDefault();
+            if (!confirm(`Remove hot spare ${name} from ${x.label}?`)) return;
+            await act(() => API.post(`/api/storage/pools/${x.id}/spare/remove`, { disk: name }), "Hot spare removed"); reload();
+          } }, "✕")) : what === t("Failed") ? h("span", { class: "err" }, what, " ", h("a", { href: "#", onclick: async (e) => {
+            e.preventDefault(); await act(() => API.post(`/api/storage/pools/${x.id}/remove-failed`), "Failed drive detached - you can pull it now"); reload();
+          } }, t("Detach"))) : what));
+      };
+      return h("div", { class: "card sm-pool" },
+        h("div", { class: "sm-pool-head" },
+          h("div", { class: "sm-vol-icon" }, svgIcon("storage", 22), h("span", { class: "dot-status " + cls })),
+          h("div", { style: "flex:1;min-width:0" },
+            h("div", {}, h("a", { href: "#", class: "sm-pool-name", onclick: (e) => { e.preventDefault(); p.closest(".window")?.querySelector(`.side [data-k="pool:${x.id}"]`)?.click(); } }, x.label),
+              " ", h("span", { class: "pill " + cls }, x.status)),
+            h("div", { class: "muted", style: "font-size:12px" }, `${x.mount} · ${RAID_LABEL[x.raid] || x.raid} · ${(x.fs || "btrfs").toUpperCase()}`),
+            x.status.startsWith("optimizing") ? h("div", { class: "muted", style: "font-size:12px" }, t("first sync - the pool is ready to use")) : null,
+            x.status.startsWith("expanding") ? h("div", { class: "muted", style: "font-size:12px" }, t("growing onto the new drive - usable meanwhile")) : null),
+          h("div", { class: "sm-pool-use" },
+            h("div", { style: "font-size:13px" }, h("span", { class: "sm-used" }, fmtBytes(x.used)), h("span", { class: "muted" }, ` ${t("used")}  |  ${fmtBytes(Math.max(0, x.total - x.used))} ${t("free")}`)),
+            h("div", { class: "bar", style: "margin-top:6px" }, h("div", { style: `width:${pct}%` })))),
+        h("table", { class: "sm-drive-table" },
+          h("tr", {}, h("th", {}, t("Drive")), h("th", {}, t("Port")), h("th", {}, t("Model")), h("th", {}, t("Size")), h("th", {}, t("Role"))),
+          members.map(([n, w]) => drv(n, w))),
+        h("div", { class: "toolbar", style: "margin:10px 0 0" },
+          h("button", { class: "btn", onclick: () => addDiskDialog(p, x) }, x.status === "degraded" ? t("Repair") : t("Add drive")),
+          ["raid0", "basic"].includes(x.raid) ? null : h("button", { class: "btn", onclick: () => addDiskDialog(p, x, true) }, t("Add hot spare")),
+          x.fs !== "ext4" ? h("button", { class: "btn", onclick: () => act(() => API.post(`/api/storage/pools/${x.id}/scrub`), "Data scrub started") }, t("Scrub now")) : null));
+    }))
       : h("p", { class: "muted" }, "No storage pools yet. Click Create to set up your drives."));
 }
 
@@ -582,7 +729,7 @@ async function storageDisks(p, go) {
         const kv = (k, ...v) => h("div", {}, h("span", { class: "muted" }, k + ": "), ...v);
         details.replaceChildren(kv("Device", h("span", { class: "mono" }, d.path)), kv("Serial", d.serial || "-"), kv("Type", d.rota ? "Hard drive" : "SSD"),
           kv(t("Plugged into"), d.port ? d.port.label : t("not known"), myhwPortKey(d.port) ? h("a", { href: "#", style: "margin-left:10px",
-            onclick: (e) => { e.preventDefault(); openControl("myhw", myhwPortKey(d.port)); } }, t("Show on my photo")) : null), locateRow(d),
+            onclick: (e) => { e.preventDefault(); openControl("myhw", myhwPortKey(d.port)); } }, t("Show on my photo")) : null), locateRow(d), speedRow(d),
           s.supported ? [kv("SMART", h("span", { class: "pill " + (s.passed ? "ok" : "bad") }, s.passed ? "Passed" : "FAILING")),
             kv("Temperature", s.temperature != null ? `${s.temperature} °C` : "-"), kv("Power-on hours", s.power_on_hours ?? "-"),
             kv("Reallocated sectors", s.reallocated ?? "-"),
@@ -603,8 +750,36 @@ async function storageDisks(p, go) {
         d.usage === "foreign" ? h("button", { class: "btn danger", onclick: (e) => { e.stopPropagation(); eraseDrives([d.name], () => go("drives")); } }, "Erase") : null,
         h("span", { class: "muted" }, "⌄")),
       details);
+    if (SM_PICK === d.name) setTimeout(() => { rowEl.querySelector(".drive-main").click(); rowEl.scrollIntoView({ block: "center" }); rowEl.classList.add("picked"); }, 50);
     return rowEl;
   })));
+  SM_PICK = null;
+}
+
+// Read speed: start, middle and end of the drive (hard drives are fastest at the start), plus small random reads.
+function speedRow(d) {
+  const out = h("div", { class: "sm-speed" });
+  const show = (r) => {
+    if (r.state === "running") {
+      const left = Math.max(0, Math.round(r.started + r.seconds - Date.now() / 1000));
+      out.replaceChildren(h("span", { class: "spinner" }), ` ${t("Reading from")} ${d.name}… ${left} s`);
+      setTimeout(() => API.get(`/api/storage/disks/${d.name}/speedtest`).then(show).catch(() => {}), 1500);
+      return;
+    }
+    if (r.state === "failed") return out.replaceChildren(h("span", { class: "err" }, r.error || t("The test failed")));
+    if (r.state !== "done") return out.replaceChildren();
+    const top = Math.max(r.start, r.middle, r.end, 1);
+    const bar = (label, v) => h("div", { class: "sm-speed-row" }, h("span", { class: "muted" }, label),
+      h("div", { class: "bar" }, h("div", { style: `width:${Math.round((v / top) * 100)}%` })), h("b", {}, `${Math.round(v)} MB/s`));
+    out.replaceChildren(bar(t("Start of the drive"), r.start), bar(t("Middle"), r.middle), bar(t("End"), r.end),
+      h("div", { class: "muted", style: "font-size:12px" }, `${t("Small random reads")}: ${r.random.toLocaleString()} ${t("per second")}`
+        + (d.rota ? ` · ${t("hard drives slow down toward the end and do about 80-200 random reads a second - that's normal")}` : "")));
+  };
+  API.get(`/api/storage/disks/${d.name}/speedtest`).then(show).catch(() => {});
+  return h("div", { style: "grid-column:1/-1", onclick: (e) => e.stopPropagation() },
+    h("div", { class: "toolbar", style: "margin:6px 0" },
+      h("button", { class: "btn", onclick: async () => { const r = await act(() => API.post(`/api/storage/disks/${d.name}/speedtest`, {})); if (r) show(r); } }, "⏱ " + t("Speed test")),
+      h("span", { class: "muted", style: "font-size:12px" }, t("About 16 seconds of reading only - nothing is written. The pool is a little slower meanwhile."))), out);
 }
 
 // Where a drive is plugged in, short: "SATA 5", "Card 2", "M.2"

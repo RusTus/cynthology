@@ -1102,6 +1102,143 @@ def smart_due(now: float | None = None, start=None) -> list[str]:
     return out
 
 
+def upcoming(now: float | None = None) -> dict:
+    """When the routine maintenance runs next (the same sums scrub_due and smart_due do; their timer is daily)."""
+    import datetime
+    now = now or time.time()
+    m = _maint()
+    out: dict = {"scrub": [], "scrub_schedule": scrub_schedule(), "smart_on": smart_tests_on(), "short": None, "long": None}
+    days = {"monthly": 30, "quarterly": 91}.get(scrub_schedule())
+    if days:
+        since = m.get("scrub_since", now)
+        for p in pools():
+            st = scrub_status(p) if not DEV else {"supported": True}
+            if not st.get("supported"):
+                continue
+            last = 0.0
+            if st.get("started"):
+                try:
+                    last = datetime.datetime.strptime(" ".join(st["started"].split()), "%a %b %d %H:%M:%S %Y").timestamp()
+                except ValueError:
+                    pass
+            out["scrub"].append({"pool": p["id"], "label": p.get("label"), "running": st.get("state") == "running",
+                                 "next": max(now, max(last, since) + days * 86400)})
+    if out["smart_on"]:
+        recs = m.get("smart", {})
+        if recs:
+            out["long"] = max(now, min(max(r.get("long", 0), r.get("since", now) - LONG_EVERY + LONG_FIRST) + LONG_EVERY
+                                       for r in recs.values()))
+            out["short"] = max(now, min(r.get("short", 0) + SHORT_EVERY for r in recs.values()))
+        else:
+            out["short"], out["long"] = now + 86400, now + LONG_FIRST
+    return out
+
+
+@router.get("/upcoming")
+def get_upcoming(_=Depends(current_user)):
+    return upcoming()
+
+
+# ---------- drive speed test: reads only (never writes), a few seconds at the start, middle and end ----------
+
+SPEED: dict[str, dict] = {}
+SPEED_SECONDS = 4
+
+
+def measure_read(path: str, offset: int, seconds: float, block: int = 4 << 20, limit: int | None = None) -> float:
+    """MB/s reading straight through from offset (pure enough to test on a file). Direct I/O when the device
+    allows it, so the page cache doesn't flatter the number."""
+    import mmap
+    try:
+        fd, direct = os.open(path, os.O_RDONLY | os.O_DIRECT), True
+    except OSError:
+        fd, direct = os.open(path, os.O_RDONLY), False
+    buf = mmap.mmap(-1, block)
+    done, t0 = 0, time.monotonic()
+    try:
+        os.lseek(fd, offset - offset % 4096, os.SEEK_SET)
+        while time.monotonic() - t0 < seconds and (limit is None or done < limit):
+            if not direct:
+                os.posix_fadvise(fd, os.lseek(fd, 0, os.SEEK_CUR), block, os.POSIX_FADV_DONTNEED)
+            try:
+                n = os.readv(fd, [buf])
+            except OSError:
+                if not direct:
+                    raise
+                os.close(fd)
+                fd, direct = os.open(path, os.O_RDONLY), False
+                os.lseek(fd, offset - offset % 4096 + done, os.SEEK_SET)
+                continue
+            if n <= 0:
+                break
+            done += n
+    finally:
+        os.close(fd)
+        buf.close()
+    took = max(time.monotonic() - t0, 1e-6)
+    return round(done / took / 1e6, 1)
+
+
+def measure_random(path: str, seconds: float, size: int) -> int:
+    """Random 4 KiB reads per second (what databases and many small files feel like)."""
+    import random, mmap
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
+    except OSError:
+        fd = os.open(path, os.O_RDONLY)
+    buf = mmap.mmap(-1, 4096)
+    blocks, n, t0 = max(1, size // 4096 - 1), 0, time.monotonic()
+    try:
+        while time.monotonic() - t0 < seconds:
+            os.lseek(fd, random.randrange(blocks) * 4096, os.SEEK_SET)
+            try:
+                os.readv(fd, [buf])
+            except OSError:
+                break
+            n += 1
+    finally:
+        os.close(fd)
+        buf.close()
+    return int(n / max(time.monotonic() - t0, 1e-6))
+
+
+def _speed_run(name: str, path: str, size: int) -> None:
+    st = SPEED[name]
+    try:
+        for key, frac in (("start", 0.0), ("middle", 0.5), ("end", 0.97)):
+            st[key] = measure_read(path, int(size * frac), SPEED_SECONDS)
+        st["random"] = measure_random(path, SPEED_SECONDS, size)
+        st["state"] = "done"
+    except OSError as e:
+        st.update(state="failed", error=str(e))
+    st["finished"] = time.time()
+
+
+@router.post("/disks/{name}/speedtest")
+def speedtest(name: str, _=Depends(require_admin)):
+    """Read speed of a drive. Reads only, so it is safe on a drive in use - but the pool is slower meanwhile."""
+    import threading
+    d = next((x for x in list_disks() if x["name"] == name), None) if re.fullmatch(r"[a-z0-9]+", name) else None
+    if not d:
+        raise HTTPException(404, "no such drive")
+    if SPEED.get(name, {}).get("state") == "running":
+        return SPEED[name]
+    if not DEV and _rebuilding(name):
+        raise HTTPException(409, "This drive's array is rebuilding or being checked - try again when that is done.")
+    SPEED[name] = {"state": "running", "started": time.time(), "seconds": SPEED_SECONDS * 4}
+    if DEV:
+        SPEED[name].update(state="done", start=245.3 if d.get("rota") else 3400.0, middle=201.8 if d.get("rota") else 3390.0,
+                           end=118.4 if d.get("rota") else 3380.0, random=140 if d.get("rota") else 14200, finished=time.time())
+    else:
+        threading.Thread(target=_speed_run, args=(name, d["path"], d["size"]), daemon=True).start()
+    return SPEED[name]
+
+
+@router.get("/disks/{name}/speedtest")
+def speedtest_state(name: str, _=Depends(require_admin)):
+    return SPEED.get(name) or {"state": "none"}
+
+
 def _smart_start(d: dict, kind: str) -> bool:
     if DEV:
         return True
