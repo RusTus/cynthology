@@ -12,6 +12,11 @@
       "options": {
         "latest": "No graphics card",
         "latest-gpu": "NVIDIA graphics card"
+      },
+      "gpu": {
+        "none": "latest",
+        "new": "latest-gpu",
+        "old": "latest-gpu"
       }
     },
     {

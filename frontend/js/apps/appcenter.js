@@ -278,7 +278,7 @@ WM.register("appcenter", {
         }, "primary"]]);
     }
 
-    function containerInstall(a, back) {
+    async function containerInstall(a, back) {
       const ans = Object.fromEntries((a.fields || []).map((f) => [f.key, f.default || ""]));
       const go = async () => {
         const box = h("div");
@@ -293,6 +293,9 @@ WM.register("appcenter", {
         else box.append(h("span", { class: "pill ok" }, "Done"));
       };
       if (!a.fields?.length && !a.holds_data) return go();
+      // hardware questions: pick the choice for the graphics card in this NAS
+      const gfx = (a.fields || []).some((f) => f.gpu) ? await API.get("/api/apps/graphics").catch(() => null) : null;
+      if (gfx) for (const f of a.fields) if (f.gpu) ans[f.key] = f.gpu[gfx.ready ? gfx.kind : "none"] || ans[f.key];
       pane.replaceChildren(h("div", { class: "form", style: "max-width:640px" }, h("h2", {}, `Install ${a.name}`),
         h("div", { class: "muted" }, a.description),
         a.holds_data ? h("div", { class: "note warn" }, "This app keeps its data (websites, mail, databases) inside its container, not in the docker shared folder. ",
@@ -301,7 +304,11 @@ WM.register("appcenter", {
           // a fixed list of answers (pattern "^(a|b|c)$") is a dropdown, not a box to type into
           const m = /^\^\(([\w.:\\-]+(?:\|[\w.:\\-]+)*)\)\$$/.exec(f.pattern || "");
           const opts = m ? m[1].split("|").map((v) => v.replace(/\\/g, "")) : null;
-          return h("label", {}, h("span", {}, f.label), opts
+          const found = f.gpu && gfx && f === a.fields.find((x) => x.gpu) ? h("div", { class: "muted", style: "font-size:12px;margin-top:4px" },
+            gfx.kind === "none" ? t("No NVIDIA graphics card found - the version without one is chosen.")
+              : gfx.ready ? t("Found:") + " " + gfx.card + " - " + t("the matching version is chosen.")
+                : t("Found:") + " " + gfx.card + " - " + t("install its driver in Control Panel > Hardware & Power first, then install this app to use the card.")) : null;
+          return h("label", {}, h("span", {}, f.label), found, opts
             ? h("select", { onchange: (e) => (ans[f.key] = e.target.value) },
               opts.map((v) => h("option", { value: v, selected: ans[f.key] === v }, (f.options || {})[v] || v)))
             : h("input", { value: ans[f.key], oninput: (e) => (ans[f.key] = e.target.value.trim()) }));

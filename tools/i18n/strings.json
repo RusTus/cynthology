@@ -3716,5 +3716,9 @@
 "Then in the app, add a library and pick the folder or any subfolder under /volume1.",
 "All shared folders, read only",
 "Read & write",
-"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it."
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.",
+"No NVIDIA graphics card found - the version without one is chosen.",
+"Found:",
+"the matching version is chosen.",
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card."
 ]

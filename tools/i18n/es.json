@@ -3716,5 +3716,9 @@
 "Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Después, en la aplicación, añada una biblioteca y elija la carpeta o cualquier subcarpeta en /volume1.",
 "All shared folders, read only": "Todas las carpetas compartidas, solo lectura",
 "Read & write": "Lectura y escritura",
-"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Elija las carpetas compartidas que el servidor multimedia puede abrir. El nivel se aplica a todas las subcarpetas. Lectura le permite reproducir los archivos; Lectura y escritura también le permite guardar ahí subtítulos, imágenes y grabaciones. Las demás carpetas siguen cerradas para él."
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Elija las carpetas compartidas que el servidor multimedia puede abrir. El nivel se aplica a todas las subcarpetas. Lectura le permite reproducir los archivos; Lectura y escritura también le permite guardar ahí subtítulos, imágenes y grabaciones. Las demás carpetas siguen cerradas para él.",
+"No NVIDIA graphics card found - the version without one is chosen.": "No se encontró ninguna tarjeta gráfica NVIDIA: se elige la versión sin tarjeta.",
+"Found:": "Encontrada:",
+"the matching version is chosen.": "se elige la versión adecuada.",
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "instale primero su controlador en Panel de control > Hardware y energía y después esta aplicación para usar la tarjeta."
 }

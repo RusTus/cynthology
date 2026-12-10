@@ -13,6 +13,11 @@
         "cpu:v0.10.0": "No graphics card - fine, a sentence takes about a second",
         "gpu:v0.10.0-cu128": "NVIDIA graphics card - GeForce 20 series and newer, RTX 50 included",
         "gpu:v0.10.0-cu126": "NVIDIA, older setting"
+      },
+      "gpu": {
+        "none": "cpu:v0.10.0",
+        "new": "gpu:v0.10.0-cu128",
+        "old": "gpu:v0.10.0-cu126"
       }
     }
   ],

@@ -175,6 +175,18 @@ def list_apps(user=Depends(current_user)):
     return views
 
 
+@router.get("/graphics")
+def graphics_card(_=Depends(require_admin)):
+    """The graphics card install questions pick for ("gpu" choices): "new" = an NVIDIA GeForce 20 / GTX 16 series or
+    newer, "old" = an older NVIDIA card, "none"; ready = driver and container support installed."""
+    from . import hardware
+    st = hardware.nvidia_state()
+    if not st:
+        return {"kind": "none", "card": "", "ready": False}
+    return {"kind": "new" if st["plan"] == "nvidia-open" else "old", "card": st["cards"][0],
+            "ready": bool(hardware.nvidia_compute())}
+
+
 # ---------- Synology app alternatives ----------
 
 def _spk_index() -> dict[str, dict]:

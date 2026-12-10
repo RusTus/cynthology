@@ -1,3 +1,4 @@
+import re
 from cairnstone import apps
 
 COMPOSE = """services:
@@ -77,3 +78,17 @@ def test_media_packages_may_read_shared_folders(tmp_path, monkeypatch):
     assert spk.media_share_access(["sc-jellyfin"]) == ["sc-jellyfin:MOVIES:rw", "sc-jellyfin:TV:-"]
     assert calls == [(["-m", "u:sc-jellyfin:rwX,d:u:sc-jellyfin:rwX"], str(tmp_path / "MOVIES")),
                      (["-x", "u:sc-jellyfin,d:u:sc-jellyfin"], str(tmp_path / "TV"))]
+
+
+def test_install_questions_pick_for_the_graphics_card(monkeypatch):
+    from cairnstone import apps, hardware
+    cat = apps.catalog()
+    for app_id, key in (("comfyui", "variant"), ("comfyui", "model"), ("kokoro", "variant"), ("whisper", "variant")):
+        f = next(f for f in cat[app_id]["fields"] if f["key"] == key)
+        alts = re.match(r"^\^\((.*)\)\$$", f["pattern"]).group(1).replace("\\", "").split("|")
+        assert set(f["gpu"].values()) <= set(alts) and set(f["options"]) == set(alts), (app_id, key)
+    monkeypatch.setattr(hardware, "nvidia_state", lambda: None)
+    assert apps.graphics_card()["kind"] == "none"
+    monkeypatch.setattr(hardware, "nvidia_state", lambda: {"plan": "nvidia-open", "cards": ["GeForce RTX 3060"]})
+    monkeypatch.setattr(hardware, "nvidia_compute", lambda: "GeForce RTX 3060")
+    assert apps.graphics_card() == {"kind": "new", "card": "GeForce RTX 3060", "ready": True}

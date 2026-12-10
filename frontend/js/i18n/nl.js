@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3579 entries.
+// Generated from the English UI strings (see i18n.js). 3583 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3578,5 +3578,9 @@ i18nAdd("nl", {
 "Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Voeg daarna in de app een bibliotheek toe en kies de map of een submap onder /volume1.",
 "All shared folders, read only": "Alle gedeelde mappen, alleen-lezen",
 "Read & write": "Lezen en schrijven",
-"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Kies de gedeelde mappen die de mediaserver mag openen. Het niveau geldt voor alle submappen. Lezen laat hem de bestanden afspelen; Lezen en schrijven laat hem er ook ondertitels, afbeeldingen en opnamen opslaan. Andere mappen blijven voor hem dicht."
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Kies de gedeelde mappen die de mediaserver mag openen. Het niveau geldt voor alle submappen. Lezen laat hem de bestanden afspelen; Lezen en schrijven laat hem er ook ondertitels, afbeeldingen en opnamen opslaan. Andere mappen blijven voor hem dicht.",
+"No NVIDIA graphics card found - the version without one is chosen.": "Geen NVIDIA-videokaart gevonden - de versie zonder kaart is gekozen.",
+"Found:": "Gevonden:",
+"the matching version is chosen.": "de passende versie is gekozen.",
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installeer eerst het stuurprogramma in Configuratiescherm > Hardware en energie en daarna deze app om de kaart te gebruiken."
 });

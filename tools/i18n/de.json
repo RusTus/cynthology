@@ -3716,5 +3716,9 @@
 "Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Fügen Sie dann in der App eine Mediathek hinzu und wählen Sie den Ordner oder einen Unterordner unter /volume1.",
 "All shared folders, read only": "Alle freigegebenen Ordner, nur lesen",
 "Read & write": "Lesen und schreiben",
-"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Wählen Sie die freigegebenen Ordner, die der Medienserver öffnen darf. Die Stufe gilt für alle Unterordner. Lesen erlaubt das Abspielen der Dateien; Lesen und schreiben erlaubt außerdem, dort Untertitel, Bilder und Aufnahmen zu speichern. Andere Ordner bleiben für ihn verschlossen."
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Wählen Sie die freigegebenen Ordner, die der Medienserver öffnen darf. Die Stufe gilt für alle Unterordner. Lesen erlaubt das Abspielen der Dateien; Lesen und schreiben erlaubt außerdem, dort Untertitel, Bilder und Aufnahmen zu speichern. Andere Ordner bleiben für ihn verschlossen.",
+"No NVIDIA graphics card found - the version without one is chosen.": "Keine NVIDIA-Grafikkarte gefunden - die Version ohne Grafikkarte ist gewählt.",
+"Found:": "Gefunden:",
+"the matching version is chosen.": "die passende Version ist gewählt.",
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installieren Sie zuerst ihren Treiber unter Systemsteuerung > Hardware & Energie und dann diese App, um die Karte zu nutzen."
 }

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3589 entries.
+// Generated from the English UI strings (see i18n.js). 3593 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3588,5 +3588,9 @@ i18nAdd("fr", {
 "Then in the app, add a library and pick the folder or any subfolder under /volume1.": "Ensuite, dans l'application, ajoutez une médiathèque et choisissez le dossier ou un sous-dossier sous /volume1.",
 "All shared folders, read only": "Tous les dossiers partagés, en lecture seule",
 "Read & write": "Lecture et écriture",
-"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Choisissez les dossiers partagés que le serveur multimédia peut ouvrir. Le niveau s'applique à tous les sous-dossiers. Lecture lui permet de lire les fichiers ; Lecture et écriture lui permet aussi d'y enregistrer sous-titres, illustrations et enregistrements. Les autres dossiers lui restent fermés."
+"Choose the shared folders the media server may open. The level covers every subfolder inside. Read lets it play the files; Read & write also lets it save subtitles, artwork and recordings there. Other folders stay closed to it.": "Choisissez les dossiers partagés que le serveur multimédia peut ouvrir. Le niveau s'applique à tous les sous-dossiers. Lecture lui permet de lire les fichiers ; Lecture et écriture lui permet aussi d'y enregistrer sous-titres, illustrations et enregistrements. Les autres dossiers lui restent fermés.",
+"No NVIDIA graphics card found - the version without one is chosen.": "Aucune carte graphique NVIDIA trouvée - la version sans carte est choisie.",
+"Found:": "Trouvée :",
+"the matching version is chosen.": "la version adaptée est choisie.",
+"install its driver in Control Panel > Hardware & Power first, then install this app to use the card.": "installez d'abord son pilote dans Panneau de configuration > Matériel et alimentation, puis cette application pour utiliser la carte."
 });
