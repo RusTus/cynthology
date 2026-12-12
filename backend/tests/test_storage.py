@@ -100,3 +100,18 @@ def test_other_nas_volumes_open_read_only():
     assert a[0] == "--config" and "metadata_read_only = 1" in a[1] and '"vg288"' in a[1] and "thin_check" not in a[1]
     assert 'thin_check_executable = ""' in lvm_read_only_args("vg288", check=False)[1]
     assert is_qnap_vg(["lv1", "lv544", "tp1"]) and not is_qnap_vg(["volume_1", "syno_vg_reserved_area"])
+
+
+def test_repair_drive_only_needs_room_for_missing_tiers():
+    from cairnstone.storage import pick_layout
+    TB = 10**12 // 512
+    big = ("sda", {1: (2048, 3 * TB), 2: (3 * TB + 2048, 1 * TB)})      # 4 TB drive: tier 1 + tier 2
+    small = ("sdb", {1: (2048, 3 * TB)})                               # 3 TB drive: tier 1 only
+    # a "4 TB" drive a few MB smaller than the pool's 4 TB drive still repairs tier 1
+    assert pick_layout(4 * TB - 100, [big, small], {1}) == ("sda", {1})
+    assert pick_layout(4 * TB - 100, [big], {1}) == ("sda", {1})
+    # same-size drive gets both tiers
+    assert pick_layout(4 * TB + 4096, [big, small], {1}) == ("sda", {1, 2})
+    # a missing tier-2 part needs a drive that can hold tier 2
+    assert pick_layout(4 * TB - 100, [big, small], {1, 2}) is None
+    assert pick_layout(2 * TB, [big, small], {1}) is None

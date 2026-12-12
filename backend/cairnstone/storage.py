@@ -841,24 +841,57 @@ def _scrub_disk(dev: str) -> None:
     run(["udevadm", "settle"], check=False)
 
 
-def _clone_layout(pool: dict, disk: str) -> str:
-    """Partition a free disk exactly like the pool's largest working member, so it has a
-    partition for every tier. Returns /dev/<disk>."""
+def pick_layout(new_sectors: int, members: list[tuple[str, dict]], need: set[int]) -> tuple[str, set[int]] | None:
+    """Which pool drive's partition layout to copy onto a new drive, and which of its partitions
+    to keep (pure). members: (name, {part: (start, size)}) in sectors, largest drive first.
+    Partitions that don't fit (with the GPT backup) are left out; every partition in `need` has
+    to fit. The layout that keeps the most partitions wins, so the drive joins all tiers it can."""
+    best = None
+    for name, parts in members:
+        keep = {n for n, (s, z) in parts.items() if s + z + 34 <= new_sectors}
+        if need <= keep and (best is None or len(keep) > len(best[1])):
+            best = (name, keep)
+    return best
+
+
+def _md_degraded(md: str) -> bool:
+    if DEV or not md:
+        return False
+    try:
+        with open(f"/sys/block/{os.path.basename(os.path.realpath(md))}/md/degraded") as f:
+            return int(f.read().strip() or 0) > 0
+    except (OSError, ValueError):
+        return False
+
+
+def _clone_layout(pool: dict, disk: str, need: set[int] | None = None) -> tuple[str, set[int]]:
+    """Partition a free disk like a working member of the pool. Returns (/dev/<disk>, the
+    partition numbers it got). `need`: partitions it must have (default: one for every tier).
+    Like Synology, a drive only has to be big enough for the tiers it has to join - e.g. a 4 TB
+    drive can take a failed 3 TB drive's place in a pool whose largest drive is 8 TB."""
     new = _free_disks([disk])[disk]
     sizes = {d["name"]: d["size"] for d in list_disks()}
-    members = pool_disks(pool)
+    members = sorted(pool_disks(pool), key=lambda d: -sizes.get(d, 0))
     if not members:
         raise HTTPException(400, "can't find any working drive of this pool")
-    ref_name = max(members, key=lambda d: sizes.get(d, 0))
-    if new["size"] < sizes.get(ref_name, 0):
-        raise HTTPException(400, f"the drive must be at least as large as the pool's largest drive "
-                                 f"({ref_name}, {sizes.get(ref_name, 0) / 1e12:.2f} TB)")
+    if need is None:
+        need = {a["part"] for a in pool["arrays"]}
+    if DEV:
+        layouts = [(m, {a["part"]: (2048, 1) for a in pool["arrays"]}) for m in members]
+    else:
+        layouts = [(m, disk_layout(m)["parts"]) for m in members]
+    pick = pick_layout(new["size"] // 512, layouts, need)
+    if not pick:
+        raise HTTPException(400, f"{disk} ({new['size'] / 1e12:.2f} TB) is too small for the parts of the pool it has to hold")
+    ref_name, keep = pick
     dev, ref = f"/dev/{disk}", f"/dev/{ref_name}"
     _scrub_disk(dev)
-    run(["sh", "-c", f"sgdisk --backup=/run/cyn-pt {ref} && sgdisk --load-backup=/run/cyn-pt {dev} && sgdisk -e -G {dev}"])
+    # (partitions that don't fit are dropped in the same sgdisk call - sgdisk won't write them out)
+    drop = "".join(f" -d {n}" for n in sorted(set(dict(layouts)[ref_name]) - keep))
+    run(["sh", "-c", f"sgdisk --backup=/run/cyn-pt {ref} && sgdisk --load-backup=/run/cyn-pt{drop} -e {dev} && sgdisk -G {dev}"])
     run(["partprobe", dev], check=False)
     run(["udevadm", "settle"], check=False)
-    return dev
+    return dev, keep
 
 
 class AddDisk(BaseModel):
@@ -882,9 +915,18 @@ def add_disk(pool_id: int, body: AddDisk, _=Depends(require_admin)):
         raise HTTPException(400, f"{pool['raid']} pools cannot be expanded in place")
     for a in pool["arrays"]:
         a["members"] = array_members(a["md"]) or a["members"]
-    dev = _clone_layout(pool, body.disk)
+    degraded = {a["part"] for a in pool["arrays"] if _md_degraded(a["md"])}
+    if degraded:
+        need = degraded                                       # (repair: only the tiers missing a drive)
+    elif pool["raid"] in ("shr", "shr2"):
+        need = {min(a["part"] for a in pool["arrays"])}       # (SHR grows: a smaller drive joins the lower tiers)
+    else:
+        need = None
+    dev, got = _clone_layout(pool, body.disk, need)
 
     for a in pool["arrays"]:
+        if a["part"] not in got:
+            continue                                          # (tier beyond this drive's size)
         part = _part(dev, a["part"])
         detail = read_only(["mdadm", "--detail", a["md"]]) if not DEV else ""
         run(["mdadm", "--add", a["md"], part])
@@ -926,7 +968,7 @@ def add_spare(pool_id: int, body: AddDisk, _=Depends(require_admin)):
         raise HTTPException(404, "no such pool")
     if pool["raid"] in ("raid0", "basic"):
         raise HTTPException(400, "a hot spare needs a pool with redundancy (not Basic or RAID 0)")
-    dev = _clone_layout(pool, body.disk)
+    dev, _ = _clone_layout(pool, body.disk)
     for a in pool["arrays"]:
         run(["mdadm", "--add", a["md"], _part(dev, a["part"])])
         md_tune_soon()
@@ -2626,7 +2668,7 @@ def change_raid(pool_id: int, body: ChangeRaid, _=Depends(require_admin)):
     members = array_members(a["md"])
     if pool["raid"] == "raid1" and len(members) != 2:
         raise HTTPException(400, "RAID 1 → RAID 5 works from a 2-drive RAID 1")
-    dev = _clone_layout(pool, body.disk)
+    dev, _ = _clone_layout(pool, body.disk)
     part = _part(dev, a["part"])
     run(["mdadm", "--add", a["md"], part])
     md_tune_soon()
