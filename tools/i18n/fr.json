@@ -3812,5 +3812,6 @@
 "in use of": "utilisés sur",
 "cache": "cache",
 "Docker app": "Application Docker",
-"Signed-in users": "Utilisateurs connectés"
+"Signed-in users": "Utilisateurs connectés",
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Verrouiller quand même ? Les programmes qui utilisent encore le dossier y perdent l'accès, et leurs modifications non enregistrées sont perdues."
 }

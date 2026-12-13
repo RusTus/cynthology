@@ -104,7 +104,15 @@ async function cpShares(p) {
       sel.encrypted && locked ? ["Unlock", () => unlockDialog(sel, reload)] : null,
       sel.encrypted && !locked ? ["Lock", async () => {
         if (!confirm(`Lock ${sel.name}? It disappears from the network until it is unlocked again.` + (sel.auto_unlock ? "\n\nThe key stored on the NAS is removed too (no automatic unlock at boot)." : ""))) return;
-        await act(() => API.post(`/api/shares/${sel.name}/lock`), "Locked"); reload();
+        try {
+          await API.post(`/api/shares/${sel.name}/lock`); toast(t("Locked"));
+        } catch (e) {
+          if (!/in use/.test(e.message)) { toast("Error: " + e.message); return; }
+          // (still open somewhere: say by what, and offer to lock anyway)
+          if (!confirm(`${e.message}\n\n${t("Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.")}`)) return;
+          await act(() => API.post(`/api/shares/${sel.name}/lock?force=true`), "Locked");
+        }
+        reload();
       }] : null,
       sel.encrypted ? ["Change password…", () => folderPasswordDialog(sel)] : null,
       sel.encrypted && !locked ? ["Decrypt…", () => decryptDialog(sel, reload)] : null] : []),

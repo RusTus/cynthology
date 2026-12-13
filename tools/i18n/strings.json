@@ -3812,5 +3812,6 @@
 "in use of",
 "cache",
 "Docker app",
-"Signed-in users"
+"Signed-in users",
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost."
 ]

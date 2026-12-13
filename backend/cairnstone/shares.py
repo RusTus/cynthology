@@ -645,14 +645,59 @@ def unlock(s: dict, secret: str, remember: bool = False) -> None:
         remember_key(s, secret)
 
 
-def lock(s: dict) -> None:
+def holders(path: str, proc: str = "/proc") -> list[str]:
+    """Names of the programs with a file, folder or working directory inside `path` ("smbd (1234)")."""
+    path = path.rstrip("/")
+    found = []
+    for pid in os.listdir(proc):
+        if not pid.isdigit():
+            continue
+        base = f"{proc}/{pid}"
+        links = [f"{base}/cwd", f"{base}/root"]
+        try:
+            links += [f"{base}/fd/{fd}" for fd in os.listdir(f"{base}/fd")]
+        except OSError:
+            pass
+        for link in links:
+            try:
+                t = os.readlink(link)
+            except OSError:
+                continue
+            if t == path or t.startswith(path + "/"):
+                try:
+                    with open(f"{base}/comm") as f:
+                        found.append(f"{f.read().strip()} ({pid})")
+                except OSError:
+                    found.append(pid)
+                break
+    return found
+
+
+def _unmount(path: str) -> bool:
+    return subprocess.run(["fusermount3", "-u", path], capture_output=True).returncode == 0
+
+
+def lock(s: dict, force: bool = False) -> None:
+    """Unmount the decrypted view. A computer connected over SMB keeps the folder open even with its
+    window closed, so those connections are closed first. Anything else still using it: a 409 naming
+    the programs - or with force, the folder is detached anyway and they lose access to it."""
     if DEV:
         _dev_unlocked.discard(s["name"])
         return
-    if os.path.ismount(s["path"]):
-        r = subprocess.run(["fusermount3", "-u", s["path"]], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise HTTPException(409, "the folder is in use (open files or a connected computer) - close them and try again")
+    if os.path.ismount(s["path"]) and not _unmount(s["path"]):
+        subprocess.run(["smbcontrol", "smbd", "close-share", s["name"]], capture_output=True)
+        import time as _time
+        for _ in range(10):
+            _time.sleep(0.5)
+            if _unmount(s["path"]):
+                break
+        else:
+            if not force:
+                who = holders(s["path"])
+                raise HTTPException(409, "the folder is in use" + (f" by: {', '.join(who[:6])}" if who else
+                                    " (open files or a connected computer)") + " - close them and try again")
+            # lazy detach: gone from view now; stopping gocryptfs below cuts off whatever still has it open
+            subprocess.run(["fusermount3", "-uz", s["path"]], capture_output=True)
     subprocess.run(["systemctl", "stop", _mount_unit(s)], capture_output=True)
     _guard_mountpoint(s["path"])
 
@@ -704,12 +749,12 @@ def unlock_api(name: str, body: Unlock, _=Depends(require_admin)):
 
 
 @router.post("/{name}/lock")
-def lock_api(name: str, forget_key: bool = True, _=Depends(require_admin)):
+def lock_api(name: str, forget_key: bool = True, force: bool = False, _=Depends(require_admin)):
     shares = load()
     share = next((s for s in shares if s["name"] == name and s.get("encrypted")), None)
     if not share:
         raise HTTPException(404, "no such encrypted shared folder")
-    lock(share)
+    lock(share, force)
     if forget_key:
         _forget_key(share)
         share["auto_unlock"] = False

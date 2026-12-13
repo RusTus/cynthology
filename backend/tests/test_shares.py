@@ -1,3 +1,4 @@
+import os
 
 
 def test_smb_fast_sync_switch():
@@ -31,3 +32,13 @@ def test_share_settings_edit(monkeypatch):
         sh.put_settings("media", sh.ShareSettings(nfs_clients="* (rw,no_root_squash)"), None)
     with pytest.raises(HTTPException):
         sh.put_settings("nope", sh.ShareSettings(), None)
+
+
+def test_lock_names_programs_using_the_folder(tmp_path):
+    from cairnstone.shares import holders
+    (tmp_path / "a.txt").write_text("x")
+    assert not any(h.endswith(f"({os.getpid()})") for h in holders(str(tmp_path)))
+    with open(tmp_path / "a.txt") as f:                   # (this test holds a file open inside the folder)
+        assert any(h.endswith(f"({os.getpid()})") for h in holders(str(tmp_path) + "/"))
+        assert not any(h.endswith(f"({os.getpid()})") for h in holders(str(tmp_path) + "x"))
+        f.read()

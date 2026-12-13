@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3673 entries.
+// Generated from the English UI strings (see i18n.js). 3674 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3672,5 +3672,6 @@ i18nAdd("nl", {
 "Disk cache - given back whenever something needs it": "Schijfcache - wordt vrijgegeven zodra iets het nodig heeft",
 "in use of": "in gebruik van",
 "Docker app": "Docker-app",
-"Signed-in users": "Aangemelde gebruikers"
+"Signed-in users": "Aangemelde gebruikers",
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Toch vergrendelen? Programma's die de map nog gebruiken verliezen de toegang, en niet-opgeslagen wijzigingen daarin gaan verloren."
 });

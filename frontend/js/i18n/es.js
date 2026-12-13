@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3734 entries.
+// Generated from the English UI strings (see i18n.js). 3735 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3733,5 +3733,6 @@ i18nAdd("es", {
 "in use of": "en uso de",
 "cache": "caché",
 "Docker app": "Aplicación Docker",
-"Signed-in users": "Usuarios conectados"
+"Signed-in users": "Usuarios conectados",
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "¿Bloquear de todos modos? Los programas que aún usan la carpeta pierden el acceso y se pierden sus cambios sin guardar."
 });
