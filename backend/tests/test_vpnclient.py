@@ -151,3 +151,15 @@ def test_fetch_uses_only_the_standard_library(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as e:
         v.fetch_provider("pia")
     assert e.value.status_code == 502 and "offline" in e.value.detail
+
+
+def test_old_provider_options_work_with_openvpn_26():
+    conf, _, _ = v.sanitize_ovpn("client\nremote a.example 443\ncipher AES-256-CBC\nkeysize 256\n"
+                                 "ns-cert-type server\nncp-ciphers AES-256-GCM:AES-256-CBC\n")
+    lines = conf.split("\n")
+    assert "keysize 256" not in lines and "ns-cert-type server" not in lines
+    assert "remote-cert-tls server" in lines
+    assert "data-ciphers AES-256-GCM:AES-256-CBC" in lines
+    assert "data-ciphers-fallback AES-256-CBC" in lines
+    conf, _, _ = v.sanitize_ovpn("client\nremote a.example 443\ncipher AES-256-CBC\n")
+    assert "data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305:AES-256-CBC" in conf.split("\n")

@@ -269,7 +269,22 @@ def sanitize_ovpn(text: str) -> tuple[str, list[str], list[tuple[str, int, str]]
         if any(c in raw for c in "`$\\") and d not in ("tls-cipher", "verify-x509-name", "pull-filter"):
             dropped.append(raw[:60])
             continue
+        # options OpenVPN 2.6 (Debian 13) no longer accepts - older provider files still have them
+        if d == "keysize":
+            continue                            # (only meant something for old variable-key ciphers)
+        if d == "ncp-ciphers":
+            parts[0] = "data-ciphers"
+        if d == "ns-cert-type":
+            parts = ["remote-cert-tls", *parts[1:]]
         keep.append(" ".join(parts))
+    # a provider still on a CBC cipher (IPVanish: AES-256-CBC) can't negotiate one: 2.6 only offers the
+    # GCM/ChaCha ones unless the old one is named as the fallback
+    names = {k.split()[0] for k in keep if not k.startswith("<")}
+    cipher = next((k.split()[1] for k in keep if k.startswith("cipher ") and len(k.split()) > 1), "")
+    if cipher and "data-ciphers-fallback" not in names:
+        keep.append(f"data-ciphers-fallback {cipher}")
+        if "data-ciphers" not in names:
+            keep.append(f"data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305:{cipher}")
     if not remotes:
         raise HTTPException(400, "the configuration has no 'remote' server")
     if re.search(r"^dev\s+tap", text, re.M | re.I):
