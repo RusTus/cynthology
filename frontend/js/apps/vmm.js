@@ -101,11 +101,19 @@ WM.register("vmm", {
         menu,
         h("span", { class: "muted", style: "margin-left:auto;font-size:12px" }, `${t("Memory free")}: ${gb(d.memory_free)} / ${gb(d.memory_total)}`));
       p.onclick = () => menu.classList.add("hidden");
+      // the address to reach the VM at, in full (click copies it); any others as "+N" with all of them on hover
+      const ipCell = (ips) => {
+        ips = ips.filter((ip) => !/^(127\.|169\.254\.)/.test(ip));
+        if (!ips.length) return "-";
+        return h("span", { title: ips.join("\n") + "\n\n" + t("Click to copy") },
+          h("a", { href: "#", onclick: (e) => { e.preventDefault(); e.stopPropagation(); navigator.clipboard?.writeText(ips[0]).then(() => toast(t("Copied") + ": " + ips[0]), () => {}); } }, ips[0]),
+          ips.length > 1 ? h("span", { class: "muted" }, ` +${ips.length - 1}`) : null);
+      };
       const row = (v) => {
         const [cls, label] = STATE[v.state] || ["", v.state];
         return h("tr", { class: v.name === selected ? "on" : "", style: "cursor:pointer", onclick: () => { selected = v.name; vmsView(p); } },
           h("td", { translate: "no" }, h("b", {}, v.name)), h("td", {}, h("span", { class: "pill " + cls }, t(label))),
-          h("td", { translate: "no" }, (v.ip || []).join(", ") || "-"), h("td", {}, netLabel(v)),
+          h("td", { translate: "no", style: "white-space:nowrap" }, ipCell(v.ip || [])), h("td", {}, netLabel(v)),
           h("td", {}, cpu[v.name] == null ? "-" : `${cpu[v.name].toFixed(1)}%`),
           h("td", {}, `${v.cpus} CPU · ${gb(v.memory_mb * 1024 * 1024)}`));
       };
@@ -126,6 +134,7 @@ WM.register("vmm", {
         box.replaceChildren(k === "general" ? h("table", { class: "kv" },
             kv("Name", vm.name), vm.desc ? kv("Description", vm.desc) : null,
             kv("Operating system", vm.os === "windows" ? "Windows" : vm.os === "linux" ? "Linux" : t("Other")),
+            vm.running ? kv("IP address", (vm.ip || []).filter((ip) => !/^(127\.|169\.254\.)/.test(ip)).join(", ") || t("not known yet (install the guest agent for it)")) : null,
             kv("Processors", String(vm.cpus)), kv("Memory", gb(vm.memory_mb * 1024 * 1024)),
             kv("Firmware", vm.uefi ? "UEFI" : t("BIOS (legacy)")), kv("Boots from", vm.boot_from === "cdrom" ? t("installer image first") : t("virtual disk first")),
             kv("Installer image", vm.iso_loaded ? (vm.iso || t("an image")).replace(/^lib:.*\//, "") : t("none")),

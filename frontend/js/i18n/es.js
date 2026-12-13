@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3738 entries.
+// Generated from the English UI strings (see i18n.js). 3739 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3737,5 +3737,6 @@ i18nAdd("es", {
 "Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "¿Bloquear de todos modos? Los programas que aún usan la carpeta pierden el acceso y se pierden sus cambios sin guardar.",
 "whole NAS": "todo el NAS",
 "no apps chosen": "ninguna aplicación elegida",
-"not connected - internet blocked": "no conectado: Internet bloqueado"
+"not connected - internet blocked": "no conectado: Internet bloqueado",
+"Click to copy": "Haga clic para copiar"
 });

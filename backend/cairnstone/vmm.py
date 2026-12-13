@@ -409,7 +409,8 @@ def _disk_size(path: str) -> int:
 def _ips(name: str) -> list[str]:
     for src in ("agent", "lease", "arp"):
         out = virsh("domifaddr", name, "--source", src, check=False)
-        ips = re.findall(r"ipv4\s+(\d+\.\d+\.\d+\.\d+)", out)
+        # (the guest agent also reports loopback and link-local addresses: nobody can reach the VM on those)
+        ips = [ip for ip in re.findall(r"ipv4\s+(\d+\.\d+\.\d+\.\d+)", out) if not ip.startswith(("127.", "169.254."))]
         if ips:
             return ips
     return []
