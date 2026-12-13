@@ -163,3 +163,6 @@ def test_memory_by_app_groups_vms_apps_services():
     g = group([(f"/system.slice/docker-{cid}.scope", [], 100), (f"/system.slice/docker-{cid}.scope", [], 50),
                ("/system.slice/smbd.service", [], 10), ("/system.slice/nmbd.service", [], 5)], {cid: "immich"})
     assert g == {("app", "immich"): 150, ("service", "File sharing (SMB)"): 15}
+    g = group([("/system.slice/cyn-pkg-jellyfin.service", [], 7), ("/system.slice/cairnstone-ui.service", [], 3),
+               ("/system.slice/cyn-pkg-plexmediaserver.service", [], 1)], {}, {"jellyfin": "Jellyfin"})
+    assert g == {("service", "Jellyfin"): 7, ("service", "Cairnstone"): 3, ("service", "Plexmediaserver"): 1}

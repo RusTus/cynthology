@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 
 # friendly names for common services (anything else shows its unit name)
 SERVICES = {
-    "cairnstone": "Cairnstone", "smbd": "File sharing (SMB)", "nmbd": "File sharing (SMB)",
+    "cairnstone": "Cairnstone", "cairnstone-ui": "Cairnstone", "smbd": "File sharing (SMB)", "nmbd": "File sharing (SMB)",
     "winbind": "File sharing (SMB)", "nfs-server": "File sharing (NFS)", "jellyfin": "Jellyfin",
     "docker": "Docker engine", "containerd": "Docker engine", "libvirtd": "Virtual machines (manager)",
     "virtqemud": "Virtual machines (manager)", "clamav-daemon": "Antivirus", "clamav-freshclam": "Antivirus",
@@ -51,13 +51,18 @@ def classify(cgroup: str, cmdline: list[str]) -> tuple[str, str]:
     return "system", "System"
 
 
-def group(procs: list[tuple[str, list[str], int]], names: dict[str, str]) -> dict[tuple[str, str], int]:
-    """Add up resident memory per (kind, name) (pure). names: container id -> app name."""
+def group(procs: list[tuple[str, list[str], int]], names: dict[str, str],
+          packages: dict[str, str] | None = None) -> dict[tuple[str, str], int]:
+    """Add up resident memory per (kind, name) (pure). names: container id -> app name;
+    packages: package -> its display name (their services run as cyn-pkg-<package>)."""
     out: dict[tuple[str, str], int] = {}
     for cg, cmd, rss in procs:
         kind, key = classify(cg, cmd)
         if kind == "app":
             key = names.get(key, key[:12])
+        elif kind == "service" and key.startswith("cyn-pkg-"):
+            pkg = key[len("cyn-pkg-"):]
+            key = (packages or {}).get(pkg) or (packages or {}).get(pkg.lower()) or pkg.capitalize()
         out[(kind, key)] = out.get((kind, key), 0) + rss
     return out
 
@@ -79,6 +84,14 @@ def _container_names() -> dict[str, str]:
         pass
     _NAMES.update(t=time.time(), map=names)
     return names
+
+
+def _package_names() -> dict[str, str]:
+    try:
+        from .spk import installed_list
+        return {p["package"].lower(): p["dname"] for p in installed_list()}
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def _procs() -> list[tuple[str, list[str], int]]:
@@ -106,7 +119,7 @@ def memory(_=Depends(require_admin)):
         groups = {("vm", "Windows 11"): 8 << 30, ("app", "immich"): 3 << 30, ("service", "Jellyfin"): 900 << 20,
                   ("service", "Cairnstone"): 210 << 20, ("app", "comfyui"): 2 << 30, ("service", "File sharing (SMB)"): 120 << 20}
     else:
-        groups = group(_procs(), _container_names())
+        groups = group(_procs(), _container_names(), _package_names())
     used = vm.total - vm.available
     rows = sorted(({"kind": k, "name": n, "bytes": b} for (k, n), b in groups.items() if b >= 16 << 20),
                   key=lambda r: -r["bytes"])
