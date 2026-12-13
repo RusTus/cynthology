@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3684 entries.
+// Generated from the English UI strings (see i18n.js). 3687 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3683,5 +3683,8 @@ i18nAdd("fr", {
 "in use of": "utilisés sur",
 "Docker app": "Application Docker",
 "Signed-in users": "Utilisateurs connectés",
-"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Verrouiller quand même ? Les programmes qui utilisent encore le dossier y perdent l'accès, et leurs modifications non enregistrées sont perdues."
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Verrouiller quand même ? Les programmes qui utilisent encore le dossier y perdent l'accès, et leurs modifications non enregistrées sont perdues.",
+"whole NAS": "tout le NAS",
+"no apps chosen": "aucune application choisie",
+"not connected - internet blocked": "non connecté - Internet bloqué"
 });

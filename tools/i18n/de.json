@@ -3813,5 +3813,8 @@
 "cache": "Cache",
 "Docker app": "Docker-App",
 "Signed-in users": "Angemeldete Benutzer",
-"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Trotzdem sperren? Programme, die den Ordner noch nutzen, verlieren den Zugriff darauf, und ungespeicherte Änderungen darin gehen verloren."
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Trotzdem sperren? Programme, die den Ordner noch nutzen, verlieren den Zugriff darauf, und ungespeicherte Änderungen darin gehen verloren.",
+"whole NAS": "ganzes NAS",
+"no apps chosen": "keine Apps gewählt",
+"not connected - internet blocked": "nicht verbunden - Internet gesperrt"
 }

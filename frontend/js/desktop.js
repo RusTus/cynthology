@@ -282,6 +282,25 @@ function protectionWidget() {
       (r.level === "exposed" ? "⛔ " : "⚠️ ") + r.share + " - " + t(r.reasons[0] || ""))));
 }
 
+// VPN Client on: a line in System Health saying whether it's connected, and for the whole NAS or which apps.
+const VPNB = { checked: 0, data: null };
+function vpnLine() {
+  const v = VPNB.data;
+  if (!v || !v.enabled) return null;
+  const scope = v.mode === "selected" ? (v.apps.length ? v.apps.join(", ") : t("no apps chosen")) : t("whole NAS");
+  const via = [v.via, v.where].filter(Boolean).join(" · ");
+  const state = v.connected ? t("connected") : v.killswitch ? t("not connected - internet blocked") : t("not connected");
+  return h("a", { href: "#", class: "w-vpn " + (v.connected ? "ok" : "warn"), title: `${t("VPN Client")}: ${via}`,
+    onclick: (e) => { e.preventDefault(); openControl("vpn"); } },
+    h("span", { class: "w-vpn-icon" }, v.connected ? "🔒" : "⚠️"),
+    h("span", {}, h("b", {}, `VPN ${state}`), h("span", { class: "muted" }, ` - ${scope}`),
+      h("div", { class: "w-vpn-kv" },
+        via ? [h("span", { class: "muted" }, t("Provider")), h("span", {}, via)] : null,
+        v.public_ip ? [h("span", { class: "muted" }, t("Public IP")), h("span", {}, v.public_ip)] : null,
+        v.server ? [h("span", { class: "muted" }, t("Server")), h("span", { title: v.server }, v.server)] : null,
+        v.kind ? [h("span", { class: "muted" }, t("Type")), h("span", {}, v.kind)] : null)));
+}
+
 // Memory by app: one coloured bar split by VM / Docker app / service, then the biggest ones by name.
 const MEMUSE = { checked: 0, data: null };
 const MEM_KIND = { vm: ["🖥", "#8b5cf6", "Virtual machine"], app: ["📦", "#0ea5b7", "Docker app"],
@@ -320,6 +339,10 @@ async function widgets() {
     UPDATE_INFO.checked = Date.now();
     API.get("/api/update").then((u) => { UPDATE_INFO.available = !!u.update_available; UPDATE_INFO.version = u.latest?.version; }).catch(() => {});
   }
+  if (Date.now() - VPNB.checked > 15e3) {               // (VPN Client badge; administrators only)
+    VPNB.checked = Date.now();
+    API.get("/api/vpnclient/badge").then((r) => { VPNB.data = r; }).catch(() => { VPNB.data = null; });
+  }
   if (Date.now() - MEMUSE.checked > 15e3) {             // (every 15 s; administrators only - others get 403)
     MEMUSE.checked = Date.now();
     API.get("/api/system/memory").then((r) => { MEMUSE.data = r; }).catch(() => { MEMUSE.data = null; });
@@ -352,6 +375,7 @@ async function widgets() {
           `🔄 ${p.label}: ${what} ${pct} - ${t("the NAS may be slower until it finishes")}`);
       }),
       kv("Server name", info.hostname), kv("LAN", (info.ips || [])[0] || "-"), kv("Uptime", fmtUptime(info.uptime)),
+      vpnLine(),
       UPDATE_INFO.available ? h("a", { href: "#", class: "w-update", onclick: (e) => { e.preventDefault(); openControl("update"); } },
         `⬆ Update ${UPDATE_INFO.version} available`) : null),
     h("div", { class: "widget" }, h("h4", {}, "Resource Monitor"), meter("CPU", stats.cpu), meter("RAM", stats.mem.percent),

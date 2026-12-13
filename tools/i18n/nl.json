@@ -3813,5 +3813,8 @@
 "cache": "cache",
 "Docker app": "Docker-app",
 "Signed-in users": "Aangemelde gebruikers",
-"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Toch vergrendelen? Programma's die de map nog gebruiken verliezen de toegang, en niet-opgeslagen wijzigingen daarin gaan verloren."
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "Toch vergrendelen? Programma's die de map nog gebruiken verliezen de toegang, en niet-opgeslagen wijzigingen daarin gaan verloren.",
+"whole NAS": "hele NAS",
+"no apps chosen": "geen apps gekozen",
+"not connected - internet blocked": "niet verbonden - internet geblokkeerd"
 }

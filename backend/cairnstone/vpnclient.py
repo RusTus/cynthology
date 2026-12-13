@@ -779,3 +779,61 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     {"net-up": net_up, "net-down": net_down, "tun-up": tun_up, "tun-down": tun_down, "refresh": refresh}.get(
         cmd, lambda: sys.exit("usage: python3 -m cairnstone.vpnclient net-up|net-down|tun-up|tun-down|refresh"))()
+
+
+@router.get("/badge")
+def badge(_=Depends(require_admin)):
+    """What the desktop shows: is the VPN on, connected, and for the whole NAS or which apps (cheap: no logs)."""
+    c = load()
+    if not c["enabled"]:
+        return {"enabled": False}
+    st = {"connected": DEV, "addr": "10.0.0.2" if DEV else ""}
+    if not DEV:
+        try:
+            for a in json.loads(subprocess.run(["ip", "-j", "-4", "addr", "show", "dev", DEV_NAME],
+                                               capture_output=True, text=True).stdout or "[]"):
+                for i in a.get("addr_info", []):
+                    st.update(connected=True, addr=i.get("local", ""))
+        except ValueError:
+            pass
+    # the address the internet sees: asked through the tunnel, at most every 5 minutes or when the tunnel changes
+    ip = ""
+    if st["connected"]:
+        if _BADGE_IP["addr"] == st["addr"] and time.time() - _BADGE_IP["t"] < 300:
+            ip = _BADGE_IP["ip"]
+        else:
+            try:
+                ip = _tunnel_ip()
+            except HTTPException:
+                ip = ""
+            _BADGE_IP.update(addr=st["addr"], t=time.time(), ip=ip)
+    server, kind = "", "WireGuard" if c["source"] == "custom" and c.get("custom_kind") == "wg" else "OpenVPN"
+    try:
+        with open(os.path.join(ETC, "remotes.json")) as f:
+            r = json.load(f)[0]
+        server = str(r[0])
+        kind += f" · {str(r[2]).upper()}" if len(r) > 2 and r[2] else ""
+    except (OSError, ValueError, IndexError, KeyError, TypeError):
+        server = "nl-ams.example.net" if DEV else ""
+    apps = c.get("apps") or {}
+    names = []
+    if c["mode"] == "selected":
+        labels = {}
+        try:
+            from . import spk
+            labels = {p["package"]: p["dname"] for p in spk.installed_list()}
+        except Exception:  # noqa: BLE001
+            pass
+        names = [labels.get(p, p) for p in apps.get("packages", [])] + list(apps.get("containers", []))
+        names += [f"{len(apps['sources'])} device(s)"] if apps.get("sources") else []
+    via = "custom" if c["source"] == "custom" else PROVIDERS.get(c["provider"], {}).get("name", c["provider"])
+    return {"enabled": True, "connected": st["connected"], "mode": c["mode"], "apps": names, "via": via,
+            "where": c.get("country") or "", "killswitch": bool(c.get("killswitch")), "public_ip": ip,
+            "server": server, "kind": kind}
+
+
+_BADGE_IP = {"addr": None, "t": 0.0, "ip": ""}
+
+
+def _tunnel_ip() -> str:
+    return check_ip(None)["ip"]

@@ -3813,5 +3813,8 @@
 "cache": "caché",
 "Docker app": "Aplicación Docker",
 "Signed-in users": "Usuarios conectados",
-"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "¿Bloquear de todos modos? Los programas que aún usan la carpeta pierden el acceso y se pierden sus cambios sin guardar."
+"Lock anyway? Programs still using the folder lose access to it, and unsaved changes in them are lost.": "¿Bloquear de todos modos? Los programas que aún usan la carpeta pierden el acceso y se pierden sus cambios sin guardar.",
+"whole NAS": "todo el NAS",
+"no apps chosen": "ninguna aplicación elegida",
+"not connected - internet blocked": "no conectado: Internet bloqueado"
 }
