@@ -147,3 +147,19 @@ def test_fan_inputs_include_fans_without_control(tmp_path, monkeypatch):
     assert [f["id"] for f in got] == ["nct6683/fan1", "nct6683/fan2", "nct6683/fan10"]
     assert got[1]["label"] == "CHA_FAN1" and fans.rpm(got[0]["path"]) == 812
     assert fans.headers() == []                          # (nothing to control)
+
+
+def test_memory_by_app_groups_vms_apps_services():
+    from cairnstone.memuse import classify, group
+    cid = "a" * 64
+    assert classify(f"/system.slice/docker-{cid}.scope", ["node"]) == ("app", cid)
+    assert classify("/machine.slice/machine-qemu\\x2d3\\x2dwin11.scope/libvirt/emulator",
+                    ["/usr/bin/qemu-system-x86_64", "-name", "guest=win11,debug-threads=on"]) == ("vm", "win11")
+    assert classify("/machine.slice/machine-qemu\\x2d3\\x2dhome\\x2dassistant.scope/libvirt/vcpu0", []) == ("vm", "home-assistant")
+    assert classify("/system.slice/smbd.service", ["smbd"]) == ("service", "File sharing (SMB)")
+    assert classify("/system.slice/system-getty.slice/getty@tty1.service", []) == ("service", "getty")
+    assert classify("/user.slice/user-1000.slice/session-3.scope", ["bash"]) == ("users", "Signed-in users")
+    assert classify("", []) == ("system", "System")
+    g = group([(f"/system.slice/docker-{cid}.scope", [], 100), (f"/system.slice/docker-{cid}.scope", [], 50),
+               ("/system.slice/smbd.service", [], 10), ("/system.slice/nmbd.service", [], 5)], {cid: "immich"})
+    assert g == {("app", "immich"): 150, ("service", "File sharing (SMB)"): 15}

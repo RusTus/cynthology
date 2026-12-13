@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3677 entries.
+// Generated from the English UI strings (see i18n.js). 3683 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3676,5 +3676,11 @@ i18nAdd("fr", {
 "Look for fan sensors": "Rechercher les capteurs de ventilateur",
 "This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?": "Cela charge les pilotes de capteurs habituels de la carte mère (Nuvoton, ITE) pour trouver les ventilateurs. C'est sûr sur presque toutes les cartes, mais sur une carte rare cela peut figer le NAS – un redémarrage règle alors le problème, et rien n'est modifié. Faites-le quand le NAS n'est pas occupé. Rechercher maintenant ?",
 "QNAP volume found": "Volume QNAP trouvé",
-"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "Ses disques sont seulement lus ici – rien n'y est écrit, ils fonctionnent donc toujours dans le QNAP ensuite. Les volumes d'un pool de stockage QNAP utilisent le format propre à QNAP, que Linux ordinaire ne peut pas toujours ouvrir ; s'il ne s'ouvre pas, rien n'a été modifié."
+"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "Ses disques sont seulement lus ici – rien n'y est écrit, ils fonctionnent donc toujours dans le QNAP ensuite. Les volumes d'un pool de stockage QNAP utilisent le format propre à QNAP, que Linux ordinaire ne peut pas toujours ouvrir ; s'il ne s'ouvre pas, rien n'a été modifié.",
+"Memory by app": "Mémoire par application",
+"Other (system and small programs)": "Autre (système et petits programmes)",
+"Disk cache - given back whenever something needs it": "Cache disque - rendu dès que quelque chose en a besoin",
+"in use of": "utilisés sur",
+"Docker app": "Application Docker",
+"Signed-in users": "Utilisateurs connectés"
 });

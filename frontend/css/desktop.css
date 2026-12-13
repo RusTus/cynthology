@@ -847,3 +847,10 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .drive-row.picked { box-shadow: inset 3px 0 0 var(--accent); }
 .sm-speed { display: grid; gap: 4px; max-width: 520px; }
 .sm-speed-row { display: grid; grid-template-columns: 130px 1fr 80px; gap: 10px; align-items: center; font-size: 13px; } .sm-speed-row .bar { margin: 0; } .sm-speed-row b { text-align: right; }
+
+/* Memory by app widget */
+.w-membar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(148,163,184,.15); }
+.w-membar > div { height: 100%; min-width: 2px; }
+.w-memrow { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12.5px; margin: 3px 0; }
+.w-memdot { width: 9px; height: 9px; border-radius: 50%; }
+.w-memname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

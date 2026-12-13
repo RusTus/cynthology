@@ -282,6 +282,29 @@ function protectionWidget() {
       (r.level === "exposed" ? "⛔ " : "⚠️ ") + r.share + " - " + t(r.reasons[0] || ""))));
 }
 
+// Memory by app: one coloured bar split by VM / Docker app / service, then the biggest ones by name.
+const MEMUSE = { checked: 0, data: null };
+const MEM_KIND = { vm: ["🖥", "#8b5cf6", "Virtual machine"], app: ["📦", "#0ea5b7", "Docker app"],
+  service: ["⚙", "#3b82f6", "Service"], users: ["👤", "#f59e0b", "Signed-in users"], system: ["🐧", "#64748b", "System"] };
+function memoryWidget() {
+  const m = memUseData();
+  if (!m) return null;
+  const gb = (b) => b >= 1 << 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : `${Math.round(b / 2 ** 20)} MB`;
+  const pct = (b) => (100 * b) / m.total;
+  const top = m.rows.slice(0, 6), rest = m.rows.slice(6).reduce((s, r) => s + r.bytes, 0) + m.other;
+  const segs = [...top.map((r) => [MEM_KIND[r.kind]?.[1] || "#64748b", r.bytes, r.name]), ["#94a3b8", rest, t("Other (system and small programs)")],
+    ["rgba(148,163,184,.25)", m.cache, t("Disk cache - given back whenever something needs it")]];
+  return h("div", { class: "widget" }, h("h4", {}, t("Memory by app")),
+    h("div", { class: "w-membar" }, segs.map(([c, b, n]) => h("div", { style: `width:${pct(b)}%;background:${c}`, title: `${n}: ${gb(b)}` }))),
+    h("div", { class: "muted", style: "font-size:12px;margin:4px 0 6px" }, `${gb(m.used)} ${t("in use of")} ${gb(m.total)} · ${gb(m.cache)} ${t("cache")}`),
+    ...top.map((r) => h("div", { class: "w-memrow", title: t(MEM_KIND[r.kind]?.[2] || "") },
+      h("span", { class: "w-memdot", style: `background:${MEM_KIND[r.kind]?.[1] || "#64748b"}` }),
+      h("span", { class: "w-memname" }, `${MEM_KIND[r.kind]?.[0] || ""} ${r.name}`), h("span", {}, gb(r.bytes)))),
+    rest >= 16 << 20 ? h("div", { class: "w-memrow muted" }, h("span", { class: "w-memdot", style: "background:#94a3b8" }),
+      h("span", { class: "w-memname" }, t("Other")), h("span", {}, gb(rest))) : null);
+}
+const memUseData = () => MEMUSE.data && MEMUSE.data.total ? MEMUSE.data : null;
+
 async function widgets() {
   const [info, stats, pools, health] = await Promise.all([API.get("/api/system/info"), API.get("/api/system/stats"), API.get("/api/storage/pools"), API.get("/api/health")]);
   if (info.hostname) document.title = `${info.hostname} - Cairnstone NAS`;      // (like DSM: the NAS's name in the browser tab)
@@ -296,6 +319,10 @@ async function widgets() {
   if (Date.now() - UPDATE_INFO.checked > 3600e3) {     // check hourly (the server caches GitHub too)
     UPDATE_INFO.checked = Date.now();
     API.get("/api/update").then((u) => { UPDATE_INFO.available = !!u.update_available; UPDATE_INFO.version = u.latest?.version; }).catch(() => {});
+  }
+  if (Date.now() - MEMUSE.checked > 15e3) {             // (every 15 s; administrators only - others get 403)
+    MEMUSE.checked = Date.now();
+    API.get("/api/system/memory").then((r) => { MEMUSE.data = r; }).catch(() => { MEMUSE.data = null; });
   }
   if (Date.now() - PROTECTION.checked > 300e3) {        // (every 5 minutes; administrators only - others get 403)
     PROTECTION.checked = Date.now();
@@ -330,6 +357,7 @@ async function widgets() {
     h("div", { class: "widget" }, h("h4", {}, "Resource Monitor"), meter("CPU", stats.cpu), meter("RAM", stats.mem.percent),
       h("div", { class: "w-kv" }, h("span", { style: "color:#3b82f6" }, `↑ ${fmtBytes(NET_HIST.tx.at(-1) || 0)}/s`), h("span", { style: "color:#0ea5b7" }, `↓ ${fmtBytes(NET_HIST.rx.at(-1) || 0)}/s`)),
       spark),
+    memoryWidget(),
     protectionWidget(),
     h("div", { class: "widget" }, h("h4", {}, "Storage"),
       pools.length ? pools.map((p) => meter(p.label, p.total ? (100 * p.used) / p.total : 0))

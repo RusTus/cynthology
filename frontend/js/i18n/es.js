@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3727 entries.
+// Generated from the English UI strings (see i18n.js). 3734 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3726,5 +3726,12 @@ i18nAdd("es", {
 "Look for fan sensors": "Buscar sensores de ventilador",
 "This loads the usual mainboard sensor drivers (Nuvoton, ITE) to find the fans. It is safe on almost every board, but on a rare one it can freeze the NAS - a restart then fixes it, and nothing is changed. Do it when the NAS isn't busy. Look now?": "Esto carga los controladores de sensores habituales de la placa base (Nuvoton, ITE) para encontrar los ventiladores. Es seguro en casi todas las placas, pero en alguna rara puede congelar el NAS: un reinicio lo soluciona y no se cambia nada. Hazlo cuando el NAS no esté ocupado. ¿Buscar ahora?",
 "QNAP volume found": "Volumen de QNAP encontrado",
-"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "Sus discos solo se leen aquí: no se escribe nada en ellos, así que después siguen funcionando en el QNAP. Los volúmenes de un grupo de almacenamiento de QNAP usan el formato propio de QNAP, que Linux normal no siempre puede abrir; si no se abre, no se ha cambiado nada."
+"Its drives are only read here - nothing is written to them, so they still work in the QNAP afterwards. Volumes in a QNAP storage pool use QNAP's own format, which ordinary Linux can't always open; if it doesn't open, nothing was changed.": "Sus discos solo se leen aquí: no se escribe nada en ellos, así que después siguen funcionando en el QNAP. Los volúmenes de un grupo de almacenamiento de QNAP usan el formato propio de QNAP, que Linux normal no siempre puede abrir; si no se abre, no se ha cambiado nada.",
+"Memory by app": "Memoria por aplicación",
+"Other (system and small programs)": "Otros (sistema y programas pequeños)",
+"Disk cache - given back whenever something needs it": "Caché de disco: se libera en cuanto algo lo necesita",
+"in use of": "en uso de",
+"cache": "caché",
+"Docker app": "Aplicación Docker",
+"Signed-in users": "Usuarios conectados"
 });
