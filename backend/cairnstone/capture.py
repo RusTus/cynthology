@@ -597,11 +597,13 @@ def speech_model(compose: str, app_dir: str) -> tuple[str, bool, bool]:
     """(the model the app is set to use, whether that model is really stored on the NAS, on the graphics card?)"""
     m = re.search(r"^[ \t]*- ASR_MODEL=([\w.-]+)\s*$", compose, re.M)
     model = m.group(1) if m else ""
-    hub = os.path.join(app_dir, "cache", "huggingface", "hub")
-    try:
-        names = os.listdir(hub)
-    except OSError:
-        names = []
+    names: list[str] = []
+    # (where the app keeps it: cache/whisper (its own folder) or cache/huggingface/hub - both "models--<who>--<name>")
+    for sub in (("whisper",), ("huggingface", "hub"), ("whisper", "huggingface", "hub")):
+        try:
+            names += os.listdir(os.path.join(app_dir, "cache", *sub))
+        except OSError:
+            pass
     stored = bool(model) and any(n.startswith("models--") and n.lower().endswith("-" + model.lower()) for n in names)
     return model, stored, "nvidia" in compose
 

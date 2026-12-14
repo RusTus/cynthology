@@ -631,6 +631,9 @@ def test_speech_status_names_the_model_and_checks_it_is_stored(tmp_path):
     (tmp_path / "cache" / "huggingface" / "hub" / "models--Systran--faster-whisper-large-v3").mkdir(parents=True)
     assert capture.speech_model(compose, str(tmp_path)) == ("large-v3", True, True)
     assert capture.speech_model(compose.replace("large-v3", "small"), str(tmp_path))[1] is False
+    other = tmp_path / "other"
+    (other / "cache" / "whisper" / "models--Systran--faster-whisper-large-v3").mkdir(parents=True)     # (the app's own folder)
+    assert capture.speech_model(compose, str(other))[1] is True
 
 
 @needs_ffmpeg
