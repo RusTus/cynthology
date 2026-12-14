@@ -552,7 +552,7 @@ def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
         srv.shutdown()
     assert got["size"] > 1000 and "HF_HUB_OFFLINE=1" in compose.read_text()
     assert calls and calls[0][:3] == ["docker", "compose", "-p"] and calls[0][-2:] == ["up", "-d"]
-    assert capture.speech_status() == {"installed": True, "offline": True, "state": "ready", "error": ""}
+    assert {k: v for k, v in capture.speech_status().items() if k in ("installed", "offline", "state", "error")} == {"installed": True, "offline": True, "state": "ready", "error": ""}
     assert not (tmp_path / "home" / "speech-check.mp3").exists()
 
 
@@ -623,3 +623,11 @@ def test_a_video_from_file_station_stays_and_the_cleaned_up_one_goes_next_to_it(
     assert src.read_bytes() == before and (tmp_path / "Commercial (enhanced).mp4").exists()
     assert not (tmp_path / "Originals").exists() and st["original"] == str(src)
     assert capworker.replaces({"source": "file", "replace": True}) and capworker.replaces({"source": "tape"})
+
+
+def test_speech_status_names_the_model_and_checks_it_is_stored(tmp_path):
+    compose = "services:\n  whisper:\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia\n    environment:\n      - ASR_ENGINE=faster_whisper\n      - ASR_MODEL=large-v3\n"
+    assert capture.speech_model(compose, str(tmp_path)) == ("large-v3", False, True)
+    (tmp_path / "cache" / "huggingface" / "hub" / "models--Systran--faster-whisper-large-v3").mkdir(parents=True)
+    assert capture.speech_model(compose, str(tmp_path)) == ("large-v3", True, True)
+    assert capture.speech_model(compose.replace("large-v3", "small"), str(tmp_path))[1] is False

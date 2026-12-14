@@ -156,7 +156,9 @@ WM.register("capture", {
             h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")),
           x.state === "done" && x.path ? shareBtn(x.path, x.title) : null),
           // (why it failed, in full - ffmpeg's own words)
-          x.state === "failed" && x.error ? h("pre", { class: "cap-err", translate: "no" }, x.error) : null]),
+          x.state === "failed" && x.error ? h("pre", { class: "cap-err", translate: "no" }, x.error) : null,
+          // (cleaned up, but no subtitles: say why - no talking in it, or Speech to text didn't answer)
+          x.state === "done" && !x.said && x.subs_error ? h("div", { class: "muted", style: "font-size:12px;margin:-4px 0 4px" }, t("No subtitles") + ": " + x.subs_error) : null]),
         d.speech ? speechLine(d.speech_state || {}) : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
           h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.")),
           h("button", { class: "btn small", onclick: () => WM.open("appcenter", { view: "containers", q: "whisper" }) }, t("Get Speech to text"))),
@@ -164,7 +166,10 @@ WM.register("capture", {
     }
 
     function speechLine(sp) {
-      if (sp.offline) return h("div", { class: "muted", style: "font-size:12px" }, "🔒 " + t("Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS."));
+      if (sp.offline) return h("div", { class: "muted", style: "font-size:12px" }, "🔒 " + t("Speech to text is ready and works offline - it never goes on the internet; nothing leaves the NAS."),
+        sp.model ? h("div", { style: "margin-top:2px" }, t("Model") + ": ", h("b", { translate: "no" }, sp.model),
+          sp.model_stored ? " - " + t("stored on the NAS ✓") : h("span", { class: "pill warn", style: "margin-left:6px" }, t("not found on the NAS")),
+          " · " + (sp.gpu ? t("runs on the graphics card") : t("runs on the processor"))) : null);
       return h("div", { class: sp.error ? "note warn" : "muted", style: "font-size:12px" },
         "⏳ " + t("Speech to text is getting its model - this needs the internet once (a few minutes). After that it's switched to offline for good."),
         sp.error ? h("div", { class: "mono", style: "margin-top:4px" }, `${t("Trying again in a few minutes")}: ${sp.error}`) : null);

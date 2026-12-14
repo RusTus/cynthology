@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3749 entries.
+// Generated from the English UI strings (see i18n.js). 3754 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3748,5 +3748,10 @@ i18nAdd("es", {
 "Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Los subtítulos se crean cuando la app Voz a texto (Whisper) está instalada - Centro de paquetes > Contenedores.",
 "This video stays as it is. The cleaned-up one is saved next to it as \"{name} (enhanced).mp4\". It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "Este vídeo se queda como está. El limpiado se guarda al lado como \"{name} (enhanced).mp4\". Tarda unas horas para una cinta de 2 horas - sígalo en Captura de cintas.",
 "Replace this video instead (it's kept, untouched, in an Originals folder next to it)": "Reemplazar este vídeo en su lugar (se guarda intacto en una carpeta Originals al lado)",
-"A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).": "Una cinta grabada: el vídeo limpiado ocupa su lugar y la grabación intacta se guarda en una carpeta Originals (Jellyfin no la muestra dos veces). Un vídeo que ya está en el NAS (clic derecho en File Station > Mejorar): se queda como está, y el limpiado se guarda al lado como \"... (enhanced).mp4\", con sus subtítulos (.srt)."
+"A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).": "Una cinta grabada: el vídeo limpiado ocupa su lugar y la grabación intacta se guarda en una carpeta Originals (Jellyfin no la muestra dos veces). Un vídeo que ya está en el NAS (clic derecho en File Station > Mejorar): se queda como está, y el limpiado se guarda al lado como \"... (enhanced).mp4\", con sus subtítulos (.srt).",
+"stored on the NAS ✓": "guardado en el NAS ✓",
+"not found on the NAS": "no encontrado en el NAS",
+"runs on the graphics card": "funciona en la tarjeta gráfica",
+"runs on the processor": "funciona en el procesador",
+"No subtitles": "Sin subtítulos"
 });

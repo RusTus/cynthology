@@ -584,11 +584,27 @@ def speech_status() -> dict:
     if not d:
         return {"installed": False, "offline": False, "state": "", "error": ""}
     try:
-        offline = "HF_HUB_OFFLINE=1" in open(os.path.join(d, "compose.yaml")).read()
+        text = open(os.path.join(d, "compose.yaml")).read()
     except OSError:
-        offline = False
+        text = ""
+    offline = "HF_HUB_OFFLINE=1" in text
+    model, stored, gpu = speech_model(text, d)
     return {"installed": True, "offline": offline, "state": "ready" if offline else _speech["state"] or "preparing",
-            "error": "" if offline else _speech["error"]}
+            "error": "" if offline else _speech["error"], "model": model, "model_stored": stored, "gpu": gpu}
+
+
+def speech_model(compose: str, app_dir: str) -> tuple[str, bool, bool]:
+    """(the model the app is set to use, whether that model is really stored on the NAS, on the graphics card?)"""
+    m = re.search(r"^[ \t]*- ASR_MODEL=([\w.-]+)\s*$", compose, re.M)
+    model = m.group(1) if m else ""
+    hub = os.path.join(app_dir, "cache", "huggingface", "hub")
+    try:
+        names = os.listdir(hub)
+    except OSError:
+        names = []
+    stored = bool(model) and any(n.startswith("models--") and n.lower().endswith("-" + model.lower()) for n in names)
+    return model, stored, "nvidia" in compose
+
 
 
 def prepare_speech() -> None:

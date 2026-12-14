@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3713 entries.
+// Generated from the English UI strings (see i18n.js). 3718 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3712,5 +3712,10 @@ i18nAdd("de", {
 "Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Untertitel entstehen, wenn die App Sprache zu Text (Whisper) installiert ist - Paket-Zentrum > Container.",
 "This video stays as it is. The cleaned-up one is saved next to it as \"{name} (enhanced).mp4\". It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "Dieses Video bleibt, wie es ist. Das bereinigte wird daneben als \"{name} (enhanced).mp4\" gespeichert. Für ein 2-Stunden-Band dauert es einige Stunden - verfolgen Sie es in der Bandaufnahme.",
 "Replace this video instead (it's kept, untouched, in an Originals folder next to it)": "Stattdessen dieses Video ersetzen (es wird unverändert in einem Ordner Originals daneben aufbewahrt)",
-"A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).": "Ein aufgenommenes Band: Das bereinigte Video tritt an seine Stelle, die unveränderte Aufnahme bleibt in einem Ordner Originals (Jellyfin listet sie nicht doppelt). Ein Video, das schon auf dem NAS ist (Rechtsklick in der File Station > Verbessern): Es bleibt, wie es ist, und das bereinigte wird daneben als \"... (enhanced).mp4\" gespeichert, mit Untertiteln (.srt)."
+"A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).": "Ein aufgenommenes Band: Das bereinigte Video tritt an seine Stelle, die unveränderte Aufnahme bleibt in einem Ordner Originals (Jellyfin listet sie nicht doppelt). Ein Video, das schon auf dem NAS ist (Rechtsklick in der File Station > Verbessern): Es bleibt, wie es ist, und das bereinigte wird daneben als \"... (enhanced).mp4\" gespeichert, mit Untertiteln (.srt).",
+"stored on the NAS ✓": "auf dem NAS gespeichert ✓",
+"not found on the NAS": "nicht auf dem NAS gefunden",
+"runs on the graphics card": "läuft auf der Grafikkarte",
+"runs on the processor": "läuft auf dem Prozessor",
+"No subtitles": "Keine Untertitel"
 });

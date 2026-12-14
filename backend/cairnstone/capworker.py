@@ -615,6 +615,8 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         if abs(got - dur) > max(2.0, dur * 0.02):
             raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
         srt = srt_en = None
+        if not audio and item.get("asr_url"):
+            st["subs_error"] = "the video has no sound"
         if audio and item.get("asr_url") and not cancel.is_set():
             st.update(step="subtitles", progress=99)
             _write(status_path, st)
@@ -648,6 +650,8 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                 cues = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, language=lang) or ""))
                 srt = write_srt(cues) if cues else None
                 st["said"] = len(cues)
+                if not cues:
+                    st["subs_error"] = "no talking found - nothing to make subtitles from"
                 if item.get("english") and cues:
                     try:
                         spoken = lang or ask(detect_language, item["asr_url"], speech)
