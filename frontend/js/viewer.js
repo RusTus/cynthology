@@ -115,14 +115,42 @@ function openViewer(items, index) {
         // preload neighbours so swiping feels instant
         [items[i + 1], items[i - 1]].forEach((n) => n && previewKind(n.name) === "image" && thumbUrl(n.path, 1600));
       } else if (kind === "video" || kind === "audio") {
-        const { url, subs, subs_en } = await API.post("/api/preview/stream", { path: it.path });
-        const el = h(kind, { src: url, controls: true, autoplay: true, class: "viewer-media", playsinline: true },
-          subs && kind === "video" ? h("track", { kind: "subtitles", src: subs, default: true, label: t("Subtitles") }) : null,
-          subs_en && kind === "video" ? h("track", { kind: "subtitles", src: subs_en, srclang: "en", label: "English" }) : null);
-        if (it.t) el.addEventListener("loadedmetadata", () => { el.currentTime = it.t; }, { once: true });  // (a search result: that moment)
-        el.addEventListener("error", () => stage.replaceChildren(noPreview(it, "Your browser can't play this format. Download it and use a player like VLC.")));
-        stage.replaceChildren(el);
-        cleanup.push(() => { el.pause(); el.removeAttribute("src"); el.load(); });
+        const { url, subs, subs_en, tc, transcode, duration } = await API.post("/api/preview/stream", { path: it.path });
+        if (items[i] !== it) return;
+        const tracks = () => [subs && kind === "video" ? h("track", { kind: "subtitles", src: subs, default: true, label: t("Subtitles") }) : null,
+          subs_en && kind === "video" ? h("track", { kind: "subtitles", src: subs_en, srclang: "en", label: "English" }) : null];
+        const direct = () => {
+          const el = h(kind, { src: url, controls: true, autoplay: true, class: "viewer-media", playsinline: true }, ...tracks());
+          if (it.t) el.addEventListener("loadedmetadata", () => { el.currentTime = it.t; }, { once: true });  // (a search result: that moment)
+          // (the browser couldn't play it after all: let the NAS convert it)
+          el.addEventListener("error", () => tc ? converted() : stage.replaceChildren(noPreview(it, "Your browser can't play this format. Download it and use a player like VLC.")));
+          stage.replaceChildren(el);
+          cleanup.push(() => { el.pause(); el.removeAttribute("src"); el.load(); });
+        };
+        // AVI, WMV, MPEG-2...: the NAS converts it while it plays. The player can't seek in such a stream, so
+        // our own position bar asks the NAS to start again from there.
+        const converted = () => {
+          let offset = Math.max(0, it.t || 0), dragging = false;
+          const el = h(kind, { controls: true, autoplay: true, class: "viewer-media viewer-tc", playsinline: true }, ...tracks());
+          const fmt = (s) => { s = Math.max(0, Math.floor(s)); const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0"); return hh ? `${hh}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`; };
+          const pos = h("span", { class: "viewer-tc-time" }, "0:00");
+          const bar = h("input", { type: "range", min: 0, max: duration || 0, step: 1, value: offset, class: "viewer-tc-bar", disabled: !duration });
+          const play = (t0) => { offset = t0; el.src = `${tc}?t=${Math.floor(t0)}`; el.play().catch(() => {}); };
+          el.addEventListener("timeupdate", () => {
+            const now = offset + el.currentTime;
+            if (!dragging) bar.value = now;
+            pos.textContent = fmt(now) + (duration ? " / " + fmt(duration) : "");
+          });
+          bar.addEventListener("input", () => { dragging = true; pos.textContent = fmt(+bar.value) + (duration ? " / " + fmt(duration) : ""); });
+          bar.addEventListener("change", () => { dragging = false; play(+bar.value); });
+          el.addEventListener("error", () => stage.replaceChildren(noPreview(it, "This file couldn't be played. Download it and use a player like VLC.")));
+          stage.replaceChildren(h("div", { class: "viewer-tc-wrap" }, el,
+            h("div", { class: "viewer-tc-controls" }, bar, pos),
+            h("div", { class: "muted viewer-tc-note" }, t("Converted on the NAS while it plays - drag the bar above to jump."))));
+          play(offset);
+          cleanup.push(() => { el.pause(); el.removeAttribute("src"); el.load(); });
+        };
+        transcode ? converted() : direct();
       } else if (kind === "pdf") {
         await showPdf(it);
       } else if (kind === "text") {

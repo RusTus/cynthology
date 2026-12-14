@@ -864,3 +864,13 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .w-vpn > span:last-child { min-width: 0; flex: 1; }
 .w-vpn-kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin-top: 4px; font-size: 11.5px; }
 .w-vpn-kv > span:nth-child(even) { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a video converted on the NAS while it plays: our own position bar (the player's can't seek in such a stream) */
+.viewer-tc-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.viewer-tc-wrap .viewer-media { max-height: calc(100vh - 150px); }
+.viewer-tc::-webkit-media-controls-timeline, .viewer-tc::-webkit-media-controls-current-time-display,
+.viewer-tc::-webkit-media-controls-time-remaining-display { display: none; }
+.viewer-tc-controls { display: flex; align-items: center; gap: 10px; width: min(900px, 92vw); color: #e5e7eb; font-size: 13px; }
+.viewer-tc-bar { flex: 1; accent-color: #22b8cf; }
+.viewer-tc-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viewer-tc-note { font-size: 12px; color: #9aa4b2; }

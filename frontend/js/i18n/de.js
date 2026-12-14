@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3703 entries.
+// Generated from the English UI strings (see i18n.js). 3705 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3702,5 +3702,7 @@ i18nAdd("de", {
 "whole NAS": "ganzes NAS",
 "no apps chosen": "keine Apps gewählt",
 "not connected - internet blocked": "nicht verbunden - Internet gesperrt",
-"Click to copy": "Zum Kopieren klicken"
+"Click to copy": "Zum Kopieren klicken",
+"Converted on the NAS while it plays - drag the bar above to jump.": "Wird beim Abspielen auf dem NAS umgewandelt - zum Springen den Balken oben ziehen.",
+"This file couldn't be played. Download it and use a player like VLC.": "Diese Datei konnte nicht abgespielt werden. Laden Sie sie herunter und verwenden Sie einen Player wie VLC."
 });

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3739 entries.
+// Generated from the English UI strings (see i18n.js). 3741 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3738,5 +3738,7 @@ i18nAdd("es", {
 "whole NAS": "todo el NAS",
 "no apps chosen": "ninguna aplicación elegida",
 "not connected - internet blocked": "no conectado: Internet bloqueado",
-"Click to copy": "Haga clic para copiar"
+"Click to copy": "Haga clic para copiar",
+"Converted on the NAS while it plays - drag the bar above to jump.": "Se convierte en el NAS mientras se reproduce: arrastre la barra de arriba para saltar.",
+"This file couldn't be played. Download it and use a player like VLC.": "No se pudo reproducir este archivo. Descárguelo y use un reproductor como VLC."
 });

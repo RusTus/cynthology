@@ -56,3 +56,18 @@ def test_pdf_thumbnail(tmp_path, monkeypatch):
     Image.new("RGB", (595, 842), "white").save(src, "PDF")
     im = Image.open(io.BytesIO(preview.make_thumb(str(src), 256)))
     assert max(im.size) == 256
+
+
+def test_videos_the_browser_cant_play_are_converted():
+    from cairnstone.preview import needs_transcode, tc_command
+    assert needs_transcode(".avi", {"vcodec": "msmpeg4v2"})                       # (old game capture)
+    assert needs_transcode(".mkv", {"vcodec": "h264", "acodec": "aac"})           # (container)
+    assert needs_transcode(".mp4", {"vcodec": "hevc", "acodec": "aac"})           # (codec)
+    assert needs_transcode(".mp4", {"vcodec": "h264", "acodec": "ac3"})           # (sound)
+    assert not needs_transcode(".mp4", {"vcodec": "h264", "acodec": "aac"})
+    assert not needs_transcode(".mp3", {"acodec": "mp3"})
+    cmd = tc_command("/dev/fd/5", {"vcodec": "msmpeg4v2", "pix_fmt": "yuv420p"}, 30)
+    assert cmd[cmd.index("-ss") + 1] == "30.00" and "libx264" in cmd and "-c:a" not in cmd   # (no sound track: none added)
+    assert cmd[-3:] == ["-f", "mp4", "pipe:1"] and "frag_keyframe" in cmd[cmd.index("-movflags") + 1]
+    cmd = tc_command("/dev/fd/5", {"vcodec": "h264", "pix_fmt": "yuv420p", "acodec": "ac3"}, 0)
+    assert "-ss" not in cmd and cmd[cmd.index("-c:v") + 1] == "copy" and cmd[cmd.index("-c:a") + 1] == "aac"
