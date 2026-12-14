@@ -66,8 +66,32 @@ def test_videos_the_browser_cant_play_are_converted():
     assert needs_transcode(".mp4", {"vcodec": "h264", "acodec": "ac3"})           # (sound)
     assert not needs_transcode(".mp4", {"vcodec": "h264", "acodec": "aac"})
     assert not needs_transcode(".mp3", {"acodec": "mp3"})
-    cmd = tc_command("/dev/fd/5", {"vcodec": "msmpeg4v2", "pix_fmt": "yuv420p"}, 30)
+    cmd = tc_command(5, {"vcodec": "msmpeg4v2", "pix_fmt": "yuv420p"}, 30)
     assert cmd[cmd.index("-ss") + 1] == "30.00" and "libx264" in cmd and "-c:a" not in cmd   # (no sound track: none added)
+    assert cmd[cmd.index("-fd") + 1:cmd.index("-fd") + 4] == ["5", "-i", "fd:"] and cmd.index("-ss") < cmd.index("-i")
     assert cmd[-3:] == ["-f", "mp4", "pipe:1"] and "frag_keyframe" in cmd[cmd.index("-movflags") + 1]
-    cmd = tc_command("/dev/fd/5", {"vcodec": "h264", "pix_fmt": "yuv420p", "acodec": "ac3"}, 0)
+    cmd = tc_command(5, {"vcodec": "h264", "pix_fmt": "yuv420p", "acodec": "ac3"}, 0)
     assert "-ss" not in cmd and cmd[cmd.index("-c:v") + 1] == "copy" and cmd[cmd.index("-c:a") + 1] == "aac"
+
+
+def test_conversion_works_for_an_account_that_cant_read_the_file(tmp_path):
+    """On the NAS ffmpeg runs as cyn-thumb, which can't open the user's file by name - only use the open one."""
+    import shutil
+    import subprocess
+    import pytest
+    from cairnstone.preview import tc_command
+    if os.geteuid() != 0 or not shutil.which("ffmpeg") or not shutil.which("setpriv"):
+        pytest.skip("needs root, ffmpeg and setpriv")
+    src = tmp_path / "old.avi"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=4:size=160x120",
+                    "-c:v", "msmpeg4v2", str(src)], check=True)
+    os.chmod(src, 0o600)
+    os.chmod(tmp_path, 0o755)
+    fd = os.open(src, os.O_RDONLY)
+    try:
+        r = subprocess.run(["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups", "--"] +
+                           tc_command(fd, {"vcodec": "msmpeg4v2", "pix_fmt": "yuv420p"}, 2), capture_output=True,
+                           pass_fds=(fd,), timeout=60)
+    finally:
+        os.close(fd)
+    assert r.returncode == 0 and len(r.stdout) > 1000, r.stderr[-300:]

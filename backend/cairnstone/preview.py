@@ -272,12 +272,14 @@ def needs_transcode(ext: str, info: dict) -> bool:
     return bool((v and v not in BROWSER_V) or (a and a not in BROWSER_A))
 
 
-def tc_command(src: str, info: dict, start: float) -> list[str]:
-    """ffmpeg: whatever it is -> fragmented MP4 (H.264 + AAC) on stdout, from `start` seconds (pure)."""
+def tc_command(fd: int, info: dict, start: float) -> list[str]:
+    """ffmpeg: whatever it is -> fragmented MP4 (H.264 + AAC) on stdout, from `start` seconds (pure).
+    The file comes as an open descriptor: the cyn-thumb account may not open it by its name (not even
+    /dev/fd/N - that is opened again with the account's own permissions)."""
     cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error"]
     if start > 0:
         cmd += ["-ss", f"{start:.2f}"]
-    cmd += ["-i", src, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn"]
+    cmd += ["-fd", str(fd), "-i", "fd:", "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn"]
     if info.get("vcodec") == "h264" and info.get("pix_fmt") in ("yuv420p", "yuvj420p", None):
         cmd += ["-c:v", "copy"]                 # (already H.264, only the container was the problem: no work)
     elif info.get("vcodec"):
@@ -315,7 +317,7 @@ def probe(root: str, full: str) -> dict:
     fd = safepath.open_file(root, full)
     try:
         r = subprocess.run(_sandboxed(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
-                                       f"/dev/fd/{fd}"]), capture_output=True, text=True, timeout=20,
+                                       "-fd", str(fd), "fd:"]), capture_output=True, text=True, timeout=20,
                            preexec_fn=_limits, pass_fds=(fd,), env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"})
         data = json.loads(r.stdout or "{}")
     except (subprocess.TimeoutExpired, ValueError):
@@ -365,7 +367,7 @@ def transcode(tok: str, name: str, t: float = 0):
         while len([p for p in _tc.values() if p.poll() is None]) >= TC_MAX:
             _stop(_tc.pop(next(iter(_tc))))     # (too many at once: the oldest one stops)
         try:
-            p = subprocess.Popen(_sandboxed(tc_command(f"/dev/fd/{fd}", info, max(0.0, t))), stdout=subprocess.PIPE,
+            p = subprocess.Popen(_sandboxed(tc_command(fd, info, max(0.0, t))), stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, preexec_fn=_tc_limits, pass_fds=(fd,),
                                  env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"})
         finally:
