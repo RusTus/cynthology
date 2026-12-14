@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3690 entries.
+// Generated from the English UI strings (see i18n.js). 3695 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3689,5 +3689,10 @@ i18nAdd("fr", {
 "not connected - internet blocked": "non connecté - Internet bloqué",
 "Click to copy": "Cliquer pour copier",
 "Converted on the NAS while it plays - drag the bar above to jump.": "Converti sur le NAS pendant la lecture - faites glisser la barre ci-dessus pour avancer.",
-"This file couldn't be played. Download it and use a player like VLC.": "Ce fichier n'a pas pu être lu. Téléchargez-le et utilisez un lecteur comme VLC."
+"This file couldn't be played. Download it and use a player like VLC.": "Ce fichier n'a pas pu être lu. Téléchargez-le et utilisez un lecteur comme VLC.",
+"Open Tape Capture": "Ouvrir la capture de cassettes",
+"Get Speech to text": "Obtenir Parole en texte",
+"Containers": "Conteneurs",
+"Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.": "Des sous-titres aussi, pour rechercher ce qui a été dit ? Ajoutez l'app gratuite Parole en texte (Whisper) - Centre de paquets > Conteneurs. Elle tourne sur le NAS - rien n'est envoyé nulle part. Les vidéos nettoyées ensuite ont des sous-titres.",
+"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Les sous-titres sont créés quand l'app Parole en texte (Whisper) est installée - Centre de paquets > Conteneurs."
 });

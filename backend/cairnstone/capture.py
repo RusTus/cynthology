@@ -661,6 +661,23 @@ class EnhanceBody(BaseModel):
     english: bool = False
 
 
+def traverse_dirs(top: str, folder: str) -> list[str]:
+    """The folders between a shared folder (top, included) and a video's folder (not included) that the clean-up
+    account has to pass through to reach the video - those that don't already let everyone through."""
+    top, folder = top.rstrip("/"), folder.rstrip("/")
+    if folder == top or not folder.startswith(top + "/"):
+        return []
+    out, d = [], top
+    for part in [""] + folder[len(top) + 1:].split("/")[:-1]:
+        d = os.path.join(d, part) if part else d
+        try:
+            if not os.stat(d).st_mode & 0o001:
+                out.append(d)
+        except OSError:
+            pass
+    return out
+
+
 @router.post("/enhance")
 def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
     """File Station: clean up a video that's already on the NAS. The result takes its place; the video itself is
@@ -682,6 +699,9 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
         _ensure_account()
         if not DEV:
             folder = os.path.dirname(full)
+            top = os.path.realpath(_share["path"])
+            for d in traverse_dirs(os.path.dirname(top) if _share.get("name") == "home" else top, folder):
+                run(["setfacl", "-m", f"u:{ACCOUNT}:x", d])    # (just passing through: no listing, no reading)
             run(["setfacl", "-m", f"u:{ACCOUNT}:rwx,d:u:{ACCOUNT}:rwx", folder])
             run(["setfacl", "-m", f"u:{ACCOUNT}:rw", full])
         os.makedirs(_qdir(), exist_ok=True)

@@ -577,6 +577,12 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     except ValueError:
         pass                                              # (not the main thread: tests)
     try:
+        try:
+            os.stat(src)
+        except PermissionError:
+            raise RuntimeError("the clean-up isn't allowed into the video's folder - start it again from File Station")
+        except OSError:
+            pass
         if os.path.islink(src) or not os.path.isfile(src):
             raise RuntimeError("the video isn't there any more")
         dur, audio = _probe(src)

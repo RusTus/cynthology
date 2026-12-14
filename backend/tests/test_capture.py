@@ -596,3 +596,18 @@ def test_english_subtitles_as_well(tmp_path, monkeypatch):
     assert [r["text"] for r in capture.search_said("рождения")] == ["С днём рождения!"]
     with pytest.raises(ValueError):
         capworker.transcribe("http://127.0.0.1:9", str(src), task="rm -rf")
+
+
+def test_clean_up_account_gets_through_the_folders_above_the_video(tmp_path):
+    from cairnstone.capture import traverse_dirs
+    top = tmp_path / "VIDEO"
+    (top / "Family" / "1990s").mkdir(parents=True)
+    os.chmod(top, 0o770)
+    os.chmod(top / "Family", 0o751)                 # (already lets everyone through)
+    os.chmod(top / "Family" / "1990s", 0o770)
+    folder = str(top / "Family" / "1990s")
+    assert traverse_dirs(str(top), folder) == [str(top)]
+    os.chmod(top / "Family", 0o770)
+    assert traverse_dirs(str(top), folder) == [str(top), str(top / "Family")]
+    assert traverse_dirs(str(top), str(top)) == []
+    assert traverse_dirs(str(top), "/etc") == []

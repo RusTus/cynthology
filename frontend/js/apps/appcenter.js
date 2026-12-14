@@ -4,7 +4,7 @@ const appInitial = (name) => (name || "?").replace(/[^A-Za-z0-9]/g, "").slice(0,
 // install, install wizards, plus one-click Docker containers.
 WM.register("appcenter", {
   name: "Package Center", icon: "📦", color: "#d9902a", w: 960, h: 620,
-  open(body) {
+  open(body, win, arg) {
     const st = { view: "all", q: "", catalog: null };
     const side = h("nav", { class: "side" });
     const pane = h("div", { class: "pane" });
@@ -20,6 +20,10 @@ WM.register("appcenter", {
     const refreshUpdates = () => API.get("/api/packages/updates").then((u) => { st.updates = u; nav(); }).catch(() => {});
     refreshUpdates();
     body.append(side, h("div", { style: "flex:1;display:flex;flex-direction:column;min-width:0" }, top, pane));
+    // (another app sends people here for one app: {view, q} - e.g. Tape Capture for Speech to text)
+    const go = (a) => { if (a?.view && views[a.view]) st.view = a.view; if (a?.q != null) { st.q = String(a.q).toLowerCase(); search.value = a.q; } nav(); render(); };
+    if (win) win.navigate = go;
+    if (arg) go(arg);
     nav();
 
     async function render() {
@@ -28,6 +32,7 @@ WM.register("appcenter", {
       if (st.view === "alternatives") return renderAlternatives();
       if (st.view === "installed") return renderInstalled();
       if (!st.catalog) st.catalog = await API.get("/api/packages/catalog");
+      if (!st.oneclick) st.oneclick = await API.get("/api/apps").catch(() => []);
       const { packages, errors } = st.catalog;
       const match = (p) => !st.q || (p.dname + " " + p.desc + " " + p.package).toLowerCase().includes(st.q);
       const groups = {};
@@ -40,7 +45,11 @@ WM.register("appcenter", {
         ...Object.entries(groups).map(([src, list]) => h("div", {},
           h("h3", { class: "pc-group" }, src, h("span", { class: "muted" }, ` · ${list.length}`)),
           h("div", { class: "pc-grid" }, list.map(pkgTile)))));
-      if (!Object.keys(groups).length) pane.append(h("p", { class: "muted" }, "No packages match."));
+      // (a search also finds the one-click apps, which live under Containers)
+      const apps = st.q && st.view === "all" ? st.oneclick.filter(appMatch) : [];
+      if (apps.length) pane.append(h("div", {}, h("h3", { class: "pc-group" }, t("Containers"), h("span", { class: "muted" }, ` · ${apps.length}`)),
+        h("div", { class: "pc-grid" }, apps.map((a) => appTile(a, () => { st.oneclick = null; render(); })))));
+      if (!Object.keys(groups).length && !apps.length) pane.append(h("p", { class: "muted" }, "No packages match."));
     }
 
     function pkgTile(p) {
@@ -318,12 +327,20 @@ WM.register("appcenter", {
     }
 
     async function renderContainers() {
-      const apps = await API.get("/api/apps");
+      const apps = (await API.get("/api/apps")).filter(appMatch);
+      st.oneclick = null;
       pane.replaceChildren(h("h3", { class: "pc-group" }, "Containers (Docker)"),
         h("div", { class: "muted", style: "margin:-4px 0 12px" }, "One-click apps. Each becomes a Container Manager project with its data in the “docker” shared folder."),
-        h("div", { class: "pc-grid" }, apps.map((a) => h("div", { class: "pc-tile" }, h("div", { class: "pc-noimg app-initial" }, appInitial(a.name)),
-          h("div", {}, h("b", {}, a.name), h("div", { class: "muted pc-desc" }, a.blocked || a.description),
-            h("div", { class: "toolbar", style: "margin:6px 0 0" }, ...containerActions(a, renderContainers)))))));
+        h("div", { class: "pc-grid" }, apps.map((a) => appTile(a, renderContainers))),
+        apps.length ? null : h("p", { class: "muted" }, "No packages match."));
+    }
+
+    function appMatch(a) { return !st.q || (a.name + " " + a.id + " " + (a.description || "")).toLowerCase().includes(st.q); }
+
+    function appTile(a, again) {
+      return h("div", { class: "pc-tile" }, h("div", { class: "pc-noimg app-initial" }, appInitial(a.name)),
+        h("div", {}, h("b", {}, a.name), h("div", { class: "muted pc-desc" }, a.blocked || a.description),
+          h("div", { class: "toolbar", style: "margin:6px 0 0" }, ...containerActions(a, again))));
     }
 
     // ---------- Synology app alternatives ----------

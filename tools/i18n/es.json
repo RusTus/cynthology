@@ -3819,5 +3819,10 @@
 "not connected - internet blocked": "no conectado: Internet bloqueado",
 "Click to copy": "Haga clic para copiar",
 "Converted on the NAS while it plays - drag the bar above to jump.": "Se convierte en el NAS mientras se reproduce: arrastre la barra de arriba para saltar.",
-"This file couldn't be played. Download it and use a player like VLC.": "No se pudo reproducir este archivo. Descárguelo y use un reproductor como VLC."
+"This file couldn't be played. Download it and use a player like VLC.": "No se pudo reproducir este archivo. Descárguelo y use un reproductor como VLC.",
+"Open Tape Capture": "Abrir Captura de cintas",
+"Get Speech to text": "Obtener Voz a texto",
+"Containers": "Contenedores",
+"Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.": "¿También subtítulos para buscar lo que se dijo? Añada la app gratuita Voz a texto (Whisper) - Centro de paquetes > Contenedores. Funciona en el NAS - no se envía nada a ningún sitio. Los vídeos limpiados después tendrán subtítulos.",
+"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Los subtítulos se crean cuando la app Voz a texto (Whisper) está instalada - Centro de paquetes > Contenedores."
 }

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3705 entries.
+// Generated from the English UI strings (see i18n.js). 3710 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3704,5 +3704,10 @@ i18nAdd("de", {
 "not connected - internet blocked": "nicht verbunden - Internet gesperrt",
 "Click to copy": "Zum Kopieren klicken",
 "Converted on the NAS while it plays - drag the bar above to jump.": "Wird beim Abspielen auf dem NAS umgewandelt - zum Springen den Balken oben ziehen.",
-"This file couldn't be played. Download it and use a player like VLC.": "Diese Datei konnte nicht abgespielt werden. Laden Sie sie herunter und verwenden Sie einen Player wie VLC."
+"This file couldn't be played. Download it and use a player like VLC.": "Diese Datei konnte nicht abgespielt werden. Laden Sie sie herunter und verwenden Sie einen Player wie VLC.",
+"Open Tape Capture": "Bandaufnahme öffnen",
+"Get Speech to text": "Sprache zu Text holen",
+"Containers": "Container",
+"Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.": "Auch Untertitel, damit Sie durchsuchen können, was gesagt wurde? Fügen Sie die kostenlose App Sprache zu Text (Whisper) hinzu - Paket-Zentrum > Container. Sie läuft auf dem NAS - nichts wird irgendwohin gesendet. Danach bereinigte Videos erhalten Untertitel.",
+"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Untertitel entstehen, wenn die App Sprache zu Text (Whisper) installiert ist - Paket-Zentrum > Container."
 });

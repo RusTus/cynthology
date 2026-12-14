@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3680 entries.
+// Generated from the English UI strings (see i18n.js). 3684 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3679,5 +3679,9 @@ i18nAdd("nl", {
 "not connected - internet blocked": "niet verbonden - internet geblokkeerd",
 "Click to copy": "Klik om te kopiëren",
 "Converted on the NAS while it plays - drag the bar above to jump.": "Wordt tijdens het afspelen op de NAS omgezet - sleep de balk hierboven om te springen.",
-"This file couldn't be played. Download it and use a player like VLC.": "Dit bestand kon niet worden afgespeeld. Download het en gebruik een speler zoals VLC."
+"This file couldn't be played. Download it and use a player like VLC.": "Dit bestand kon niet worden afgespeeld. Download het en gebruik een speler zoals VLC.",
+"Open Tape Capture": "Bandopname openen",
+"Get Speech to text": "Spraak naar tekst ophalen",
+"Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.": "Ook ondertitels, zodat u kunt zoeken wat er gezegd is? Voeg de gratis app Spraak naar tekst (Whisper) toe - Pakketcentrum > Containers. Hij draait op de NAS - er wordt niets verstuurd. Video's die daarna worden opgeschoond krijgen ondertitels.",
+"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Ondertitels worden gemaakt als de app Spraak naar tekst (Whisper) is geïnstalleerd - Pakketcentrum > Containers."
 });

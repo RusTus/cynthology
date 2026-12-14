@@ -151,13 +151,15 @@ WM.register("capture", {
         ...waiting.map((x) => h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
           h("span", { class: "muted" }, t("waiting")),
           h("button", { class: "btn small", title: t("Take it off the list"), onclick: async () => { await act(() => API.del(`/api/capture/enhance/${x.id}`), "Removed"); draw(); } }, "✕"))),
-        ...recent.map((x) => h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
+        ...recent.flatMap((x) => [h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
           x.state === "done" ? h("span", { class: "muted" }, "✓ " + what(x)) :
             h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")),
-          x.state === "done" && x.path ? shareBtn(x.path, x.title) : null)),
+          x.state === "done" && x.path ? shareBtn(x.path, x.title) : null),
+          // (why it failed, in full - ffmpeg's own words)
+          x.state === "failed" && x.error ? h("pre", { class: "cap-err", translate: "no" }, x.error) : null]),
         d.speech ? speechLine(d.speech_state || {}) : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
-          h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text app (it runs on the NAS - nothing is sent anywhere). Videos cleaned up after that get subtitles.")),
-          h("button", { class: "btn small", onclick: () => WM.open("appcenter") }, t("Open Package Center"))),
+          h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.")),
+          h("button", { class: "btn small", onclick: () => WM.open("appcenter", { view: "containers", q: "whisper" }) }, t("Get Speech to text"))),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.")));
     }
 
