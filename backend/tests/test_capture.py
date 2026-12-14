@@ -631,3 +631,26 @@ def test_speech_status_names_the_model_and_checks_it_is_stored(tmp_path):
     (tmp_path / "cache" / "huggingface" / "hub" / "models--Systran--faster-whisper-large-v3").mkdir(parents=True)
     assert capture.speech_model(compose, str(tmp_path)) == ("large-v3", True, True)
     assert capture.speech_model(compose.replace("large-v3", "small"), str(tmp_path))[1] is False
+
+
+@needs_ffmpeg
+def test_subtitles_only_leaves_the_video_alone(tmp_path):
+    src = tmp_path / "Party.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=4",
+                    "-f", "lavfi", "-i", "sine=f=440:r=48000:d=4", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)], check=True)
+    before = src.read_bytes()
+    (tmp_path / "Party.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nan older one\n")
+    srv, _got = _fake_speech_app()
+    try:
+        st = capworker.enhance({"src": str(src), "source": "file", "subs_only": True, "asr_url": f"http://127.0.0.1:{srv.server_port}",
+                                "share_dir": "video"}, str(tmp_path / "enhance.json"))
+    finally:
+        srv.shutdown()
+    assert st["state"] == "done" and st["subs_only"] and st["said"] == 1, st
+    assert src.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".mp4") == ["Party.mp4"]
+    assert capworker.parse_srt((tmp_path / "Party.srt").read_text()) == [(0.5, 2.0, "Happy birthday to you!")]
+    assert (tmp_path / "Party (2).srt").read_text().endswith("an older one\n")          # (the older one: kept)
+    assert not (tmp_path / "Originals").exists() and st["path"] == "video/Party.mp4"
+    # no speech app: it says so, nothing changes
+    st = capworker.enhance({"src": str(src), "source": "file", "subs_only": True}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "failed" and "Whisper" in st["error"] and src.read_bytes() == before

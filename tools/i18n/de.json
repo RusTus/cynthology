@@ -3832,5 +3832,10 @@
 "not found on the NAS": "nicht auf dem NAS gefunden",
 "runs on the graphics card": "läuft auf der Grafikkarte",
 "runs on the processor": "läuft auf dem Prozessor",
-"No subtitles": "Keine Untertitel"
+"No subtitles": "Keine Untertitel",
+"Make subtitles…": "Untertitel erstellen…",
+"Make subtitles": "Untertitel erstellen",
+"subtitles only": "nur Untertitel",
+"Writes down what's said in this video, as subtitles - the video itself isn't changed.": "Schreibt auf, was in diesem Video gesagt wird, als Untertitel - das Video selbst wird nicht verändert.",
+"They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.": "Sie werden daneben als \"{name}.srt\" gespeichert (Jellyfin und VLC zeigen sie). Eine ältere .srt wird umbenannt aufbewahrt. Nutzt die App Sprache zu Text (Whisper) auf dem NAS - verfolgen Sie es in der Bandaufnahme."
 }

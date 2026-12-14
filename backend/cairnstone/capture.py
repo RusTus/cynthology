@@ -676,6 +676,7 @@ class EnhanceBody(BaseModel):
     language: str = Field("", pattern=r"^([a-z]{2,3})?$")
     english: bool = False
     replace: bool = False           # True: the cleaned-up video takes its place (the original goes to Originals/)
+    subs_only: bool = False         # True: only subtitles (<name>.srt next to it) - the video isn't touched
 
 
 def traverse_dirs(top: str, folder: str) -> list[str]:
@@ -706,7 +707,9 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
         raise HTTPException(400, "that isn't a video file")
     if os.path.islink(full) or not os.path.isfile(full):
         raise HTTPException(400, "that isn't a video file")
-    if os.path.basename(os.path.dirname(full)) == "Originals":
+    if body.subs_only and not DEV and not speech_installed():
+        raise HTTPException(400, "subtitles need the Speech to text (Whisper) app - Package Center > Containers")
+    if os.path.basename(os.path.dirname(full)) == "Originals" and not body.subs_only:
         raise HTTPException(400, "that's a kept original - clean up the video in the folder above instead")
     if os.path.basename(full).startswith((".capturing - ", ".enhancing - ")):
         raise HTTPException(400, "that video is still being made")
@@ -727,7 +730,8 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
                     {"src": full, "title": os.path.splitext(os.path.basename(full))[0], "source": "file", "crf": 20,
                      "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel,
                      "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time(),
-                     "language": body.language, "english": body.english, "replace": body.replace})
+                     "language": body.language, "english": body.english, "replace": body.replace,
+                     "subs_only": body.subs_only})
         if not DEV:
             run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
     threading.Thread(target=pump, daemon=True).start()

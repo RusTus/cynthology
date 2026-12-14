@@ -137,7 +137,7 @@ WM.register("capture", {
       if (!cur && !waiting.length && !recent.length) return null;
       const step = { looking: "Getting ready", steadying: "Steadying the picture", scenes: "Finding the scenes", cleaning: "Cleaning up picture and sound",
         subtitles: "Writing down what was said (subtitles)", english: "Making the English subtitles" };
-      const what = (x) => [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
+      const what = (x) => x.subs_only ? [t("subtitles only"), x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ") : [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
         x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null, x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ");
       return h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Clean-up")),
         cur ? h("div", { style: "display:grid;gap:6px" },

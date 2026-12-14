@@ -3832,5 +3832,10 @@
 "not found on the NAS",
 "runs on the graphics card",
 "runs on the processor",
-"No subtitles"
+"No subtitles",
+"Make subtitles…",
+"Make subtitles",
+"subtitles only",
+"Writes down what's said in this video, as subtitles - the video itself isn't changed.",
+"They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture."
 ]

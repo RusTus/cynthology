@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3754 entries.
+// Generated from the English UI strings (see i18n.js). 3759 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3753,5 +3753,10 @@ i18nAdd("es", {
 "not found on the NAS": "no encontrado en el NAS",
 "runs on the graphics card": "funciona en la tarjeta gráfica",
 "runs on the processor": "funciona en el procesador",
-"No subtitles": "Sin subtítulos"
+"No subtitles": "Sin subtítulos",
+"Make subtitles…": "Crear subtítulos…",
+"Make subtitles": "Crear subtítulos",
+"subtitles only": "solo subtítulos",
+"Writes down what's said in this video, as subtitles - the video itself isn't changed.": "Escribe lo que se dice en este vídeo, como subtítulos - el vídeo en sí no se cambia.",
+"They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.": "Se guardan al lado como \"{name}.srt\" (Jellyfin y VLC los muestran). Un .srt anterior se conserva, renombrado. Usa la app Voz a texto (Whisper), en el NAS - sígalo en Captura de cintas."
 });

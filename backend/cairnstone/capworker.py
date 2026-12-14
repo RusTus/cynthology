@@ -594,31 +594,39 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         dur, audio = _probe(src)
         if dur <= 0:
             raise RuntimeError("couldn't read the video")
-        st["step"] = "looking"
-        _write(status_path, st)
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{min(dur * 0.1, 300):.1f}", "-t", "30",
-                            "-i", src, "-an", "-vf", "idet", "-f", "null", "-"], capture_output=True, text=True)
-        parity = parse_idet(r.stderr)
-        stab = has_vidstab() and re.fullmatch(r"[\w./ -]+", trf) is not None
-        total = dur * 2
-        st["step"] = "steadying" if stab else "scenes"
-        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "detect"), 0, dur, total)
-        starts = plan_chapters(parse_scenes(scd), dur, min_len=float(item.get("chapter_min", 60)))
-        meta = None
-        if starts:
-            meta = os.path.join(os.path.dirname(status_path), "chapters.txt")
-            with open(meta, "w") as f:
-                f.write(chapters_meta(starts, dur))
-        st["step"] = "cleaning"
-        run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "encode", meta), dur, dur, total)
-        got, _a = _probe(tmp)
-        if abs(got - dur) > max(2.0, dur * 0.02):
-            raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
+        subs_only = bool(item.get("subs_only"))       # (just subtitles: the video isn't touched)
+        parity, stab, starts = None, False, []
+        if subs_only:
+            if not item.get("asr_url"):
+                raise RuntimeError("Speech to text (Whisper) isn't installed - Package Center > Containers")
+            if not audio:
+                raise RuntimeError("the video has no sound")
+        else:
+            st["step"] = "looking"
+            _write(status_path, st)
+            r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{min(dur * 0.1, 300):.1f}", "-t", "30",
+                                "-i", src, "-an", "-vf", "idet", "-f", "null", "-"], capture_output=True, text=True)
+            parity = parse_idet(r.stderr)
+            stab = has_vidstab() and re.fullmatch(r"[\w./ -]+", trf) is not None
+            total = dur * 2
+            st["step"] = "steadying" if stab else "scenes"
+            run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "detect"), 0, dur, total)
+            starts = plan_chapters(parse_scenes(scd), dur, min_len=float(item.get("chapter_min", 60)))
+            meta = None
+            if starts:
+                meta = os.path.join(os.path.dirname(status_path), "chapters.txt")
+                with open(meta, "w") as f:
+                    f.write(chapters_meta(starts, dur))
+            st["step"] = "cleaning"
+            run_step(enhance_args(item, src, tmp, parity, audio, trf if stab else None, "encode", meta), dur, dur, total)
+            got, _a = _probe(tmp)
+            if abs(got - dur) > max(2.0, dur * 0.02):
+                raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
         srt = srt_en = None
         if not audio and item.get("asr_url"):
             st["subs_error"] = "the video has no sound"
         if audio and item.get("asr_url") and not cancel.is_set():
-            st.update(step="subtitles", progress=99)
+            st.update(step="subtitles", progress=50 if subs_only else 99)
             _write(status_path, st)
             try:
                 speech = os.path.join(os.path.dirname(status_path), "speech.mp3")
@@ -676,7 +684,11 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                     pass
         if cancel.is_set():
             raise InterruptedError
-        if not replaces(item):
+        if subs_only:
+            if not srt:
+                raise RuntimeError(st.get("subs_error") or "no subtitles came out")
+            odir, keep, target = folder, src, src
+        elif not replaces(item):
             # (a video from File Station: it stays as it is; the cleaned-up one goes next to it, "<name> (enhanced).mp4")
             odir, keep = folder, src
             target = _unique(os.path.splitext(src)[0] + " (enhanced).mp4")
@@ -714,7 +726,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
         if item.get("share_dir"):
             st["path"] = item["share_dir"].rstrip("/") + "/" + os.path.basename(target)
         st.update(state="done", progress=100, file=target, original=keep, smooth=bool(parity), steady=stab,
-                  chapters=len(starts))
+                  chapters=len(starts), subs_only=subs_only)
     except InterruptedError:
         st.update(state="cancelled")
     except Exception as e:  # noqa: BLE001 - the original is untouched; say what happened
@@ -731,7 +743,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     try:
         with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
             f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
-                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error",
+                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error", "subs_only",
                                                          "file", "path")}) + "\n")
     except OSError:
         pass

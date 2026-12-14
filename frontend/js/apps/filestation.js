@@ -286,7 +286,8 @@ WM.register("files", {
         ...(one && !one.dir && FUN_EXT.test(one.name) ? [null,
           ["✨ " + t("Have fun with this photo…"), () => photoFunDialog(itemPath(one), one.name), !canWrite]] : []),
         ...(isAdmin && one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [null,
-          [t("Enhance video…"), () => enhanceDialog(one), !canWrite]] : []),
+          [t("Enhance video…"), () => enhanceDialog(one), !canWrite],
+          [t("Make subtitles…"), () => subtitlesDialog(one), !canWrite]] : []),
         ...(n && !st.search ? [null,
           [`${t("Compress to")} “${zipName(sel)}”`, () => compress(sel, { format: "zip" }), !rw()],
           [t("Compress…"), () => compressDialog(sel), false]] : []),
@@ -359,6 +360,20 @@ WM.register("files", {
       const base = sel.length === 1 ? (sel[0].dir ? sel[0].name : sel[0].name.replace(/\.[^.]+$/, "") || sel[0].name)
         : (st.path.split("/").filter(Boolean).pop() || "archive");
       return `${base.replace(/^\.+/, "") || "archive"}.${ext}`;
+    }
+    function subtitlesDialog(one) {
+      const subs = typeof subtitlePicker === "function" ? subtitlePicker() : null;
+      const base = one.name.replace(/\.[^.]+$/, "");
+      const close = modal(`${t("Make subtitles")}: ${one.name}`, h("div", { style: "display:grid;gap:10px;max-width:460px" },
+        h("p", { style: "margin:0" }, t("Writes down what's said in this video, as subtitles - the video itself isn't changed.")),
+        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.").replace("{name}", base),
+          " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); WM.open("capture"); } }, t("Open Tape Capture"))),
+        subs ? subs.el : null),
+        [["Cancel", null, ""], [t("Make subtitles"), async () => {
+          close();
+          try { await API.post("/api/capture/enhance", { path: itemPath(one), subs_only: true, ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
+          catch (e) { toast(e.message); }
+        }, "primary"]]);
     }
     function enhanceDialog(one) {
       const subs = typeof subtitlePicker === "function" ? subtitlePicker() : null;
