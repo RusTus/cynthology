@@ -160,7 +160,7 @@ WM.register("capture", {
         d.speech ? speechLine(d.speech_state || {}) : h("div", { class: "note", style: "display:flex;gap:10px;align-items:center" },
           h("span", { style: "flex:1" }, t("Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.")),
           h("button", { class: "btn small", onclick: () => WM.open("appcenter", { view: "containers", q: "whisper" }) }, t("Get Speech to text"))),
-        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("The cleaned-up video takes the original's place; the original is kept, untouched, in an Originals folder next to it (Jellyfin doesn't list it twice). To clean up a video that's already on the NAS, right-click it in File Station.")));
+        h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).")));
     }
 
     function speechLine(sp) {

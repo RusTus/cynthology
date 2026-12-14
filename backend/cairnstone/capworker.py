@@ -517,6 +517,12 @@ def detect_language(asr: str, audio: str, timeout: float = 1800) -> str:
     return code if LANG.match(code) else ""
 
 
+def replaces(item: dict) -> bool:
+    """Does the cleaned-up video take the original's place (the original going to Originals/)? A recorded tape:
+    yes. A video picked in File Station: only if asked - otherwise it's a copy next to it."""
+    return bool(item.get("replace", item.get("source") != "file"))
+
+
 def enhance(item: dict, status_path: str, cancel: threading.Event | None = None) -> dict:
     """Clean up one video. The result takes the video's place (as .mp4); the video itself moves, untouched, to an
     'Originals' folder next to it (which Jellyfin is told to skip). Fails or is cancelled: nothing changes."""
@@ -666,22 +672,28 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                     pass
         if cancel.is_set():
             raise InterruptedError
-        # the original into Originals/, the cleaned-up video in its place
-        odir = os.path.join(folder, "Originals")
-        if os.path.lexists(odir) and (os.path.islink(odir) or not os.path.isdir(odir)):
-            raise RuntimeError("there's something called Originals here that isn't a folder")
-        os.makedirs(odir, exist_ok=True)
-        for marker in (".ignore", ".nomedia"):            # (Jellyfin and other players: don't list these twice)
-            if not os.path.lexists(os.path.join(odir, marker)):
-                open(os.path.join(odir, marker), "a").close()
-        keep = _unique(os.path.join(odir, name))
-        os.rename(src, keep)
-        target = _unique(os.path.splitext(src)[0] + ".mp4")
-        try:
+        if not replaces(item):
+            # (a video from File Station: it stays as it is; the cleaned-up one goes next to it, "<name> (enhanced).mp4")
+            odir, keep = folder, src
+            target = _unique(os.path.splitext(src)[0] + " (enhanced).mp4")
             os.rename(tmp, target)
-        except OSError:
-            os.rename(keep, src)
-            raise
+        else:
+            # the original into Originals/, the cleaned-up video in its place
+            odir = os.path.join(folder, "Originals")
+            if os.path.lexists(odir) and (os.path.islink(odir) or not os.path.isdir(odir)):
+                raise RuntimeError("there's something called Originals here that isn't a folder")
+            os.makedirs(odir, exist_ok=True)
+            for marker in (".ignore", ".nomedia"):            # (Jellyfin and other players: don't list these twice)
+                if not os.path.lexists(os.path.join(odir, marker)):
+                    open(os.path.join(odir, marker), "a").close()
+            keep = _unique(os.path.join(odir, name))
+            os.rename(src, keep)
+            target = _unique(os.path.splitext(src)[0] + ".mp4")
+            try:
+                os.rename(tmp, target)
+            except OSError:
+                os.rename(keep, src)
+                raise
         for text, ext, key in ((srt, ".srt", "subs"), (srt_en, ".en.srt", "subs_en")):
             if not text:
                 continue

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3695 entries.
+// Generated from the English UI strings (see i18n.js). 3698 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3694,5 +3694,8 @@ i18nAdd("fr", {
 "Get Speech to text": "Obtenir Parole en texte",
 "Containers": "Conteneurs",
 "Want subtitles too, so you can search what was said? Add the free Speech to text (Whisper) app - Package Center > Containers. It runs on the NAS - nothing is sent anywhere. Videos cleaned up after that get subtitles.": "Des sous-titres aussi, pour rechercher ce qui a été dit ? Ajoutez l'app gratuite Parole en texte (Whisper) - Centre de paquets > Conteneurs. Elle tourne sur le NAS - rien n'est envoyé nulle part. Les vidéos nettoyées ensuite ont des sous-titres.",
-"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Les sous-titres sont créés quand l'app Parole en texte (Whisper) est installée - Centre de paquets > Conteneurs."
+"Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.": "Les sous-titres sont créés quand l'app Parole en texte (Whisper) est installée - Centre de paquets > Conteneurs.",
+"This video stays as it is. The cleaned-up one is saved next to it as \"{name} (enhanced).mp4\". It takes a few hours for a 2-hour tape - follow it in Tape Capture.": "Cette vidéo reste telle quelle. La version nettoyée est enregistrée à côté sous \"{name} (enhanced).mp4\". Comptez quelques heures pour une cassette de 2 heures - suivez-la dans Capture de cassettes.",
+"Replace this video instead (it's kept, untouched, in an Originals folder next to it)": "Remplacer plutôt cette vidéo (elle est conservée intacte dans un dossier Originals à côté)",
+"A recorded tape: the cleaned-up video takes its place and the untouched recording is kept in an Originals folder (Jellyfin doesn't list it twice). A video already on the NAS (right-click it in File Station > Enhance): it stays as it is, and the cleaned-up one is saved next to it as \"... (enhanced).mp4\", with its subtitles (.srt).": "Une cassette enregistrée : la vidéo nettoyée prend sa place et l'enregistrement intact est conservé dans un dossier Originals (Jellyfin ne l'affiche pas deux fois). Une vidéo déjà sur le NAS (clic droit dans File Station > Améliorer) : elle reste telle quelle, et la version nettoyée est enregistrée à côté sous \"... (enhanced).mp4\", avec ses sous-titres (.srt)."
 });

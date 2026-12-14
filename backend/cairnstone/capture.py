@@ -659,6 +659,7 @@ class EnhanceBody(BaseModel):
     path: str = Field(..., max_length=4096)
     language: str = Field("", pattern=r"^([a-z]{2,3})?$")
     english: bool = False
+    replace: bool = False           # True: the cleaned-up video takes its place (the original goes to Originals/)
 
 
 def traverse_dirs(top: str, folder: str) -> list[str]:
@@ -710,7 +711,7 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
                     {"src": full, "title": os.path.splitext(os.path.basename(full))[0], "source": "file", "crf": 20,
                      "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel,
                      "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time(),
-                     "language": body.language, "english": body.english})
+                     "language": body.language, "english": body.english, "replace": body.replace})
         if not DEV:
             run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
     threading.Thread(target=pump, daemon=True).start()

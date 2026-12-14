@@ -611,3 +611,15 @@ def test_clean_up_account_gets_through_the_folders_above_the_video(tmp_path):
     assert traverse_dirs(str(top), folder) == [str(top), str(top / "Family")]
     assert traverse_dirs(str(top), str(top)) == []
     assert traverse_dirs(str(top), "/etc") == []
+
+
+@needs_ffmpeg
+def test_a_video_from_file_station_stays_and_the_cleaned_up_one_goes_next_to_it(tmp_path):
+    src = tmp_path / "Commercial.avi"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=3", "-c:v", "mpeg4", "-q:v", "5", str(src)], check=True)
+    before = src.read_bytes()
+    st = capworker.enhance({"src": str(src), "source": "file", "crf": 30}, str(tmp_path / "enhance.json"))
+    assert st["state"] == "done", st
+    assert src.read_bytes() == before and (tmp_path / "Commercial (enhanced).mp4").exists()
+    assert not (tmp_path / "Originals").exists() and st["original"] == str(src)
+    assert capworker.replaces({"source": "file", "replace": True}) and capworker.replaces({"source": "tape"})
