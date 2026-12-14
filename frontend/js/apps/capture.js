@@ -141,7 +141,11 @@ WM.register("capture", {
         subtitles: "Writing down what was said (subtitles)", english: "Making the English subtitles" };
       const what = (x) => x.subs_only ? [t("subtitles only"), x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ") : [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
         x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null, x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ");
-      return h("div", { class: "card", style: "display:grid;gap:8px" }, h("b", {}, t("Clean-up")),
+      return h("div", { class: "card", style: "display:grid;gap:8px" },
+        h("div", { style: "display:flex;align-items:center;gap:8px" }, h("b", { style: "flex:1" }, t("Clean-up")),
+          recent.length ? h("button", { class: "btn small", onclick: async () => {
+            if (!confirm(t("Clear the list? Everything on it also leaves Search what was said. The videos and their subtitles stay as they are."))) return;
+            await act(() => API.del("/api/capture/enhance/history"), t("Cleared")); draw(); } }, t("Clear list")) : null),
         cur ? h("div", { style: "display:grid;gap:6px" },
           h("div", { class: "lt-row" }, h("b", { translate: "no", style: "flex:1" }, cur.title || ""),
             h("span", { class: "muted" }, `${t(step[cur.step] || "Cleaning up picture and sound")} · ${cur.progress || 0}%`),
@@ -155,8 +159,12 @@ WM.register("capture", {
           h("button", { class: "btn small", title: t("Take it off the list"), onclick: async () => { await act(() => API.del(`/api/capture/enhance/${x.id}`), "Removed"); draw(); } }, "✕"))),
         ...recent.flatMap((x) => [h("div", { class: "lt-row" }, h("span", { translate: "no", style: "flex:1" }, x.title),
           x.state === "done" ? h("span", { class: "muted" }, "✓ " + what(x)) :
-            h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : t("couldn't be cleaned up - unchanged")),
-          x.state === "done" && x.path ? shareBtn(x.path, x.title) : null),
+            h("span", { class: "pill warn", title: x.error || "" }, x.state === "cancelled" ? t("stopped - unchanged") : x.subs_only ? t("no subtitles - unchanged") : t("couldn't be cleaned up - unchanged")),
+          x.nosearch ? h("span", { class: "muted", style: "font-size:12px", title: t("Not in Search what was said") }, "🚫🔍") : null,
+          x.state === "done" && x.path ? shareBtn(x.path, x.title) : null,
+          // (off the list and out of the search - the video and its subtitles stay)
+          x.finished ? h("button", { class: "btn small", title: t("Forget it: off this list and out of Search what was said (the video and its subtitles stay)"), onclick: async () => {
+            await act(() => API.del(`/api/capture/enhance/history/${x.finished}`), t("Forgotten")); draw(); } }, "✕") : null),
           // (why it failed, in full - ffmpeg's own words)
           x.state === "failed" && x.error ? h("pre", { class: "cap-err", translate: "no" }, x.error) : null,
           // (cleaned up, but no subtitles: say why - no talking in it, or Speech to text didn't answer)

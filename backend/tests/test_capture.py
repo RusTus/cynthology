@@ -657,3 +657,21 @@ def test_subtitles_only_leaves_the_video_alone(tmp_path):
     # no speech app: it says so, nothing changes
     st = capworker.enhance({"src": str(src), "source": "file", "subs_only": True}, str(tmp_path / "enhance.json"))
     assert st["state"] == "failed" and "Whisper" in st["error"] and src.read_bytes() == before
+
+
+def test_forgetting_clean_ups_takes_them_out_of_the_list_and_the_search(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "HOME", str(tmp_path))
+    monkeypatch.setattr(capture, "DEV", False)
+    srt = tmp_path / "Party.srt"
+    srt.write_text("1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n\n")
+    hist = tmp_path / "enhance-history.jsonl"
+    rows = [{"title": "Party", "state": "done", "subs": str(srt), "finished": 1000.25, "path": "v/Party.mp4"},
+            {"title": "Quiet", "state": "done", "subs": str(srt), "finished": 2000.5, "nosearch": True},
+            {"title": "Broken", "state": "failed", "finished": 3000.75}]
+    hist.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert [x["title"] for x in capture.search_said("birthday")] == ["Party"]           # (Quiet: asked not to be found)
+    assert capture.forget_history(1000.25) == 1
+    assert capture.search_said("birthday") == [] and srt.exists()                         # (the subtitles stay)
+    assert [x["title"] for x in capture._enhance_history()] == ["Broken", "Quiet"]
+    assert capture.forget_history(1.0) == 0
+    assert capture.forget_history() == 2 and capture._enhance_history() == [] and hist.exists()

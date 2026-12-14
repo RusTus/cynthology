@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3723 entries.
+// Generated from the English UI strings (see i18n.js). 3749 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3722,5 +3722,31 @@ i18nAdd("de", {
 "Make subtitles": "Untertitel erstellen",
 "subtitles only": "nur Untertitel",
 "Writes down what's said in this video, as subtitles - the video itself isn't changed.": "Schreibt auf, was in diesem Video gesagt wird, als Untertitel - das Video selbst wird nicht verändert.",
-"They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.": "Sie werden daneben als \"{name}.srt\" gespeichert (Jellyfin und VLC zeigen sie). Eine ältere .srt wird umbenannt aufbewahrt. Nutzt die App Sprache zu Text (Whisper) auf dem NAS - verfolgen Sie es in der Bandaufnahme."
+"They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.": "Sie werden daneben als \"{name}.srt\" gespeichert (Jellyfin und VLC zeigen sie). Eine ältere .srt wird umbenannt aufbewahrt. Nutzt die App Sprache zu Text (Whisper) auf dem NAS - verfolgen Sie es in der Bandaufnahme.",
+"optional - e.g. Documents/keys/mykey.jpg": "optional - z. B. Documents/keys/mykey.jpg",
+"Open encrypted": "Verschlüsselt öffnen",
+"A TrueCrypt or VeraCrypt volume. It opens as a shared folder (administrators only) you can browse in File Station. Nothing on it is changed unless you allow writing - a wrong password changes nothing.": "Ein TrueCrypt- oder VeraCrypt-Volume. Es öffnet sich als freigegebener Ordner (nur Administratoren), den Sie in File Station durchsuchen können. Darauf wird nichts geändert, außer Sie erlauben Schreiben - ein falsches Passwort ändert nichts.",
+"Keyfile (a file on the NAS)": "Schlüsseldatei (eine Datei auf dem NAS)",
+"PIM (VeraCrypt, only if you set one)": "PIM (VeraCrypt, nur falls Sie eine festgelegt haben)",
+"Open the hidden volume inside it": "Das versteckte Volume darin öffnen",
+"It's a Windows system drive (encrypted with TrueCrypt/VeraCrypt)": "Es ist ein Windows-Systemlaufwerk (mit TrueCrypt/VeraCrypt verschlüsselt)",
+"Allow changes (otherwise read-only - safest)": "Änderungen erlauben (sonst schreibgeschützt - am sichersten)",
+"Opening can take up to a minute: VeraCrypt makes trying a password slow on purpose.": "Das Öffnen kann bis zu einer Minute dauern: VeraCrypt macht das Prüfen eines Passworts absichtlich langsam.",
+"Opening… (up to a minute)": "Wird geöffnet… (bis zu einer Minute)",
+"Opened as": "Geöffnet als",
+"Encrypted drives and containers (TrueCrypt / VeraCrypt)": "Verschlüsselte Laufwerke und Container (TrueCrypt / VeraCrypt)",
+"changes allowed": "Änderungen erlaubt",
+"read-only": "schreibgeschützt",
+"No filesystem the NAS recognises - it might be a TrueCrypt or VeraCrypt drive.": "Kein Dateisystem, das das NAS erkennt - vielleicht ein TrueCrypt- oder VeraCrypt-Laufwerk.",
+"Open encrypted drive…": "Verschlüsseltes Laufwerk öffnen…",
+"No filesystem the NAS recognises. If it's a TrueCrypt or VeraCrypt drive, open it below - otherwise format it to use it.": "Kein Dateisystem, das das NAS erkennt. Ist es ein TrueCrypt- oder VeraCrypt-Laufwerk, öffnen Sie es unten - sonst formatieren Sie es, um es zu nutzen.",
+"Open encrypted container…": "Verschlüsselten Container öffnen…",
+"Don't add to Search what was said": "Nicht zu „Gesprochenes durchsuchen“ hinzufügen",
+"Clear the list? Everything on it also leaves Search what was said. The videos and their subtitles stay as they are.": "Liste leeren? Alles darauf verschwindet auch aus „Gesprochenes durchsuchen“. Die Videos und ihre Untertitel bleiben, wie sie sind.",
+"Cleared": "Geleert",
+"Clear list": "Liste leeren",
+"no subtitles - unchanged": "keine Untertitel - unverändert",
+"Not in Search what was said": "Nicht in „Gesprochenes durchsuchen“",
+"Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Vergessen: von dieser Liste und aus „Gesprochenes durchsuchen“ (Video und Untertitel bleiben)",
+"Forgotten": "Vergessen"
 });

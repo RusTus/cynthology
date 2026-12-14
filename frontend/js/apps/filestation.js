@@ -285,6 +285,8 @@ WM.register("files", {
           [t("Extract to…"), () => extract(one, true, true), false]] : []),
         ...(one && !one.dir && FUN_EXT.test(one.name) ? [null,
           ["✨ " + t("Have fun with this photo…"), () => photoFunDialog(itemPath(one), one.name), !canWrite]] : []),
+        ...(isAdmin && one && !one.dir && (/\.(tc|hc|vc|tcrypt|veracrypt)$/i.test(one.name) || !one.name.replace(/^\./, "").includes(".")) && (one.size || 0) >= 262144 ? [null,
+          ["🔑 " + t("Open encrypted container…"), () => tcryptOpenDialog({ path: itemPath(one) }, one.name, (r) => WM.open("files", { path: r.share })), false]] : []),
         ...(isAdmin && one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [null,
           [t("Enhance video…"), () => enhanceDialog(one), !canWrite],
           [t("Make subtitles…"), () => subtitlesDialog(one), !canWrite]] : []),
@@ -364,20 +366,23 @@ WM.register("files", {
     function subtitlesDialog(one) {
       const subs = typeof subtitlePicker === "function" ? subtitlePicker() : null;
       const base = one.name.replace(/\.[^.]+$/, "");
+      const ns = h("input", { type: "checkbox" });
       const close = modal(`${t("Make subtitles")}: ${one.name}`, h("div", { style: "display:grid;gap:10px;max-width:460px" },
         h("p", { style: "margin:0" }, t("Writes down what's said in this video, as subtitles - the video itself isn't changed.")),
         h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("They're saved next to it as \"{name}.srt\" (Jellyfin and VLC show them). An older .srt of it is kept, renamed. Uses the Speech to text (Whisper) app, on the NAS - follow it in Tape Capture.").replace("{name}", base),
           " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); WM.open("capture"); } }, t("Open Tape Capture"))),
-        subs ? subs.el : null),
+        subs ? subs.el : null,
+        h("label", { class: "check" }, ns, " ", t("Don't add to Search what was said"))),
         [["Cancel", null, ""], [t("Make subtitles"), async () => {
           close();
-          try { await API.post("/api/capture/enhance", { path: itemPath(one), subs_only: true, ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
+          try { await API.post("/api/capture/enhance", { path: itemPath(one), subs_only: true, nosearch: ns.checked, ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
           catch (e) { toast(e.message); }
         }, "primary"]]);
     }
     function enhanceDialog(one) {
       const subs = typeof subtitlePicker === "function" ? subtitlePicker() : null;
       const rep = h("input", { type: "checkbox" });
+      const ns = h("input", { type: "checkbox" });
       const close = modal(`${t("Enhance video")}: ${one.name}`, h("div", { style: "display:grid;gap:10px;max-width:460px" },
         h("p", { style: "margin:0" }, t("Cleans up an old video (a VHS tape, a camcorder) in the background:")),
         h("ul", { style: "margin:0;padding-left:20px;display:grid;gap:4px" },
@@ -387,10 +392,11 @@ WM.register("files", {
           " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); WM.open("capture"); } }, t("Open Tape Capture"))),
         h("label", { class: "check" }, rep, " ", t("Replace this video instead (it's kept, untouched, in an Originals folder next to it)")),
         subs ? h("div", { style: "display:grid;gap:4px" }, subs.el,
-          h("div", { class: "muted", style: "font-size:12px" }, t("Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers."))) : null),
+          h("div", { class: "muted", style: "font-size:12px" }, t("Subtitles are made when the Speech to text (Whisper) app is installed - Package Center > Containers.")),
+          h("label", { class: "check" }, ns, " ", t("Don't add to Search what was said"))) : null),
         [["Cancel", null, ""], [t("Enhance"), async () => {
           close();
-          try { await API.post("/api/capture/enhance", { path: itemPath(one), replace: rep.checked, ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
+          try { await API.post("/api/capture/enhance", { path: itemPath(one), replace: rep.checked, nosearch: ns.checked, ...(subs ? subs.value() : {}) }); toast(t("On its way - follow it in Tape Capture")); }
           catch (e) { toast(e.message); }
         }, "primary"]]);
     }

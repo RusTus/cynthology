@@ -1576,6 +1576,50 @@ async function cpUps(p) {
   draw();
 }
 
+// TrueCrypt / VeraCrypt: the open dialog (File Station uses it too) - src {path} for a container file, {device} for a drive
+function tcryptOpenDialog(src, label, done) {
+  const pw = h("input", { type: "password", autocomplete: "off" });
+  const kf = h("input", { placeholder: t("optional - e.g. Documents/keys/mykey.jpg") });
+  const pim = h("input", { type: "number", min: 1, placeholder: t("optional") });
+  const hidden = h("input", { type: "checkbox" }), system = h("input", { type: "checkbox" }), writable = h("input", { type: "checkbox" });
+  const close = modal(`${t("Open encrypted")}: ${label}`, h("div", { class: "form", style: "max-width:460px" },
+    h("p", { class: "muted", style: "margin:0;font-size:12px" }, t("A TrueCrypt or VeraCrypt volume. It opens as a shared folder (administrators only) you can browse in File Station. Nothing on it is changed unless you allow writing - a wrong password changes nothing.")),
+    h("label", {}, t("Password"), pw),
+    h("label", {}, t("Keyfile (a file on the NAS)"), kf),
+    h("label", {}, t("PIM (VeraCrypt, only if you set one)"), pim),
+    h("label", { class: "check" }, hidden, " ", t("Open the hidden volume inside it")),
+    src.device ? h("label", { class: "check" }, system, " ", t("It's a Windows system drive (encrypted with TrueCrypt/VeraCrypt)")) : null,
+    h("label", { class: "check" }, writable, " ", t("Allow changes (otherwise read-only - safest)")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("Opening can take up to a minute: VeraCrypt makes trying a password slow on purpose."))),
+    [["Cancel", null, ""], [t("Open"), async () => {
+      const body = { ...src, password: pw.value, keyfiles: kf.value.trim() ? [kf.value.trim()] : [], pim: pim.value ? Number(pim.value) : null,
+        hidden: hidden.checked, system: system.checked, writable: writable.checked };
+      toast(t("Opening… (up to a minute)"));
+      try { const r = await API.post("/api/tcrypt/open", body); close(); toast(t("Opened as") + " " + r.share); if (done) done(r); }
+      catch (e) { toast(e.message); }
+    }, "primary"]]);
+  setTimeout(() => pw.focus(), 50);
+}
+
+async function cpTcrypt(p, reload) {
+  let d;
+  try { d = await API.get("/api/tcrypt"); } catch { return; }
+  if (!d.open.length && !d.drives.length) return;
+  p.append(h("h3", { style: "margin-top:18px" }, t("Encrypted drives and containers (TrueCrypt / VeraCrypt)")),
+    h("div", { class: "cards" },
+      ...d.open.map((v) => h("div", { class: "card" },
+        h("div", {}, "🔓 ", h("b", { translate: "no" }, v.label), " ", h("span", { class: "pill" + (v.writable ? " warn" : "") }, v.writable ? t("changes allowed") : t("read-only"))),
+        h("div", {}, t("Shared folder") + " ", h("b", { translate: "no" }, v.share)),
+        h("div", { class: "toolbar", style: "margin:4px 0 0" },
+          h("button", { class: "btn", onclick: () => WM.open("files", { path: v.share }) }, t("Open in File Station")),
+          h("button", { class: "btn primary", onclick: async () => { await act(() => API.post(`/api/tcrypt/${v.n}/close`), t("Closed")); reload(); } }, "🔒 " + t("Close"))))),
+      ...d.drives.map((x) => h("div", { class: "card" },
+        h("div", {}, h("b", {}, x.model || x.disk), " ", h("span", { class: "muted" }, `${fmtBytes(x.size)} · /dev/${x.device}`)),
+        h("div", { class: "muted", style: "font-size:12px" }, t("No filesystem the NAS recognises - it might be a TrueCrypt or VeraCrypt drive.")),
+        h("div", { class: "toolbar", style: "margin:4px 0 0" },
+          h("button", { class: "btn", onclick: () => tcryptOpenDialog({ device: x.device }, `${x.model || x.disk} (${x.device})`, reload) }, "🔑 " + t("Open encrypted drive…")))))));
+}
+
 async function cpUsb(p) {
   const disks = await API.get("/api/usb");
   const reload = () => { p.replaceChildren(); cpUsb(p); };
@@ -1588,7 +1632,7 @@ async function cpUsb(p) {
           h("div", {}, h("b", {}, v.label || "(no label)"), " ", h("span", { class: "pill" }, fsName[v.fstype] || v.fstype), " ", h("span", { class: "muted" }, fmtBytes(v.size))),
           v.share ? h("div", {}, "Shared folder ", h("b", {}, v.share), h("span", { class: "muted mono" }, "  " + v.mountpoint))
             : v.supported ? h("div", { class: "muted" }, "Not mounted") : h("div", { class: "err" }, `Unsupported filesystem (${v.fstype})`)))
-        : h("div", { class: "muted" }, "No filesystem - format it to use it."),
+        : h("div", { class: "muted" }, t("No filesystem the NAS recognises. If it's a TrueCrypt or VeraCrypt drive, open it below - otherwise format it to use it.")),
       h("div", { class: "toolbar", style: "margin:4px 0 0" },
         d.volumes.some((v) => v.share)
           ? h("button", { class: "btn primary", onclick: async () => { await act(() => API.post(`/api/usb/${d.name}/eject`), "Ejected - you can unplug the drive now"); reload(); } }, "⏏ Eject")
@@ -1596,6 +1640,7 @@ async function cpUsb(p) {
         h("button", { class: "btn danger", onclick: () => usbFormat(p, d, reload) }, "Format…")))))
       : h("p", { class: "muted" }, "No external drives connected."),
     h("div", { class: "toolbar", style: "margin-top:12px" }, h("button", { class: "btn", onclick: reload }, "⟳ Refresh")));
+  await cpTcrypt(p, reload);
 }
 
 function usbFormat(p, d, done) {

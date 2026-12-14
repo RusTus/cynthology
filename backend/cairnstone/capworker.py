@@ -532,7 +532,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     tmp = os.path.join(folder, f".enhancing - {os.path.splitext(name)[0]}.mp4")
     trf = os.path.join(os.path.dirname(status_path), "steady.trf")
     st = {"state": "enhancing", "title": item.get("title") or name, "src": src, "started": time.time(), "progress": 0,
-          "step": "", "error": "", "folder_label": item.get("folder_label", "")}
+          "step": "", "error": "", "folder_label": item.get("folder_label", ""), "nosearch": bool(item.get("nosearch"))}
     _write(status_path, st)
     cur: dict = {"proc": None}
 
@@ -743,7 +743,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     try:
         with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
             f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
-                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error", "subs_only",
+                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error", "subs_only", "nosearch",
                                                          "file", "path")}) + "\n")
     except OSError:
         pass

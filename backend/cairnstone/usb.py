@@ -180,6 +180,11 @@ def cleanup_removed() -> None:
     if gone:
         names = {s["name"] for s in gone}
         shares_mod.write_configs([s for s in shares if s["name"] not in names])
+    try:
+        from . import tcrypt
+        tcrypt.prune()                  # (a TrueCrypt/VeraCrypt drive pulled out while open: close it)
+    except Exception as e:  # noqa: BLE001
+        print("tcrypt:", e, file=sys.stderr)
 
 
 def media_changed(kname: str, tries: int = 6) -> list[str]:

@@ -679,6 +679,7 @@ class EnhanceBody(BaseModel):
     english: bool = False
     replace: bool = False           # True: the cleaned-up video takes its place (the original goes to Originals/)
     subs_only: bool = False         # True: only subtitles (<name>.srt next to it) - the video isn't touched
+    nosearch: bool = False          # True: not found by "Search what was said"
 
 
 def traverse_dirs(top: str, folder: str) -> list[str]:
@@ -737,10 +738,50 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
                      "folder_label": rel.rsplit("/", 1)[0] if "/" in rel else rel,
                      "share_dir": rel.rsplit("/", 1)[0] if "/" in rel else "", "added": time.time(),
                      "language": body.language, "english": body.english, "replace": body.replace,
-                     "subs_only": body.subs_only})
+                     "subs_only": body.subs_only, "nosearch": body.nosearch})
         if not DEV:
             run(["chown", "-R", f"{ACCOUNT}:{ACCOUNT}", _qdir()])
     threading.Thread(target=pump, daemon=True).start()
+    return {"ok": True}
+
+
+def forget_history(finished: float | None = None) -> int:
+    """Take one finished clean-up (by when it finished) or all of them off the list - and so out of "Search what was
+    said". The videos and their subtitles stay as they are. Rewritten in place: the file keeps its owner (the
+    clean-up's account adds to it)."""
+    path = os.path.join(HOME, "enhance-history.jsonl")
+    with _lock:
+        try:
+            f = open(path, "r+")
+        except OSError:
+            return 0
+        with f:
+            lines = f.read().splitlines()
+            keep = []
+            for line in lines:
+                try:
+                    x = json.loads(line)
+                except ValueError:
+                    continue
+                if finished is not None and abs(float(x.get("finished") or 0) - finished) > 0.0005:
+                    keep.append(line)
+            f.seek(0)
+            f.truncate()
+            f.write("".join(k + "\n" for k in keep))
+    return len(lines) - len(keep)
+
+
+@router.delete("/enhance/history")
+def delete_history(_=Depends(require_admin)):
+    return {"ok": True, "removed": 0 if DEV else forget_history()}
+
+
+@router.delete("/enhance/history/{finished}")
+def delete_history_one(finished: float, _=Depends(require_admin)):
+    if DEV:
+        return {"ok": True}
+    if not forget_history(finished):
+        raise HTTPException(404, "not on the list")
     return {"ok": True}
 
 
@@ -783,7 +824,7 @@ def _subtitled() -> list[dict]:
             x = json.loads(line)
         except ValueError:
             continue
-        if x.get("state") == "done" and x.get("subs") and x["subs"] not in seen:
+        if x.get("state") == "done" and x.get("subs") and not x.get("nosearch") and x["subs"] not in seen:
             seen.add(x["subs"])
             out.append(x)
     return out
