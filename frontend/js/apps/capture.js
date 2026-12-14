@@ -48,6 +48,12 @@ WM.register("capture", {
       pills.replaceChildren(
         st.sound === true ? h("span", { class: "pill ok" }, "🔊 " + t("sound coming in")) : st.sound === false ? h("span", { class: "pill warn" }, "🔇 " + t("no sound")) : null,
         st.blank ? h("span", { class: "pill" }, t("blank screen")) : null);
+      // (someone typing a title or a search, or choosing in a list: don't pull the page out from under them)
+      const ae = document.activeElement, typing = ae && pane.contains(ae) && ["INPUT", "SELECT", "TEXTAREA"].includes(ae.tagName);
+      if (typing && st.state === lastState) return;
+      lastState = st.state;
+      // (and if it does have to redraw, the search box is the same box: put the cursor back where it was)
+      if (typing) { const sel = [ae.selectionStart, ae.selectionEnd]; queueMicrotask(() => { if (ae.isConnected) { ae.focus(); try { ae.setSelectionRange(...sel); } catch { /* (a list) */ } } }); }
       if (!d.devices.length) {
         clearInterval(picTimer); clearInterval(keepAlive); picTimer = keepAlive = null;
         return pane.replaceChildren(head(), h("div", { class: "card", style: "display:grid;gap:8px;max-width:720px" },
@@ -61,10 +67,6 @@ WM.register("capture", {
       if (!src) src = { device: d.devices[0].device, standard: "NTSC", channel: null, deinterlace: true, trim_edges: true };
       if (!rec && !keepAlive) { preview(); keepAlive = setInterval(preview, 25000); }
       if (rec && keepAlive) { clearInterval(keepAlive); keepAlive = null; }
-      // (someone typing a title or a search, or choosing in a list: don't pull the page out from under them)
-      const ae = document.activeElement, typing = ae && pane.contains(ae) && ["INPUT", "SELECT", "TEXTAREA"].includes(ae.tagName);
-      if (typing && st.state === lastState) return;
-      lastState = st.state;
       const left = h("div", { style: "display:grid;gap:8px;align-content:start" }, pic, pills);
       const right = rec ? recordingCard(st) : (form = form || setupForm(d));
       pane.replaceChildren(head(), st.state === "done" && st.finished > Date.now() / 1000 - 3600 ? doneNote(st) : null,
