@@ -622,7 +622,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
             got, _a = _probe(tmp)
             if abs(got - dur) > max(2.0, dur * 0.02):
                 raise RuntimeError(f"the cleaned-up video came out {got:.0f}s long instead of {dur:.0f}s")
-        srt = srt_en = None
+        srt = None
         if not audio and item.get("asr_url"):
             st["subs_error"] = "the video has no sound"
         if audio and item.get("asr_url") and not cancel.is_set():
@@ -655,24 +655,21 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
                     if "err" in res:
                         raise res["err"]
                     return res.get("out")
-                cues = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, language=lang) or ""))
+                # "English subtitles": only English ones, as <name>.srt - translated on the NAS when it's spoken in another language
+                task = "transcribe"
+                if item.get("english"):
+                    spoken = lang or ask(detect_language, item["asr_url"], speech)
+                    st["language"] = spoken
+                    if spoken != "en":
+                        task = "translate"
+                        st["english"] = True
+                        st["step"] = "english"
+                        _write(status_path, st)
+                cues = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, task=task, language=lang) or ""))
                 srt = write_srt(cues) if cues else None
                 st["said"] = len(cues)
                 if not cues:
                     st["subs_error"] = "no talking found - nothing to make subtitles from"
-                if item.get("english") and cues:
-                    try:
-                        spoken = lang or ask(detect_language, item["asr_url"], speech)
-                        st["language"] = spoken
-                        if spoken != "en":              # (already English: nothing to add)
-                            st["step"] = "english"
-                            _write(status_path, st)
-                            en = clean_cues(parse_srt(ask(transcribe, item["asr_url"], speech, task="translate", language=lang) or ""))
-                            srt_en = write_srt(en) if en else None
-                    except InterruptedError:
-                        raise
-                    except Exception as e:  # noqa: BLE001
-                        st["subs_error"] = f"English subtitles: {e}"[:200]
             except InterruptedError:
                 raise
             except Exception as e:  # noqa: BLE001 - subtitles are a bonus: the clean-up still counts
@@ -710,7 +707,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
             except OSError:
                 os.rename(keep, src)
                 raise
-        for text, ext, key in ((srt, ".srt", "subs"), (srt_en, ".en.srt", "subs_en")):
+        for text, ext, key in ((srt, ".srt", "subs"),):
             if not text:
                 continue
             sub = os.path.splitext(target)[0] + ext
@@ -743,7 +740,7 @@ def enhance(item: dict, status_path: str, cancel: threading.Event | None = None)
     try:
         with open(os.path.join(os.path.dirname(status_path), "enhance-history.jsonl"), "a") as f:
             f.write(json.dumps({k: st.get(k) for k in ("title", "state", "error", "started", "finished", "folder_label",
-                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "language", "subs_error", "subs_only", "nosearch",
+                                                         "smooth", "steady", "chapters", "said", "subs", "subs_en", "english", "language", "subs_error", "subs_only", "nosearch",
                                                          "file", "path")}) + "\n")
     except OSError:
         pass

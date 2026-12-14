@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3749 entries.
+// Generated from the English UI strings (see i18n.js). 3750 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3748,5 +3748,6 @@ i18nAdd("de", {
 "no subtitles - unchanged": "keine Untertitel - unverändert",
 "Not in Search what was said": "Nicht in „Gesprochenes durchsuchen“",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Vergessen: von dieser Liste und aus „Gesprochenes durchsuchen“ (Video und Untertitel bleiben)",
-"Forgotten": "Vergessen"
+"Forgotten": "Vergessen",
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Für ein Video in einer anderen Sprache: Die Untertitel werden stattdessen auf Englisch geschrieben, übersetzt auf dem NAS."
 });

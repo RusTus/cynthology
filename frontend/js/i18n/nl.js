@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3723 entries.
+// Generated from the English UI strings (see i18n.js). 3724 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3722,5 +3722,6 @@ i18nAdd("nl", {
 "no subtitles - unchanged": "geen ondertitels - ongewijzigd",
 "Not in Search what was said": "Niet in 'Zoeken in wat er gezegd werd'",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Vergeten: van deze lijst en uit 'Zoeken in wat er gezegd werd' (de video en de ondertitels blijven)",
-"Forgotten": "Vergeten"
+"Forgotten": "Vergeten",
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Voor een video in een andere taal: de ondertitels worden in plaats daarvan in het Engels geschreven, vertaald op de NAS."
 });

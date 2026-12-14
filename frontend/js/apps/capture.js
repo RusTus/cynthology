@@ -12,8 +12,8 @@ function subtitlePicker() {
   const english = h("input", { type: "checkbox" });
   const el = h("div", { style: "display:grid;gap:6px" },
     h("label", {}, t("Language spoken (for the subtitles)"), lang),
-    h("label", { class: "check", style: "align-items:flex-start" }, english, h("span", {}, t("Also English subtitles"),
-      h("div", { class: "muted", style: "font-size:12px" }, t("For a tape in another language: English subtitles as well, translated on the NAS. You pick which to show in Jellyfin or the player. Takes about twice as long.")))));
+    h("label", { class: "check", style: "align-items:flex-start" }, english, h("span", {}, t("English subtitles"),
+      h("div", { class: "muted", style: "font-size:12px" }, t("For a video in another language: the subtitles are written in English instead, translated on the NAS.")))));
   return { el, value: () => ({ language: lang.value, english: english.checked }) };
 }
 
@@ -139,8 +139,8 @@ WM.register("capture", {
       if (!cur && !waiting.length && !recent.length) return null;
       const step = { looking: "Getting ready", steadying: "Steadying the picture", scenes: "Finding the scenes", cleaning: "Cleaning up picture and sound",
         subtitles: "Writing down what was said (subtitles)", english: "Making the English subtitles" };
-      const what = (x) => x.subs_only ? [t("subtitles only"), x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ") : [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
-        x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null, x.subs_en ? t("English subtitles") : null].filter(Boolean).join(" · ");
+      const what = (x) => x.subs_only ? [t("subtitles only"), (x.subs_en || x.english) ? t("English subtitles") : null].filter(Boolean).join(" · ") : [x.smooth ? t("smooth motion") : null, x.steady ? t("steadier") : null, t("less noise and hiss"),
+        x.chapters ? `${x.chapters} ${t("scenes")}` : null, x.said ? t("subtitles") : null, (x.subs_en || x.english) ? t("English subtitles") : null].filter(Boolean).join(" · ");
       return h("div", { class: "card", style: "display:grid;gap:8px" },
         h("div", { style: "display:flex;align-items:center;gap:8px" }, h("b", { style: "flex:1" }, t("Clean-up")),
           recent.length ? h("button", { class: "btn small", onclick: async () => {

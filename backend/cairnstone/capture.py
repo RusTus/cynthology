@@ -342,7 +342,7 @@ class RecordBody(Source):
     max_hours: float = Field(6, ge=0.25, le=10)
     cleanup: bool = True            # afterwards: smooth 60 frames a second, less noise, steadier, less hiss
     language: str = Field("", pattern=r"^([a-z]{2,3})?$")     # (subtitles: "" = Whisper works it out)
-    english: bool = False           # also English subtitles (translated), when it isn't English
+    english: bool = False           # English subtitles only (translated on the NAS when spoken in another language)
 
 
 def _job(src: Source, devs: list[dict]) -> dict:

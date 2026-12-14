@@ -557,7 +557,7 @@ def test_speech_app_goes_offline_once_it_has_its_model(tmp_path, monkeypatch):
 
 
 @needs_ffmpeg
-def test_english_subtitles_as_well(tmp_path, monkeypatch):
+def test_english_subtitles_are_the_only_ones(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "HOME", str(tmp_path))
     monkeypatch.setattr(capture, "DEV", False)
     src = tmp_path / "Babushka.mp4"
@@ -568,27 +568,32 @@ def test_english_subtitles_as_well(tmp_path, monkeypatch):
         asr = f"http://127.0.0.1:{srv.server_port}"
         st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True, "share_dir": "video"},
                                str(tmp_path / "enhance.json"))
-        assert st["state"] == "done" and st["language"] == "ru" and not st.get("subs_error"), st
-        assert got["paths"][0].startswith("/asr?") and "language=" not in got["paths"][0]          # (worked out)
-        assert got["paths"][1].startswith("/detect-language") and "task=translate" in got["paths"][2]
-        assert capworker.parse_srt((tmp_path / "Babushka.en.srt").read_text()) == [(0.5, 2.0, "Happy birthday to you!")]
-        # told the language: no guessing, and the Russian words come back in Russian
+        assert st["state"] == "done" and st["language"] == "ru" and st["english"] and not st.get("subs_error"), st
+        assert got["paths"][0].startswith("/detect-language") and "task=translate" in got["paths"][1] and len(got["paths"]) == 2
+        assert capworker.parse_srt((tmp_path / "Babushka.srt").read_text()) == [(0.5, 2.0, "Happy birthday to you!")]
+        assert not (tmp_path / "Babushka.en.srt").exists()
+        # told the language: no guessing, straight to English
         got.clear()
         st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True, "language": "ru"},
                                str(tmp_path / "enhance.json"))
-        assert [p.split("?")[0] for p in got["paths"]] == ["/asr", "/asr"] and all("language=ru" in p for p in got["paths"])
-        assert "С днём рождения!" in (tmp_path / "Babushka.srt").read_text()
-        assert (tmp_path / "Originals" / "Babushka.en.srt").exists()                              # (the older one: kept)
+        assert [p.split("?")[0] for p in got["paths"]] == ["/asr"] and "task=translate" in got["paths"][0] and "language=ru" in got["paths"][0]
+        assert "Happy birthday" in (tmp_path / "Babushka.srt").read_text()
+        # not ticked: the language spoken
+        got.clear()
+        st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "language": "ru"}, str(tmp_path / "enhance.json"))
+        assert "С днём рождения!" in (tmp_path / "Babushka.srt").read_text() and not st.get("english")
         # spoken in English: nothing to translate
         got.clear()
         got["lang"] = "en"
         st = capworker.enhance({"src": str(src), "crf": 30, "asr_url": asr, "english": True}, str(tmp_path / "enhance.json"))
-        assert st["state"] == "done" and not st.get("subs_en") and not any("translate" in p for p in got["paths"])
+        assert st["state"] == "done" and not st.get("english") and not any("translate" in p for p in got["paths"])
     finally:
         srv.shutdown()
     # found by the English words too, once per moment
     ru = tmp_path / "ru.srt"
     ru.write_text("1\n00:00:00,500 --> 00:00:02,000\nС днём рождения!\n")
+    (tmp_path / "Originals").mkdir(exist_ok=True)       # (an older clean-up, from when the English ones came as well)
+    (tmp_path / "Originals" / "Babushka.en.srt").write_text("1\n00:00:00,500 --> 00:00:02,000\nHappy birthday to you!\n")
     with open(tmp_path / "enhance-history.jsonl", "w") as f:
         f.write(json.dumps({"state": "done", "title": "Babushka", "path": "video/Babushka.mp4", "subs": str(ru),
                             "subs_en": str(tmp_path / "Originals" / "Babushka.en.srt")}) + "\n")

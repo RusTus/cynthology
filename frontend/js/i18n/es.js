@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3785 entries.
+// Generated from the English UI strings (see i18n.js). 3786 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3784,5 +3784,6 @@ i18nAdd("es", {
 "no subtitles - unchanged": "sin subtítulos - sin cambios",
 "Not in Search what was said": "No está en «Buscar en lo que se dijo»",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Olvidarlo: fuera de esta lista y de «Buscar en lo que se dijo» (el vídeo y sus subtítulos se quedan)",
-"Forgotten": "Olvidado"
+"Forgotten": "Olvidado",
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Para un vídeo en otro idioma: los subtítulos se escriben en inglés en su lugar, traducidos en el NAS."
 });
