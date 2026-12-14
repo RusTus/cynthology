@@ -579,6 +579,15 @@ def encrypt_init(rec: dict, password: str) -> str:
     return m
 
 
+def acls_enforced(s: dict) -> bool:
+    """An unlocked encrypted folder: was it opened with its permissions (ACLs) enforced (-acl)? Folders unlocked
+    before that came in keep plain owner/group/other checks until they're locked and unlocked once."""
+    if DEV or not s.get("encrypted"):
+        return True
+    r = subprocess.run(["systemctl", "show", _mount_unit(s), "-p", "ExecStart", "--value"], capture_output=True, text=True)
+    return " -acl " in f" {r.stdout} "
+
+
 def _mount_unit(s: dict) -> str:
     import hashlib
     return "cyn-crypt-" + hashlib.sha256(s["path"].encode()).hexdigest()[:12]
@@ -594,6 +603,8 @@ def _guard_mountpoint(path: str) -> None:
 def unlock(s: dict, secret: str, remember: bool = False) -> None:
     """Mount the readable view. secret = the password or the recovery key.
     gocryptfs runs in its own systemd unit (cyn-crypt-...), not in the web service: restarting the web
+    (-acl: the folder's permissions (ACLs) are enforced, as in any other shared folder - without it gocryptfs keeps
+    them but only checks the plain owner/group/other bits.)
     service (every update does) must not take the folder away."""
     if DEV:
         _dev_unlocked.add(s["name"])
@@ -615,9 +626,9 @@ def unlock(s: dict, secret: str, remember: bool = False) -> None:
     sf = _passfile(keyhex if is_key else secret)      # (root-only file in /run, removed once mounted)
     try:
         if is_key:
-            cmd = ["sh", "-c", 'exec gocryptfs -fg -q -allow_other -masterkey=stdin "$1" "$2" < "$3"', "sh", s["cipher"], s["path"], sf]
+            cmd = ["sh", "-c", 'exec gocryptfs -fg -q -allow_other -acl -masterkey=stdin "$1" "$2" < "$3"', "sh", s["cipher"], s["path"], sf]
         else:
-            cmd = ["gocryptfs", "-fg", "-q", "-allow_other", "-passfile", sf, s["cipher"], s["path"]]
+            cmd = ["gocryptfs", "-fg", "-q", "-allow_other", "-acl", "-passfile", sf, s["cipher"], s["path"]]
         r = subprocess.run(["systemd-run", f"--unit={unit}", "--description", f"Cairnstone: encrypted shared folder {s['name']}",
                             "--property=Type=simple", "--property=LimitCORE=0", *cmd], capture_output=True, text=True)
         if r.returncode != 0:

@@ -42,3 +42,18 @@ def test_lock_names_programs_using_the_folder(tmp_path):
         assert any(h.endswith(f"({os.getpid()})") for h in holders(str(tmp_path) + "/"))
         assert not any(h.endswith(f"({os.getpid()})") for h in holders(str(tmp_path) + "x"))
         f.read()
+
+
+def test_encrypted_folders_are_opened_with_their_permissions_enforced(monkeypatch):
+    import subprocess as sp
+    from cairnstone import shares
+    monkeypatch.setattr(shares, "DEV", False)
+    out = {"v": "{ path=/usr/bin/gocryptfs ; argv[]=/usr/bin/gocryptfs -fg -q -allow_other -acl -passfile /run/x /c /p ; }"}
+    monkeypatch.setattr(shares.subprocess, "run", lambda *a, **k: sp.CompletedProcess(a, 0, out["v"], ""))
+    s = {"name": "Secret", "path": "/volume1/Secret", "encrypted": True}
+    assert shares.acls_enforced(s)
+    out["v"] = out["v"].replace(" -acl", "")
+    assert not shares.acls_enforced(s)
+    assert shares.acls_enforced({"name": "Plain", "path": "/volume1/Plain"})
+    src = open(shares.__file__).read()
+    assert src.count("-allow_other -acl") == 1 and src.count('"-allow_other", "-acl"') == 1

@@ -715,6 +715,10 @@ def post_enhance(body: EnhanceBody, user=Depends(require_admin)):
         raise HTTPException(400, "that's a kept original - clean up the video in the folder above instead")
     if os.path.basename(full).startswith((".capturing - ", ".enhancing - ")):
         raise HTTPException(400, "that video is still being made")
+    from . import shares as shares_mod
+    if not shares_mod.acls_enforced(_share):
+        raise HTTPException(409, f"{_share['name']} is encrypted and was unlocked before Cairnstone could let the clean-up "
+                                 "in - lock it and unlock it once (Control Panel > Shared Folders), then try again")
     with _lock:
         if any(it.get("src") == full for _i, it in _queue()):
             return {"ok": True, "already": True}
