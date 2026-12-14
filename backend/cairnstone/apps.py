@@ -158,6 +158,8 @@ def _app_view(meta: dict, status: dict) -> dict:
     inst = _install_meta(meta["id"])
     st = status.get(project(meta["id"]), "")
     out = {k: meta.get(k) for k in ("id", "name", "description", "port", "path", "scheme", "holds_data", "media_folders")}
+    if meta.get("port") and not meta.get("https") and f'"127.0.0.1:{meta["port"]}:' in meta.get("compose", ""):
+        out["port"] = None              # (only other parts of the NAS talk to it - e.g. Speech to text: no page to open)
     out["blocked"] = None if inst is not None else blocked(meta)
     out["fields"] = [{**f, "default": fill(f.get("default", ""), "")} for f in meta.get("fields", [])]
     out.update(installed=inst is not None, running="running" in st, status=st or ("not started" if inst is not None else ""),

@@ -47,3 +47,10 @@ def test_install_questions_are_validated():
     with pytest.raises(HTTPException):
         apps.answers(m, {"hostname": "bad host; rm -rf /", "email": "a@b.c"})
     assert apps.answers(m, {"hostname": "panel.example.com", "email": "me@example.com"}) == {"hostname": "panel.example.com", "email": "me@example.com"}
+
+
+def test_apps_only_the_nas_talks_to_have_no_open_button():
+    from cairnstone import apps
+    v = {a["id"]: a for a in (apps._app_view(m, {}) for m in apps.catalog().values())}
+    assert v["whisper"]["port"] is None and v["kokoro"]["port"] is None
+    assert v["vaultwarden"]["port"] == 8222
