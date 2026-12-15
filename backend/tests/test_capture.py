@@ -95,7 +95,7 @@ def test_recorder_runs_confined():
     p = capture.unit_props(["/var/lib/cyn-capture", "/volume1/video/Home Videos"])
     props = [p[i + 1] for i in range(0, len(p), 2)]
     assert "User=cyn-capture" in props and "ProtectSystem=strict" in props and "DevicePolicy=closed" in props
-    assert "ReadWritePaths=/var/lib/cyn-capture /volume1/video/Home Videos" in props and "CapabilityBoundingSet=" in props
+    assert 'ReadWritePaths="/var/lib/cyn-capture" "/volume1/video/Home Videos"' in props and "CapabilityBoundingSet=" in props
 
 
 def test_dev_flow(tmp_path, monkeypatch):
@@ -680,3 +680,17 @@ def test_forgetting_clean_ups_takes_them_out_of_the_list_and_the_search(tmp_path
     assert [x["title"] for x in capture._enhance_history()] == ["Broken", "Quiet"]
     assert capture.forget_history(1.0) == 0
     assert capture.forget_history() == 2 and capture._enhance_history() == [] and hist.exists()
+
+
+def test_folders_with_spaces_stay_one_path_for_the_sandbox():
+    p = capture.unit_props(["/var/lib/cyn-capture", '/volume1/video/Dash Cam "2026"'], devices=False)
+    props = [p[i + 1] for i in range(0, len(p), 2)]
+    assert 'ReadWritePaths="/var/lib/cyn-capture" "/volume1/video/Dash Cam \\"2026\\""' in props
+    # a run that ended without a word: the reason is found in its journal
+    assert capture.end_reason("Started x.\ncyn-enhance.service: Failed to set up mount namespacing: /volume1/video/Dash: No such file or directory\n"
+                              "cyn-enhance.service: Failed at step NAMESPACE spawning /usr/bin/python3: No such file or directory\n"
+                              "cyn-enhance.service: Main process exited, code=exited, status=226/NAMESPACE\n").startswith("its sandbox couldn't be set up")
+    assert capture.end_reason("cyn-enhance.service: A process of this unit has been killed by the OOM killer.\n") == "the NAS ran out of memory"
+    assert capture.end_reason("Traceback (most recent call last):\n  File \"x\", line 1\nValueError: bad value\n"
+                              "cyn-enhance.service: Main process exited, code=exited, status=1/FAILURE\n") == "ValueError: bad value"
+    assert capture.end_reason("") == ""

@@ -138,6 +138,12 @@ def _active(unit: str) -> bool:
     return subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0
 
 
+def _sd_quote(path: str) -> str:
+    """A path for a systemd path list: in quotes, as the list is split at spaces ("Home Videos" would otherwise
+    become two paths that don't exist, and the job wouldn't even start) (pure; unit tested)."""
+    return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def unit_props(rw: list[str], devices: bool = True) -> list[str]:
     """The recorder's confinement (pure; unit tested): its own account, only its folder writable. The clean-up
     (devices=False) gets no devices at all and runs in the background, giving way to everything else."""
@@ -147,7 +153,7 @@ def unit_props(rw: list[str], devices: bool = True) -> list[str]:
          "CapabilityBoundingSet=", "DevicePolicy=closed",
          *(["DeviceAllow=char-video4linux rw", "DeviceAllow=char-alsa rw", "Nice=5"] if devices else
            ["Nice=15", "CPUWeight=20", "IOWeight=20"]),
-         f"ReadWritePaths={' '.join(rw)}"]
+         "ReadWritePaths=" + " ".join(_sd_quote(x) for x in rw)]
     out = []
     for x in p:
         out += ["-p", x]
@@ -511,6 +517,30 @@ def enhance_state() -> dict:
     return {"current": cur, "waiting": waiting, "recent": _enhance_history()}
 
 
+def end_reason(journal: str) -> str:
+    """Why the clean-up's last run ended without a word, from its journal (pure; unit tested): the system's own
+    reason (out of memory, its sandbox couldn't be set up) or the worker's last error line."""
+    lines = [ln.strip() for ln in journal.splitlines() if ln.strip()]
+    for ln in reversed(lines):
+        low = ln.lower()
+        if "oom" in low or "out of memory" in low:
+            return "the NAS ran out of memory"
+        if "failed at step" in low or "namespac" in low:
+            return "its sandbox couldn't be set up (" + ln.split(": ", 1)[-1][:160] + ")"
+    for ln in reversed(lines):
+        if re.search(r"\w*(Error|Exception)\b|error", ln):
+            return ln[-200:]
+    noise = ("Deactivated successfully", "Consumed ", "Started ", "Stopped ", "Stopping ", "Main process exited")
+    rest = [ln for ln in lines if not any(n in ln for n in noise)]
+    return rest[-1][-200:] if rest else ""
+
+
+def last_end() -> str:
+    r = subprocess.run(["journalctl", "-u", ENHANCE_UNIT, "-n", "30", "-o", "cat", "--no-pager"],
+                       capture_output=True, text=True)
+    return end_reason(r.stdout or "")
+
+
 def pump() -> None:
     """Start the next clean-up if nothing is being cleaned up and no tape is being recorded (a tape gets the
     computer first; a clean-up that's already going gives way by itself - it runs with a low priority)."""
@@ -529,11 +559,16 @@ def pump() -> None:
                     f.write(json.dumps({"title": it.get("title"), "state": "failed", "finished": time.time(),
                                         "folder_label": it.get("folder_label", ""),
                                         "error": "the video isn't there any more" if tries <= MAX_TRIES else
-                                        "the clean-up stopped unexpectedly several times"}) + "\n")
+                                        "the clean-up stopped unexpectedly several times"
+                                        + (f": {it['why']}" if it.get("why") else "")}) + "\n")
                 os.unlink(path)
             except OSError:
                 pass
             continue
+        if tries > 1:
+            why = last_end()
+            if why:
+                it["why"] = why
         it["tries"] = tries
         if speech_installed():
             it["asr_url"] = ASR_URL
