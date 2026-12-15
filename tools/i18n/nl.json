@@ -3864,5 +3864,13 @@
 "Not in Search what was said": "Niet in 'Zoeken in wat er gezegd werd'",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Vergeten: van deze lijst en uit 'Zoeken in wat er gezegd werd' (de video en de ondertitels blijven)",
 "Forgotten": "Vergeten",
-"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Voor een video in een andere taal: de ondertitels worden in plaats daarvan in het Engels geschreven, vertaald op de NAS."
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Voor een video in een andere taal: de ondertitels worden in plaats daarvan in het Engels geschreven, vertaald op de NAS.",
+"Archive pool (SMR drive)": "Archiefpool (SMR-schijf)",
+"Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.": "Archiefpool - één host-managed SMR-schijf, geen tweede kopie. Bewaar een back-up van wat belangrijk is ergens anders.",
+"Not for an archive pool on an SMR drive.": "Niet voor een archiefpool op een SMR-schijf.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes.": "een host-managed SMR-schijf: hij accepteert schrijfacties alleen in strikte volgorde, dus hij kan niet in een RAID met andere schijven. Hij kan op zichzelf een archiefpool zijn - goed voor back-ups, afgewerkte video's en foto's; traag voor VM's, Docker of veel kleine wijzigingen.",
+"Erase {name} and make it an archive pool?": "{name} wissen en er een archiefpool van maken?",
+"Archive pool": "Archiefpool",
+"Make it an archive pool": "Er een archiefpool van maken",
+"Host-managed SMR drive - can be an archive pool on its own (Create)": "Host-managed SMR-schijf - kan op zichzelf een archiefpool zijn (Maken)"
 }

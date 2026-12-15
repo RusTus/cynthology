@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3735 entries.
+// Generated from the English UI strings (see i18n.js). 3743 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3734,5 +3734,13 @@ i18nAdd("fr", {
 "Not in Search what was said": "Pas dans « Chercher dans ce qui a été dit »",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "L'oublier : retiré de cette liste et de « Chercher dans ce qui a été dit » (la vidéo et ses sous-titres restent)",
 "Forgotten": "Oublié",
-"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Pour une vidéo dans une autre langue : les sous-titres sont écrits en anglais à la place, traduits sur le NAS."
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Pour une vidéo dans une autre langue : les sous-titres sont écrits en anglais à la place, traduits sur le NAS.",
+"Archive pool (SMR drive)": "Pool d'archive (disque SMR)",
+"Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.": "Pool d'archive - un seul disque SMR géré par l'hôte, sans seconde copie. Gardez une sauvegarde de l'important ailleurs.",
+"Not for an archive pool on an SMR drive.": "Pas pour un pool d'archive sur un disque SMR.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes.": "un disque SMR géré par l'hôte : il n'accepte les écritures que dans un ordre strict, il ne peut donc pas rejoindre un RAID avec d'autres disques. Il peut être un pool d'archive à lui seul - bien pour les sauvegardes, les vidéos et photos terminées ; lent pour les VM, Docker ou beaucoup de petites modifications.",
+"Erase {name} and make it an archive pool?": "Effacer {name} et en faire un pool d'archive ?",
+"Archive pool": "Pool d'archive",
+"Make it an archive pool": "En faire un pool d'archive",
+"Host-managed SMR drive - can be an archive pool on its own (Create)": "Disque SMR géré par l'hôte - peut être un pool d'archive à lui seul (Créer)"
 });

@@ -103,3 +103,42 @@ def test_host_managed_smr_drive_is_not_offered_for_a_pool(monkeypatch):
         raise AssertionError("should refuse")
     except HTTPException as e:
         assert "host-managed SMR" in e.detail
+
+
+def test_host_managed_smr_drive_becomes_an_archive_pool_on_its_own(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from cairnstone import storage
+    smr = {"name": "sdf", "size": 14 * 10**12, "system": False, "in_use": True, "zoned": "host-managed", "model": "HGST HSH721414ALE6M0"}
+    hdd = {"name": "sdb", "size": 4 * 10**12, "system": False, "in_use": False, "zoned": "", "model": "WDC"}
+    monkeypatch.setattr(storage, "list_disks", lambda: [smr, hdd])
+    monkeypatch.setattr(storage, "_pooled_disks", lambda: {})
+    monkeypatch.setattr(storage, "POOLS_FILE", str(tmp_path / "pools.json"))
+    assert list(storage._free_disks(["sdf"], zoned_alone=True)) == ["sdf"]        # (old data on it: it's erased)
+    for names in (["sdf", "sdb"],):
+        try:
+            storage._free_disks(names, zoned_alone=True)
+            raise AssertionError("should refuse")
+        except HTTPException as e:
+            assert "archive pool of its own" in e.detail
+    for raid, fs in (("shr", "btrfs"), ("basic", "ext4")):
+        try:
+            storage.create_pool(storage.PoolCreate(raid=raid, disks=["sdf"], fs=fs))
+            raise AssertionError("should refuse")
+        except HTTPException as e:
+            assert "archive pool" in e.detail
+    # built: Btrfs straight on the drive - no partitions, md or LVM
+    ran = []
+    monkeypatch.setattr(storage, "run", lambda cmd, check=True, **kw: ran.append(cmd) or "")
+    monkeypatch.setattr(storage, "DEV", True)
+    pool = storage._build_zoned_pool(storage.PoolCreate(raid="basic", disks=["sdf"], label="Archive"),
+                                     SimpleNamespace(usable_bytes=smr["size"]), {"step": 0})
+    assert pool["zoned"] and pool["arrays"] == [] and pool["vg"] is None and pool["disks"] == ["sdf"]
+    assert ["mkfs.btrfs", "-f", "-L", "Archive", "-d", "single", "-m", "dup", "/dev/sdf"] in ran
+    assert not any(c[0] in ("sgdisk", "mdadm", "pvcreate", "vgcreate", "lvcreate") for c in ran)
+    assert storage.load_pools()[0]["id"] == pool["id"]
+    try:
+        storage._native_only(pool)                    # (add drive / spare / cache / RAID change: not on such a drive)
+        raise AssertionError("should refuse")
+    except HTTPException as e:
+        assert "host-managed SMR" in e.detail

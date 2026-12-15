@@ -378,11 +378,11 @@ async function poolDetail(p, id, go) {
       h("div", { class: "pool-icon " + cls }, appTile("storage", 44)),
       h("div", { style: "flex:1;min-width:0" },
         h("div", {}, h("b", { style: "font-size:17px" }, x.label), "  ", h("span", { class: "pill " + cls }, x.status)),
-        h("div", { class: "muted" }, `${RAID_LABEL[x.raid]} · ${(x.fs || "btrfs").toUpperCase()} · ${x.mount}`),
+        h("div", { class: "muted" }, `${x.zoned ? t("Archive pool (SMR drive)") : RAID_LABEL[x.raid]} · ${(x.fs || "btrfs").toUpperCase()} · ${x.mount}`),
         h("div", { class: "bar", style: "margin-top:8px" }, h("div", { style: `width:${pct}%` })),
         h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, `${fmtBytes(x.used)} used of ${fmtBytes(x.total)} (${pct}%)`))),
     h("div", { class: "toolbar", style: "margin:14px 0" },
-      h("button", { class: "btn" + (x.status === "degraded" ? " primary" : ""), onclick: () => addDiskDialog(p, x) }, x.status === "degraded" ? "Repair" : "Add drive"),
+      x.zoned ? null : h("button", { class: "btn" + (x.status === "degraded" ? " primary" : ""), onclick: () => addDiskDialog(p, x) }, x.status === "degraded" ? "Repair" : "Add drive"),
       ["raid0", "basic"].includes(x.raid) ? null : h("button", { class: "btn", onclick: () => addDiskDialog(p, x, true) }, "Add hot spare"),
       x.failed?.length ? h("button", { class: "btn", onclick: async () => { await act(() => API.post(`/api/storage/pools/${id}/remove-failed`), "Failed drive detached - you can pull it now"); reload(); } }, "Detach failed drive") : null,
       (x.raid === "raid1" && x.disks.length === 2) || x.raid === "raid5" ? h("button", { class: "btn", onclick: () => changeRaidDialog(x, disks, reload) }, "Change RAID type") : null,
@@ -399,12 +399,12 @@ async function poolDetail(p, id, go) {
     expandBanner,
     h("h3", { class: "section-title" }, "Info"),
     h("table", { class: "kv" },
-      row("RAID type", `${RAID_LABEL[x.raid]} - survives ${tol} failing`),
+      row("RAID type", x.zoned ? t("Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.") : `${RAID_LABEL[x.raid]} - survives ${tol} failing`),
       row("File system", (x.fs || "btrfs") === "btrfs" ? "Btrfs (snapshots, checksums, compression)" : "ext4"),
       row("Capacity", `${fmtBytes(x.total)} (${fmtBytes(x.total - x.used)} free)`),
       row("Location", h("span", { class: "mono" }, x.mount))),
     h("h3", { class: "section-title" }, "SSD cache"),
-    cacheSection(x, disks, reload),
+    x.zoned ? h("p", { class: "muted" }, t("Not for an archive pool on an SMR drive.")) : cacheSection(x, disks, reload),
     h("h3", { class: "section-title" }, "Data scrubbing"),
     h("table", { class: "kv" },
       row("Status", scrubText),
@@ -679,8 +679,16 @@ async function createPoolWizard(p) {
           h("input", { type: "checkbox", checked: true, onchange: (e) => { e.target.checked ? state.disks.add(d.name) : state.disks.delete(d.name); refresh(); } }),
           h("span", {}, `${d.name} – ${d.model || "Unknown"}`), h("span", { class: "muted" }, fmtBytes(d.size)),
           h("span", { class: "pill" }, d.rota ? "HDD" : "SSD"))) : h("p", { class: "muted" }, "No unused drives.")),
-        zoned.length ? h("div", { class: "note", style: "margin-top:8px" }, zoned.map((d) => `${d.name}${d.model ? ` (${d.model})` : ""}`).join(", ") + " - " +
-          t("a host-managed SMR drive: it only takes writes in strict order, so it can't be part of a storage pool or hold an ordinary file system. It isn't broken - it's a special data-centre drive.")) : null,
+        ...zoned.map((d) => h("div", { class: "note", style: "margin-top:8px" },
+          h("b", {}, `${d.name}${d.model ? ` (${d.model})` : ""} · ${fmtBytes(d.size)}`), " - ",
+          t("a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes."), " ",
+          h("button", { class: "btn", style: "margin-top:6px", onclick: async () => {
+            if (!confirm(t("Erase {name} and make it an archive pool?").replace("{name}", d.name))) return;
+            let r;
+            try { r = await API.post("/api/storage/pools", { raid: "basic", disks: [d.name], label: state.label, fs: "btrfs" }); }
+            catch (e) { return toast("Error: " + e.message); }
+            poolProgress(p, r.job, `${t("Archive pool")} on ${d.name}`);
+          } }, t("Make it an archive pool")))),
         leftover.length ? h("div", { class: "note warn", style: "margin-top:8px" },
           `${leftover.map((d) => d.name).join(", ")} still hold${leftover.length > 1 ? "" : "s"} data (e.g. a storage pool from an earlier installation). `,
           "To keep that data, import the pool on the Overview page. To use the drive(s) here, erase them first. ",
@@ -718,7 +726,7 @@ async function storageDisks(p, go) {
     selftest ? h("div", { class: "muted", style: "font-size:12px;margin-bottom:12px" }, t("The drive tests itself in the background and stays usable. A drive that fails a test raises an alert.")) : null,
     h("div", { class: "drive-list" }, disks.map((d) => {
     const [r, cls] = d.system ? ["System drive", "info"] : role[d.name] || (d.usage === "pool" ? [d.pool, "ok"]
-      : d.usage === "zoned" ? [t("Host-managed SMR drive - can't be used in a pool (it isn't broken)"), "warn"]
+      : d.usage === "zoned" ? [t("Host-managed SMR drive - can be an archive pool on its own (Create)"), "warn"]
       : d.usage === "foreign" ? ["Contains data from another system or an earlier installation", "warn"] : ["Not used - available for a pool", ""]);
     const details = h("div", { class: "drive-details hidden" });
     const rowEl = h("div", { class: "drive-row" },

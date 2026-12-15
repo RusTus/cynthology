@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3786 entries.
+// Generated from the English UI strings (see i18n.js). 3794 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3785,5 +3785,13 @@ i18nAdd("es", {
 "Not in Search what was said": "No está en «Buscar en lo que se dijo»",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Olvidarlo: fuera de esta lista y de «Buscar en lo que se dijo» (el vídeo y sus subtítulos se quedan)",
 "Forgotten": "Olvidado",
-"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Para un vídeo en otro idioma: los subtítulos se escriben en inglés en su lugar, traducidos en el NAS."
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Para un vídeo en otro idioma: los subtítulos se escriben en inglés en su lugar, traducidos en el NAS.",
+"Archive pool (SMR drive)": "Grupo de archivo (unidad SMR)",
+"Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.": "Grupo de archivo - una unidad SMR gestionada por el host, sin segunda copia. Guarde una copia de seguridad de lo importante en otro sitio.",
+"Not for an archive pool on an SMR drive.": "No para un grupo de archivo en una unidad SMR.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes.": "una unidad SMR gestionada por el host: solo acepta escrituras en orden estricto, así que no puede unirse a un RAID con otras unidades. Puede ser un grupo de archivo por sí sola - buena para copias de seguridad, vídeos y fotos terminados; lenta para VM, Docker o muchos cambios pequeños.",
+"Erase {name} and make it an archive pool?": "¿Borrar {name} y convertirla en un grupo de archivo?",
+"Archive pool": "Grupo de archivo",
+"Make it an archive pool": "Convertirla en grupo de archivo",
+"Host-managed SMR drive - can be an archive pool on its own (Create)": "Unidad SMR gestionada por el host - puede ser un grupo de archivo por sí sola (Crear)"
 });

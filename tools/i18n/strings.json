@@ -3864,5 +3864,13 @@
 "Not in Search what was said",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)",
 "Forgotten",
-"For a video in another language: the subtitles are written in English instead, translated on the NAS."
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.",
+"Archive pool (SMR drive)",
+"Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.",
+"Not for an archive pool on an SMR drive.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes.",
+"Erase {name} and make it an archive pool?",
+"Archive pool",
+"Make it an archive pool",
+"Host-managed SMR drive - can be an archive pool on its own (Create)"
 ]

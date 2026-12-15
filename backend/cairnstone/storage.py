@@ -111,6 +111,9 @@ def pool_roles(pool: dict) -> dict[str, str]:
 def pool_disks(pool: dict) -> list[str]:
     if DEV:
         return pool["disks"]
+    if pool.get("zoned"):                          # (one drive, Btrfs straight on it: found by its file system's UUID -
+        dev = read_only(["blkid", "-U", pool.get("uuid", "")]).strip()      # drive names change between boots)
+        return [os.path.basename(dev)] if dev else pool["disks"]
     live = sorted({d for a in pool.get("arrays", []) for d in array_members(a["md"])})
     return live or pool["disks"]
 
@@ -246,7 +249,8 @@ def list_disks() -> list[dict]:
 
 
 ZONED_WHY = ("{name} is a host-managed SMR drive (zoned): it only takes writes in strict order, so it can't be part of "
-             "a storage pool or hold an ordinary file system. Build the pool from the other drives.")
+             "a RAID pool with other drives. Build the pool from the other drives - it can be an archive pool of its own "
+             "(Create, then pick only this drive).")
 
 
 def _zoned(name: str) -> str:
@@ -568,15 +572,17 @@ def _wait_for_parts(dev: str, nums: list[int], timeout: float = 30) -> None:
         time.sleep(1)
 
 
-def _free_disks(names: list[str]) -> dict[str, dict]:
+def _free_disks(names: list[str], zoned_alone: bool = False) -> dict[str, dict]:
     known = {d["name"]: d for d in list_disks()}
+    pooled = _pooled_disks()
     for name in names:
         if name not in known:
             raise HTTPException(400, f"unknown disk {name}")
-        if known[name]["system"] or known[name]["in_use"]:
-            raise HTTPException(400, f"disk {name} is in use")
-        if known[name].get("zoned") == "host-managed":
+        alone = zoned_alone and len(names) == 1 and known[name].get("zoned") == "host-managed"
+        if known[name].get("zoned") == "host-managed" and not alone:
             raise HTTPException(400, ZONED_WHY.format(name=name))
+        if known[name]["system"] or name in pooled or (known[name]["in_use"] and not alone):
+            raise HTTPException(400, f"disk {name} is in use")
     return {n: known[n] for n in names}
 
 
@@ -607,7 +613,11 @@ def create_pool(body: PoolCreate, _=Depends(require_admin)):
     """Validates, then builds the pool in the background (minutes); poll /api/storage/jobs/<id>."""
     if body.fs not in ("btrfs", "ext4"):
         raise HTTPException(400, "filesystem must be btrfs or ext4")
-    disks = _free_disks(body.disks)
+    disks = _free_disks(body.disks, zoned_alone=True)
+    zoned = any(d.get("zoned") == "host-managed" for d in disks.values())
+    if zoned and (body.fs != "btrfs" or body.raid != "basic"):
+        raise HTTPException(400, "a host-managed SMR drive becomes an archive pool on its own: Basic, with Btrfs "
+                                 "(the only file system that writes in the order such a drive needs)")
     try:
         p = raidplan.plan(body.raid, {n: d["size"] for n, d in disks.items()})
     except ValueError as e:
@@ -623,7 +633,7 @@ def create_pool(body: PoolCreate, _=Depends(require_admin)):
 
     def work():
         try:
-            job["pool"] = _build_pool(body, p, job)
+            job["pool"] = (_build_zoned_pool if zoned else _build_pool)(body, p, job)
             job["state"] = "done"
         except HTTPException as e:
             job.update(state="failed", error=e.detail)
@@ -650,6 +660,10 @@ def _undo_failed_pool(made: dict | None) -> None:
     if not made or DEV:
         return
     subprocess.run(["umount", made["mount"]], capture_output=True)
+    if made.get("zoned"):
+        for d in made["disks"]:
+            run(["blkzone", "reset", f"/dev/{d}"], check=False)
+        return
     run(["vgremove", "-ff", "-y", made["vg"]], check=False)
     for md in made["mds"]:
         run(["pvremove", "-ff", "-y", md], check=False)
@@ -733,6 +747,55 @@ def _build_pool(body: "PoolCreate", p, job: dict) -> dict:
     pool = {"id": n, "label": body.label or f"Volume {n}", "raid": body.raid, "fs": body.fs,
             "disks": body.disks, "arrays": arrays, "vg": vg, "lv": lv, "mount": mount, "uuid": uuid,
             "tolerance": p.tolerance, "mock_total": p.usable_bytes}
+    pools = load_pools()
+    pools.append(pool)
+    save_pools(pools)
+    write_pool_meta(pool)
+    job["step"] = len(CREATE_STEPS)
+    return pool
+
+
+def zoned_mkfs_args(dev: str, label: str, dup: bool = True) -> list[str]:
+    """mkfs for a host-managed SMR drive: Btrfs on the whole drive (no partitions, no RAID, no LVM - it writes in
+    zone order, which nothing in between would keep). Metadata twice (dup) so a bad spot doesn't lose the folder tree;
+    data once. btrfs-progs sees the zones itself and resets them (pure; unit tested)."""
+    return ["mkfs.btrfs", "-f", "-L", label[:15], "-d", "single", "-m", "dup" if dup else "single", dev]
+
+
+def _build_zoned_pool(body: "PoolCreate", p, job: dict) -> dict:
+    """An archive pool: one host-managed SMR drive, Btrfs in zoned mode straight on it."""
+    def step(i):
+        job["step"] = i
+        if DEV:
+            time.sleep(0.7)
+
+    pools = load_pools()
+    n = max([x["id"] for x in pools], default=0) + 1
+    mount, name = f"/volume{n}", body.disks[0]
+    dev = f"/dev/{name}"
+    step(0)
+    job["made"] = {"vg": None, "mds": [], "disks": [name], "mount": mount, "zoned": True}
+    if not DEV:
+        _refuse_if_in_use(dev)
+        run(["blkzone", "reset", dev], check=False)      # (every zone empty again: old data and signatures gone)
+        run(["wipefs", "-a", dev], check=False)
+    step(4)
+    label = (body.label or f"volume{n}")[:15]
+    try:
+        run(zoned_mkfs_args(dev, label))
+    except Exception:  # noqa: BLE001 - an older kernel/btrfs-progs without dup metadata on zones
+        run(zoned_mkfs_args(dev, label, dup=False))
+    step(5)
+    run(["mkdir", "-p", mount])
+    guard_mountpoint(mount)
+    uuid = run(["blkid", "-s", "UUID", "-o", "value", dev]).strip() if not DEV else f"dev-zoned-{n}"
+    opts = "defaults,noatime,compress=zstd:3"
+    run(["sh", "-c", f"echo 'UUID={uuid} {mount} btrfs {opts},nofail 0 0' >> /etc/fstab"])
+    run(["systemctl", "daemon-reload"], check=False)
+    run(["mount", mount])
+    pool = {"id": n, "label": body.label or f"Archive {n}", "raid": "basic", "fs": "btrfs", "disks": [name],
+            "arrays": [], "vg": None, "lv": dev, "mount": mount, "uuid": uuid, "tolerance": 0, "zoned": True,
+            "mock_total": p.usable_bytes}
     pools = load_pools()
     pools.append(pool)
     save_pools(pools)
@@ -2037,6 +2100,9 @@ def other_permissions(_=Depends(require_admin)):
 
 def _native_only(pool: dict) -> None:
     """Growing / reshaping a pool taken over from a Synology isn't supported (its drives are laid out the DSM way)."""
+    if pool.get("zoned"):
+        raise HTTPException(409, "this is an archive pool on a host-managed SMR drive: it stays one drive - adding drives, "
+                                 "hot spares, an SSD cache or another RAID type isn't possible on such a drive")
     if pool.get("origin") in ("synology", "other"):
         raise HTTPException(409, "this storage pool came from a Synology - adding, replacing or reshaping drives isn't "
                                  "supported for it yet (repairs happen by the RAID itself; scrubs and snapshots work)")
@@ -2787,7 +2853,8 @@ def remove_pool(pool_id: int, body: RemovePool, _=Depends(require_admin)):
     users = pool_users(pool)
     if users:
         raise HTTPException(409, "still in use: " + ", ".join(users) + " - delete or move them first")
-    disks = sorted({d for a in pool["arrays"] for d, _p, _r in member_states(a["md"])}) if not DEV else pool["disks"]
+    disks = (sorted({d for a in pool["arrays"] for d, _p, _r in member_states(a["md"])}) if not DEV and pool["arrays"]
+             else pool_disks(pool))
     if pool.get("cache"):
         remove_cache(pool_id)
     if not DEV:
@@ -2798,13 +2865,18 @@ def remove_pool(pool_id: int, body: RemovePool, _=Depends(require_admin)):
         lines = open("/etc/fstab").read().splitlines()
         write_atomic("/etc/fstab.new", "\n".join(ln for ln in lines if not (len(ln.split()) > 1 and ln.split()[1] == pool["mount"])) + "\n")
         os.replace("/etc/fstab.new", "/etc/fstab")
-        run(["vgchange", "-an", pool["vg"]], check=False)
-        run(["vgremove", "-ff", "-y", pool["vg"]], check=False)
+        if pool.get("vg"):
+            run(["vgchange", "-an", pool["vg"]], check=False)
+            run(["vgremove", "-ff", "-y", pool["vg"]], check=False)
         for a in pool["arrays"]:
             run(["pvremove", "-ff", "-y", a["md"]], check=False)
             run(["mdadm", "--stop", a["md"]], check=False)
         for d in disks:
-            _scrub_disk(f"/dev/{d}")
+            if pool.get("zoned"):
+                _refuse_if_in_use(f"/dev/{d}")
+                run(["blkzone", "reset", f"/dev/{d}"], check=False)
+            else:
+                _scrub_disk(f"/dev/{d}")
         unguard_mountpoint(pool["mount"])
         try:
             os.rmdir(pool["mount"])

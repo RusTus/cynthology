@@ -3864,5 +3864,13 @@
 "Not in Search what was said": "Nicht in „Gesprochenes durchsuchen“",
 "Forget it: off this list and out of Search what was said (the video and its subtitles stay)": "Vergessen: von dieser Liste und aus „Gesprochenes durchsuchen“ (Video und Untertitel bleiben)",
 "Forgotten": "Vergessen",
-"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Für ein Video in einer anderen Sprache: Die Untertitel werden stattdessen auf Englisch geschrieben, übersetzt auf dem NAS."
+"For a video in another language: the subtitles are written in English instead, translated on the NAS.": "Für ein Video in einer anderen Sprache: Die Untertitel werden stattdessen auf Englisch geschrieben, übersetzt auf dem NAS.",
+"Archive pool (SMR drive)": "Archiv-Pool (SMR-Laufwerk)",
+"Archive pool - one host-managed SMR drive, no second copy. Keep a backup of what matters elsewhere.": "Archiv-Pool - ein Host-Managed-SMR-Laufwerk, keine zweite Kopie. Bewahren Sie eine Sicherung des Wichtigen woanders auf.",
+"Not for an archive pool on an SMR drive.": "Nicht für einen Archiv-Pool auf einem SMR-Laufwerk.",
+"a host-managed SMR drive: it only takes writes in strict order, so it can't join a RAID with other drives. It can be an archive pool on its own - good for backups, finished videos and photos; slow for VMs, Docker or lots of small changes.": "ein Host-Managed-SMR-Laufwerk: Es nimmt Schreibvorgänge nur in strenger Reihenfolge an und kann daher keinem RAID mit anderen Laufwerken beitreten. Es kann allein ein Archiv-Pool sein - gut für Sicherungen, fertige Videos und Fotos; langsam für VMs, Docker oder viele kleine Änderungen.",
+"Erase {name} and make it an archive pool?": "{name} löschen und daraus einen Archiv-Pool machen?",
+"Archive pool": "Archiv-Pool",
+"Make it an archive pool": "Daraus einen Archiv-Pool machen",
+"Host-managed SMR drive - can be an archive pool on its own (Create)": "Host-Managed-SMR-Laufwerk - kann allein ein Archiv-Pool sein (Erstellen)"
 }
