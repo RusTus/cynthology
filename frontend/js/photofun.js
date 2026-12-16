@@ -11,7 +11,7 @@ function photoFunWatch(job) {
     try { j = await API.get(`/api/photofun/jobs/${job.id}`); } catch { PhotoFun.watching.delete(job.id); return; }
     if (j.state === "done") {
       PhotoFun.watching.delete(job.id);
-      toast(`✨ ${t("Your picture is ready")}: ${j.result.split("/").pop()}`);
+      toast(`✨ ${t(j.kind === "batch" ? "Your pictures are ready" : j.kind === "video" ? "Your video is ready" : "Your picture is ready")}: ${j.result.split("/").pop()}`);
       document.dispatchEvent(new CustomEvent("photofun-done", { detail: j }));
     } else if (j.state === "failed") {
       PhotoFun.watching.delete(job.id);
@@ -208,4 +208,113 @@ async function makePictureDialog(folder) {
       catch (e) { toast(e.message); }
     }, "primary"]]);
   ask.focus();
+}
+
+// ---------- many at once: the same change on a set of photos, or on a video frame by frame ----------
+
+function funLong(s) {
+  if (s < 3600) return funTime(s);
+  const hrs = s / 3600;
+  return hrs < 48 ? `${hrs < 10 ? hrs.toFixed(1) : Math.round(hrs)} ${t("hours")}` : `${Math.round(hrs / 24)} ${t("days")}`;
+}
+
+function funPerPicture(d, model) {
+  const m = d.models[model] || { seconds: { gpu: 20, cpu: 600 }, card_gb: 6 };
+  return d.card && d.card.name ? m.seconds.gpu * (d.card.gb >= m.card_gb ? 1 : 4) : m.seconds.cpu;
+}
+
+// what: {paths} or {folder}; label: what it is ("12 photos", "every photo in Holiday"); video: {path, name} for a video
+async function photoFunManyDialog(what, label, video) {
+  let d, info = null;
+  try { d = await API.get("/api/photofun"); } catch (e) { return toast(e.message); }
+  const title = "✨ " + (video ? t("Have fun with this video, frame by frame") : t("Have fun with these photos"));
+  const setup = photoFunSetup(d, () => {});
+  if (setup) return modal(title, setup);
+  if (video) {
+    try { info = await API.get(`/api/photofun/video-info?path=${encodeURIComponent(video.path)}`); } catch (e) { return toast(e.message); }
+  }
+  if (what && what.folder) {
+    const r = await API.get(`/api/files/list?path=${encodeURIComponent(what.folder)}`).catch(() => ({ items: [] }));
+    label.count = r.items.filter((it) => !it.dir && FUN_EXT.test(it.name) && !it.name.startsWith(".")).length;
+    if (!label.count) return toast(t("There are no photos in that folder"));
+    label.text += ` (${label.count})`;
+  }
+  let model = d.suggested;
+  const ask = h("textarea", { rows: 3, placeholder: t("What should change? e.g. Make it look like a watercolour painting"), maxlength: 1000 });
+  const ideas = h("div", { class: "fun-ideas" }, ...d.ideas.filter((x) => !/\bhim\b|\bus\b/.test(x)).map((x) => h("button", { class: "chip", onclick: () => { ask.value = t(x); ask.focus(); } }, t(x))));
+  const have = Object.entries(d.models).filter(([, m]) => m.have);
+  const line = h("div", { class: "muted", style: "font-size:12px" });
+  const pickModel = have.length > 1 ? h("label", {}, t("AI model"), h("select", { onchange: (e) => { model = e.target.value; sum(); } },
+    ...have.map(([k, m]) => h("option", { value: k, selected: k === model }, `${m.name} - ${t(m.what)}`)))) : null;
+  const num = (v, min, max, step) => h("input", { type: "number", value: v, min, max, step, style: "width:100%", oninput: () => sum() });
+  const fps = num(8, 0.5, 60, 0.5), from = num(0, 0, Math.floor(info?.duration || 0), 1), len = num(0, 0, Math.ceil(info?.duration || 0), 1);
+  const count = () => {
+    if (!video) return label.count;
+    const f = Math.max(0.5, +fps.value || 8), left = Math.max(0, (info.duration || 0) - (+from.value || 0));
+    return Math.floor(((+len.value > 0 ? Math.min(left, +len.value) : left)) * f + 1e-6);
+  };
+  const sum = () => {
+    const n = count(), each = funPerPicture(d, model);
+    line.textContent = `${n.toLocaleString()} ${t(video ? "frames" : "pictures")} × ${t("about")} ${funTime(each)} = ${t("about")} ${funLong(n * each)}` +
+      (d.card && d.card.name ? ` · ${d.card.name}` : ` · ${t("no graphics card - on the processor")}`);
+    line.style.color = n > 20000 ? "var(--bad, #e5484d)" : "";
+  };
+  const videoBits = video ? h("div", { style: "display:grid;gap:8px" },
+    h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:8px" },
+      h("label", {}, t("Frames a second"), fps), h("label", {}, t("From (seconds)"), from), h("label", {}, t("How long (seconds, 0 = to the end)"), len)),
+    h("div", { class: "muted", style: "font-size:12px" },
+      `${t("Video length")}: ${Math.floor(info.duration / 60)}:${String(Math.floor(info.duration % 60)).padStart(2, "0")}. ` +
+      t("Fewer frames a second: much quicker, and a hand-drawn, stop-motion look (8-12 is good). 24-30: smooth, but every frame is a new picture - expect some flicker. Try a few seconds first."))) : null;
+  sum();
+  const close = modal(title, h("div", { style: "display:grid;gap:10px;min-width:min(560px,90vw)" },
+    h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
+    ask, funTips(), ideas, videoBits, pickModel, line,
+    h("div", { class: "muted", style: "font-size:12px" }, video
+      ? t("Each frame is changed the same way, then put back together with the sound: \"<video> - <what you asked>.mp4\" next to it. The frames are kept too, in a folder next to it. Stopped? Ask again with the same words - it carries on where it stopped.")
+      : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))), [
+    ["Cancel", null, ""],
+    ["✨ " + t("Start"), async () => {
+      if (ask.value.trim().length < 2) return ask.focus();
+      try {
+        const j = video
+          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: +from.value || 0, length: +len.value || 0, model })
+          : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model });
+        close();
+        photoFunProgress(j);
+      } catch (e) { toast(e.message); }
+    }, "primary"]]);
+  ask.focus();
+}
+
+// A batch or a video on its way: how far, how long left; closing it doesn't stop it.
+function photoFunProgress(j) {
+  const bar = h("div", { style: "width:0%;transition:width .4s" }), status = h("div", {}), note = h("div", { class: "muted", style: "font-size:12px" });
+  let timer = null;
+  const close = modal("✨ " + t(j.kind === "video" ? "Changing the video" : "Changing the photos"), h("div", { style: "display:grid;gap:10px;min-width:min(460px,90vw)" },
+    h("div", { class: "fun-asked" }, "“" + j.prompt + "”"), h("div", { class: "bar" }, bar), status, note), [
+    ["Stop", async () => { await API.del(`/api/photofun/jobs/${j.id}`).catch(() => {}); }, ""],
+    ["Close - it carries on", () => { clearTimeout(timer); photoFunWatch(j); close(); }, "primary"]]);
+  // Finished one way or another: no Stop, and closing is just closing.
+  const ended = () => { const bs = bar.closest(".wiz-card").querySelectorAll(":scope > .toolbar button"); bs[0].remove(); bs[1].textContent = t("Close"); bs[1].onclick = () => close(); };
+  const tick = async () => {
+    if (!document.body.contains(bar)) return;
+    try { j = await API.get(`/api/photofun/jobs/${j.id}`); } catch { return; }
+    const done = j.done || 0, total = j.total || 1;
+    bar.style.width = `${Math.floor((done / total) * 100)}%`;
+    const what = t(j.kind === "video" ? "Frame" : "Picture");
+    if (j.state === "waiting") status.textContent = `${t("Waiting for its turn")} (${j.ahead} ${t("ahead")})`;
+    else if (j.step === "video" && j.state !== "done") status.textContent = t("Putting the video back together…");
+    else if (j.state === "starting" || j.state === "working") status.textContent = `${what} ${Math.min(done + 1, total).toLocaleString()} ${t("of")} ${total.toLocaleString()} · ${t("about")} ${funLong((total - done) * (j.estimate || 20))} ${t("left")}`;
+    note.textContent = [j.skipped ? `${j.skipped} ${t("already made - kept")}` : "", j.failed_n ? `${j.failed_n} ${t("didn't work out")}: ${j.error}` : ""].filter(Boolean).join(" · ");
+    if (j.state === "done") {
+      status.replaceChildren(`✓ ${t("Done")}: `, h("b", { translate: "no" }, j.result.split("/").pop()), " ",
+        h("button", { class: "btn small", onclick: () => { close(); WM.open("files", { path: (j.kind === "video" ? j.result.split("/").slice(0, -1).join("/") : j.result).replace(/^\/+/, "") }); } }, t("Show")));
+      document.dispatchEvent(new CustomEvent("photofun-done", { detail: j }));
+      return ended();
+    }
+    if (j.state === "failed") { status.replaceChildren(h("div", { class: "note warn" }, `${t("That didn't work out")}: ${j.error}`)); return ended(); }
+    if (j.state === "cancelled") { status.textContent = t("Stopped - ask again with the same words to carry on"); return ended(); }
+    timer = setTimeout(tick, 3000);
+  };
+  tick();
 }

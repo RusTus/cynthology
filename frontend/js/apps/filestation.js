@@ -285,6 +285,12 @@ WM.register("files", {
           [t("Extract to…"), () => extract(one, true, true), false]] : []),
         ...(one && !one.dir && FUN_EXT.test(one.name) ? [null,
           ["✨ " + t("Have fun with this photo…"), () => photoFunDialog(itemPath(one), one.name), !canWrite]] : []),
+        ...(n > 1 && !st.search && sel.every((x) => !x.dir && FUN_EXT.test(x.name)) ? [null,
+          ["✨ " + t("Have fun with these photos…"), () => photoFunManyDialog({ paths: sel.map(itemPath) }, { count: n, text: `${n} ${t("photos")}` }), !canWrite]] : []),
+        ...(one && one.dir && !st.search ? [null,
+          ["✨ " + t("Have fun with every photo in it…"), () => photoFunManyDialog({ folder: itemPath(one) }, { count: one.photos ?? 0, text: `${t("Every photo in")} ${one.name}` }), !canWrite]] : []),
+        ...(one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [
+          ["✨ " + t("Have fun with this video, frame by frame…"), () => photoFunManyDialog(null, null, { path: itemPath(one), name: one.name }), !canWrite]] : []),
         ...(isAdmin && one && !one.dir && (/\.(tc|hc|vc|tcrypt|veracrypt)$/i.test(one.name) || !one.name.replace(/^\./, "").includes(".")) && (one.size || 0) >= 262144 ? [null,
           ["🔑 " + t("Open encrypted container…"), () => tcryptOpenDialog({ path: itemPath(one) }, one.name, (r) => WM.open("files", { path: r.share })), false]] : []),
         ...(isAdmin && one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [null,

@@ -328,3 +328,117 @@ def test_not_installed(api, monkeypatch):
     d = c.get("/api/photofun").json()
     assert not d["installed"] and not d["running"]
     assert c.post("/api/photofun", json={"path": "/photos/Family/Dad.jpg", "prompt": "make it snow"}).status_code == 409
+
+
+# ---------- many at once ----------
+
+def test_frames_and_names():
+    assert photofun.frame_count(10.0, 8) == 80 and photofun.frame_count(10.0, 8, start=9.5) == 4
+    assert photofun.frame_count(10.0, 12, start=2, length=3) == 36 and photofun.frame_count(10.0, 8, start=11) == 0
+    assert photofun.frame_name(0) == "frame_00001.png"
+    assert photofun.out_name("Make it look like a watercolour painting.") == "Make it look like a watercolour painting (AI)"
+    a = photofun.assemble_args("/f", 8, "/v.mp4", 2, 3, True, "/o.mp4")
+    assert a[a.index("-framerate") + 1] == "8" and "/f/frame_%05d.png" in a and a[a.index("-ss") + 1] == "2" and a[a.index("-t") + 1] == "3"
+    assert "1:a:0" in a and a[-1] == "/o.mp4"
+    assert "-map" not in photofun.assemble_args("/f", 12.5, "/v.mp4", 0, 0, False, "/o.mp4")
+
+
+def test_a_batch_into_a_new_folder_and_carrying_on(tmp_path, comfy):
+    fake = comfy()
+    j = _job(tmp_path, prompt="make it snow")
+    folder = tmp_path / "photos" / "Family"
+    for n in ("Mum.png", "Kids.jpg"):
+        (folder / n).write_bytes(b"\xff\xd8 " + n.encode())
+    out = folder / "make it snow (AI)"
+    out.mkdir()
+    (out / "Kids.png").write_bytes(b"made before it stopped")
+    j.update(kind="batch", out_name="make it snow (AI)", out="/photos/Family/make it snow (AI)",
+             sources=[(str(tmp_path / "photos"), str(folder / n)) for n in ("Dad.jpg", "Kids.jpg", "Mum.png")])
+    photofun.run_job(j)
+    assert j["state"] == "done", j["error"]
+    assert sorted(os.listdir(out)) == ["Dad.png", "Kids.png", "Mum.png"] and (out / "Kids.png").read_bytes() == b"made before it stopped"
+    assert (j["done"], j["total"], j["skipped"], j["failed_n"]) == (3, 3, 1, 0) and j["result"] == "/photos/Family/make it snow (AI)"
+    seeds = {p["prompt"]["noise"]["inputs"]["noise_seed"] for p in fake.prompts}
+    assert len(fake.prompts) == 2 and len(seeds) == 1                    # (the same way for all of them)
+    assert (folder / "Dad.jpg").read_bytes() == b"\xff\xd8 the original"
+
+
+def test_a_batch_stops_when_it_keeps_failing(tmp_path, comfy):
+    comfy(fail=True)
+    j = _job(tmp_path, prompt="make it snow")
+    folder = tmp_path / "photos" / "Family"
+    names = [f"p{i}.jpg" for i in range(5)]
+    for n in names:
+        (folder / n).write_bytes(b"\xff\xd8")
+    j.update(kind="batch", out_name="snow (AI)", out="/photos/Family/snow (AI)", sources=[(str(tmp_path / "photos"), str(folder / n)) for n in names])
+    photofun.run_job(j)
+    assert j["state"] == "failed" and "3 failures in a row" in j["error"] and "out of memory" in j["error"] and j["failed_n"] == 3
+
+
+def test_a_video_frame_by_frame(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setattr(photofun, "DEV", False)
+    folder = tmp_path / "videos" / "Trip"
+    folder.mkdir(parents=True)
+    src = folder / "Beach.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=3", "-f", "lavfi", "-i",
+                    "sine=f=440:r=48000:d=3", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)], check=True)
+    edits = []
+
+    def fake_edit(j, sources, seed):                       # (the frame as it was: enough to put a video back together)
+        edits.append(seed)
+        return sources[0][0]
+    monkeypatch.setattr(photofun, "_edit", fake_edit)
+
+    def job():
+        return {"id": "v1", "owner": "alice", "user": {"user": "alice"}, "state": "starting", "prompt": "make it a cartoon", "model": "klein",
+                "error": "", "result": "", "added": time.time(), "root": str(tmp_path / "videos"), "folder": str(folder),
+                "folder_path": "/videos/Trip", "stem": "Beach", "kind": "video", "fps": 4.0, "start": 0.0, "length": 0.0,
+                "out_name": "Beach - make it a cartoon (frames)", "sources": [(str(tmp_path / "videos"), str(src))]}
+    j = job()
+    photofun.run_job(j)
+    assert j["state"] == "done", j["error"]
+    frames = folder / "Beach - make it a cartoon (frames)"
+    assert sorted(os.listdir(frames)) == [photofun.frame_name(i) for i in range(12)] and len(set(edits)) == 1
+    assert j["result"] == "/videos/Trip/Beach - make it a cartoon.mp4"
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type,r_frame_rate", "-of", "json",
+                        str(folder / "Beach - make it a cartoon.mp4")], capture_output=True, text=True)
+    info = json.loads(r.stdout)
+    assert abs(float(info["format"]["duration"]) - 3.0) < 0.3
+    assert {s["codec_type"] for s in info["streams"]} == {"video", "audio"} and "4/1" in [s.get("r_frame_rate") for s in info["streams"]]
+    # stopped halfway and asked again: only the missing frames are made
+    (frames / photofun.frame_name(5)).unlink()
+    edits.clear()
+    j = job()
+    photofun.run_job(j)
+    assert j["state"] == "done" and len(edits) == 1 and j["skipped"] == 11
+    assert j["result"] == "/videos/Trip/Beach - make it a cartoon (2).mp4"                # (never over the first one)
+    assert not [n for n in os.listdir(folder) if n.startswith(".")]
+
+
+def test_the_api_for_many(api):
+    c, cr = api
+    for sub, name, _u in photofun.MODELS["klein"]["files"]:
+        os.makedirs(cr / "models" / sub, exist_ok=True)
+        (cr / "models" / sub / name).write_bytes(b"")
+    root = cr.parent / "photos"
+    (root / "Family" / "Mum.png").write_bytes(b"\x89PNG")
+    (root / "Family" / "clip.mp4").write_bytes(b"\x00")
+    j = c.post("/api/photofun/many", json={"folder": "/photos/Family", "prompt": "make it snow"}).json()
+    assert j["kind"] == "batch" and j["total"] == 2 and j["out"] == "/photos/Family/make it snow (AI)"
+    assert [os.path.basename(f) for _r, f in photofun._jobs[j["id"]]["sources"]] == ["Dad.jpg", "Mum.png"]
+    j2 = c.post("/api/photofun/many", json={"paths": ["/photos/Family/Mum.png"], "prompt": "make it rain"}).json()
+    assert j2["total"] == 1
+    photofun._jobs[j["id"]]["state"] = photofun._jobs[j2["id"]]["state"] = "done"
+    assert c.post("/api/photofun/many", json={"paths": ["/photos/Family/notes.txt"], "prompt": "make it snow"}).status_code == 415
+    assert c.post("/api/photofun/many", json={"paths": ["/photos/Family/Dad.jpg", "/theirs/Them.jpg"], "prompt": "make it snow"}).status_code == 400
+    assert c.post("/api/photofun/many", json={"folder": "/theirs", "prompt": "make it snow"}).status_code == 403
+    assert c.post("/api/photofun/many", json={"prompt": "make it snow"}).status_code == 400
+    v = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 12, "start": 10, "length": 5}).json()
+    assert v["kind"] == "video" and v["total"] == 60 and v["fps"] == 12 and v["out"] == "/photos/Family/clip - make it a cartoon (frames)"
+    photofun._jobs[v["id"]]["state"] = "done"
+    assert c.post("/api/photofun/video", json={"path": "/photos/Family/Dad.jpg", "prompt": "make it a cartoon"}).status_code == 415
+    assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 0}).status_code == 422
+    assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 60, "length": 0}).status_code == 200
+    r = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "a", "fps": 8})
+    assert r.status_code == 422

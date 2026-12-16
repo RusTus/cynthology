@@ -5,6 +5,9 @@ photo") or make a picture from words - with free AI models running in the Image 
   and ComfyUI's note of the job are deleted as soon as the picture is back.
 - The original is never changed: the result is a new picture next to it ("<name> - <what was asked>.png").
 - One picture at a time (one graphics card); everyone's requests wait their turn.
+- Many at once: the same change on a set of photos (into a new folder, same names), or on a video frame by frame -
+  split at the frames-a-second asked for, each frame changed (the same way: one seed for all), and put back together
+  with its sound. Stopped halfway? The same request again carries on: what's already made is kept.
 - The models are fetched by Cairnstone the first time (from Hugging Face, the usual home of open AI models), into the
   Image generator app's folder: FLUX.2 klein 4B (Apache 2.0, ~12 GB: runs on a 6 GB card, or slowly without one) and,
   optionally, Qwen-Image-Edit 2511 (Apache 2.0, ~31 GB: the best edits; wants a 16 GB card and 32 GB of memory).
@@ -37,6 +40,9 @@ HF = "https://huggingface.co"
 PHOTO_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif")
 MAX_SOURCE = 80 << 20
 MAX_WAITING = 3                       # (per person)
+MAX_BATCH = 5000                      # photos in one go
+MAX_FRAMES = 20000                    # frames of one video
+VIDEO_EXT = (".mp4", ".m4v", ".mov", ".mkv", ".avi", ".webm", ".mpg", ".mpeg", ".ts", ".mts", ".m2ts", ".wmv", ".flv", ".3gp")
 
 # folder under ComfyUI/models, file name, where from, bytes (to check the download)
 MODELS = {
@@ -312,7 +318,8 @@ _worker_started = False
 
 
 def _public(j: dict) -> dict:
-    keys = ("id", "state", "prompt", "model", "error", "result", "added", "started", "finished", "source_name", "estimate")
+    keys = ("id", "state", "prompt", "model", "error", "result", "added", "started", "finished", "source_name", "estimate",
+            "kind", "done", "total", "skipped", "failed_n", "out", "fps", "step")
     out = {k: j.get(k) for k in keys}
     out["ahead"] = sum(1 for i in _order if _jobs[i]["state"] == "waiting" and _jobs[i]["added"] < j["added"]) if j["state"] == "waiting" else 0
     return out
@@ -383,24 +390,20 @@ def _tidy_comfy(uploaded: list[str], out: dict | None, pid: str) -> None:
             pass
 
 
-def run_job(j: dict) -> None:
+def _edit(j: dict, sources: list[tuple[bytes, str]], seed: int) -> bytes:
+    """One picture from the Image generator: the photos in, the new picture's bytes out (ComfyUI's copies: gone)."""
+    if DEV:
+        return _dev_edit(j, sources)
     uploaded: list[str] = []
     out = None
     pid = ""
     try:
-        if DEV:
-            return _dev_run(j)
-        names = []
-        for root, full in j["sources"]:
-            data, ext = _read_photo(root, full)
-            name = _upload(data, f"{secrets.token_hex(8)}{ext}")
-            uploaded.append(name)
-            names.append(name)
-        seed = secrets.randbelow(2**48)
+        for data, ext in sources:
+            uploaded.append(_upload(data, f"{secrets.token_hex(8)}{ext}"))
         if j["model"] == "qwen":
-            graph = graph_qwen(j["prompt"], names, seed)
+            graph = graph_qwen(j["prompt"], uploaded, seed)
         else:
-            graph = graph_klein(j["prompt"], names, seed, j.get("size"))
+            graph = graph_klein(j["prompt"], uploaded, seed, j.get("size"))
         pid = json.loads(_call("/prompt", json.dumps({"prompt": graph, "client_id": "cynthology"}).encode()))["prompt_id"]
         j["state"] = "working"
         deadline = time.time() + 3 * 3600
@@ -428,39 +431,208 @@ def run_job(j: dict) -> None:
                 raise RuntimeError("it took more than 3 hours - stopped")
             time.sleep(2)
         q = urllib.parse.urlencode({"filename": out["filename"], "subfolder": out.get("subfolder", ""), "type": out.get("type", "output")})
-        data = _call(f"/view?{q}", timeout=120)
-        j["result"] = j["folder_path"].rstrip("/") + "/" + _save(j, data)
-        j["state"] = "done"
+        return _call(f"/view?{q}", timeout=120)
+    finally:
+        _tidy_comfy(uploaded, out, pid)
+
+
+def run_job(j: dict) -> None:
+    try:
+        if j.get("kind") == "batch":
+            _run_batch(j)
+        elif j.get("kind") == "video":
+            _run_video(j)
+        else:
+            data = _edit(j, [_read_photo(root, full) for root, full in j["sources"]], secrets.randbelow(2**48))
+            j["result"] = j["folder_path"].rstrip("/") + "/" + _save(j, data)
+            j["state"] = "done"
     except InterruptedError:
         j["state"] = "cancelled"
     except Exception as e:  # noqa: BLE001
         j.update(state="failed", error=str(e)[:500])
     finally:
-        if not DEV:
-            _tidy_comfy(uploaded, out, pid)
         j["finished"] = time.time()
         for k in ("sources",):
             j.pop(k, None)
 
 
-def _dev_run(j: dict) -> None:
-    """(development) No ComfyUI: wait a bit and 'make' a recoloured copy."""
-    j["state"] = "working"
-    for _ in range(int(os.environ.get("CYN_DEV_FUN_SECONDS", "6"))):
-        if j.get("cancel"):
-            j["state"] = "cancelled"
-            return
-        time.sleep(1)
-    root, full = j["sources"][0] if j["sources"] else (j["root"], "")
-    if full:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", full, "-frames:v", "1", "-vf",
-                            "scale=1024:-2,hue=h=40:s=1.4,eq=contrast=1.1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
-        data = r.stdout
-    else:
-        data = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "mandelbrot=s=1024x768", "-frames:v", "1",
-                               "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
-    j["result"] = j["folder_path"].rstrip("/") + "/" + _save(j, data)
+# ---------- many at once: photos into a new folder, a video frame by frame ----------
+
+def frame_count(duration: float, fps: float, start: float = 0.0, length: float = 0.0) -> int:
+    """How many frames a video gives at fps (from start, for length seconds; 0: to the end) (pure; unit tested)."""
+    left = max(0.0, duration - start)
+    if length > 0:
+        left = min(left, length)
+    return max(0, int(left * fps + 1e-6))
+
+
+def frame_name(i: int) -> str:
+    return f"frame_{i + 1:05d}.png"
+
+
+def _out_dir(j: dict) -> int:
+    """The folder the pictures go into (made when it isn't there yet, owned by whoever asked)."""
+    pfd = safepath.open_dir(j["root"], j["folder"])
+    try:
+        try:
+            os.mkdir(j["out_name"], 0o775, dir_fd=pfd)
+            files._own_at(pfd, j["out_name"], j["user"])
+        except FileExistsError:
+            pass
+        return os.open(j["out_name"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=pfd)
+    finally:
+        os.close(pfd)
+
+
+def _exists_at(dfd: int, name: str) -> bool:
+    try:
+        return stat.S_ISREG(os.stat(name, dir_fd=dfd, follow_symlinks=False).st_mode)
+    except OSError:
+        return False
+
+
+def _write_at(dfd: int, name: str, data: bytes, user: dict) -> None:
+    tmp = safepath.tmp_name("fun")
+    try:
+        f = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o664, dir_fd=dfd)
+        with os.fdopen(f, "wb") as out:
+            out.write(data)
+        files._own_at(dfd, tmp, user)
+        safepath.publish(dfd, tmp, dfd, name, unique=False)
+    except FileExistsError:
+        pass                                    # (made meanwhile: keep that one)
+    finally:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except OSError:
+            pass
+
+
+def _many(j: dict, names: list[str], make) -> int:
+    """Each name not already in the folder: make(i) -> picture bytes. Several failing in a row: stop."""
+    dfd = _out_dir(j)
+    try:
+        j.update(total=len(names), done=0, skipped=0, failed_n=0)
+        row = 0
+        for i, name in enumerate(names):
+            if j.get("cancel"):
+                raise InterruptedError
+            if _exists_at(dfd, name):
+                j["skipped"] += 1
+                j["done"] += 1
+                continue
+            try:
+                _write_at(dfd, name, make(i), j["user"])
+                row = 0
+            except InterruptedError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                j["failed_n"] += 1
+                j["error"] = f"{name}: {e}"[:500]
+                row += 1
+                if row >= 3:
+                    raise RuntimeError(f"stopped after 3 failures in a row - {j['error']}")
+            j["done"] += 1
+        return dfd
+    except BaseException:
+        os.close(dfd)
+        raise
+
+
+def _run_batch(j: dict) -> None:
+    seed = j.get("seed") or secrets.randbelow(2**48)
+    srcs = j["sources"]
+    names = [os.path.splitext(os.path.basename(full))[0] + ".png" for _r, full in srcs]
+    dfd = _many(j, names, lambda i: _edit(j, [_read_photo(*srcs[i])], seed))
+    os.close(dfd)
+    j["result"] = j["out"]
     j["state"] = "done"
+
+
+def _probe(fd: int) -> tuple[float, bool]:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json",
+                        f"/proc/self/fd/{fd}"], capture_output=True, text=True, timeout=120, pass_fds=(fd,))
+    try:
+        js = json.loads(r.stdout or "{}")
+        return float(js.get("format", {}).get("duration") or 0), any(x.get("codec_type") == "audio" for x in js.get("streams", []))
+    except ValueError:
+        return 0.0, False
+
+
+def _frame_at(fd: int, t: float) -> tuple[bytes, str]:
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{t:.4f}", "-i", f"/proc/self/fd/{fd}",
+                        "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, timeout=300, pass_fds=(fd,))
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError("couldn't take the frame out (" + (r.stderr.decode("utf-8", "replace").strip()[-120:] or "no picture there") + ")")
+    return r.stdout, ".png"
+
+
+def assemble_args(frames_dir: str, fps: float, video: str, start: float, length: float, audio: bool, out: str) -> list[str]:
+    """The changed frames back into a video, with the original's sound for the same stretch (pure; unit tested)."""
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-framerate", f"{fps:g}",
+           "-i", os.path.join(frames_dir, "frame_%05d.png")]
+    if audio:
+        cmd += ["-ss", f"{start:g}", *(["-t", f"{length:g}"] if length > 0 else []), "-i", video, "-map", "0:v", "-map", "1:a:0",
+                "-c:a", "aac", "-b:a", "192k", "-shortest"]
+    return cmd + ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                  "-r", f"{fps:g}", "-movflags", "+faststart", "-f", "mp4", out]
+
+
+def _run_video(j: dict) -> None:
+    root, full = j["sources"][0]
+    vfd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)
+    dfd = -1
+    try:
+        dur, audio = _probe(vfd)
+        if dur <= 0:
+            raise RuntimeError("couldn't read the video")
+        fps, start, length = j["fps"], j.get("start", 0.0), j.get("length", 0.0)
+        n = frame_count(dur, fps, start, length)
+        if n < 1:
+            raise RuntimeError("there are no frames in that part of the video")
+        seed = j.get("seed") or secrets.randbelow(2**48)
+        j["step"] = "frames"
+        dfd = _many(j, [frame_name(i) for i in range(n)], lambda i: _edit(j, [_frame_at(vfd, start + i / fps)], seed))
+        if j["failed_n"]:
+            raise RuntimeError(f"{j['failed_n']} frame(s) didn't work out - start it again with the same words to make just those")
+        j["step"] = "video"
+        pfd = safepath.open_dir(j["root"], j["folder"])
+        tmp = safepath.tmp_name("fun") + ".mp4"
+        try:
+            r = subprocess.run(assemble_args(f"/proc/self/fd/{dfd}", fps, f"/proc/self/fd/{vfd}", start, length, audio,
+                                             f"/proc/self/fd/{pfd}/{tmp}"), capture_output=True, text=True, timeout=6 * 3600,
+                               pass_fds=(dfd, vfd, pfd))
+            if r.returncode != 0:
+                raise RuntimeError("couldn't put the video together: " + (r.stderr.strip()[-200:] or "ffmpeg failed"))
+            files._own_at(pfd, tmp, j["user"])
+            name = safepath.publish(pfd, tmp, pfd, f"{j['stem']} - {_slug(j['prompt'])}.mp4")
+        finally:
+            try:
+                os.unlink(tmp, dir_fd=pfd)
+            except OSError:
+                pass
+            os.close(pfd)
+        j["result"] = j["folder_path"].rstrip("/") + "/" + name
+        j["state"] = "done"
+    finally:
+        os.close(vfd)
+        if dfd >= 0:
+            os.close(dfd)
+
+
+def _dev_edit(j: dict, sources: list[tuple[bytes, str]]) -> bytes:
+    """(development) No ComfyUI: a moment's wait and a recoloured copy (or a fractal, from words)."""
+    j["state"] = "working"
+    for _ in range(int(os.environ.get("CYN_DEV_FUN_SECONDS", "6" if j.get("kind") not in ("batch", "video") else "1"))):
+        if j.get("cancel"):
+            raise InterruptedError
+        time.sleep(1)
+    if sources:
+        return subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "-", "-frames:v", "1", "-vf",
+                               "scale=1024:-2,hue=h=40:s=1.4,eq=contrast=1.1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                              input=sources[0][0], capture_output=True).stdout
+    return subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "mandelbrot=s=1024x768", "-frames:v", "1",
+                           "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
 
 
 def _worker() -> None:
@@ -526,6 +698,22 @@ class MakeBody(BaseModel):
     shape: str = Field("landscape", pattern=r"^(square|landscape|portrait)$")
 
 
+class ManyBody(BaseModel):
+    paths: list[str] = Field(default_factory=list, max_length=MAX_BATCH)    # photos, all in one folder
+    folder: str = Field("", max_length=4096)                                 # or: every photo in this folder
+    prompt: str = Field(..., min_length=2, max_length=1000)
+    model: str = Field("", pattern=r"^(klein|qwen)?$")
+
+
+class VideoBody(BaseModel):
+    path: str = Field(..., max_length=4096)
+    prompt: str = Field(..., min_length=2, max_length=1000)
+    fps: float = Field(8, ge=0.5, le=60)
+    start: float = Field(0, ge=0)
+    length: float = Field(0, ge=0)                  # (0: to the end)
+    model: str = Field("", pattern=r"^(klein|qwen)?$")
+
+
 SHAPES = {"square": (1024, 1024), "landscape": (1216, 832), "portrait": (832, 1216)}
 
 
@@ -588,6 +776,104 @@ def make_picture(body: MakeBody, user=Depends(FILES_USER)):
         raise HTTPException(404, "no such folder")
     j = _job_base(user, "klein", body.prompt, share, folder, body.folder, "Picture")
     j.update(sources=[], size=SHAPES[body.shape], source_name="")
+    return _add(j)
+
+
+def out_name(prompt: str) -> str:
+    """The new folder's name: the same words give the same folder, so asking again carries on (pure; unit tested)."""
+    return f"{_slug(prompt)} (AI)"
+
+
+@router.post("/many")
+def have_fun_many(body: ManyBody, user=Depends(FILES_USER)):
+    """The same change on many photos: into a new folder next to them ("<what was asked> (AI)"), same names, as PNG."""
+    model = _ready_model(body.model)
+    if body.folder:
+        share, folder = files.resolve(user, body.folder)
+        if not os.path.isdir(folder):
+            raise HTTPException(404, "no such folder")
+        folder_path = body.folder.rstrip("/")
+        fd = safepath.open_dir(os.path.realpath(share["path"]), folder)
+        try:
+            found = sorted(n for n in os.listdir(fd) if n.lower().endswith(PHOTO_EXT) and not n.startswith(".")
+                           and stat.S_ISREG(os.stat(n, dir_fd=fd, follow_symlinks=False).st_mode))
+        finally:
+            os.close(fd)
+        fulls = [os.path.join(folder, n) for n in found]
+    else:
+        if not body.paths:
+            raise HTTPException(400, "no photos picked")
+        folder_path = body.paths[0].rsplit("/", 1)[0]
+        if any(p.rsplit("/", 1)[0] != folder_path for p in body.paths):
+            raise HTTPException(400, "pick photos from one folder")
+        share, folder = files.resolve(user, folder_path)
+        fulls = []
+        for p in body.paths:
+            _s, full = files.resolve(user, p)
+            if not full.lower().endswith(PHOTO_EXT) or not os.path.isfile(full):
+                raise HTTPException(415, f"{p.rsplit('/', 1)[-1]} isn't a photo")
+            fulls.append(full)
+    if not fulls:
+        raise HTTPException(404, "no photos in that folder")
+    if len(fulls) > MAX_BATCH:
+        raise HTTPException(413, f"{len(fulls)} photos - {MAX_BATCH} at most in one go")
+    stems = [os.path.splitext(os.path.basename(f))[0].lower() for f in fulls]
+    if len(set(stems)) != len(stems):
+        raise HTTPException(409, "two photos have the same name with a different ending (e.g. .jpg and .png) - "
+                                 "they'd make the same picture; pick one of them")
+    files.resolve(user, folder_path, write=True)                       # (the new folder goes next to them)
+    root = os.path.realpath(share["path"])
+    j = _job_base(user, model, body.prompt, share, folder, folder_path, "")
+    name = out_name(body.prompt)
+    j.update(kind="batch", sources=[(root, f) for f in fulls], source_name=f"{len(fulls)}", out_name=name,
+             out=f"{folder_path}/{name}", total=len(fulls), done=0)
+    return _add(j)
+
+
+@router.get("/video-info")
+def video_info(path: str, user=Depends(FILES_USER)):
+    """How long a video is (to work out how many frames, and how long they'd take)."""
+    share, full = files.resolve(user, path)
+    if not full.lower().endswith(VIDEO_EXT) or not os.path.isfile(full):
+        raise HTTPException(415, "that isn't a video")
+    if DEV:
+        return {"duration": 60.0, "audio": True}
+    fd = safepath.open_file(os.path.realpath(share["path"]), full, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        dur, audio = _probe(fd)
+    finally:
+        os.close(fd)
+    return {"duration": dur, "audio": audio}
+
+
+@router.post("/video")
+def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
+    """A video, frame by frame: split at fps, each frame changed the same way (into "<video> - <what> (frames)/"),
+    then put back together with the sound ("<video> - <what>.mp4", next to it)."""
+    model = _ready_model(body.model)
+    share, full = files.resolve(user, body.path)
+    if not full.lower().endswith(VIDEO_EXT) or not os.path.isfile(full):
+        raise HTTPException(415, "that isn't a video")
+    folder_path = body.path.rsplit("/", 1)[0]
+    files.resolve(user, folder_path, write=True)
+    root = os.path.realpath(share["path"])
+    fd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        dur, _a = (60.0, True) if DEV else _probe(fd)
+    finally:
+        os.close(fd)
+    if dur <= 0:
+        raise HTTPException(415, "couldn't read that video")
+    n = frame_count(dur, body.fps, body.start, body.length)
+    if n < 1:
+        raise HTTPException(400, "there are no frames in that part of the video")
+    if n > MAX_FRAMES:
+        raise HTTPException(413, f"that's {n} frames - {MAX_FRAMES} at most: pick fewer frames a second, or a shorter part")
+    stem = os.path.splitext(os.path.basename(full))[0]
+    j = _job_base(user, model, body.prompt, share, os.path.dirname(full), folder_path, stem)
+    name = f"{stem} - {_slug(body.prompt)} (frames)"
+    j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
+             fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames")
     return _add(j)
 
 
