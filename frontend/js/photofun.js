@@ -223,6 +223,15 @@ function funPerPicture(d, model) {
   return d.card && d.card.name ? m.seconds.gpu * (d.card.gb >= m.card_gb ? 1 : 4) : m.seconds.cpu;
 }
 
+// Batches and videos still going - closing their window doesn't stop them, so this is the way back to Stop.
+function funRunning(d, closeFirst) {
+  const going = (d.jobs || []).filter((j) => (j.kind === "batch" || j.kind === "video") && ["waiting", "starting", "working"].includes(j.state));
+  if (!going.length) return null;
+  return h("div", { class: "note", style: "display:grid;gap:6px" }, ...going.map((j) => h("div", { style: "display:flex;gap:8px;align-items:center;justify-content:space-between" },
+    h("span", {}, `${t("Still going")}: “${j.prompt}” · ${(j.done || 0).toLocaleString()} ${t("of")} ${(j.total || 0).toLocaleString()}`),
+    h("button", { class: "btn small", onclick: () => { closeFirst(); photoFunProgress(j); } }, t("Watch or stop")))));
+}
+
 // what: {paths} or {folder}; label: what it is ("12 photos", "every photo in Holiday"); video: {path, name} for a video
 async function photoFunManyDialog(what, label, video) {
   let d, info = null;
@@ -267,6 +276,7 @@ async function photoFunManyDialog(what, label, video) {
       t("Fewer frames a second: much quicker, and a hand-drawn, stop-motion look (8-12 is good). 24-30: smooth, but every frame is a new picture - expect some flicker. Try a few seconds first."))) : null;
   sum();
   const close = modal(title, h("div", { style: "display:grid;gap:10px;min-width:min(560px,90vw)" },
+    funRunning(d, () => close()),
     h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
     ask, funTips(), ideas, videoBits, pickModel, line,
     h("div", { class: "muted", style: "font-size:12px" }, video
@@ -275,6 +285,8 @@ async function photoFunManyDialog(what, label, video) {
     ["Cancel", null, ""],
     ["✨ " + t("Start"), async () => {
       if (ask.value.trim().length < 2) return ask.focus();
+      const long = count() * funPerPicture(d, model);
+      if (long > 86400 && !confirm(`${t("This will take about")} ${funLong(long)}. ${t("Start it anyway? You can stop it any time.")}`)) return;
       try {
         const j = video
           ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: +from.value || 0, length: +len.value || 0, model })

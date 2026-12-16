@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3774 entries.
+// Generated from the English UI strings (see i18n.js). 3778 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3773,5 +3773,9 @@ i18nAdd("fr", {
 "Picture": "Image",
 "frames": "images",
 "pictures": "images",
-"Video length": "Durée de la vidéo"
+"Video length": "Durée de la vidéo",
+"Still going": "Toujours en cours",
+"Watch or stop": "Suivre ou arrêter",
+"This will take about": "Cela prendra environ",
+"Start it anyway? You can stop it any time.": "Le lancer quand même ? Vous pouvez l'arrêter à tout moment."
 });

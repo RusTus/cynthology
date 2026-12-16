@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3765 entries.
+// Generated from the English UI strings (see i18n.js). 3769 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3764,5 +3764,9 @@ i18nAdd("nl", {
 "Picture": "Afbeelding",
 "frames": "beelden",
 "pictures": "afbeeldingen",
-"Video length": "Videolengte"
+"Video length": "Videolengte",
+"Still going": "Nog bezig",
+"Watch or stop": "Bekijken of stoppen",
+"This will take about": "Dit duurt ongeveer",
+"Start it anyway? You can stop it any time.": "Toch starten? U kunt het altijd stoppen."
 });
