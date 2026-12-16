@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3808 entries.
+// Generated from the English UI strings (see i18n.js). 3821 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3807,5 +3807,18 @@ i18nAdd("de", {
 "End at": "Ende bei",
 "Times like 1:25 or 85 (seconds); leave End empty for the whole video.": "Zeiten wie 1:25 oder 85 (Sekunden); Ende leer lassen für das ganze Video.",
 "Write the times like 1:25 or 85": "Zeiten wie 1:25 oder 85 eingeben",
-"The end is before the start": "Das Ende liegt vor dem Beginn"
+"The end is before the start": "Das Ende liegt vor dem Beginn",
+"Extract frames…": "Einzelbilder exportieren…",
+"Extract frames": "Einzelbilder exportieren",
+"Extracting frames": "Einzelbilder werden exportiert",
+"Extract": "Exportieren",
+"Every frame": "Jedes Bild",
+"a second": "pro Sekunde",
+"Save as": "Speichern als",
+"PNG - best quality, bigger files": "PNG - beste Qualität, größere Dateien",
+"JPG - much smaller files": "JPG - viel kleinere Dateien",
+"too many: pick fewer a second, or a shorter part": "zu viele: weniger pro Sekunde oder einen kürzeren Teil wählen",
+"They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Sie kommen in einen neuen Ordner neben dem Video (\"<Video> - frames\"), der Reihe nach nummeriert: frame_00001, frame_00002… Das Video bleibt unverändert. Videolänge",
+"pictures in": "Bilder in",
+"pictures kept in": "Bilder behalten in"
 });

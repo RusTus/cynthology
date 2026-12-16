@@ -3922,5 +3922,18 @@
 "End at",
 "Times like 1:25 or 85 (seconds); leave End empty for the whole video.",
 "Write the times like 1:25 or 85",
-"The end is before the start"
+"The end is before the start",
+"Extract frames…",
+"Extract frames",
+"Extracting frames",
+"Extract",
+"Every frame",
+"a second",
+"Save as",
+"PNG - best quality, bigger files",
+"JPG - much smaller files",
+"too many: pick fewer a second, or a shorter part",
+"They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length",
+"pictures in",
+"pictures kept in"
 ]

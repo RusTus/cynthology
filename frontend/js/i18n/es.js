@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3844 entries.
+// Generated from the English UI strings (see i18n.js). 3857 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3843,5 +3843,18 @@ i18nAdd("es", {
 "End at": "Termina en",
 "Times like 1:25 or 85 (seconds); leave End empty for the whole video.": "Tiempos como 1:25 u 85 (segundos); deje Fin vacío para todo el vídeo.",
 "Write the times like 1:25 or 85": "Escriba los tiempos como 1:25 u 85",
-"The end is before the start": "El final está antes del inicio"
+"The end is before the start": "El final está antes del inicio",
+"Extract frames…": "Extraer fotogramas…",
+"Extract frames": "Extraer fotogramas",
+"Extracting frames": "Extrayendo fotogramas",
+"Extract": "Extraer",
+"Every frame": "Cada fotograma",
+"a second": "por segundo",
+"Save as": "Guardar como",
+"PNG - best quality, bigger files": "PNG - mejor calidad, archivos más grandes",
+"JPG - much smaller files": "JPG - archivos mucho más pequeños",
+"too many: pick fewer a second, or a shorter part": "demasiados: elija menos por segundo o una parte más corta",
+"They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Van a una carpeta nueva junto al vídeo (\"<vídeo> - frames\"), numeradas en orden: frame_00001, frame_00002… El vídeo no se toca. Duración del vídeo",
+"pictures in": "imágenes en",
+"pictures kept in": "imágenes guardadas en"
 });

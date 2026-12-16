@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3782 entries.
+// Generated from the English UI strings (see i18n.js). 3795 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3781,5 +3781,18 @@ i18nAdd("nl", {
 "End at": "Einde bij",
 "Times like 1:25 or 85 (seconds); leave End empty for the whole video.": "Tijden zoals 1:25 of 85 (seconden); laat Einde leeg voor de hele video.",
 "Write the times like 1:25 or 85": "Schrijf de tijden als 1:25 of 85",
-"The end is before the start": "Het einde ligt vóór het begin"
+"The end is before the start": "Het einde ligt vóór het begin",
+"Extract frames…": "Beelden uitpakken…",
+"Extract frames": "Beelden uitpakken",
+"Extracting frames": "Beelden worden uitgepakt",
+"Extract": "Uitpakken",
+"Every frame": "Elk beeld",
+"a second": "per seconde",
+"Save as": "Opslaan als",
+"PNG - best quality, bigger files": "PNG - beste kwaliteit, grotere bestanden",
+"JPG - much smaller files": "JPG - veel kleinere bestanden",
+"too many: pick fewer a second, or a shorter part": "te veel: kies minder per seconde of een korter stuk",
+"They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Ze komen in een nieuwe map naast de video (\"<video> - frames\"), op volgorde genummerd: frame_00001, frame_00002… De video blijft ongewijzigd. Lengte van de video",
+"pictures in": "afbeeldingen in",
+"pictures kept in": "afbeeldingen bewaard in"
 });

@@ -305,7 +305,7 @@ async function photoFunManyDialog(what, label, video) {
       `${t("Video length")}: ${funClock(dur)}. ${t("Times like 1:25 or 85 (seconds); leave End empty for the whole video.")} ` +
       t("Fewer frames a second: much quicker, and a hand-drawn, stop-motion look (8-12 is good). 24-30: smooth, but every frame is a new picture - expect some flicker. Try a few seconds first."))) : null;
   sum();
-  const close = modal(title, h("div", { style: "display:grid;gap:10px;min-width:min(560px,90vw)" },
+  const close = modal(title, h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
     funRunning(d, () => close()),
     h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
     ask, funTips(), ideas, videoBits, pickModel, line,
@@ -359,6 +359,90 @@ function photoFunProgress(j) {
     if (j.state === "failed") { status.replaceChildren(h("div", { class: "note warn" }, `${t("That didn't work out")}: ${j.error}`)); return ended(); }
     if (j.state === "cancelled") { status.textContent = t("Stopped - ask again with the same words to carry on"); return ended(); }
     timer = setTimeout(tick, 3000);
+  };
+  tick();
+}
+
+// A part of a video, picked by watching it: a small player, Set start/end here, and the two time boxes.
+function videoSpanPicker(url, dur, onChange) {
+  const box = (ph) => h("input", { type: "text", placeholder: ph, inputmode: "decimal", style: "width:100%", oninput: () => onChange() });
+  const from = box("0:00"), to = box(funClock(dur));
+  const player = url ? h("video", { src: url, controls: true, preload: "metadata", style: "width:100%;max-height:220px;background:#000;border-radius:6px" }) : null;
+  const span = () => {
+    const a = Math.min(funSecs(from.value) ?? 0, dur), b = to.value.trim() ? Math.min(funSecs(to.value) ?? dur, dur) : dur;
+    return { start: a, length: Math.max(0, b - a), whole: !to.value.trim() || b >= dur };
+  };
+  const here = (b) => () => { b.value = funClock(player.currentTime); onChange(); };
+  const el = h("div", { style: "display:grid;gap:8px" }, player,
+    player ? h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+      h("button", { class: "btn small", onclick: here(from) }, "⇤ " + t("Set start here")), h("button", { class: "btn small", onclick: here(to) }, t("Set end here") + " ⇥"),
+      h("button", { class: "btn small", onclick: () => { player.currentTime = span().start; player.play(); } }, "▶ " + t("Play from the start mark"))) : null,
+    h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, h("label", {}, t("Start at"), from), h("label", {}, t("End at"), to)));
+  return { el, span, ok: () => funSecs(from.value) !== null && funSecs(to.value) !== null };
+}
+
+// Right-click a video > Extract frames: every frame (or so many a second) as pictures, into a new folder next to it.
+async function extractFramesDialog(path, name) {
+  let st;
+  try { st = await API.post("/api/preview/stream", { path }); } catch (e) { return toast(e.message); }
+  const dur = st.duration || 0, vfps = st.fps || 0;
+  const line = h("div", { class: "muted", style: "font-size:12px" });
+  const pick = videoSpanPicker(st.transcode ? null : st.url, dur, () => sum());
+  const every = h("input", { type: "radio", name: "frx-how", checked: true, onchange: () => sum() });
+  const some = h("input", { type: "radio", name: "frx-how", onchange: () => sum() });
+  const rate = h("input", { type: "number", value: 1, min: 0.1, max: 240, step: 0.5, style: "width:90px", oninput: () => { some.checked = true; sum(); } });
+  const fmt = h("select", {}, h("option", { value: "png" }, t("PNG - best quality, bigger files")), h("option", { value: "jpg" }, t("JPG - much smaller files")));
+  const fps = () => (some.checked ? Math.max(0.1, +rate.value || 1) : 0);
+  const count = () => Math.floor(pick.span().length * (fps() || vfps || 30) + 1e-6);
+  const sum = () => {
+    const n = count();
+    line.textContent = `${n.toLocaleString()} ${t("pictures")}` + (n > 200000 ? ` - ${t("too many: pick fewer a second, or a shorter part")}` : "");
+    line.style.color = n > 200000 ? "var(--bad, #e5484d)" : "";
+  };
+  sum();
+  const close = modal("🎞 " + t("Extract frames"), h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
+    h("div", { class: "muted", translate: "no" }, name), pick.el,
+    h("div", { style: "display:grid;gap:6px" },
+      h("label", { style: "display:flex;gap:8px;align-items:center" }, every, `${t("Every frame")}${vfps ? ` (${+vfps.toFixed(2)} ${t("a second")})` : ""}`),
+      h("label", { style: "display:flex;gap:8px;align-items:center" }, some, rate, t("a second"))),
+    h("label", {}, t("Save as"), fmt), line,
+    h("div", { class: "muted", style: "font-size:12px" }, t("They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length") + `: ${funClock(dur)}.`)), [
+    ["Cancel", null, ""],
+    ["🎞 " + t("Extract"), async () => {
+      if (!pick.ok()) return toast(t("Write the times like 1:25 or 85"));
+      if (!count()) return toast(t("The end is before the start"));
+      const s = pick.span();
+      try {
+        const j = await API.post("/api/frames", { path, fps: fps(), start: s.start, length: s.whole ? 0 : s.length, fmt: fmt.value });
+        close();
+        framesProgress(j);
+      } catch (e) { toast(e.message); }
+    }, "primary"]]);
+}
+
+function framesProgress(j) {
+  const bar = h("div", { style: "width:0%;transition:width .4s" }), status = h("div", {});
+  let timer = null;
+  const close = modal("🎞 " + t("Extracting frames"), h("div", { style: "display:grid;gap:10px;min-width:min(460px,90vw)" },
+    h("div", { class: "muted", translate: "no" }, j.source_name), h("div", { class: "bar" }, bar), status), [
+    ["Stop", async () => { await API.del(`/api/frames/${j.id}`).catch(() => {}); }, ""],
+    ["Close - it carries on", () => { clearTimeout(timer); close(); }, "primary"]]);
+  const ended = () => { const bs = bar.closest(".wiz-card").querySelectorAll(":scope > .toolbar button"); bs[0].remove(); bs[1].textContent = t("Close"); bs[1].onclick = () => close(); };
+  const tick = async () => {
+    if (!document.body.contains(bar)) return;
+    try { j = await API.get(`/api/frames/${j.id}`); } catch { return; }
+    bar.style.width = `${Math.min(100, Math.floor(((j.done || 0) / (j.total || 1)) * 100))}%`;
+    status.textContent = `${(j.done || 0).toLocaleString()} ${t("of")} ${(j.total || 0).toLocaleString()}`;
+    const show = () => h("button", { class: "btn small", onclick: () => { close(); WM.open("files", { path: j.out.replace(/^\/+/, "") }); } }, t("Show"));
+    if (j.state === "done") {
+      bar.style.width = "100%";
+      status.replaceChildren(`✓ ${t("Done")}: ${(j.done || 0).toLocaleString()} ${t("pictures in")} `, h("b", { translate: "no" }, j.out.split("/").pop()), " ", show());
+      document.dispatchEvent(new CustomEvent("photofun-done", { detail: { result: j.out } }));
+      return ended();
+    }
+    if (j.state === "failed") { status.replaceChildren(h("div", { class: "note warn" }, `${t("That didn't work out")}: ${j.error}`)); return ended(); }
+    if (j.state === "cancelled") { status.replaceChildren(`${t("Stopped")} - ${(j.done || 0).toLocaleString()} ${t("pictures kept in")} `, h("b", { translate: "no" }, (j.out || "").split("/").pop()), " ", j.out ? show() : ""); return ended(); }
+    timer = setTimeout(tick, 1500);
   };
   tick();
 }
