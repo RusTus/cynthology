@@ -21,11 +21,15 @@ share = sorted(d for d in os.listdir("/") if d.startswith("volume") and os.path.
 folder = f"/{share}/e2e/Dash Cam \"2026\""
 os.makedirs(folder, exist_ok=True)
 subprocess.run(["chown", "cyn-capture", folder], check=True)
+for d in capture.traverse_dirs(f"/{share}/e2e", folder):          # (as File Station does: let it through to the folder)
+    subprocess.run(["setfacl", "-m", "u:cyn-capture:x", d], check=True)
 props = capture.unit_props([capture.HOME, folder], devices=False)
 for target, unit in ((folder + "/ok.txt", "cyn-e2e-rw"), (f"/{share}/e2e/outside.txt", "cyn-e2e-ro")):
-    r = subprocess.run(["systemd-run", "--wait", "--collect", "--quiet", f"--unit={unit}", *props,
+    r = subprocess.run(["systemd-run", "--wait", "--collect", f"--unit={unit}", *props,
                         "/usr/bin/touch", target], capture_output=True, text=True)
-    print(unit, r.returncode, os.path.exists(target), r.stderr.strip()[-200:])
+    print(unit, r.returncode, os.path.exists(target), " | ".join(r.stderr.strip().splitlines()[-3:]))
+    j = subprocess.run(["journalctl", "-u", unit, "-n", "8", "-o", "cat", "--no-pager"], capture_output=True, text=True)
+    print("journal", unit, " | ".join(j.stdout.strip().splitlines()))
 '''
 
 
