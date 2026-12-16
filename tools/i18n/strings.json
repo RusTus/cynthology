@@ -3909,5 +3909,18 @@
 "Still going",
 "Watch or stop",
 "This will take about",
-"Start it anyway? You can stop it any time."
+"Start it anyway? You can stop it any time.",
+"Saved next to the video",
+"Save this moment as a picture, next to the video",
+"Screenshot",
+"One frame back",
+"One frame forward",
+"Set start here",
+"Set end here",
+"Play from the start mark",
+"Start at",
+"End at",
+"Times like 1:25 or 85 (seconds); leave End empty for the whole video.",
+"Write the times like 1:25 or 85",
+"The end is before the start"
 ]

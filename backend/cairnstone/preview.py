@@ -22,7 +22,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import files, safepath
 from .privileges import require_app
@@ -200,6 +200,7 @@ def stream_link(body: StreamReq, user=Depends(FILES_USER)):
         out["tc"] = out["url"].replace("/api/preview/s/", "/api/preview/tc/", 1)
         out["transcode"] = needs_transcode(os.path.splitext(full)[1].lower(), info)
         out["duration"] = info.get("duration")
+        out["fps"] = info.get("fps")
     srt = os.path.splitext(full)[0] + ".srt"            # (subtitles next to a video: Tape Capture writes them)
     if kind_of(full) == "video" and os.path.isfile(srt) and not os.path.islink(srt):
         out["subs"] = new_stream(root, srt).replace("/api/preview/s/", "/api/preview/vtt/", 1)
@@ -207,6 +208,57 @@ def stream_link(body: StreamReq, user=Depends(FILES_USER)):
     if kind_of(full) == "video" and os.path.isfile(en) and not os.path.islink(en):
         out["subs_en"] = new_stream(root, en).replace("/api/preview/s/", "/api/preview/vtt/", 1)
     return out
+
+
+class FrameReq(BaseModel):
+    path: str
+    t: float = Field(ge=0, le=7 * 24 * 3600)
+
+
+def frame_name(stem: str, t: float) -> str:
+    """"Camping trip - 1m25.40s.png": where in the video it came from."""
+    m, sec = divmod(t, 60)
+    return f"{stem} - {int(m)}m{sec:05.2f}s.png"
+
+
+@router.post("/frame")
+def save_frame(body: FrameReq, user=Depends(FILES_USER)):
+    """The video player's screenshot: that moment, full size, as a PNG next to the video (never replacing anything)."""
+    share, full = files.resolve(user, body.path)
+    if not os.path.isfile(full) or kind_of(full) != "video":
+        raise HTTPException(415, "that isn't a video")
+    folder = body.path.rsplit("/", 1)[0]
+    files.resolve(user, folder, write=True)
+    root = os.path.realpath(share["path"])
+    fd = safepath.open_file(root, full)
+    try:
+        r = subprocess.run(_sandboxed(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{body.t:.3f}",
+                                       "-fd", str(fd), "-i", "fd:", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]),
+                           capture_output=True, timeout=120, preexec_fn=_limits, pass_fds=(fd,),
+                           env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"})
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "the NAS took too long to find that moment")
+    finally:
+        os.close(fd)
+    if r.returncode != 0 or not r.stdout:
+        raise HTTPException(422, "couldn't take a picture there" + (": " + r.stderr.decode("utf-8", "replace").strip()[-160:] if r.stderr else ""))
+    dfd = safepath.open_dir(root, os.path.dirname(full))
+    tmp = safepath.tmp_name("shot")
+    try:
+        f = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o664, dir_fd=dfd)
+        with os.fdopen(f, "wb") as out:
+            out.write(r.stdout)
+        files._own_at(dfd, tmp, user)
+        name = safepath.publish(dfd, tmp, dfd, frame_name(os.path.splitext(os.path.basename(full))[0], body.t))
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except OSError:
+            pass
+        raise
+    finally:
+        os.close(dfd)
+    return {"name": name, "path": f"{folder}/{name}"}
 
 
 @router.get("/vtt/{tok}/{name}")
@@ -305,6 +357,16 @@ def _tc_limits():                               # (a conversion runs as long as 
 _probes: dict[str, dict] = {}
 
 
+def _rate(v) -> float | None:
+    """ffprobe's "30000/1001" -> 29.97 (None when it doesn't say)."""
+    try:
+        a, _, b = str(v).partition("/")
+        f = float(a) / float(b or 1)
+        return round(f, 3) if 0 < f <= 1000 else None
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
 def probe(root: str, full: str) -> dict:
     """Codecs and length of a video or audio file (ffprobe, as the cyn-thumb account)."""
     try:
@@ -327,7 +389,7 @@ def probe(root: str, full: str) -> dict:
     info: dict = {}
     for s in data.get("streams", []):
         if s.get("codec_type") == "video" and "vcodec" not in info and not s.get("disposition", {}).get("attached_pic"):
-            info.update(vcodec=s.get("codec_name"), pix_fmt=s.get("pix_fmt"))
+            info.update(vcodec=s.get("codec_name"), pix_fmt=s.get("pix_fmt"), fps=_rate(s.get("avg_frame_rate") or s.get("r_frame_rate")))
         elif s.get("codec_type") == "audio" and "acodec" not in info:
             info["acodec"] = s.get("codec_name")
     try:

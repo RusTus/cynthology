@@ -223,6 +223,20 @@ function funPerPicture(d, model) {
   return d.card && d.card.name ? m.seconds.gpu * (d.card.gb >= m.card_gb ? 1 : 4) : m.seconds.cpu;
 }
 
+// 85 -> "1:25", 3725 -> "1:02:05"
+function funClock(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = String(sec % 60).padStart(2, "0");
+  return hh ? `${hh}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
+}
+// "1:25" / "1:02:05" / "85" / "85.5" -> seconds; empty -> 0; nonsense -> null
+function funSecs(v) {
+  v = String(v || "").trim().replace(",", ".");
+  if (!v) return 0;
+  if (!/^\d+(\.\d+)?$|^\d+(:\d{1,2}){1,2}(\.\d+)?$/.test(v)) return null;
+  return v.split(":").reduce((a, x) => a * 60 + parseFloat(x), 0);
+}
+
 // Batches and videos still going - closing their window doesn't stop them, so this is the way back to Stop.
 function funRunning(d, closeFirst) {
   const going = (d.jobs || []).filter((j) => (j.kind === "batch" || j.kind === "video") && ["waiting", "starting", "working"].includes(j.state));
@@ -241,6 +255,9 @@ async function photoFunManyDialog(what, label, video) {
   if (setup) return modal(title, setup);
   if (video) {
     try { info = await API.get(`/api/photofun/video-info?path=${encodeURIComponent(video.path)}`); } catch (e) { return toast(e.message); }
+    // the browser can play most videos as they are; ones it can't (AVI...) just get the time boxes
+    const st = await API.post("/api/preview/stream", { path: video.path }).catch(() => null);
+    if (st && st.url && !st.transcode) info.url = st.url;
   }
   if (what && what.folder) {
     const r = await API.get(`/api/files/list?path=${encodeURIComponent(what.folder)}`).catch(() => ({ items: [] }));
@@ -256,11 +273,18 @@ async function photoFunManyDialog(what, label, video) {
   const pickModel = have.length > 1 ? h("label", {}, t("AI model"), h("select", { onchange: (e) => { model = e.target.value; sum(); } },
     ...have.map(([k, m]) => h("option", { value: k, selected: k === model }, `${m.name} - ${t(m.what)}`)))) : null;
   const num = (v, min, max, step) => h("input", { type: "number", value: v, min, max, step, style: "width:100%", oninput: () => sum() });
-  const fps = num(8, 0.5, 60, 0.5), from = num(0, 0, Math.floor(info?.duration || 0), 1), len = num(0, 0, Math.ceil(info?.duration || 0), 1);
+  const fps = num(8, 0.5, 60, 0.5);
+  const dur = info?.duration || 0;
+  const timeBox = (ph) => h("input", { type: "text", placeholder: ph, inputmode: "decimal", style: "width:100%", oninput: () => sum() });
+  const from = timeBox("0:00"), to = timeBox(funClock(dur));
+  // where it starts and how long it runs, from the two time boxes (empty end = to the end)
+  const span = () => {
+    const a = Math.min(funSecs(from.value) ?? 0, dur), b = to.value.trim() ? Math.min(funSecs(to.value) ?? dur, dur) : dur;
+    return { start: a, length: Math.max(0, b - a), whole: !to.value.trim() || b >= dur };
+  };
   const count = () => {
     if (!video) return label.count;
-    const f = Math.max(0.5, +fps.value || 8), left = Math.max(0, (info.duration || 0) - (+from.value || 0));
-    return Math.floor(((+len.value > 0 ? Math.min(left, +len.value) : left)) * f + 1e-6);
+    return Math.floor(span().length * Math.max(0.5, +fps.value || 8) + 1e-6);
   };
   const sum = () => {
     const n = count(), each = funPerPicture(d, model);
@@ -268,11 +292,17 @@ async function photoFunManyDialog(what, label, video) {
       (d.card && d.card.name ? ` · ${d.card.name}` : ` · ${t("no graphics card - on the processor")}`);
     line.style.color = n > 20000 ? "var(--bad, #e5484d)" : "";
   };
-  const videoBits = video ? h("div", { style: "display:grid;gap:8px" },
+  // a small player to find the bit you want: Set start here / Set end here
+  const player = video && info.url ? h("video", { src: info.url, controls: true, preload: "metadata", style: "width:100%;max-height:220px;background:#000;border-radius:6px" }) : null;
+  const here = (box) => () => { box.value = funClock(player.currentTime); sum(); };
+  const marks = player ? h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+    h("button", { class: "btn small", onclick: here(from) }, "⇤ " + t("Set start here")), h("button", { class: "btn small", onclick: here(to) }, t("Set end here") + " ⇥"),
+    h("button", { class: "btn small", onclick: () => { player.currentTime = span().start; player.play(); } }, "▶ " + t("Play from the start mark"))) : null;
+  const videoBits = video ? h("div", { style: "display:grid;gap:8px" }, player, marks,
     h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:8px" },
-      h("label", {}, t("Frames a second"), fps), h("label", {}, t("From (seconds)"), from), h("label", {}, t("How long (seconds, 0 = to the end)"), len)),
+      h("label", {}, t("Frames a second"), fps), h("label", {}, t("Start at"), from), h("label", {}, t("End at"), to)),
     h("div", { class: "muted", style: "font-size:12px" },
-      `${t("Video length")}: ${Math.floor(info.duration / 60)}:${String(Math.floor(info.duration % 60)).padStart(2, "0")}. ` +
+      `${t("Video length")}: ${funClock(dur)}. ${t("Times like 1:25 or 85 (seconds); leave End empty for the whole video.")} ` +
       t("Fewer frames a second: much quicker, and a hand-drawn, stop-motion look (8-12 is good). 24-30: smooth, but every frame is a new picture - expect some flicker. Try a few seconds first."))) : null;
   sum();
   const close = modal(title, h("div", { style: "display:grid;gap:10px;min-width:min(560px,90vw)" },
@@ -285,11 +315,13 @@ async function photoFunManyDialog(what, label, video) {
     ["Cancel", null, ""],
     ["✨ " + t("Start"), async () => {
       if (ask.value.trim().length < 2) return ask.focus();
+      if (video && (funSecs(from.value) === null || funSecs(to.value) === null)) return toast(t("Write the times like 1:25 or 85"));
+      if (video && !count()) return toast(t("The end is before the start"));
       const long = count() * funPerPicture(d, model);
       if (long > 86400 && !confirm(`${t("This will take about")} ${funLong(long)}. ${t("Start it anyway? You can stop it any time.")}`)) return;
       try {
         const j = video
-          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: +from.value || 0, length: +len.value || 0, model })
+          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model })
           : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model });
         close();
         photoFunProgress(j);

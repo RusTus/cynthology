@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3769 entries.
+// Generated from the English UI strings (see i18n.js). 3782 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3768,5 +3768,18 @@ i18nAdd("nl", {
 "Still going": "Nog bezig",
 "Watch or stop": "Bekijken of stoppen",
 "This will take about": "Dit duurt ongeveer",
-"Start it anyway? You can stop it any time.": "Toch starten? U kunt het altijd stoppen."
+"Start it anyway? You can stop it any time.": "Toch starten? U kunt het altijd stoppen.",
+"Saved next to the video": "Naast de video opgeslagen",
+"Save this moment as a picture, next to the video": "Dit moment als afbeelding naast de video opslaan",
+"Screenshot": "Schermafbeelding",
+"One frame back": "Eén beeld terug",
+"One frame forward": "Eén beeld vooruit",
+"Set start here": "Begin hier",
+"Set end here": "Einde hier",
+"Play from the start mark": "Afspelen vanaf het beginpunt",
+"Start at": "Begin bij",
+"End at": "Einde bij",
+"Times like 1:25 or 85 (seconds); leave End empty for the whole video.": "Tijden zoals 1:25 of 85 (seconden); laat Einde leeg voor de hele video.",
+"Write the times like 1:25 or 85": "Schrijf de tijden als 1:25 of 85",
+"The end is before the start": "Het einde ligt vóór het begin"
 });

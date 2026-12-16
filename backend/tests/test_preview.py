@@ -95,3 +95,35 @@ def test_conversion_works_for_an_account_that_cant_read_the_file(tmp_path):
     finally:
         os.close(fd)
     assert r.returncode == 0 and len(r.stdout) > 1000, r.stderr[-300:]
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
+def test_a_screenshot_from_the_video_player(tmp_path, monkeypatch):
+    import subprocess
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cairnstone import auth, files, shares
+    root = tmp_path / "videos"
+    root.mkdir()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=25",
+                    "-pix_fmt", "yuv420p", str(root / "Camping.mp4")], check=True)
+    (tmp_path / "ro").mkdir()
+    (tmp_path / "ro" / "x.mp4").write_bytes((root / "Camping.mp4").read_bytes())
+    sh = [{"name": "videos", "path": str(root), "read_users": ["alice"], "write_users": ["alice"]},
+          {"name": "ro", "path": str(tmp_path / "ro"), "read_users": ["alice"], "write_users": []}]
+    monkeypatch.setattr(shares, "load", lambda: sh)
+    monkeypatch.setattr(auth, "_is_admin", lambda u: False)
+    monkeypatch.setattr(files, "_matches", lambda u, lst: u in lst)
+    app = FastAPI()
+    app.include_router(preview.router)
+    app.dependency_overrides[preview.FILES_USER] = lambda: {"user": "alice", "admin": False}
+    c = TestClient(app)
+    assert preview.probe(str(root), str(root / "Camping.mp4"))["fps"] == 25
+    r = c.post("/api/preview/frame", json={"path": "/videos/Camping.mp4", "t": 85.4 - 83})     # 2.4s in
+    assert r.status_code == 200 and r.json()["name"] == "Camping - 0m02.40s.png"
+    im = Image.open(root / "Camping - 0m02.40s.png")
+    assert im.size == (320, 240)                                                              # full size, not the player's
+    assert c.post("/api/preview/frame", json={"path": "/videos/Camping.mp4", "t": 2.4}).json()["name"] == "Camping - 0m02.40s (2).png"
+    assert preview.frame_name("Trip", 85.4) == "Trip - 1m25.40s.png"
+    assert c.post("/api/preview/frame", json={"path": "/ro/x.mp4", "t": 1}).status_code == 403          # can't write there
+    assert c.post("/api/preview/frame", json={"path": "/videos/Camping - 0m02.40s.png", "t": 1}).status_code == 415

@@ -71,11 +71,12 @@ function openViewer(items, index) {
     h("div", { class: "viewer-bar" }, title, count, h("span", { style: "flex:1" }), fun, dl,
       h("button", { class: "btn", title: "Close (Esc)", onclick: () => close() }, "✕")),
     stage, prevB, nextB);
-  let cleanup = [];
+  let cleanup = [], step = null;           // step: a video's one-frame-back/forward, while one is showing
   const close = () => { cleanup.forEach((f) => f()); wrap.remove(); document.removeEventListener("keydown", key); };
   const key = (e) => {
     if (e.target.tagName === "TEXTAREA") { if (e.key === "Escape") close(); return; }
     if (e.key === "Escape") close();
+    else if (step && (e.key === "," || e.key === ".")) step(e.key === "," ? -1 : 1);
     else if (e.key === "ArrowLeft") go(-1);
     else if (e.key === "ArrowRight") go(1);
   };
@@ -115,16 +116,32 @@ function openViewer(items, index) {
         // preload neighbours so swiping feels instant
         [items[i + 1], items[i - 1]].forEach((n) => n && previewKind(n.name) === "image" && thumbUrl(n.path, 1600));
       } else if (kind === "video" || kind === "audio") {
-        const { url, subs, subs_en, tc, transcode, duration } = await API.post("/api/preview/stream", { path: it.path });
+        const { url, subs, subs_en, tc, transcode, duration, fps } = await API.post("/api/preview/stream", { path: it.path });
         if (items[i] !== it) return;
         const tracks = () => [subs && kind === "video" ? h("track", { kind: "subtitles", src: subs, default: true, label: t("Subtitles") }) : null,
           subs_en && kind === "video" ? h("track", { kind: "subtitles", src: subs_en, srclang: "en", label: "English" }) : null];
+        // 📷: that moment, full size, saved as a picture next to the video (by the NAS, from the file itself)
+        const shot = async (at, btn) => {
+          btn.disabled = true;
+          try { const r = await API.post("/api/preview/frame", { path: it.path, t: Math.max(0, at) }); toast(`📷 ${t("Saved next to the video")}: ${r.name}`); document.dispatchEvent(new CustomEvent("photofun-done", { detail: { result: r.path } })); }
+          catch (e) { toast(e.message); } finally { btn.disabled = false; }
+        };
+        const shotBtn = (now) => { const b = h("button", { class: "btn small", title: t("Save this moment as a picture, next to the video") }, "📷 " + t("Screenshot")); b.onclick = () => shot(now(), b); return b; };
         const direct = () => {
           const el = h(kind, { src: url, controls: true, autoplay: true, class: "viewer-media", playsinline: true }, ...tracks());
+          if (kind === "video") {
+            const f = 1 / (fps || 30);
+            step = (d) => { el.pause(); el.currentTime = Math.max(0, Math.min(el.duration || 1e9, el.currentTime + d * f)); };
+            const tools = h("div", { class: "viewer-tc-controls", style: "justify-content:center" },
+              h("button", { class: "btn small", title: t("One frame back") + " (,)", onclick: () => step(-1) }, "◀ " + t("Frame")),
+              h("button", { class: "btn small", title: t("One frame forward") + " (.)", onclick: () => step(1) }, t("Frame") + " ▶"),
+              shotBtn(() => el.currentTime));
+            stage.replaceChildren(h("div", { class: "viewer-tc-wrap" }, el, tools));
+            cleanup.push(() => { step = null; });
+          } else stage.replaceChildren(el);
           if (it.t) el.addEventListener("loadedmetadata", () => { el.currentTime = it.t; }, { once: true });  // (a search result: that moment)
           // (the browser couldn't play it after all: let the NAS convert it)
           el.addEventListener("error", () => tc ? converted() : stage.replaceChildren(noPreview(it, "Your browser can't play this format. Download it and use a player like VLC.")));
-          stage.replaceChildren(el);
           cleanup.push(() => { el.pause(); el.removeAttribute("src"); el.load(); });
         };
         // AVI, WMV, MPEG-2...: the NAS converts it while it plays. The player can't seek in such a stream, so
@@ -145,7 +162,7 @@ function openViewer(items, index) {
           bar.addEventListener("change", () => { dragging = false; play(+bar.value); });
           el.addEventListener("error", () => stage.replaceChildren(noPreview(it, "This file couldn't be played. Download it and use a player like VLC.")));
           stage.replaceChildren(h("div", { class: "viewer-tc-wrap" }, el,
-            h("div", { class: "viewer-tc-controls" }, bar, pos),
+            h("div", { class: "viewer-tc-controls" }, bar, pos, kind === "video" ? shotBtn(() => offset + el.currentTime) : null),
             h("div", { class: "muted viewer-tc-note" }, t("Converted on the NAS while it plays - drag the bar above to jump."))));
           play(offset);
           cleanup.push(() => { el.pause(); el.removeAttribute("src"); el.load(); });

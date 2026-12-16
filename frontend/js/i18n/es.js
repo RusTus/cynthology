@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3831 entries.
+// Generated from the English UI strings (see i18n.js). 3844 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3830,5 +3830,18 @@ i18nAdd("es", {
 "Still going": "Sigue en marcha",
 "Watch or stop": "Ver o detener",
 "This will take about": "Esto tardará unos",
-"Start it anyway? You can stop it any time.": "¿Empezar de todos modos? Puede detenerlo cuando quiera."
+"Start it anyway? You can stop it any time.": "¿Empezar de todos modos? Puede detenerlo cuando quiera.",
+"Saved next to the video": "Guardada junto al vídeo",
+"Save this moment as a picture, next to the video": "Guardar este momento como imagen, junto al vídeo",
+"Screenshot": "Captura",
+"One frame back": "Un fotograma atrás",
+"One frame forward": "Un fotograma adelante",
+"Set start here": "Inicio aquí",
+"Set end here": "Fin aquí",
+"Play from the start mark": "Reproducir desde la marca de inicio",
+"Start at": "Empieza en",
+"End at": "Termina en",
+"Times like 1:25 or 85 (seconds); leave End empty for the whole video.": "Tiempos como 1:25 u 85 (segundos); deje Fin vacío para todo el vídeo.",
+"Write the times like 1:25 or 85": "Escriba los tiempos como 1:25 u 85",
+"The end is before the start": "El final está antes del inicio"
 });
