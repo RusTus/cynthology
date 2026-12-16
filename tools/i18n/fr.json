@@ -3935,5 +3935,18 @@
 "too many: pick fewer a second, or a shorter part": "trop : moins par seconde, ou une partie plus courte",
 "They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Elles vont dans un nouveau dossier à côté de la vidéo (\"<vidéo> - frames\"), numérotées dans l'ordre : frame_00001, frame_00002… La vidéo n'est pas modifiée. Durée de la vidéo",
 "pictures in": "images dans",
-"pictures kept in": "images gardées dans"
+"pictures kept in": "images gardées dans",
+"Make a video from these…": "En faire une vidéo…",
+"Make a video from the pictures in it…": "Faire une vidéo avec les images qu'il contient…",
+"There are no PNG or JPG pictures in that folder": "Il n'y a pas d'images PNG ou JPG dans ce dossier",
+"Make a video from pictures": "Faire une vidéo à partir d'images",
+"No sound": "Sans son",
+"of video": "de vidéo",
+"pictures, in name order (frame_2 before frame_10)": "images, dans l'ordre des noms (frame_2 avant frame_10)",
+"Sound from": "Son de",
+"Sound starts at": "Le son commence à",
+"Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.": "Astuce : utilisez le même nombre d'images par seconde qu'à l'extraction (Extraire les images : chaque image, souvent 24-30 ; Have fun : 8 sauf changement). La vidéo va à côté du dossier des images, avec son nom. Les images d'une autre taille sont ajustées, pas étirées.",
+"Make the video": "Faire la vidéo",
+"Making the video": "Création de la vidéo",
+"Putting the video together…": "Assemblage de la vidéo…"
 }

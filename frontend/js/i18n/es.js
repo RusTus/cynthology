@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3857 entries.
+// Generated from the English UI strings (see i18n.js). 3870 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3856,5 +3856,18 @@ i18nAdd("es", {
 "too many: pick fewer a second, or a shorter part": "demasiados: elija menos por segundo o una parte más corta",
 "They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Van a una carpeta nueva junto al vídeo (\"<vídeo> - frames\"), numeradas en orden: frame_00001, frame_00002… El vídeo no se toca. Duración del vídeo",
 "pictures in": "imágenes en",
-"pictures kept in": "imágenes guardadas en"
+"pictures kept in": "imágenes guardadas en",
+"Make a video from these…": "Hacer un vídeo con estas…",
+"Make a video from the pictures in it…": "Hacer un vídeo con las imágenes que contiene…",
+"There are no PNG or JPG pictures in that folder": "No hay imágenes PNG o JPG en esa carpeta",
+"Make a video from pictures": "Hacer un vídeo con imágenes",
+"No sound": "Sin sonido",
+"of video": "de vídeo",
+"pictures, in name order (frame_2 before frame_10)": "imágenes, por orden de nombre (frame_2 antes de frame_10)",
+"Sound from": "Sonido de",
+"Sound starts at": "El sonido empieza en",
+"Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.": "Consejo: use los mismos fotogramas por segundo con los que se sacaron (Extraer fotogramas: cada fotograma suele ser 24-30; Have fun: 8 salvo que lo cambiara). El vídeo se guarda junto a la carpeta de las imágenes, con su nombre. Las imágenes de otro tamaño se ajustan, no se estiran.",
+"Make the video": "Hacer el vídeo",
+"Making the video": "Haciendo el vídeo",
+"Putting the video together…": "Montando el vídeo…"
 });

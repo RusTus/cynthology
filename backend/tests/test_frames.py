@@ -81,3 +81,60 @@ def test_extracting_frames_into_a_new_folder(tmp_path, monkeypatch):
     assert c.post("/api/frames", json={"path": "/ro/x.mp4"}).status_code == 403
     assert c.post("/api/frames", json={"path": "/videos/Trip - frames/frame_00001.png"}).status_code == 415
     assert c.post("/api/frames", json={"path": "/videos/Trip.mp4", "start": 10}).status_code == 400
+
+
+def test_natural_order_and_the_video_command():
+    names = ["frame_10.png", "frame_2.png", "Frame_1.png"]
+    assert sorted(names, key=frames.natural_key) == ["Frame_1.png", "frame_2.png", "frame_10.png"]
+    cmd = frames.video_args("png", 8, (641, 481), "/x/song.mp3", 12, "/out.mp4")
+    assert cmd[cmd.index("-f") + 1] == "image2pipe" and cmd[cmd.index("-framerate") + 1] == "8" and cmd[cmd.index("-i") + 1] == "-"
+    assert cmd[cmd.index("-ss") + 1] == "12" and "/x/song.mp3" in cmd and "-shortest" in cmd and "1:a:0?" in cmd
+    assert "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480" in cmd[cmd.index("-vf") + 1]
+    cmd = frames.video_args("mjpeg", 24, None, None, 0, "/out.mp4")
+    assert "-ss" not in cmd and "-shortest" not in cmd and cmd[cmd.index("-c:v") + 1] == "mjpeg" and cmd[-1] == "/out.mp4"
+
+
+@needs_ffmpeg
+def test_pictures_back_into_a_video(tmp_path, monkeypatch):
+    from PIL import Image
+    root = tmp_path / "videos"
+    pics = root / "Trip - frames"
+    pics.mkdir(parents=True)
+    for i in range(1, 13):                                   # 12 pictures, numbered without zeros (2 before 10)
+        Image.new("RGB", (160, 120) if i != 5 else (90, 200), (i * 20, 0, 0)).save(pics / f"frame_{i}.png")
+    Image.new("RGB", (160, 120)).save(pics / "odd one.jpg")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=5", str(root / "song.mp3")], check=True)
+    sh = [{"name": "videos", "path": str(root), "read_users": ["alice"], "write_users": ["alice"]}]
+    monkeypatch.setattr(shares, "load", lambda: sh)
+    monkeypatch.setattr(auth, "_is_admin", lambda u: False)
+    monkeypatch.setattr(files, "_matches", lambda u, lst: u in lst)
+    monkeypatch.setattr(frames, "_jobs", {})
+    app = FastAPI()
+    app.include_router(frames.router)
+    app.dependency_overrides[preview.FILES_USER] = lambda: {"user": "alice", "admin": False}
+    c = TestClient(app)
+
+    def wait(j):
+        for _ in range(400):
+            j = c.get(f"/api/frames/{j['id']}").json()
+            if j["state"] != "working":
+                return j
+            time.sleep(0.05)
+        raise AssertionError(j)
+
+    assert c.post("/api/frames/video", json={"paths": ["/videos/Trip - frames/frame_1.png", "/videos/Trip - frames/odd one.jpg"]}).status_code == 400
+    assert c.post("/api/frames/video", json={"paths": ["/videos/song.mp3"]}).status_code == 415
+    r = c.post("/api/frames/video", json={"folder": "/videos/Trip - frames"})
+    assert r.status_code == 400                                                   # (the folder has a JPG in it too)
+    (pics / "odd one.jpg").unlink()
+    j = wait(c.post("/api/frames/video", json={"folder": "/videos/Trip - frames", "fps": 4, "sound": "/videos/song.mp3", "sound_start": 1}).json())
+    assert j["state"] == "done" and j["done"] == 12 and j["result"] == "/videos/Trip - frames.mp4", j
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate:format=duration", "-of", "json",
+                          str(root / "Trip - frames.mp4")], capture_output=True, text=True).stdout
+    import json
+    d = json.loads(out)
+    v = [s for s in d["streams"] if s["codec_type"] == "video"][0]
+    assert (v["width"], v["height"]) == (160, 120) and v["r_frame_rate"] == "4/1" and abs(float(d["format"]["duration"]) - 3) < 0.3
+    assert any(s["codec_type"] == "audio" for s in d["streams"])
+    j = wait(c.post("/api/frames/video", json={"paths": ["/videos/Trip - frames/frame_10.png", "/videos/Trip - frames/frame_2.png"], "fps": 1}).json())
+    assert j["result"] == "/videos/Trip - frames (2).mp4"                         # (never over the first)

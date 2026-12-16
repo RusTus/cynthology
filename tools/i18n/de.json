@@ -3935,5 +3935,18 @@
 "too many: pick fewer a second, or a shorter part": "zu viele: weniger pro Sekunde oder einen kürzeren Teil wählen",
 "They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Sie kommen in einen neuen Ordner neben dem Video (\"<Video> - frames\"), der Reihe nach nummeriert: frame_00001, frame_00002… Das Video bleibt unverändert. Videolänge",
 "pictures in": "Bilder in",
-"pictures kept in": "Bilder behalten in"
+"pictures kept in": "Bilder behalten in",
+"Make a video from these…": "Ein Video daraus machen…",
+"Make a video from the pictures in it…": "Ein Video aus den Bildern darin machen…",
+"There are no PNG or JPG pictures in that folder": "In diesem Ordner sind keine PNG- oder JPG-Bilder",
+"Make a video from pictures": "Ein Video aus Bildern machen",
+"No sound": "Kein Ton",
+"of video": "Video",
+"pictures, in name order (frame_2 before frame_10)": "Bilder, nach Namen sortiert (frame_2 vor frame_10)",
+"Sound from": "Ton aus",
+"Sound starts at": "Ton beginnt bei",
+"Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.": "Tipp: dieselben Bilder pro Sekunde wie beim Herausnehmen verwenden (Einzelbilder exportieren: jedes Bild meist 24-30; Have fun: 8, falls nicht geändert). Das Video kommt neben den Ordner mit den Bildern und trägt dessen Namen. Bilder anderer Größe werden eingepasst, nicht verzerrt.",
+"Make the video": "Video erstellen",
+"Making the video": "Video wird erstellt",
+"Putting the video together…": "Video wird zusammengesetzt…"
 }

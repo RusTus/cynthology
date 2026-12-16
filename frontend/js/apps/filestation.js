@@ -287,8 +287,16 @@ WM.register("files", {
           ["✨ " + t("Have fun with this photo…"), () => photoFunDialog(itemPath(one), one.name), !canWrite]] : []),
         ...(n > 1 && !st.search && sel.every((x) => !x.dir && FUN_EXT.test(x.name)) ? [null,
           ["✨ " + t("Have fun with these photos…"), () => photoFunManyDialog({ paths: sel.map(itemPath) }, { count: n, text: `${n} ${t("photos")}` }), !canWrite]] : []),
+        ...(n > 1 && !st.search && sel.every((x) => !x.dir && /\.(png|jpe?g)$/i.test(x.name)) ? [
+          ["🎬 " + t("Make a video from these…"), () => makeVideoDialog({ paths: sel.map(itemPath) }, n, st.path), !canWrite]] : []),
         ...(one && one.dir && !st.search ? [null,
-          ["✨ " + t("Have fun with every photo in it…"), () => photoFunManyDialog({ folder: itemPath(one) }, { count: one.photos ?? 0, text: `${t("Every photo in")} ${one.name}` }), !canWrite]] : []),
+          ["✨ " + t("Have fun with every photo in it…"), () => photoFunManyDialog({ folder: itemPath(one) }, { count: one.photos ?? 0, text: `${t("Every photo in")} ${one.name}` }), !canWrite],
+          ["🎬 " + t("Make a video from the pictures in it…"), async () => {
+            const r = await API.get(`/api/files/list?path=${encodeURIComponent(itemPath(one))}`).catch(() => ({ items: [] }));
+            const pics = r.items.filter((it) => !it.dir && /\.(png|jpe?g)$/i.test(it.name) && !it.name.startsWith("."));
+            if (!pics.length) return toast(t("There are no PNG or JPG pictures in that folder"));
+            makeVideoDialog({ folder: itemPath(one) }, pics.length, itemPath(one));
+          }, !canWrite]] : []),
         ...(one && !one.dir && previewKind(one.name) === "video" && !/^\.(capturing|enhancing) - /.test(one.name) ? [
           ["✨ " + t("Have fun with this video, frame by frame…"), () => photoFunManyDialog(null, null, { path: itemPath(one), name: one.name }), !canWrite],
           ["🎞 " + t("Extract frames…"), () => extractFramesDialog(itemPath(one), one.name), !canWrite]] : []),

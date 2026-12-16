@@ -423,7 +423,7 @@ async function extractFramesDialog(path, name) {
 function framesProgress(j) {
   const bar = h("div", { style: "width:0%;transition:width .4s" }), status = h("div", {});
   let timer = null;
-  const close = modal("🎞 " + t("Extracting frames"), h("div", { style: "display:grid;gap:10px;min-width:min(460px,90vw)" },
+  const close = modal(j.kind === "video" ? "🎬 " + t("Making the video") : "🎞 " + t("Extracting frames"), h("div", { style: "display:grid;gap:10px;min-width:min(460px,90vw)" },
     h("div", { class: "muted", translate: "no" }, j.source_name), h("div", { class: "bar" }, bar), status), [
     ["Stop", async () => { await API.del(`/api/frames/${j.id}`).catch(() => {}); }, ""],
     ["Close - it carries on", () => { clearTimeout(timer); close(); }, "primary"]]);
@@ -433,7 +433,14 @@ function framesProgress(j) {
     try { j = await API.get(`/api/frames/${j.id}`); } catch { return; }
     bar.style.width = `${Math.min(100, Math.floor(((j.done || 0) / (j.total || 1)) * 100))}%`;
     status.textContent = `${(j.done || 0).toLocaleString()} ${t("of")} ${(j.total || 0).toLocaleString()}`;
-    const show = () => h("button", { class: "btn small", onclick: () => { close(); WM.open("files", { path: j.out.replace(/^\/+/, "") }); } }, t("Show"));
+    const show = () => h("button", { class: "btn small", onclick: () => { close(); WM.open("files", { path: (j.kind === "video" ? j.out.slice(0, j.out.lastIndexOf("/")) : j.out).replace(/^\/+/, "") }); } }, t("Show"));
+    if (j.state === "done" && j.kind === "video") {
+      bar.style.width = "100%";
+      status.replaceChildren(`✓ ${t("Done")}: `, h("b", { translate: "no" }, j.out.split("/").pop()), " ", show());
+      document.dispatchEvent(new CustomEvent("photofun-done", { detail: { result: j.out } }));
+      return ended();
+    }
+    if (j.kind === "video" && j.state === "working" && j.done >= j.total) status.textContent = t("Putting the video together…");
     if (j.state === "done") {
       bar.style.width = "100%";
       status.replaceChildren(`✓ ${t("Done")}: ${(j.done || 0).toLocaleString()} ${t("pictures in")} `, h("b", { translate: "no" }, j.out.split("/").pop()), " ", show());
@@ -441,8 +448,47 @@ function framesProgress(j) {
       return ended();
     }
     if (j.state === "failed") { status.replaceChildren(h("div", { class: "note warn" }, `${t("That didn't work out")}: ${j.error}`)); return ended(); }
+    if (j.state === "cancelled" && j.kind === "video") { status.textContent = t("Stopped"); return ended(); }
     if (j.state === "cancelled") { status.replaceChildren(`${t("Stopped")} - ${(j.done || 0).toLocaleString()} ${t("pictures kept in")} `, h("b", { translate: "no" }, (j.out || "").split("/").pop()), " ", j.out ? show() : ""); return ended(); }
     timer = setTimeout(tick, 1500);
   };
   tick();
+}
+
+// Pictures back into a video (File Station: several pictures, or a folder of them).
+// what: {paths} or {folder}; count: how many; where: the folder they're in (to offer a sound from it or the one above)
+async function makeVideoDialog(what, count, where) {
+  const fps = h("input", { type: "number", value: 24, min: 0.5, max: 120, step: 0.5, style: "width:100%", oninput: () => sum() });
+  const sound = h("select", { style: "width:100%", onchange: () => sum() }, h("option", { value: "" }, t("No sound")));
+  const from = h("input", { type: "text", placeholder: "0:00", style: "width:100%" });
+  const line = h("div", { class: "muted", style: "font-size:12px" });
+  const sum = () => {
+    const n = count || 0, f = Math.max(0.5, +fps.value || 24);
+    line.textContent = `${n.toLocaleString()} ${t("pictures")} ÷ ${f} ${t("a second")} = ${funClock(n / f)} ${t("of video")}`;
+    from.disabled = !sound.value;
+  };
+  // sounds to offer: videos and music next to the pictures, and in the folder above (where the original video usually is)
+  const up = where.includes("/") ? where.slice(0, where.lastIndexOf("/")) : "";
+  for (const dir of [where, up].filter(Boolean)) {
+    const r = await API.get(`/api/files/list?path=${encodeURIComponent(dir)}`).catch(() => ({ items: [] }));
+    r.items.filter((it) => !it.dir && ["video", "audio"].includes(previewKind(it.name)) && !it.name.startsWith("."))
+      .forEach((it) => sound.append(h("option", { value: `${dir}/${it.name}` }, (dir === up && where !== up ? "↑ " : "") + it.name)));
+  }
+  sum();
+  const close = modal("🎬 " + t("Make a video from pictures"), h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
+    h("div", { class: "muted" }, `${(count || 0).toLocaleString()} ${t("pictures, in name order (frame_2 before frame_10)")}`),
+    h("div", { style: "display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px" },
+      h("label", {}, t("Frames a second"), fps), h("label", {}, t("Sound from"), sound), h("label", {}, t("Sound starts at"), from)),
+    line,
+    h("div", { class: "muted", style: "font-size:12px" },
+      t("Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched."))), [
+    ["Cancel", null, ""],
+    ["🎬 " + t("Make the video"), async () => {
+      if (sound.value && funSecs(from.value) === null) return toast(t("Write the times like 1:25 or 85"));
+      try {
+        const j = await API.post("/api/frames/video", { ...what, fps: Math.max(0.5, +fps.value || 24), sound: sound.value, sound_start: funSecs(from.value) || 0 });
+        close();
+        framesProgress(j);
+      } catch (e) { toast(e.message); }
+    }, "primary"]]);
 }

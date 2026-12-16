@@ -3935,5 +3935,18 @@
 "too many: pick fewer a second, or a shorter part",
 "They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length",
 "pictures in",
-"pictures kept in"
+"pictures kept in",
+"Make a video from these…",
+"Make a video from the pictures in it…",
+"There are no PNG or JPG pictures in that folder",
+"Make a video from pictures",
+"No sound",
+"of video",
+"pictures, in name order (frame_2 before frame_10)",
+"Sound from",
+"Sound starts at",
+"Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.",
+"Make the video",
+"Making the video",
+"Putting the video together…"
 ]

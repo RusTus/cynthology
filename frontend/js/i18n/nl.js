@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3795 entries.
+// Generated from the English UI strings (see i18n.js). 3808 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3794,5 +3794,18 @@ i18nAdd("nl", {
 "too many: pick fewer a second, or a shorter part": "te veel: kies minder per seconde of een korter stuk",
 "They go into a new folder next to the video (\"<video> - frames\"), numbered in order: frame_00001, frame_00002… The video isn't touched. Video length": "Ze komen in een nieuwe map naast de video (\"<video> - frames\"), op volgorde genummerd: frame_00001, frame_00002… De video blijft ongewijzigd. Lengte van de video",
 "pictures in": "afbeeldingen in",
-"pictures kept in": "afbeeldingen bewaard in"
+"pictures kept in": "afbeeldingen bewaard in",
+"Make a video from these…": "Er een video van maken…",
+"Make a video from the pictures in it…": "Een video maken van de afbeeldingen erin…",
+"There are no PNG or JPG pictures in that folder": "Er staan geen PNG- of JPG-afbeeldingen in die map",
+"Make a video from pictures": "Een video maken van afbeeldingen",
+"No sound": "Geen geluid",
+"of video": "video",
+"pictures, in name order (frame_2 before frame_10)": "afbeeldingen, op naamvolgorde (frame_2 vóór frame_10)",
+"Sound from": "Geluid uit",
+"Sound starts at": "Geluid begint bij",
+"Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.": "Tip: gebruik hetzelfde aantal beelden per seconde als bij het uitpakken (Beelden uitpakken: elk beeld is meestal 24-30; Have fun: 8 tenzij aangepast). De video komt naast de map met de afbeeldingen, met dezelfde naam. Afbeeldingen van een ander formaat worden ingepast, niet uitgerekt.",
+"Make the video": "Video maken",
+"Making the video": "Video wordt gemaakt",
+"Putting the video together…": "Video wordt samengevoegd…"
 });
