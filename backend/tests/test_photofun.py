@@ -375,6 +375,7 @@ def test_a_batch_stops_when_it_keeps_failing(tmp_path, comfy):
     assert j["state"] == "failed" and "3 failures in a row" in j["error"] and "out of memory" in j["error"] and j["failed_n"] == 3
 
 
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
 def test_a_video_frame_by_frame(tmp_path, monkeypatch):
     import subprocess
     monkeypatch.setattr(photofun, "DEV", False)
