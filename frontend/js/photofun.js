@@ -496,3 +496,32 @@ async function makeVideoDialog(what, count, where) {
       } catch (e) { toast(e.message); }
     }, "primary"]]);
 }
+
+// Properties of a video or music file, in words: [label, value] rows.
+const CODEC_NAMES = { h264: "H.264 (AVC)", hevc: "H.265 (HEVC)", av1: "AV1", vp9: "VP9", vp8: "VP8", mpeg2video: "MPEG-2", mpeg1video: "MPEG-1",
+  mpeg4: "MPEG-4 Part 2 (DivX/Xvid)", msmpeg4v2: "Microsoft MPEG-4 v2", msmpeg4v3: "Microsoft MPEG-4 v3", wmv1: "Windows Media Video 7",
+  wmv2: "Windows Media Video 8", wmv3: "Windows Media Video 9", vc1: "VC-1", mjpeg: "Motion JPEG", dvvideo: "DV", prores: "Apple ProRes",
+  h263: "H.263", theora: "Theora", rawvideo: "Uncompressed", ffv1: "FFV1 (lossless)", huffyuv: "HuffYUV (lossless)", cinepak: "Cinepak",
+  aac: "AAC", mp3: "MP3", mp2: "MPEG audio layer 2", ac3: "Dolby Digital (AC-3)", eac3: "Dolby Digital Plus (E-AC-3)", truehd: "Dolby TrueHD",
+  dts: "DTS", flac: "FLAC (lossless)", alac: "Apple Lossless", opus: "Opus", vorbis: "Vorbis", wmav2: "Windows Media Audio", amr_nb: "AMR" };
+function mediaRows(m) {
+  const codec = (c) => (c ? CODEC_NAMES[c] || (c.startsWith("pcm_") ? `PCM (${t("uncompressed")})` : c.toUpperCase()) : "");
+  const rate = (b) => (b ? (b >= 1e6 ? `${(b / 1e6).toFixed(1)} Mb/s` : `${Math.round(b / 1000)} kb/s`) : "");
+  const ch = (n, layout) => (n === 1 ? t("mono") : n === 2 ? t("stereo") : n === 6 ? "5.1" : n === 8 ? "7.1" : n ? `${n} ${t("channels")}` : layout || "");
+  const rows = [];
+  if (m.vcodec) {
+    const interlaced = m.field_order && !["progressive", "unknown"].includes(m.field_order);
+    rows.push(["Video codec", [codec(m.vcodec), m.vprofile && m.vprofile !== "unknown" ? m.vprofile : ""].filter(Boolean).join(" · ")]);
+    if (m.fps) rows.push(["Frame rate", `${+m.fps.toFixed(3)} ${t("frames a second")}${interlaced ? ` (${t("interlaced")})` : ""}`]);
+    if (m.width) rows.push(["Picture size", `${m.width} × ${m.height}${m.aspect ? ` (${m.aspect})` : ""}`]);
+    if (m.vbitrate) rows.push(["Video bit rate", rate(m.vbitrate)]);
+  }
+  if (m.duration) rows.push(["Length", funClock(m.duration)]);
+  if (m.acodec) rows.push(["Sound", [codec(m.acodec), ch(m.channels, m.layout), m.sample_rate ? `${+(m.sample_rate / 1000).toFixed(1)} kHz` : "", rate(m.abitrate)].filter(Boolean).join(" · ")
+    + (m.audio_tracks > 1 ? ` (+${m.audio_tracks - 1} ${t("more")})` : "")]);
+  else if (m.vcodec) rows.push(["Sound", t("none")]);
+  if (m.subtitle_tracks) rows.push(["Subtitles", `${m.subtitle_tracks} ${t(m.subtitle_tracks === 1 ? "track" : "tracks")}`]);
+  if (m.bitrate) rows.push(["Total bit rate", rate(m.bitrate)]);
+  if (m.container) rows.push(["Container", m.container]);
+  return rows;
+}

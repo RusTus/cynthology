@@ -715,11 +715,20 @@ WM.register("files", {
       const one = target.length === 1 ? target[0] : null;
       const paths = self ? [st.path] : sel.map(itemPath);
       const where = self ? parent(st.path) : (one ? one.folder || st.path : st.path);
-      modal(one ? one.name : `${target.length} items`, h("table", {},
+      const table = h("table", {},
         one ? kv("Type", fileType(one)) : null,
         kv("Location", "/" + where),
         kv("Size", size),
-        one && one.mtime ? kv("Modified", new Date(one.mtime * 1000).toLocaleString()) : null));
+        one && one.mtime ? kv("Modified", new Date(one.mtime * 1000).toLocaleString()) : null);
+      modal(one ? one.name : `${target.length} items`, table);
+      // a video or music file: what it's made of (codec, frame rate, size, sound...)
+      if (one && !one.dir && ["video", "audio"].includes(previewKind(one.name))) {
+        const wait = kv(t("Video"), h("span", { class: "muted" }, t("Reading…")));
+        table.append(wait);
+        API.get(`/api/preview/media?path=${encodeURIComponent(itemPath(one))}`)
+          .then((m) => { wait.remove(); table.append(...mediaRows(m).map(([k, v]) => kv(t(k), v))); })
+          .catch((e) => { wait.lastChild.textContent = e.message; });
+      }
       let bytes = 0, files = 0;
       for (const p of paths) {
         const u = await API.get(`/api/files/usage?path=${encodeURIComponent(p)}`).catch(() => ({ bytes: 0, files: 0 }));

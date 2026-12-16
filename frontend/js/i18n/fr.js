@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3819 entries.
+// Generated from the English UI strings (see i18n.js). 3833 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3818,5 +3818,19 @@ i18nAdd("fr", {
 "Making the video": "Création de la vidéo",
 "Putting the video together…": "Assemblage de la vidéo…",
 "They were taken out at": "Elles ont été extraites à",
-"a second (it says so on the folder) - filled in below.": "par seconde (c'est indiqué sur le dossier) - rempli ci-dessous."
+"a second (it says so on the folder) - filled in below.": "par seconde (c'est indiqué sur le dossier) - rempli ci-dessous.",
+"Reading…": "Lecture…",
+"Video codec": "Codec vidéo",
+"Frame rate": "Fréquence d'images",
+"frames a second": "images par seconde",
+"interlaced": "entrelacé",
+"Picture size": "Taille de l'image",
+"Video bit rate": "Débit vidéo",
+"Length": "Durée",
+"Sound": "Son",
+"Total bit rate": "Débit total",
+"uncompressed": "non compressé",
+"stereo": "stéréo",
+"track": "piste",
+"tracks": "pistes"
 });

@@ -261,6 +261,18 @@ def save_frame(body: FrameReq, user=Depends(FILES_USER)):
     return {"name": name, "path": f"{folder}/{name}"}
 
 
+@router.get("/media")
+def media(path: str, user=Depends(FILES_USER)):
+    """Properties of a video or music file: codecs, frame rate, size, length, bit rates, sound."""
+    share, full = files.resolve(user, path)
+    if not os.path.isfile(full) or kind_of(full) not in ("video", "audio"):
+        raise HTTPException(415, "that isn't a video or music file")
+    info = probe(os.path.realpath(share["path"]), full)
+    if not info:
+        raise HTTPException(422, "couldn't read it")
+    return info
+
+
 @router.get("/vtt/{tok}/{name}")
 def stream_vtt(tok: str, name: str):
     """A video's .srt subtitles, as WebVTT for the browser's player."""
@@ -367,6 +379,39 @@ def _rate(v) -> float | None:
         return None
 
 
+def _int(v) -> int | None:
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def media_info(data: dict) -> dict:
+    """What ffprobe said, boiled down: the first picture and sound tracks, length, size, container (pure; unit tested)."""
+    info: dict = {"audio_tracks": 0, "subtitle_tracks": 0}
+    for s in data.get("streams", []):
+        kind = s.get("codec_type")
+        if kind == "video" and "vcodec" not in info and not s.get("disposition", {}).get("attached_pic"):
+            info.update(vcodec=s.get("codec_name"), vprofile=s.get("profile"), pix_fmt=s.get("pix_fmt"),
+                        fps=_rate(s.get("avg_frame_rate") or s.get("r_frame_rate")), width=s.get("width"), height=s.get("height"),
+                        field_order=s.get("field_order"), vbitrate=_int(s.get("bit_rate")),
+                        aspect=s.get("display_aspect_ratio") if s.get("display_aspect_ratio") not in (None, "0:1", "N/A") else None)
+        elif kind == "audio":
+            info["audio_tracks"] += 1
+            if "acodec" not in info:
+                info.update(acodec=s.get("codec_name"), channels=s.get("channels"), layout=s.get("channel_layout"),
+                            sample_rate=_int(s.get("sample_rate")), abitrate=_int(s.get("bit_rate")))
+        elif kind == "subtitle":
+            info["subtitle_tracks"] += 1
+    fmt = data.get("format", {})
+    try:
+        info["duration"] = round(float(fmt.get("duration")), 2)
+    except (TypeError, ValueError):
+        info["duration"] = None
+    info.update(container=fmt.get("format_long_name") or fmt.get("format_name"), bitrate=_int(fmt.get("bit_rate")))
+    return info
+
+
 def probe(root: str, full: str) -> dict:
     """Codecs and length of a video or audio file (ffprobe, as the cyn-thumb account)."""
     try:
@@ -386,16 +431,7 @@ def probe(root: str, full: str) -> dict:
         data = {}
     finally:
         os.close(fd)
-    info: dict = {}
-    for s in data.get("streams", []):
-        if s.get("codec_type") == "video" and "vcodec" not in info and not s.get("disposition", {}).get("attached_pic"):
-            info.update(vcodec=s.get("codec_name"), pix_fmt=s.get("pix_fmt"), fps=_rate(s.get("avg_frame_rate") or s.get("r_frame_rate")))
-        elif s.get("codec_type") == "audio" and "acodec" not in info:
-            info["acodec"] = s.get("codec_name")
-    try:
-        info["duration"] = round(float(data.get("format", {}).get("duration")), 2)
-    except (TypeError, ValueError):
-        info["duration"] = None
+    info = media_info(data)
     if len(_probes) > 500:
         _probes.clear()
     _probes[key] = info

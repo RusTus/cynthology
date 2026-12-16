@@ -127,3 +127,17 @@ def test_a_screenshot_from_the_video_player(tmp_path, monkeypatch):
     assert preview.frame_name("Trip", 85.4) == "Trip - 1m25.40s.png"
     assert c.post("/api/preview/frame", json={"path": "/ro/x.mp4", "t": 1}).status_code == 403          # can't write there
     assert c.post("/api/preview/frame", json={"path": "/videos/Camping - 0m02.40s.png", "t": 1}).status_code == 415
+
+
+def test_what_a_video_is_made_of():
+    data = {"streams": [{"codec_type": "video", "codec_name": "h264", "profile": "High", "width": 1920, "height": 1080,
+                         "avg_frame_rate": "30000/1001", "field_order": "progressive", "bit_rate": "8000000", "display_aspect_ratio": "16:9"},
+                        {"codec_type": "audio", "codec_name": "aac", "channels": 2, "channel_layout": "stereo", "sample_rate": "48000", "bit_rate": "192000"},
+                        {"codec_type": "audio", "codec_name": "ac3", "channels": 6},
+                        {"codec_type": "subtitle", "codec_name": "subrip"}],
+            "format": {"duration": "61.5", "format_long_name": "QuickTime / MOV", "bit_rate": "8300000"}}
+    i = preview.media_info(data)
+    assert (i["vcodec"], i["vprofile"], i["width"], i["height"], i["fps"], i["aspect"]) == ("h264", "High", 1920, 1080, 29.97, "16:9")
+    assert (i["acodec"], i["channels"], i["sample_rate"], i["abitrate"], i["audio_tracks"], i["subtitle_tracks"]) == ("aac", 2, 48000, 192000, 2, 1)
+    assert i["duration"] == 61.5 and i["container"] == "QuickTime / MOV" and i["bitrate"] == 8300000
+    assert preview.media_info({})["duration"] is None

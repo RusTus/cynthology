@@ -3950,5 +3950,20 @@
 "Making the video": "Video wird erstellt",
 "Putting the video together…": "Video wird zusammengesetzt…",
 "They were taken out at": "Sie wurden herausgenommen mit",
-"a second (it says so on the folder) - filled in below.": "pro Sekunde (steht am Ordner) - unten eingetragen."
+"a second (it says so on the folder) - filled in below.": "pro Sekunde (steht am Ordner) - unten eingetragen.",
+"Reading…": "Wird gelesen…",
+"Video codec": "Video-Codec",
+"Frame rate": "Bildrate",
+"frames a second": "Bilder pro Sekunde",
+"interlaced": "Zeilensprung",
+"Picture size": "Bildgröße",
+"Video bit rate": "Video-Bitrate",
+"Length": "Länge",
+"Sound": "Ton",
+"Total bit rate": "Gesamtbitrate",
+"uncompressed": "unkomprimiert",
+"mono": "Mono",
+"stereo": "Stereo",
+"track": "Spur",
+"tracks": "Spuren"
 }
