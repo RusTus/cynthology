@@ -31,6 +31,11 @@ class FramesBody(BaseModel):
     fmt: str = Field("png", pattern="^(png|jpg)$")
 
 
+def fps_tag(fps) -> str:
+    """" (29.97 fps)": the rate the frames were taken out at, on the folder - Make a video reads it back."""
+    return f" ({round(fps, 3):g} fps)" if fps else ""
+
+
 def frame_name(i: int, fmt: str) -> str:
     return f"frame_{i + 1:05d}.{fmt}"
 
@@ -188,7 +193,7 @@ def extract(body: FramesBody, user=Depends(FILES_USER)):
             del _jobs[k]
         stem = os.path.splitext(os.path.basename(full))[0]
         j = {"id": secrets.token_hex(6), "owner": user["user"], "user": user, "state": "working", "done": 0, "total": n,
-             "root": root, "full": full, "folder_path": folder_path, "folder": f"{stem} - frames", "out": "",
+             "root": root, "full": full, "folder_path": folder_path, "folder": f"{stem} - frames{fps_tag(body.fps or info.get('fps'))}", "out": "",
              "source_name": os.path.basename(full), "fps": body.fps, "start": body.start, "length": body.length,
              "fmt": body.fmt, "error": ""}
         _jobs[j["id"]] = j
@@ -228,6 +233,13 @@ class VideoBody(BaseModel):
     fps: float = Field(24, ge=0.5, le=120)
     sound: str = ""                             # a video or music file to take the sound from (optional)
     sound_start: float = Field(0, ge=0)
+
+
+def video_name(folder: str) -> str:
+    """The video's name from its pictures' folder, without the rate tag: "Trip - frames (29.97 fps)" -> "Trip - frames",
+    "Trip - make it snow (frames, 8 fps)" -> "Trip - make it snow"."""
+    import re
+    return re.sub(r" \(frames(, [\d.]+ fps)?\)$| \([\d.]+ fps\)$", "", folder).strip() or "pictures"
 
 
 def natural_key(name: str):
@@ -374,7 +386,7 @@ def make_video(body: VideoBody, user=Depends(FILES_USER)):
         j = {"id": secrets.token_hex(6), "kind": "video", "owner": user["user"], "user": user, "state": "working", "done": 0,
              "total": len(fulls), "root": root, "pictures": fulls, "codec": codecs.pop(), "fps": body.fps,
              "sound": sfull, "sroot": sroot, "sound_start": body.sound_start, "out_dir": out_dir, "out_path": out_path,
-             "out_name": f"{os.path.basename(folder) or 'pictures'}.mp4", "out": "", "result": "",
+             "out_name": f"{video_name(os.path.basename(folder))}.mp4", "out": "", "result": "",
              "source_name": f"{len(fulls)} pictures", "fmt": "", "error": ""}
         _jobs[j["id"]] = j
     threading.Thread(target=_run_video, args=(j,), daemon=True).start()

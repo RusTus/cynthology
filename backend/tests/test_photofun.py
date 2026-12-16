@@ -436,7 +436,7 @@ def test_the_api_for_many(api):
     assert c.post("/api/photofun/many", json={"folder": "/theirs", "prompt": "make it snow"}).status_code == 403
     assert c.post("/api/photofun/many", json={"prompt": "make it snow"}).status_code == 400
     v = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 12, "start": 10, "length": 5}).json()
-    assert v["kind"] == "video" and v["total"] == 60 and v["fps"] == 12 and v["out"] == "/photos/Family/clip - make it a cartoon (frames)"
+    assert v["kind"] == "video" and v["total"] == 60 and v["fps"] == 12 and v["out"] == "/photos/Family/clip - make it a cartoon (frames, 12 fps)"
     photofun._jobs[v["id"]]["state"] = "done"
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/Dad.jpg", "prompt": "make it a cartoon"}).status_code == 415
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 0}).status_code == 422

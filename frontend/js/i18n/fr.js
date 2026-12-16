@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3817 entries.
+// Generated from the English UI strings (see i18n.js). 3819 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3816,5 +3816,7 @@ i18nAdd("fr", {
 "Tip: use the same frames a second the pictures were taken out at (Extract frames: every frame is usually 24-30; Have fun: 8 unless you changed it). The video goes next to the folder the pictures are in, named after it. Pictures of another size are fitted in, not stretched.": "Astuce : utilisez le même nombre d'images par seconde qu'à l'extraction (Extraire les images : chaque image, souvent 24-30 ; Have fun : 8 sauf changement). La vidéo va à côté du dossier des images, avec son nom. Les images d'une autre taille sont ajustées, pas étirées.",
 "Make the video": "Faire la vidéo",
 "Making the video": "Création de la vidéo",
-"Putting the video together…": "Assemblage de la vidéo…"
+"Putting the video together…": "Assemblage de la vidéo…",
+"They were taken out at": "Elles ont été extraites à",
+"a second (it says so on the folder) - filled in below.": "par seconde (c'est indiqué sur le dossier) - rempli ci-dessous."
 });

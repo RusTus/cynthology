@@ -458,7 +458,10 @@ function framesProgress(j) {
 // Pictures back into a video (File Station: several pictures, or a folder of them).
 // what: {paths} or {folder}; count: how many; where: the folder they're in (to offer a sound from it or the one above)
 async function makeVideoDialog(what, count, where) {
-  const fps = h("input", { type: "number", value: 24, min: 0.5, max: 120, step: 0.5, style: "width:100%", oninput: () => sum() });
+  // the folder's name says the rate they were taken out at ("… - frames (29.97 fps)", "… (frames, 8 fps)"): start with that
+  const tag = /[( ]([\d.]+) fps\)$/.exec(where.split("/").pop() || "");
+  const known = tag ? +tag[1] : 0;
+  const fps = h("input", { type: "number", value: known || 24, min: 0.5, max: 120, step: 0.01, style: "width:100%", oninput: () => sum() });
   const sound = h("select", { style: "width:100%", onchange: () => sum() }, h("option", { value: "" }, t("No sound")));
   const from = h("input", { type: "text", placeholder: "0:00", style: "width:100%" });
   const line = h("div", { class: "muted", style: "font-size:12px" });
@@ -477,6 +480,7 @@ async function makeVideoDialog(what, count, where) {
   sum();
   const close = modal("🎬 " + t("Make a video from pictures"), h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
     h("div", { class: "muted" }, `${(count || 0).toLocaleString()} ${t("pictures, in name order (frame_2 before frame_10)")}`),
+    known ? h("div", { class: "note" }, `✓ ${t("They were taken out at")} ${known} ${t("a second (it says so on the folder) - filled in below.")}`) : null,
     h("div", { style: "display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px" },
       h("label", {}, t("Frames a second"), fps), h("label", {}, t("Sound from"), sound), h("label", {}, t("Sound starts at"), from)),
     line,

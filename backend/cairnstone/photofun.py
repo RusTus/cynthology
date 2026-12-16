@@ -848,7 +848,7 @@ def video_info(path: str, user=Depends(FILES_USER)):
 
 @router.post("/video")
 def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
-    """A video, frame by frame: split at fps, each frame changed the same way (into "<video> - <what> (frames)/"),
+    """A video, frame by frame: split at fps, each frame changed the same way (into "<video> - <what> (frames, 8 fps)/"),
     then put back together with the sound ("<video> - <what>.mp4", next to it)."""
     model = _ready_model(body.model)
     share, full = files.resolve(user, body.path)
@@ -871,7 +871,9 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
         raise HTTPException(413, f"that's {n} frames - {MAX_FRAMES} at most: pick fewer frames a second, or a shorter part")
     stem = os.path.splitext(os.path.basename(full))[0]
     j = _job_base(user, model, body.prompt, share, os.path.dirname(full), folder_path, stem)
-    name = f"{stem} - {_slug(body.prompt)} (frames)"
+    name = f"{stem} - {_slug(body.prompt)} (frames, {body.fps:g} fps)"   # (the rate on the folder: Make a video reads it back)
+    if os.path.isdir(os.path.join(os.path.dirname(full), f"{stem} - {_slug(body.prompt)} (frames)")):
+        name = f"{stem} - {_slug(body.prompt)} (frames)"                    # (one started before the rate was on the name: carry on in it)
     j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
              fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames")
     return _add(j)

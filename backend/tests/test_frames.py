@@ -70,20 +70,26 @@ def test_extracting_frames_into_a_new_folder(tmp_path, monkeypatch):
     j = c.post("/api/frames", json={"path": "/videos/Trip.mp4"}).json()
     assert j["total"] == 30
     j = wait(j)
-    assert j["state"] == "done" and j["done"] == 30 and j["out"] == "/videos/Trip - frames"
-    got = sorted(os.listdir(root / "Trip - frames"))
+    assert j["state"] == "done" and j["done"] == 30 and j["out"] == "/videos/Trip - frames (10 fps)"
+    got = sorted(os.listdir(root / "Trip - frames (10 fps)"))
     assert len(got) == 30 and got[0] == "frame_00001.png" and got[-1] == "frame_00030.png"
     from PIL import Image
-    assert Image.open(root / "Trip - frames" / "frame_00030.png").size == (160, 120)
+    assert Image.open(root / "Trip - frames (10 fps)" / "frame_00030.png").size == (160, 120)
     j = wait(c.post("/api/frames", json={"path": "/videos/Trip.mp4", "fps": 4, "start": 1, "length": 1, "fmt": "jpg"}).json())
-    assert j["state"] == "done" and j["done"] == 4 and j["out"] == "/videos/Trip - frames (2)"            # (never into the first)
-    assert sorted(os.listdir(root / "Trip - frames (2)"))[0] == "frame_00001.jpg"
+    assert j["state"] == "done" and j["done"] == 4 and j["out"] == "/videos/Trip - frames (4 fps)"
+    assert sorted(os.listdir(root / "Trip - frames (4 fps)"))[0] == "frame_00001.jpg"
+    j = wait(c.post("/api/frames", json={"path": "/videos/Trip.mp4", "fps": 4, "length": 1}).json())
+    assert j["out"] == "/videos/Trip - frames (4 fps) (2)"                                        # (never into the first)
+    assert frames.fps_tag(29.97002997) == " (29.97 fps)" and frames.fps_tag(None) == ""
     assert c.post("/api/frames", json={"path": "/ro/x.mp4"}).status_code == 403
     assert c.post("/api/frames", json={"path": "/videos/Trip - frames/frame_00001.png"}).status_code == 415
     assert c.post("/api/frames", json={"path": "/videos/Trip.mp4", "start": 10}).status_code == 400
 
 
 def test_natural_order_and_the_video_command():
+    assert frames.video_name("Trip - frames (29.97 fps)") == "Trip - frames"
+    assert frames.video_name("Trip - make it snow (frames, 8 fps)") == "Trip - make it snow"
+    assert frames.video_name("Trip - make it snow (frames)") == "Trip - make it snow" and frames.video_name("Holiday") == "Holiday"
     names = ["frame_10.png", "frame_2.png", "Frame_1.png"]
     assert sorted(names, key=frames.natural_key) == ["Frame_1.png", "frame_2.png", "frame_10.png"]
     cmd = frames.video_args("png", 8, (641, 481), "/x/song.mp3", 12, "/out.mp4")
