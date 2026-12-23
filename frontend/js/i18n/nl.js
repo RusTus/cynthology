@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3822 entries.
+// Generated from the English UI strings (see i18n.js). 3830 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3821,5 +3821,13 @@ i18nAdd("nl", {
 "Total bit rate": "Totale bitrate",
 "uncompressed": "ongecomprimeerd",
 "track": "spoor",
-"tracks": "sporen"
+"tracks": "sporen",
+"Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.": "Sommige schijven van deze pool worden niet gevonden, dus hij kan niet starten. Controleer of elke schijf goed zit en de data- en voedingskabel aangesloten zijn en start de NAS opnieuw. Er is niets aan de schijven veranderd.",
+"This pool didn't start because some drives are a little behind the others - usually a drive was taken out and put back, or dropped off its cable for a moment. Bringing it back online takes them back in.": "Deze pool is niet gestart omdat sommige schijven iets achterlopen op de andere - meestal is een schijf eruit gehaald en teruggezet, of verloor hij even de verbinding. Weer online brengen neemt ze weer op.",
+"This pool's drives are all here but it didn't start by itself.": "Alle schijven van deze pool zijn aanwezig, maar hij is niet vanzelf gestart.",
+"Volume not available": "Volume niet beschikbaar",
+"It runs without protection until the missing drive is replaced - use Repair afterwards.": "Hij draait zonder bescherming tot de ontbrekende schijf vervangen is - gebruik daarna Herstellen.",
+"Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "De schijven die iets achterlopen weer opnemen en de pool starten? Bestanden uit de laatste minuten voordat ze wegvielen moeten mogelijk gecontroleerd worden - voer daarna Gegevens opschonen uit.",
+"Bring back online": "Weer online brengen",
+"Volume is back online": "Volume is weer online"
 });

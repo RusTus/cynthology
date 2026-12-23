@@ -1638,7 +1638,10 @@ def assemble_at_boot() -> list[str]:
             run(["vgchange", "-ay", p["vg"]], check=False)
         if not os.path.ismount(p["mount"]):
             r = subprocess.run(["mount", p["mount"]], capture_output=True, text=True)
-            log(f"{p['mount']}: " + ("mounted" if r.returncode == 0 else f"couldn't mount: {r.stderr.strip()}"))
+            # (fstab says nofail: mount can answer 0 without mounting anything - only the mount table tells)
+            ok = os.path.ismount(p["mount"])
+            log(f"{p['mount']}: " + ("mounted" if ok else "NOT mounted" + (f": {(r.stderr or r.stdout).strip()}" if (r.stderr or r.stdout).strip()
+                                                                            else " - an array of this pool didn't start (see above)")))
     logf.close()
     return [f for f in fixed if f]
 
@@ -1654,8 +1657,36 @@ def _examine_all() -> list[dict]:
         kv = dict(ln.split("=", 1) for ln in ex.splitlines() if "=" in ln)
         if kv.get("MD_UUID"):
             out.append({"dev": "/dev/" + name, "uuid": kv["MD_UUID"].replace(".", ":"),
-                        "events": int(kv.get("MD_EVENTS", "0") or 0), "devices": kv.get("MD_DEVICES", "")})
+                        "events": int(kv.get("MD_EVENTS", "0") or 0), "devices": kv.get("MD_DEVICES", ""),
+                        "level": kv.get("MD_LEVEL", "")})
     return out
+
+
+MAX_BEHIND = 50     # (md event counts: a part this close behind the others was out for minutes of bookkeeping, not days of writes)
+
+
+def start_plan(parts: list[dict]) -> dict:
+    """Can an array that didn't start be started, and how (pure; unit tested).
+
+    parts: what `mdadm --examine` found for this array: [{"dev", "events", "devices", "level"}].
+    Returns {"total", "need", "current": [dev], "behind": [{"dev", "events", "gap"}], "missing",
+             "how": "start" | "force" | "no"}:
+      start - enough parts are fully up to date: start it without them (it runs degraded)
+      force - only with parts that are a little behind (a drive pulled and put back, or one that dropped
+              out for a moment): mdadm --force brings them back in
+      no    - too many parts are missing (drives not detected) or far behind"""
+    total = max((int(p["devices"] or 0) for p in parts), default=0)
+    level = next((p["level"] for p in parts if p.get("level")), "")
+    lvl = level.replace("raid", "")
+    need = {"1": 1, "5": total - 1, "4": total - 1, "6": total - 2, "10": total - total // 2}.get(lvl, total)
+    newest = max((p["events"] for p in parts), default=0)
+    current = sorted(p["dev"] for p in parts if p["events"] == newest)
+    behind = sorted(({"dev": p["dev"], "events": p["events"], "gap": newest - p["events"]} for p in parts if p["events"] != newest),
+                    key=lambda b: b["gap"])
+    close = [b for b in behind if b["gap"] <= MAX_BEHIND]
+    how = "start" if parts and len(current) >= need else "force" if parts and len(current) + len(close) >= need else "no"
+    return {"total": total, "need": max(need, 1), "current": current, "behind": behind,
+            "missing": max(total - len(parts), 0), "how": how}
 
 
 def _reassemble(md: str, uuid: str, log) -> str | None:
@@ -1668,8 +1699,11 @@ def _reassemble(md: str, uuid: str, log) -> str | None:
     newest = max(m["events"] for m in mine)
     good = [m["dev"] for m in mine if m["events"] == newest]
     stale = [f"{m['dev']}({m['events']})" for m in mine if m["events"] != newest]
-    log(f"{md}: not running; members up to date (events {newest}): {' '.join(good)}"
-        + (f"; left out as out of date: {' '.join(stale)}" if stale else ""))
+    plan = start_plan(mine)
+    log(f"{md}: not running; found {len(mine)} of its {plan['total']} parts, needs {plan['need']}; up to date (events {newest}): {' '.join(good)}"
+        + (f"; left out as out of date: {' '.join(stale)}" if stale else "")
+        + (f"; {plan['missing']} part(s) not found - a drive that was taken out, or one that isn't detected (check its cable and power)"
+           if plan["missing"] else ""))
     for dev in glob.glob("/dev/md[0-9]*"):          # (whatever holds pieces of this array: stop it)
         if re.fullmatch(r"/dev/md\d+", dev) and _md_uuid(dev).replace(".", ":") == uuid and not _array_ok(dev):
             r = subprocess.run(["mdadm", "--stop", dev], capture_output=True, text=True)
@@ -1681,6 +1715,68 @@ def _reassemble(md: str, uuid: str, log) -> str | None:
     r = subprocess.run(["mdadm", "--assemble", "--scan"], capture_output=True, text=True)
     log(f"{md}: didn't work - mdadm --assemble --scan: rc {r.returncode} {(r.stderr or r.stdout).strip()[-400:]}")
     return None
+
+
+def _start_check(pool: dict) -> list[dict]:
+    """Every array of the pool that isn't running, with what start_plan says about it."""
+    uuids, found = _conf_uuids(), None
+    out = []
+    for a in pool.get("arrays", []) + ([pool["cache"]] if pool.get("cache") else []):
+        if _array_ok(a["md"]):
+            continue
+        found = found if found is not None else _examine_all()
+        uuid = uuids.get(a["md"], "")
+        out.append({"md": a["md"], "uuid": uuid, **start_plan([m for m in found if uuid and m["uuid"] == uuid])})
+    return out
+
+
+@router.get("/pools/{pool_id}/start-check")
+def start_check(pool_id: int, _=Depends(require_admin)):
+    """Why a pool isn't available, and whether Bring back online can start it."""
+    pool = _pool(pool_id)
+    if DEV:
+        return {"arrays": [], "how": "start"}
+    arrays = _start_check(pool)
+    how = "no" if any(a["how"] == "no" for a in arrays) else "force" if any(a["how"] == "force" for a in arrays) else "start"
+    return {"arrays": arrays, "how": how, "mounted": os.path.ismount(pool["mount"])}
+
+
+class StartBody(BaseModel):
+    force: bool = False
+
+
+@router.post("/pools/{pool_id}/start")
+def start_pool(pool_id: int, body: StartBody, _=Depends(require_admin)):
+    """Bring back online: start the pool's arrays that didn't start at boot, then its volume.
+    With force (only offered when parts are just a little behind - see start_plan) mdadm takes those parts
+    back in. Never with parts that are far behind, and never when too many are missing."""
+    _native_only(next((x for x in load_pools() if x["id"] == pool_id), {}))
+    pool = _pool(pool_id)
+    log = lambda msg: open(os.path.join(STATE_DIR, "assemble.log"), "a").write(time.strftime("%Y-%m-%d %H:%M:%S ") + "[Bring back online] " + msg + "\n")
+    for a in _start_check(pool):
+        if a["how"] == "no" or not a["uuid"]:
+            raise HTTPException(409, f"{a['md']}: only {len(a['current']) + len(a['behind'])} of its {a['total']} parts were found "
+                                     f"(needs {a['need']}) - a drive isn't detected. Check its cable and power, then restart the NAS.")
+        if a["how"] == "force" and not body.force:
+            raise HTTPException(409, "some drives are a little behind the others - confirm to take them back in")
+        use = a["current"] + [b["dev"] for b in a["behind"] if b["gap"] <= MAX_BEHIND]
+        for dev in glob.glob("/dev/md[0-9]*"):          # (a half-assembled copy holds the parts: stop it)
+            if re.fullmatch(r"/dev/md\d+", dev) and _md_uuid(dev).replace(".", ":") == a["uuid"] and not _array_ok(dev):
+                run(["mdadm", "--stop", dev], check=False)
+        r = subprocess.run(["mdadm", "--assemble", a["md"], "--run", *(["--force"] if a["how"] == "force" else []),
+                            "--uuid", a["uuid"], *use], capture_output=True, text=True)
+        log(f"{a['md']}: {'forced ' if a['how'] == 'force' else ''}start from {' '.join(use)}: rc {r.returncode} {(r.stderr or r.stdout).strip()[-400:]}")
+        if not _array_ok(a["md"]):
+            raise HTTPException(500, f"{a['md']} didn't start: {(r.stderr or r.stdout).strip()[-300:]}")
+    if pool.get("vg"):
+        run(["vgchange", "-ay", pool["vg"]], check=False)
+    if not os.path.ismount(pool["mount"]):
+        r = subprocess.run(["mount", pool["mount"]], capture_output=True, text=True)
+        if not os.path.ismount(pool["mount"]):
+            raise HTTPException(500, f"the drives are running again, but the volume didn't mount: {(r.stderr or r.stdout).strip()[-300:]}")
+    log(f"{pool['mount']}: mounted")
+    _save_mdadm_conf()
+    return {"ok": True}
 
 
 def foreign_pools() -> list[dict]:

@@ -3965,5 +3965,13 @@
 "mono": "mono",
 "stereo": "stéréo",
 "track": "piste",
-"tracks": "pistes"
+"tracks": "pistes",
+"Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.": "Certains disques de ce pool ne sont pas détectés, il ne peut donc pas démarrer. Vérifiez que chaque disque est bien en place et que ses câbles de données et d'alimentation sont branchés, puis redémarrez le NAS. Rien n'a été modifié sur les disques.",
+"This pool didn't start because some drives are a little behind the others - usually a drive was taken out and put back, or dropped off its cable for a moment. Bringing it back online takes them back in.": "Ce pool n'a pas démarré car certains disques sont un peu en retard sur les autres - en général un disque a été retiré puis remis, ou a perdu sa connexion un instant. La remise en ligne les réintègre.",
+"This pool's drives are all here but it didn't start by itself.": "Tous les disques de ce pool sont présents, mais il n'a pas démarré tout seul.",
+"Volume not available": "Volume indisponible",
+"It runs without protection until the missing drive is replaced - use Repair afterwards.": "Il fonctionne sans protection jusqu'au remplacement du disque manquant - utilisez ensuite Réparer.",
+"Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "Réintégrer les disques un peu en retard et démarrer le pool ? Les fichiers écrits dans les dernières minutes avant leur sortie peuvent nécessiter une vérification - lancez ensuite le nettoyage des données.",
+"Bring back online": "Remettre en ligne",
+"Volume is back online": "Le volume est de nouveau en ligne"
 }

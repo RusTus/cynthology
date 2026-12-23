@@ -364,6 +364,24 @@ async function poolDetail(p, id, go) {
         await act(() => API.post(`/api/storage/pools/${id}/expand`), "Expanding - this runs in the background"); reload();
       } }, "Expand")));
   }).catch(() => {});
+  // the pool didn't start at boot: say why, and offer to start it
+  const startBanner = h("div");
+  if (x.status === "not available") API.get(`/api/storage/pools/${id}/start-check`).then((c) => {
+    const behind = c.arrays.flatMap((a) => a.behind.filter((b) => b.gap <= 50).map((b) => b.dev.replace("/dev/", "")));
+    const missing = Math.max(0, ...c.arrays.map((a) => a.missing));
+    const text = c.how === "no"
+      ? t("Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.")
+      : c.how === "force"
+        ? `${t("This pool didn't start because some drives are a little behind the others - usually a drive was taken out and put back, or dropped off its cable for a moment. Bringing it back online takes them back in.")} (${behind.join(", ")})`
+        : t("This pool's drives are all here but it didn't start by itself.");
+    startBanner.replaceChildren(h("div", { class: "note warn", style: "margin-bottom:12px" },
+      h("b", {}, t("Volume not available")), " ", text,
+      missing && c.how !== "no" ? " " + t("It runs without protection until the missing drive is replaced - use Repair afterwards.") : "",
+      c.how === "no" ? null : h("div", { style: "margin-top:8px" }, h("button", { class: "btn primary", onclick: async () => {
+        if (c.how === "force" && !confirm(t("Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards."))) return;
+        if (await act(() => API.post(`/api/storage/pools/${id}/start`, { force: c.how === "force" }), "Volume is back online")) reload();
+      } }, t("Bring back online")))));
+  }).catch(() => {});
   const pct = x.total ? Math.round((x.used / x.total) * 100) : 0;
   const cls = statusClass(x.status);
   const tol = { basic: "none", raid0: "none", raid1: "all but one drive", raid5: "1 drive", raid6: "2 drives", raid10: "1 drive per mirror pair", shr: "1 drive", shr2: "2 drives" }[x.raid];
@@ -396,6 +414,7 @@ async function poolDetail(p, id, go) {
             close(); go("overview");
           }, "danger"]]);
       } }, "Remove pool")),
+    startBanner,
     expandBanner,
     h("h3", { class: "section-title" }, "Info"),
     h("table", { class: "kv" },

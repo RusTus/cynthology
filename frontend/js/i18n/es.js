@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3886 entries.
+// Generated from the English UI strings (see i18n.js). 3894 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3885,5 +3885,13 @@ i18nAdd("es", {
 "uncompressed": "sin comprimir",
 "stereo": "estéreo",
 "track": "pista",
-"tracks": "pistas"
+"tracks": "pistas",
+"Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.": "Algunos discos de este grupo no se detectan, así que no puede iniciarse. Compruebe que cada disco está bien colocado y que sus cables de datos y alimentación están conectados, y reinicie el NAS. No se ha cambiado nada en los discos.",
+"This pool didn't start because some drives are a little behind the others - usually a drive was taken out and put back, or dropped off its cable for a moment. Bringing it back online takes them back in.": "Este grupo no se inició porque algunos discos van un poco por detrás de los demás: normalmente se sacó un disco y se volvió a poner, o perdió la conexión un momento. Volver a ponerlo en línea los vuelve a incluir.",
+"This pool's drives are all here but it didn't start by itself.": "Todos los discos de este grupo están presentes, pero no se inició por sí solo.",
+"Volume not available": "Volumen no disponible",
+"It runs without protection until the missing drive is replaced - use Repair afterwards.": "Funciona sin protección hasta que se sustituya el disco que falta; después use Reparar.",
+"Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "¿Volver a incluir los discos que van un poco por detrás e iniciar el grupo? Puede que haya que revisar los archivos escritos en los últimos minutos antes de que se cayeran: ejecute después la limpieza de datos.",
+"Bring back online": "Volver a poner en línea",
+"Volume is back online": "El volumen vuelve a estar en línea"
 });

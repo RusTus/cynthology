@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3851 entries.
+// Generated from the English UI strings (see i18n.js). 3859 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3850,5 +3850,13 @@ i18nAdd("de", {
 "mono": "Mono",
 "stereo": "Stereo",
 "track": "Spur",
-"tracks": "Spuren"
+"tracks": "Spuren",
+"Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.": "Einige Laufwerke dieses Pools werden nicht erkannt, daher kann er nicht starten. Prüfen Sie, ob jedes Laufwerk richtig sitzt und Daten- und Stromkabel angeschlossen sind, und starten Sie das NAS neu. An den Laufwerken wurde nichts verändert.",
+"This pool didn't start because some drives are a little behind the others - usually a drive was taken out and put back, or dropped off its cable for a moment. Bringing it back online takes them back in.": "Dieser Pool ist nicht gestartet, weil einige Laufwerke etwas hinter den anderen zurückliegen - meist wurde ein Laufwerk entfernt und wieder eingesetzt oder hat kurz die Verbindung verloren. Wieder online bringen nimmt sie wieder auf.",
+"This pool's drives are all here but it didn't start by itself.": "Die Laufwerke dieses Pools sind alle da, aber er ist nicht von selbst gestartet.",
+"Volume not available": "Volume nicht verfügbar",
+"It runs without protection until the missing drive is replaced - use Repair afterwards.": "Er läuft ohne Schutz, bis das fehlende Laufwerk ersetzt ist - danach Reparieren verwenden.",
+"Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "Die etwas zurückliegenden Laufwerke wieder aufnehmen und den Pool starten? Dateien aus den letzten Minuten vor dem Ausfall sollten geprüft werden - danach Datenbereinigung ausführen.",
+"Bring back online": "Wieder online bringen",
+"Volume is back online": "Volume ist wieder online"
 });
