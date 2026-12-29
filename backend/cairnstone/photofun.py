@@ -74,6 +74,59 @@ MODELS = {
     },
 }
 
+# The video model ("Film"): Wan 2.1 VACE 1.3B sees about 5 seconds at a time, so the frames match each other.
+WAN = f"{HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files"
+VIDEO_MODELS = {
+    "vace": {
+        "name": "Wan 2.1 VACE 1.3B", "licence": "Apache 2.0 (any use)", "card_gb": 8, "seconds": {"gpu": 150, "cpu": 14400},
+        "what": "A video model: changes about 5 seconds at a time, so frames match and nothing flickers. 16 frames a second, smoothed back to the video's own.",
+        "files": [
+            ("diffusion_models", "wan2.1_vace_1.3B_fp16.safetensors", f"{WAN}/diffusion_models/wan2.1_vace_1.3B_fp16.safetensors"),
+            ("loras", "Wan21_CausVid_bidirect2_T2V_1_3B_lora_rank32.safetensors",
+             f"{HF}/Kijai/WanVideo_comfy/resolve/main/Wan21_CausVid_bidirect2_T2V_1_3B_lora_rank32.safetensors"),
+            ("text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors", f"{WAN}/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+            ("vae", "wan_2.1_vae.safetensors", f"{WAN}/vae/wan_2.1_vae.safetensors"),
+        ],
+        "gb": 11.1,
+    },
+}
+FILM_FPS = 16                         # (Wan's own rate)
+CLIP = 81                             # frames it makes at once (4n+1): about 5 seconds
+OVERLAP = 8                           # each clip starts with the last frames of the one before, so they join up
+MAX_FILM_FRAMES = FILM_FPS * 3 * 3600  # (3 hours of tape)
+WAN_NEG = ("overexposed, static, blurry details, subtitles, still picture, worst quality, low quality, JPEG artifacts, ugly, "
+           "deformed, disfigured, extra fingers, poorly drawn hands, poorly drawn faces, fused fingers, messy background, "
+           "three legs, many people in the background, walking backwards")
+
+
+def _all_models() -> dict:
+    return {**MODELS, **VIDEO_MODELS}
+
+
+def film_size(aspect: float) -> tuple[int, int]:
+    """The size the video model works at (pure; unit tested): about 832x480 (its 480p), the video's shape, multiples of 16."""
+    aspect = min(max(aspect or 4 / 3, 0.5), 2.4)
+    area = 832 * 480
+    h = (area / aspect) ** 0.5
+    w = h * aspect
+    return max(16, round(w / 16) * 16), max(16, round(h / 16) * 16)
+
+
+def film_clips(n: int) -> list[tuple[int, int, int, int]]:
+    """Which frames each clip makes (pure; unit tested): (its first frame, how many frames it's given, how many of those at
+    the start are already made, how many new ones it makes).
+    After the first, each clip starts with OVERLAP frames already made; lengths are 4n+1 as the model needs."""
+    out, start = [], 0
+    while start < n:
+        lead = OVERLAP if out else 0
+        new = min(CLIP - lead, n - start)
+        length = lead + new
+        length += (1 - length) % 4                          # (up to the next 4n+1: the extra frames are thrown away)
+        out.append((start - lead, length, lead, new))
+        start += new
+    return out
+
+
 # "Finest" for videos: the 8-step Lightning add-on (twice the steps of the usual 4: cleaner fine detail). Fetched the first
 # time someone picks Finest.
 FINEST = ("loras", "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors",
@@ -117,7 +170,7 @@ def comfy_root() -> str:
 
 def have_model(key: str, root: str | None = None) -> bool:
     root = comfy_root() if root is None else root
-    return bool(root) and all(os.path.isfile(os.path.join(root, "models", sub, name)) for sub, name, _u in MODELS[key]["files"])
+    return bool(root) and all(os.path.isfile(os.path.join(root, "models", sub, name)) for sub, name, _u in _all_models()[key]["files"])
 
 
 def graphics_card() -> dict:
@@ -175,7 +228,7 @@ def download(key: str) -> None:
     root = comfy_root()
     st = _dl[key]
     try:
-        files_ = [(s, n, u) for s, n, u in MODELS[key]["files"] if not os.path.isfile(os.path.join(root, "models", s, n))]
+        files_ = [(s, n, u) for s, n, u in _all_models()[key]["files"] if not os.path.isfile(os.path.join(root, "models", s, n))]
         sizes: dict = {}
         for sub, name, url in files_:
             d = os.path.join(root, "models", sub)
@@ -195,17 +248,17 @@ def download(key: str) -> None:
 
 @router.post("/models/{key}")
 def get_model(key: str, _=Depends(require_admin)):
-    if key not in MODELS:
+    if key not in _all_models():
         raise HTTPException(404, "no such model")
     if not comfy_root():
         raise HTTPException(409, "install the Image generator app (ComfyUI) in Package Center first")
     with _dl_lock:
         if _dl.get(key, {}).get("busy"):
             return {"ok": True}
-        _dl[key] = {"done": 0, "total": int(MODELS[key]["gb"] * 1e9), "error": "", "busy": True}
+        _dl[key] = {"done": 0, "total": int(_all_models()[key]["gb"] * 1e9), "error": "", "busy": True}
     if DEV:
         _dl[key].update(busy=False, done=_dl[key]["total"])
-        for sub, name, _u in MODELS[key]["files"]:
+        for sub, name, _u in _all_models()[key]["files"]:
             os.makedirs(os.path.join(comfy_root(), "models", sub), exist_ok=True)
             open(os.path.join(comfy_root(), "models", sub, name), "a").close()
         return {"ok": True}
@@ -285,6 +338,59 @@ def graph_qwen(prompt: str, images: list[str], seed: int, steps: int = 4, mp: fl
     return g
 
 
+def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: int, w: int, h: int, length: int) -> dict:
+    """Wan 2.1 VACE 1.3B (with the CausVid add-on: 4 steps), as in ComfyUI's own video-to-video template: the clip's outlines
+    (edges) steer the motion, style (a frame already changed by the photo model; "" for none) the look, and before (frames
+    already made) are kept as they are at the start - so the clip carries straight on from the last one."""
+    k = len(before)
+    g = {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_vace_1.3B_fp16.safetensors", "weight_dtype": "default"}},
+        "lora": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["unet", 0], "strength_model": 0.7,
+                                                                 "lora_name": "Wan21_CausVid_bidirect2_T2V_1_3B_lora_rank32.safetensors"}},
+        "shift": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["lora", 0], "shift": 8.0}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["clip", 0]}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"text": WAN_NEG, "clip": ["clip", 0]}},
+        "video": {"class_type": "LoadVideo", "inputs": {"file": control}},
+        "parts": {"class_type": "GetVideoComponents", "inputs": {"video": ["video", 0]}},
+        "fit": {"class_type": "ImageScale", "inputs": {"image": ["parts", 0], "upscale_method": "lanczos", "width": w, "height": h, "crop": "center"}},
+        "blur": {"class_type": "ImageBlur", "inputs": {"image": ["fit", 0], "blur_radius": 2, "sigma": 1.0}},      # (tape noise isn't an edge)
+        "edges": {"class_type": "Canny", "inputs": {"image": ["blur", 0], "low_threshold": 0.2, "high_threshold": 0.5}},
+    }
+    vace = {"positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": w, "height": h, "length": length,
+            "batch_size": 1, "strength": 1.0, "control_video": ["edges", 0]}
+    if k:
+        # the frames already made, then the outlines of the rest; the mask says which is which (0: keep, 1: make)
+        for i, name in enumerate(before):
+            g[f"b{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
+            g[f"bb{i}"] = {"class_type": "ImageBatch", "inputs": {"image1": [f"bb{i - 1}" if i > 1 else "b0", 0], "image2": [f"b{i}", 0]}} if i else None
+        g = {n: v for n, v in g.items() if v}
+        last = f"bb{k - 1}" if k > 1 else "b0"
+        g["rest"] = {"class_type": "ImageFromBatch", "inputs": {"image": ["edges", 0], "batch_index": k, "length": length - k}}
+        g["control"] = {"class_type": "ImageBatch", "inputs": {"image1": [last, 0], "image2": ["rest", 0]}}
+        g["m0"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": w, "height": h}}
+        g["m1"] = {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": w, "height": h}}
+        g["i0"] = {"class_type": "MaskToImage", "inputs": {"mask": ["m0", 0]}}
+        g["i1"] = {"class_type": "MaskToImage", "inputs": {"mask": ["m1", 0]}}
+        g["r0"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["i0", 0], "amount": k}}
+        g["r1"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["i1", 0], "amount": length - k}}
+        g["masks"] = {"class_type": "ImageBatch", "inputs": {"image1": ["r0", 0], "image2": ["r1", 0]}}
+        g["mask"] = {"class_type": "ImageToMask", "inputs": {"image": ["masks", 0], "channel": "red"}}
+        vace.update(control_video=["control", 0], control_masks=["mask", 0])
+    if style:
+        g["style"] = {"class_type": "LoadImage", "inputs": {"image": style}}
+        vace["reference_image"] = ["style", 0]
+    g["vace"] = {"class_type": "WanVaceToVideo", "inputs": vace}
+    g["sample"] = {"class_type": "KSampler", "inputs": {"model": ["shift", 0], "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "uni_pc",
+                                                        "scheduler": "simple", "positive": ["vace", 0], "negative": ["vace", 1],
+                                                        "latent_image": ["vace", 2], "denoise": 1.0}}
+    g["trim"] = {"class_type": "TrimVideoLatent", "inputs": {"samples": ["sample", 0], "trim_amount": ["vace", 3]}}
+    g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["trim", 0], "vae": ["vae", 0]}}
+    g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "cyn-fun/film"}}
+    return g
+
+
 # ---------- talking to ComfyUI (on this NAS: never through a proxy) ----------
 
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -319,11 +425,11 @@ def comfy_up() -> bool:
         return False
 
 
-def _upload(data: bytes, name: str) -> str:
+def _upload(data: bytes, name: str, subfolder: str = "cyn-fun") -> str:
     boundary = secrets.token_hex(16)
     body = b"".join([
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n".encode(),
-        data, f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"subfolder\"\r\n\r\ncyn-fun".encode(),
+        data, f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"subfolder\"\r\n\r\n{subfolder}".encode(),
         f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n--{boundary}--\r\n".encode()])
     r = json.loads(_call("/upload/image", body, f"multipart/form-data; boundary={boundary}"))
     return (r.get("subfolder") + "/" if r.get("subfolder") else "") + r["name"]
@@ -391,11 +497,11 @@ def _save(j: dict, data: bytes) -> str:
         os.close(fd)
 
 
-def _tidy_comfy(uploaded: list[str], out: dict | None, pid: str) -> None:
-    """ComfyUI's copies of the photo and of the result, and its note of the job: gone."""
+def _tidy_comfy(uploaded: list[str], outs: list[dict], pid: str) -> None:
+    """ComfyUI's copies of the photo and of the results, and its note of the job: gone."""
     root = comfy_root()
     paths = [os.path.join(root, "input", u) for u in uploaded]
-    if out:
+    for out in outs:
         paths.append(os.path.join(root, "output", out.get("subfolder") or "", out.get("filename") or ""))
     for p in paths:
         if root and os.path.basename(p) and os.path.realpath(p).startswith(os.path.realpath(root) + os.sep):
@@ -415,18 +521,28 @@ def _edit(j: dict, sources: list[tuple[bytes, str]], seed: int) -> bytes:
     if DEV:
         return _dev_edit(j, sources)
     uploaded: list[str] = []
-    out = None
-    pid = ""
     try:
         for data, ext in sources:
             uploaded.append(_upload(data, f"{secrets.token_hex(8)}{ext}"))
         prompt, speed = j["prompt"], j.get("speed", "standard")
         if len(uploaded) > 1 and j.get("steady"):
             prompt += " Keep it consistent with the second picture: the same colours, style and details."
-        if j["model"] == "qwen":
+        model = j.get("photo_model") or j["model"]
+        if model == "qwen":
             graph = graph_qwen(prompt, uploaded, seed, 8 if speed == "finest" else 4, FASTER_MP if speed == "faster" else 0)
         else:
             graph = graph_klein(prompt, uploaded, seed, j.get("size"), FASTER_MP if speed == "faster" else 1.0)
+    except BaseException:
+        _tidy_comfy(uploaded, [], "")
+        raise
+    return _run_graph(j, graph, uploaded)[0]
+
+
+def _run_graph(j: dict, graph: dict, uploaded: list[str]) -> list[bytes]:
+    """Hand ComfyUI a graph and wait: every picture it saved, in order (ComfyUI's copies, and the uploads: gone)."""
+    outs: list[dict] = []
+    pid = ""
+    try:
         pid = json.loads(_call("/prompt", json.dumps({"prompt": graph, "client_id": "cynthology"}).encode()))["prompt_id"]
         j["state"] = "working"
         deadline = time.time() + 3 * 3600
@@ -446,23 +562,28 @@ def _edit(j: dict, sources: list[tuple[bytes, str]], seed: int) -> bytes:
                     raise RuntimeError("the Image generator failed: " + ("; ".join(msgs)[:300] or "no reason given"))
                 imgs = (h.get("outputs", {}).get("save") or {}).get("images") or []
                 if imgs:
-                    out = imgs[0]
+                    outs = imgs
                     break
                 if status.get("completed"):
                     raise RuntimeError("the Image generator finished without a picture")
             if time.time() > deadline:
                 raise RuntimeError("it took more than 3 hours - stopped")
             time.sleep(2)
-        q = urllib.parse.urlencode({"filename": out["filename"], "subfolder": out.get("subfolder", ""), "type": out.get("type", "output")})
-        return _call(f"/view?{q}", timeout=120)
+        got = []
+        for out in outs:
+            q = urllib.parse.urlencode({"filename": out["filename"], "subfolder": out.get("subfolder", ""), "type": out.get("type", "output")})
+            got.append(_call(f"/view?{q}", timeout=120))
+        return got
     finally:
-        _tidy_comfy(uploaded, out, pid)
+        _tidy_comfy(uploaded, outs, pid)
 
 
 def run_job(j: dict) -> None:
     try:
         if j.get("kind") == "batch":
             _run_batch(j)
+        elif j.get("kind") == "video" and j.get("speed") == "film":
+            _run_film(j)
         elif j.get("kind") == "video":
             _run_video(j)
         else:
@@ -683,27 +804,118 @@ def _run_video(j: dict) -> None:
         dfd = _many(j, [frame_name(i) for i in range(n)], frame)
         if j["failed_n"]:
             raise RuntimeError(f"{j['failed_n']} frame(s) didn't work out - start it again with the same words to make just those")
-        j["step"] = "video"
-        pfd = safepath.open_dir(j["root"], j["folder"])
-        tmp = safepath.tmp_name("fun") + ".mp4"
+        _assemble(j, dfd, vfd, fps, start, length, audio)
+    finally:
+        os.close(vfd)
+        if dfd >= 0:
+            os.close(dfd)
+
+
+def _assemble(j: dict, dfd: int, vfd: int, fps: float, start: float, length: float, audio: bool) -> None:
+    """The frames in dfd back into "<video> - <what>.mp4" next to the video, with its sound."""
+    j["step"] = "video"
+    pfd = safepath.open_dir(j["root"], j["folder"])
+    tmp = safepath.tmp_name("fun") + ".mp4"
+    try:
+        smooth_to = _src_fps(vfd) if j.get("smooth") else 0
+        r = subprocess.run(assemble_args(f"/proc/self/fd/{dfd}", fps, f"/proc/self/fd/{vfd}", start, length, audio,
+                                         f"/proc/self/fd/{pfd}/{tmp}", j.get("deflicker", False), smooth_to),
+                           capture_output=True, text=True, timeout=24 * 3600,
+                           pass_fds=(dfd, vfd, pfd))
+        if r.returncode != 0:
+            raise RuntimeError("couldn't put the video together: " + (r.stderr.strip()[-200:] or "ffmpeg failed"))
+        files._own_at(pfd, tmp, j["user"])
+        name = safepath.publish(pfd, tmp, pfd, f"{j['stem']} - {_slug(j['prompt'])}.mp4")
+    finally:
         try:
-            smooth_to = _src_fps(vfd) if j.get("smooth") else 0
-            r = subprocess.run(assemble_args(f"/proc/self/fd/{dfd}", fps, f"/proc/self/fd/{vfd}", start, length, audio,
-                                             f"/proc/self/fd/{pfd}/{tmp}", j.get("deflicker", False), smooth_to),
-                               capture_output=True, text=True, timeout=24 * 3600,
-                               pass_fds=(dfd, vfd, pfd))
-            if r.returncode != 0:
-                raise RuntimeError("couldn't put the video together: " + (r.stderr.strip()[-200:] or "ffmpeg failed"))
-            files._own_at(pfd, tmp, j["user"])
-            name = safepath.publish(pfd, tmp, pfd, f"{j['stem']} - {_slug(j['prompt'])}.mp4")
-        finally:
+            os.unlink(tmp, dir_fd=pfd)
+        except OSError:
+            pass
+        os.close(pfd)
+    j["result"] = j["folder_path"].rstrip("/") + "/" + name
+    j["state"] = "done"
+
+
+def _src_aspect(fd: int) -> float:
+    """The shape the video is shown at (width / height, with non-square pixels - VHS - taken into account)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,sample_aspect_ratio",
+                        "-of", "json", f"/proc/self/fd/{fd}"], capture_output=True, text=True, timeout=120, pass_fds=(fd,))
+    try:
+        st = (json.loads(r.stdout or "{}").get("streams") or [{}])[0]
+        a, _, b = (st.get("sample_aspect_ratio") or "1:1").partition(":")
+        sar = float(a) / float(b) if float(a) > 0 and float(b or 0) > 0 else 1.0
+        return st["width"] * sar / st["height"]
+    except (ValueError, KeyError, ZeroDivisionError, TypeError):
+        return 4 / 3
+
+
+def _film_clip(vfd: int, t: float, frames: int) -> bytes:
+    """frames frames of the video from t at the model's 16 a second (an mp4 to hand to ComfyUI); past the end: the last
+    frame held."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{t:.4f}", "-i", f"/proc/self/fd/{vfd}",
+                        "-an", "-vf", f"fps={FILM_FPS},tpad=stop_mode=clone:stop={CLIP}", "-frames:v", str(frames),
+                        "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                        "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "-"], capture_output=True, timeout=600, pass_fds=(vfd,))
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError("couldn't take that part of the video out (" + (r.stderr.decode("utf-8", "replace").strip()[-120:] or "nothing there") + ")")
+    return r.stdout
+
+
+def _run_film(j: dict) -> None:
+    """Film: the video model, about 5 seconds at a time. Each clip is given the outlines of what happens, a frame changed by
+    the photo model for the look (when there is one), and the last frames of the clip before, so it carries straight on."""
+    root, full = j["sources"][0]
+    vfd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)
+    dfd = -1
+    try:
+        dur, audio = _probe(vfd)
+        if dur <= 0:
+            raise RuntimeError("couldn't read the video")
+        start, length = j.get("start", 0.0), j.get("length", 0.0)
+        n = frame_count(dur, FILM_FPS, start, length)
+        if n < 1:
+            raise RuntimeError("there are no frames in that part of the video")
+        w, h = film_size(_src_aspect(vfd))
+        seed = j.get("seed") or secrets.randbelow(2**48)
+        dfd = _out_dir(j)
+        j.update(total=n, done=0, skipped=0, failed_n=0)
+        style = _read_at(dfd, "style.png")
+        if j.get("photo_model") and not style:
+            j["step"] = "style"                                 # (the look: the first frame, changed by the photo model)
+            style = _edit(j, [_frame_at(vfd, start)], seed)
+            _write_at(dfd, "style.png", style, j["user"])
+        j["step"] = "frames"
+        for first, frames, lead, new in film_clips(n):
+            if j.get("cancel"):
+                raise InterruptedError
+            names = [frame_name(first + lead + i) for i in range(new)]
+            if all(_exists_at(dfd, x) for x in names):
+                j["skipped"] += new
+                j["done"] += new
+                continue
+            before = [_read_at(dfd, frame_name(first + i)) for i in range(lead)]
+            if not all(before):
+                raise RuntimeError("frames from the clip before are missing - delete the frames folder to start again")
+            uploaded: list[str] = []
             try:
-                os.unlink(tmp, dir_fd=pfd)
-            except OSError:
-                pass
-            os.close(pfd)
-        j["result"] = j["folder_path"].rstrip("/") + "/" + name
-        j["state"] = "done"
+                uploaded.append(_upload(_film_clip(vfd, start + first / FILM_FPS, frames), f"cyn-film-{secrets.token_hex(8)}.mp4", ""))
+                before_names = [_upload(b, f"{secrets.token_hex(8)}.png") for b in before]
+                uploaded += before_names
+                style_name = ""
+                if style:
+                    style_name = _upload(style, f"{secrets.token_hex(8)}.png")
+                    uploaded.append(style_name)
+            except BaseException:
+                _tidy_comfy(uploaded, [], "")
+                raise
+            j["state"] = "working"
+            outs = _run_graph(j, graph_vace(j["prompt"], uploaded[0], style_name, before_names, seed, w, h, frames), uploaded)
+            if len(outs) < lead + new:
+                raise RuntimeError(f"the video model gave {len(outs)} frames, not {lead + new}")
+            for name, data in zip(names, outs[lead:lead + new]):
+                _write_at(dfd, name, data, j["user"])
+            j["done"] += new
+        _assemble(j, dfd, vfd, FILM_FPS, start, length, audio)
     finally:
         os.close(vfd)
         if dfd >= 0:
@@ -802,7 +1014,7 @@ class VideoBody(BaseModel):
     start: float = Field(0, ge=0)
     length: float = Field(0, ge=0)                  # (0: to the end)
     model: str = Field("", pattern=r"^(klein|qwen)?$")
-    speed: str = Field("standard", pattern=r"^(finest|standard|faster)$")
+    speed: str = Field("standard", pattern=r"^(finest|standard|faster|film)$")     # (film: the video model)
     steady: bool = False                            # show it the frame it just made, so the next one matches
     deflicker: bool = False
     smooth: bool = False                            # in-between frames up to the video's own rate
@@ -820,12 +1032,15 @@ def overview(user=Depends(FILES_USER)):
                   "have": have[k], "download": {x: y for x, y in _dl.get(k, {}).items()}} for k, m in MODELS.items()}
     with _cv:
         mine = [_public(_jobs[i]) for i in _order if _jobs[i]["owner"] == user["user"]]
-    return {"installed": bool(root), "running": bool(root) and comfy_up(), "card": card, "models": models,
+    video = {k: {"name": m["name"], "what": m["what"], "licence": m["licence"], "gb": m["gb"], "card_gb": m["card_gb"], "seconds": m["seconds"],
+                 "have": have_model(k, root), "download": {x: y for x, y in _dl.get(k, {}).items()}} for k, m in VIDEO_MODELS.items()}
+    return {"installed": bool(root), "running": bool(root) and comfy_up(), "card": card, "models": models, "video_models": video,
+            "film": {"fps": FILM_FPS, "clip": CLIP, "overlap": OVERLAP},
             "suggested": suggest(card, have), "ideas": IDEAS, "jobs": mine[-20:], "admin": bool(user.get("admin"))}
 
 
 def _job_base(user: dict, model: str, prompt: str, share: dict, folder: str, folder_path: str, stem: str) -> dict:
-    m = MODELS[model]
+    m = _all_models()[model]
     return {"id": secrets.token_hex(6), "owner": user["user"], "user": user, "state": "waiting", "prompt": prompt.strip(),
             "model": model, "error": "", "result": "", "added": time.time(), "started": 0, "finished": 0,
             "root": os.path.realpath(share["path"]), "folder": folder, "folder_path": folder_path, "stem": stem,
@@ -944,8 +1159,19 @@ def video_info(path: str, user=Depends(FILES_USER)):
 @router.post("/video")
 def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
     """A video, frame by frame: split at fps, each frame changed the same way (into "<video> - <what> (frames, 8 fps)/"),
-    then put back together with the sound ("<video> - <what>.mp4", next to it)."""
-    model = _ready_model(body.model)
+    then put back together with the sound ("<video> - <what>.mp4", next to it). speed "film": the video model instead,
+    about 5 seconds at a time at 16 frames a second (its look from a frame changed by the photo model, when there is one)."""
+    film = body.speed == "film"
+    if film:
+        if not comfy_root():
+            raise HTTPException(409, "install the Image generator app (ComfyUI) in Package Center first")
+        if not have_model("vace"):
+            raise HTTPException(409, f"{VIDEO_MODELS['vace']['name']} isn't on the NAS yet")
+        have = {k: have_model(k) for k in MODELS}
+        photo_model = body.model if body.model and have.get(body.model) else suggest(graphics_card(), have)
+        model, body.fps = "vace", float(FILM_FPS)
+    else:
+        model = _ready_model(body.model)
     share, full = files.resolve(user, body.path)
     if not full.lower().endswith(VIDEO_EXT) or not os.path.isfile(full):
         raise HTTPException(415, "that isn't a video")
@@ -962,12 +1188,17 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
     n = frame_count(dur, body.fps, body.start, body.length)
     if n < 1:
         raise HTTPException(400, "there are no frames in that part of the video")
-    if n > MAX_FRAMES:
+    if n > (MAX_FILM_FRAMES if film else MAX_FRAMES):
+        if film:
+            raise HTTPException(413, "that's more than 3 hours - pick a shorter part")
         raise HTTPException(413, f"that's {n} frames - {MAX_FRAMES} at most: pick fewer frames a second, or a shorter part")
     stem = os.path.splitext(os.path.basename(full))[0]
     speed = body.speed if (body.speed != "finest" or model == "qwen") else "standard"
     j = _job_base(user, model, body.prompt, share, os.path.dirname(full), folder_path, stem)
-    j["estimate"] = round(j["estimate"] * speed_factor(speed, body.steady))
+    if film:            # (estimate: per frame - a clip makes CLIP - OVERLAP new ones)
+        j.update(estimate=max(1, round(j["estimate"] / (CLIP - OVERLAP))), photo_model=photo_model, steady=False)
+    else:
+        j["estimate"] = round(j["estimate"] * speed_factor(speed, body.steady))
     # (Finest and Faster paint differently - other sizes, other detail: their frames get a folder of their own)
     tag = f" [{speed}]" if speed != "standard" else ""
     name = f"{stem} - {_slug(body.prompt)}{tag} (frames, {body.fps:g} fps)"   # (the rate on the folder: Make a video reads it back)
@@ -975,7 +1206,7 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
         name = f"{stem} - {_slug(body.prompt)} (frames)"                    # (one started before the rate was on the name: carry on in it)
     j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
              fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames",
-             speed=speed, steady=body.steady, deflicker=body.deflicker, smooth=body.smooth)
+             speed=speed, steady=body.steady and not film, deflicker=body.deflicker, smooth=body.smooth)
     return _add(j)
 
 

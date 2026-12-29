@@ -503,3 +503,91 @@ def test_the_api_for_many(api):
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 60, "length": 0}).status_code == 200
     r = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "a", "fps": 8})
     assert r.status_code == 422
+
+
+def test_film_sizes_and_clips():
+    assert photofun.film_size(4 / 3) == (736, 544) and photofun.film_size(16 / 9) == (848, 480)
+    assert all(v % 16 == 0 for v in photofun.film_size(0.56))
+    c = photofun.film_clips(81)
+    assert c == [(0, 81, 0, 81)]
+    c = photofun.film_clips(200)
+    assert c[0] == (0, 81, 0, 81) and c[1] == (73, 81, 8, 73)
+    first, frames, lead, new = c[-1]
+    assert lead == 8 and first + lead + new == 200 and (frames - 1) % 4 == 0 and frames >= lead + new
+    assert sum(x[3] for x in c) == 200
+    assert photofun.film_clips(3) == [(0, 5, 0, 3)]
+
+
+def test_film_graph():
+    g = photofun.graph_vace("make it a cartoon", "cyn-film-a.mp4", "cyn-fun/s.png", [], 5, 720, 544, 81)
+    _links_ok(g)
+    v = g["vace"]["inputs"]
+    assert v["control_video"] == ["edges", 0] and v["reference_image"] == ["style", 0] and "control_masks" not in v
+    assert v["length"] == 81 and v["width"] == 720 and g["sample"]["inputs"]["steps"] == 4 and g["save"]["class_type"] == "SaveImage"
+    g = photofun.graph_vace("make it a cartoon", "cyn-film-a.mp4", "", [f"cyn-fun/{i}.png" for i in range(8)], 5, 720, 544, 81)
+    _links_ok(g)
+    v = g["vace"]["inputs"]
+    assert "reference_image" not in v and v["control_video"] == ["control", 0] and v["control_masks"] == ["mask", 0]
+    assert g["control"]["inputs"]["image1"] == ["bb7", 0] and g["bb1"]["inputs"]["image1"] == ["b0", 0]
+    assert g["rest"]["inputs"]["batch_index"] == 8 and g["rest"]["inputs"]["length"] == 73
+    assert g["r0"]["inputs"]["amount"] == 8 and g["r1"]["inputs"]["amount"] == 73
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
+def test_a_film_carries_on_clip_to_clip(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setattr(photofun, "DEV", False)
+    folder = tmp_path / "videos"
+    folder.mkdir()
+    src = folder / "Tape.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30000/1001:d=7", "-f", "lavfi", "-i",
+                    "sine=f=440:r=48000:d=7", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)], check=True)
+    png = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=736x544", "-frames:v", "1", "-f", "image2pipe",
+                          "-vcodec", "png", "-"], capture_output=True, check=True).stdout
+    uploads, graphs = [], []
+    monkeypatch.setattr(photofun, "_upload", lambda data, name, sub="cyn-fun": uploads.append((name, sub, data[:8])) or (f"{sub}/{name}" if sub else name))
+    monkeypatch.setattr(photofun, "_edit", lambda j, sources, seed: png)
+
+    def fake_graph(j, g, uploaded):
+        graphs.append(g)
+        return [png] * g["vace"]["inputs"]["length"]
+    monkeypatch.setattr(photofun, "_run_graph", fake_graph)
+    j = {"id": "f1", "owner": "alice", "user": {"user": "alice"}, "state": "starting", "prompt": "cartoon", "model": "vace",
+         "photo_model": "klein", "error": "", "result": "", "added": time.time(), "root": str(folder), "folder": str(folder),
+         "folder_path": "/videos", "stem": "Tape", "kind": "video", "fps": 16.0, "start": 0.0, "length": 0.0,
+         "out_name": "Tape - cartoon [film] (frames, 16 fps)", "sources": [(str(folder), str(src))], "speed": "film", "smooth": True}
+    again = dict(j)
+    photofun.run_job(j)
+    assert j["state"] == "done", j["error"]
+    frames = folder / "Tape - cartoon [film] (frames, 16 fps)"
+    n = photofun.frame_count(7.0, 16)
+    assert sorted(x for x in os.listdir(frames) if x.startswith("frame_")) == [photofun.frame_name(i) for i in range(n)]
+    assert (frames / "style.png").exists() and len(graphs) == 2
+    assert "control_masks" not in graphs[0]["vace"]["inputs"] and graphs[1]["vace"]["inputs"]["control_masks"] == ["mask", 0]
+    assert graphs[0]["vace"]["inputs"]["width"] == 736 and graphs[1]["style"]["inputs"]["image"].startswith("cyn-fun/")
+    assert uploads[0][0].startswith("cyn-film-") and uploads[0][1] == "" and uploads[0][2][4:8] == b"ftyp"   # (an mp4, at the top)
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,r_frame_rate", "-of", "csv=p=0",
+                        str(folder / "Tape - cartoon.mp4")], capture_output=True, text=True)
+    assert "video,2997/100" in r.stdout and "audio" in r.stdout
+    # again: nothing to make, it just puts the video back together
+    graphs.clear()
+    j = again
+    photofun.run_job(j)
+    assert j["state"] == "done" and not graphs and j["skipped"] == n, j["error"]
+
+
+def test_the_api_for_film(api):
+    c, cr = api
+    root = cr.parent / "photos"
+    (root / "Family" / "clip.mp4").write_bytes(b"\x00")
+    r = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "speed": "film"})
+    assert r.status_code == 409 and "VACE" in r.json()["detail"]
+    for key in ("vace", "klein"):
+        for sub, name, _u in photofun._all_models()[key]["files"]:
+            os.makedirs(cr / "models" / sub, exist_ok=True)
+            (cr / "models" / sub / name).write_bytes(b"")
+    assert c.get("/api/photofun").json()["video_models"]["vace"]["have"] is True
+    v = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "speed": "film", "fps": 8}).json()
+    assert v["model"] == "vace" and v["fps"] == 16 and v["total"] == 960 and v["out"] == "/photos/Family/clip - make it a cartoon [film] (frames, 16 fps)"
+    assert photofun._jobs[v["id"]]["photo_model"] == "klein"
+    photofun._jobs[v["id"]]["state"] = "done"

@@ -3983,5 +3983,10 @@
 "Even out flicker - smooths brightness and small details that jump from frame to frame": "Suavizar el parpadeo - iguala el brillo y los pequeños detalles que saltan de un fotograma a otro",
 "Smooth motion - make the in-between frames, back up to the video's own": "Movimiento fluido - crear los fotogramas intermedios, para volver a los",
 "Getting the Finest add-on (once)": "Descargando el complemento Lo más fino (una sola vez)",
-"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Menos fotogramas por segundo: mucho más rápido (8-12 va bien) - Movimiento fluido, más abajo, rellena los fotogramas intermedios. 24-30: cada fotograma es una imagen nueva - lento, y con algo de parpadeo. Prueba primero unos segundos."
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Menos fotogramas por segundo: mucho más rápido (8-12 va bien) - Movimiento fluido, más abajo, rellena los fotogramas intermedios. 24-30: cada fotograma es una imagen nueva - lento, y con algo de parpadeo. Prueba primero unos segundos.",
+"Film - the video model (Wan VACE): changes about 5 seconds at a time, so frames match and don't flicker": "Película - el modelo de vídeo (Wan VACE): cambia unos 5 segundos a la vez, así los fotogramas encajan y no parpadean",
+"For changes that don't flicker, there's also a video model (Wan VACE 1.3B, free): it changes about 5 seconds at a time instead of frame by frame.": "Para cambios sin parpadeo también hay un modelo de vídeo (Wan VACE 1.3B, gratuito): cambia unos 5 segundos a la vez en lugar de fotograma a fotograma.",
+"Downloading…": "Descargando…",
+"Downloading the video model - about 11 GB. Open this again when it's done.": "Descargando el modelo de vídeo - unos 11 GB. Vuelve a abrir esto cuando termine.",
+"Changing the first frame - the video model takes its look from it…": "Cambiando el primer fotograma - el modelo de vídeo toma su aspecto de él…"
 }

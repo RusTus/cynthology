@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3851 entries.
+// Generated from the English UI strings (see i18n.js). 3856 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3850,5 +3850,10 @@ i18nAdd("fr", {
 "Even out flicker - smooths brightness and small details that jump from frame to frame": "Atténuer le scintillement - lisse la luminosité et les petits détails qui sautent d'une image à l'autre",
 "Smooth motion - make the in-between frames, back up to the video's own": "Mouvement fluide - créer les images intermédiaires, pour revenir aux",
 "Getting the Finest add-on (once)": "Téléchargement du module Le plus fin (une seule fois)",
-"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Moins d'images par seconde : beaucoup plus rapide (8-12, c'est bien) - Mouvement fluide, plus bas, crée les images intermédiaires. 24-30 : chaque image est une nouvelle image - lent, et un peu de scintillement. Essayez d'abord quelques secondes."
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Moins d'images par seconde : beaucoup plus rapide (8-12, c'est bien) - Mouvement fluide, plus bas, crée les images intermédiaires. 24-30 : chaque image est une nouvelle image - lent, et un peu de scintillement. Essayez d'abord quelques secondes.",
+"Film - the video model (Wan VACE): changes about 5 seconds at a time, so frames match and don't flicker": "Film - le modèle vidéo (Wan VACE) : change environ 5 secondes à la fois, pour que les images s'accordent et ne scintillent pas",
+"For changes that don't flicker, there's also a video model (Wan VACE 1.3B, free): it changes about 5 seconds at a time instead of frame by frame.": "Pour des changements sans scintillement, il existe aussi un modèle vidéo (Wan VACE 1.3B, gratuit) : il change environ 5 secondes à la fois au lieu d'image par image.",
+"Downloading…": "Téléchargement…",
+"Downloading the video model - about 11 GB. Open this again when it's done.": "Téléchargement du modèle vidéo - environ 11 Go. Rouvrez ceci quand c'est terminé.",
+"Changing the first frame - the video model takes its look from it…": "Modification de la première image - le modèle vidéo en reprend le style…"
 });
