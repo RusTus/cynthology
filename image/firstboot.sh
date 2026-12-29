@@ -33,9 +33,13 @@ if ! grep -qE '^(auto|allow-hotplug) +[^l]' /etc/network/interfaces 2>/dev/null;
       [ -d "$n/wireless" ] && continue        # (Wi-Fi isn't supported)
       [ "$(cat "$n/type" 2>/dev/null)" = 1 ] || continue
       printf '\n# Wired port %s\nallow-hotplug %s\niface %s inet dhcp\n' "$name" "$name" "$name"
-      log "port $name: DHCP"
+      log "port $name: DHCP" >&2              # (stdout is the file being written)
+      UP="${UP:-} $name"
     done
   } > /etc/network/interfaces.new && mv /etc/network/interfaces.new /etc/network/interfaces
+  # (the ports were announced before this file had them - "allow-hotplug" only acts on that announcement:
+  #  bring them up now, as later starts will by themselves)
+  for name in ${UP:-}; do systemctl --no-block start "ifup@$name.service" 2>/dev/null || true; done
 fi
 
 mkdir -p "$(dirname "$DONE")"
