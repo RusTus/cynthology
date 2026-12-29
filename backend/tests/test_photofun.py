@@ -45,6 +45,20 @@ def test_qwen_graph():
     assert g["sample"]["inputs"]["model"] == ["lora", 0] and g["sample"]["inputs"]["steps"] == 4
 
 
+def test_finest_and_faster_graphs():
+    g = photofun.graph_qwen("make it snow", ["cyn-fun/a.jpg"], 3, steps=8)
+    _links_ok(g)
+    assert g["sample"]["inputs"]["steps"] == 8 and g["lora"]["inputs"]["lora_name"] == photofun.FINEST[1]
+    g = photofun.graph_qwen("make it snow", ["cyn-fun/a.jpg", "cyn-fun/b.jpg"], 3, mp=photofun.FASTER_MP)
+    _links_ok(g)
+    assert g["scale0"]["class_type"] == "ImageScaleToTotalPixels" and g["scale0"]["inputs"]["megapixels"] == 0.4
+    assert g["scale1"]["class_type"] == "FluxKontextImageScale" and g["latent"]["inputs"]["pixels"] == ["scale0", 0]
+    g = photofun.graph_klein("make it snow", ["cyn-fun/a.jpg"], 3, mp=0.4)
+    assert g["scale0"]["inputs"]["megapixels"] == 0.4
+    assert photofun.speed_factor("standard") == 1 and photofun.speed_factor("faster") < 0.5 < 1.5 < photofun.speed_factor("finest")
+    assert photofun.speed_factor("standard", steady=True) == 1.3
+
+
 def test_which_model_and_how_long():
     assert photofun.suggest({"gb": 6}, {"klein": True, "qwen": True}) == "klein"
     assert photofun.suggest({"gb": 16}, {"klein": True, "qwen": True}) == "qwen"
@@ -341,6 +355,18 @@ def test_frames_and_names():
     assert a[a.index("-framerate") + 1] == "8" and "/f/frame_%05d.png" in a and a[a.index("-ss") + 1] == "2" and a[a.index("-t") + 1] == "3"
     assert "1:a:0" in a and a[-1] == "/o.mp4"
     assert "-map" not in photofun.assemble_args("/f", 12.5, "/v.mp4", 0, 0, False, "/o.mp4")
+    assert "deflicker" not in " ".join(a) and "minterpolate" not in " ".join(a) and a[a.index("-r") + 1] == "8"
+
+
+def test_smoothing_and_deflicker_when_putting_it_back():
+    a = photofun.assemble_args("/f", 8, "/v.mp4", 0, 0, True, "/o.mp4", deflicker=True, smooth_to=29.97)
+    vf = a[a.index("-vf") + 1]
+    assert vf.index("deflicker") < vf.index("atadenoise") < vf.index("minterpolate=fps=29.97") < vf.index("format=yuv420p")
+    assert a[a.index("-r") + 1] == "29.97" and a[a.index("-framerate") + 1] == "8"
+    a = photofun.assemble_args("/f", 30, "/v.mp4", 0, 0, False, "/o.mp4", smooth_to=29.97)     # (already as smooth: nothing made up)
+    assert "minterpolate" not in a[a.index("-vf") + 1] and a[a.index("-r") + 1] == "30"
+    assert photofun.rate_of("30000/1001") == 29.97 and photofun.rate_of("25/1") == 25 and photofun.rate_of("0/0") == 0
+    assert photofun.rate_of("") == 0 and photofun.rate_of("90000/1") == 0
 
 
 def test_a_batch_into_a_new_folder_and_carrying_on(tmp_path, comfy):
@@ -417,6 +443,31 @@ def test_a_video_frame_by_frame(tmp_path, monkeypatch):
     assert not [n for n in os.listdir(folder) if n.startswith(".")]
 
 
+def test_a_steady_smooth_video(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setattr(photofun, "DEV", False)
+    folder = tmp_path / "videos"
+    folder.mkdir()
+    src = folder / "Tape.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30000/1001:d=2", "-c:v", "libx264", str(src)], check=True)
+    seen = []
+
+    def fake_edit(j, sources, seed):
+        seen.append(len(sources))
+        return sources[0][0]
+    monkeypatch.setattr(photofun, "_edit", fake_edit)
+    j = {"id": "v2", "owner": "alice", "user": {"user": "alice"}, "state": "starting", "prompt": "cartoon", "model": "klein",
+         "error": "", "result": "", "added": time.time(), "root": str(folder), "folder": str(folder), "folder_path": "/videos",
+         "stem": "Tape", "kind": "video", "fps": 5.0, "start": 0.0, "length": 0.0, "out_name": "Tape - cartoon [faster] (frames, 5 fps)",
+         "sources": [(str(folder), str(src))], "speed": "faster", "steady": True, "deflicker": True, "smooth": True}
+    photofun.run_job(j)
+    assert j["state"] == "done", j["error"]
+    assert seen == [1] + [2] * 9                          # (each after the first also sees the one before it)
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0",
+                        str(folder / "Tape - cartoon.mp4")], capture_output=True, text=True)
+    assert r.stdout.strip() == "2997/100"                 # (back to the tape's own rate)
+
+
 def test_the_api_for_many(api):
     c, cr = api
     for sub, name, _u in photofun.MODELS["klein"]["files"]:
@@ -438,6 +489,14 @@ def test_the_api_for_many(api):
     v = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 12, "start": 10, "length": 5}).json()
     assert v["kind"] == "video" and v["total"] == 60 and v["fps"] == 12 and v["out"] == "/photos/Family/clip - make it a cartoon (frames, 12 fps)"
     photofun._jobs[v["id"]]["state"] = "done"
+    f = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 8, "speed": "finest",
+                                             "smooth": True}).json()        # (only klein here: Finest is a Qwen thing)
+    assert f["speed"] == "standard" and f["out"] == "/photos/Family/clip - make it a cartoon (frames, 8 fps)"
+    photofun._jobs[f["id"]]["state"] = "done"
+    f = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 8, "speed": "faster"}).json()
+    assert f["out"] == "/photos/Family/clip - make it a cartoon [faster] (frames, 8 fps)" and f["estimate"] < v["estimate"]
+    photofun._jobs[f["id"]]["state"] = "done"
+    assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it", "speed": "turbo"}).status_code == 422
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/Dad.jpg", "prompt": "make it a cartoon"}).status_code == 415
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 0}).status_code == 422
     assert c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 60, "length": 0}).status_code == 200

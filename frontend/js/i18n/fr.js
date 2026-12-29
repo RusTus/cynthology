@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3841 entries.
+// Generated from the English UI strings (see i18n.js). 3851 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3840,5 +3840,15 @@ i18nAdd("fr", {
 "It runs without protection until the missing drive is replaced - use Repair afterwards.": "Il fonctionne sans protection jusqu'au remplacement du disque manquant - utilisez ensuite Réparer.",
 "Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "Réintégrer les disques un peu en retard et démarrer le pool ? Les fichiers écrits dans les dernières minutes avant leur sortie peuvent nécessiter une vérification - lancez ensuite le nettoyage des données.",
 "Bring back online": "Remettre en ligne",
-"Volume is back online": "Le volume est de nouveau en ligne"
+"Volume is back online": "Le volume est de nouveau en ligne",
+"Finest - Qwen, 8 steps: cleanest detail, about twice as long (0.85 GB add-on, fetched once)": "Le plus fin - Qwen, 8 étapes : détails les plus nets, environ deux fois plus long (module de 0,85 Go, téléchargé une fois)",
+"Standard - Qwen, 4 steps": "Standard - Qwen, 4 étapes",
+"Faster - Qwen at about the tape's own size: about twice as quick": "Plus rapide - Qwen à peu près à la taille de la cassette : environ deux fois plus vite",
+"Quick - FLUX.2 klein: less exact at following what you asked": "Rapide - FLUX.2 klein : suit la demande moins précisément",
+"Quickest - FLUX.2 klein at about the tape's own size": "Le plus rapide - FLUX.2 klein à peu près à la taille de la cassette",
+"Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)": "Garder les images semblables - chaque image voit aussi la précédente, donc moins de scintillement (environ un tiers plus lent ; essayez d'abord quelques secondes)",
+"Even out flicker - smooths brightness and small details that jump from frame to frame": "Atténuer le scintillement - lisse la luminosité et les petits détails qui sautent d'une image à l'autre",
+"Smooth motion - make the in-between frames, back up to the video's own": "Mouvement fluide - créer les images intermédiaires, pour revenir aux",
+"Getting the Finest add-on (once)": "Téléchargement du module Le plus fin (une seule fois)",
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Moins d'images par seconde : beaucoup plus rapide (8-12, c'est bien) - Mouvement fluide, plus bas, crée les images intermédiaires. 24-30 : chaque image est une nouvelle image - lent, et un peu de scintillement. Essayez d'abord quelques secondes."
 });

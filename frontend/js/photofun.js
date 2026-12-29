@@ -270,8 +270,23 @@ async function photoFunManyDialog(what, label, video) {
   const ideas = h("div", { class: "fun-ideas" }, ...d.ideas.filter((x) => !/\bhim\b|\bus\b/.test(x)).map((x) => h("button", { class: "chip", onclick: () => { ask.value = t(x); ask.focus(); } }, t(x))));
   const have = Object.entries(d.models).filter(([, m]) => m.have);
   const line = h("div", { class: "muted", style: "font-size:12px" });
-  const pickModel = have.length > 1 ? h("label", {}, t("AI model"), h("select", { onchange: (e) => { model = e.target.value; sum(); } },
+  // videos: one Speed choice (which model, how carefully) instead of the model list
+  let speed = "standard";
+  const speeds = [];
+  if (d.models.qwen?.have) speeds.push(["qwen", "finest", t("Finest - Qwen, 8 steps: cleanest detail, about twice as long (0.85 GB add-on, fetched once)")],
+    ["qwen", "standard", t("Standard - Qwen, 4 steps")], ["qwen", "faster", t("Faster - Qwen at about the tape's own size: about twice as quick")]);
+  if (d.models.klein?.have) speeds.push(["klein", "standard", t("Quick - FLUX.2 klein: less exact at following what you asked")],
+    ["klein", "faster", t("Quickest - FLUX.2 klein at about the tape's own size")]);
+  const pickSpeed = video && speeds.length > 1 ? h("label", {}, t("Speed"), h("select", { onchange: (e) => { [model, speed] = e.target.value.split(":"); sum(); } },
+    ...speeds.map(([m, sp, txt]) => h("option", { value: `${m}:${sp}`, selected: m === model && sp === "standard" }, txt)))) : null;
+  const pickModel = !video && have.length > 1 ? h("label", {}, t("AI model"), h("select", { onchange: (e) => { model = e.target.value; sum(); } },
     ...have.map(([k, m]) => h("option", { value: k, selected: k === model }, `${m.name} - ${t(m.what)}`)))) : null;
+  const tick = (on, text, tip) => { const c = h("input", { type: "checkbox", checked: on, onchange: () => sum() }); return [c, h("label", { style: "display:flex;gap:8px;align-items:flex-start", title: tip || "" }, c, h("span", {}, text))]; };
+  const vfps = info?.fps || 0;
+  const [steady, steadyRow] = tick(false, t("Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)"));
+  const [deflicker, deflickerRow] = tick(true, t("Even out flicker - smooths brightness and small details that jump from frame to frame"));
+  const [smooth, smoothRow] = tick(true, `${t("Smooth motion - make the in-between frames, back up to the video's own")} ${vfps ? +vfps.toFixed(2) : ""} ${t("frames a second")}`);
+  const factor = () => (video ? ({ finest: 1.9, faster: 0.45 }[speed] || 1) * (steady.checked ? 1.3 : 1) : 1);
   const num = (v, min, max, step) => h("input", { type: "number", value: v, min, max, step, style: "width:100%", oninput: () => sum() });
   const fps = num(8, 0.5, 60, 0.5);
   const dur = info?.duration || 0;
@@ -287,7 +302,8 @@ async function photoFunManyDialog(what, label, video) {
     return Math.floor(span().length * Math.max(0.5, +fps.value || 8) + 1e-6);
   };
   const sum = () => {
-    const n = count(), each = funPerPicture(d, model);
+    const n = count(), each = Math.max(1, Math.round(funPerPicture(d, model) * factor()));
+    if (smoothRow) smoothRow.style.display = vfps && vfps > (+fps.value || 8) ? "flex" : "none";
     line.textContent = `${n.toLocaleString()} ${t(video ? "frames" : "pictures")} × ${t("about")} ${funTime(each)} = ${t("about")} ${funLong(n * each)}` +
       (d.card && d.card.name ? ` · ${d.card.name}` : ` · ${t("no graphics card - on the processor")}`);
     line.style.color = n > 20000 ? "var(--bad, #e5484d)" : "";
@@ -303,12 +319,12 @@ async function photoFunManyDialog(what, label, video) {
       h("label", {}, t("Frames a second"), fps), h("label", {}, t("Start at"), from), h("label", {}, t("End at"), to)),
     h("div", { class: "muted", style: "font-size:12px" },
       `${t("Video length")}: ${funClock(dur)}. ${t("Times like 1:25 or 85 (seconds); leave End empty for the whole video.")} ` +
-      t("Fewer frames a second: much quicker, and a hand-drawn, stop-motion look (8-12 is good). 24-30: smooth, but every frame is a new picture - expect some flicker. Try a few seconds first."))) : null;
+      t("Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first."))) : null;
   sum();
   const close = modal(title, h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
     funRunning(d, () => close()),
     h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
-    ask, funTips(), ideas, videoBits, pickModel, line,
+    ask, funTips(), ideas, videoBits, pickSpeed, pickModel, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
     h("div", { class: "muted", style: "font-size:12px" }, video
       ? t("Each frame is changed the same way, then put back together with the sound: \"<video> - <what you asked>.mp4\" next to it. The frames are kept too, in a folder next to it. Stopped? Ask again with the same words - it carries on where it stopped.")
       : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))), [
@@ -317,11 +333,12 @@ async function photoFunManyDialog(what, label, video) {
       if (ask.value.trim().length < 2) return ask.focus();
       if (video && (funSecs(from.value) === null || funSecs(to.value) === null)) return toast(t("Write the times like 1:25 or 85"));
       if (video && !count()) return toast(t("The end is before the start"));
-      const long = count() * funPerPicture(d, model);
+      const long = count() * funPerPicture(d, model) * factor();
       if (long > 86400 && !confirm(`${t("This will take about")} ${funLong(long)}. ${t("Start it anyway? You can stop it any time.")}`)) return;
       try {
         const j = video
-          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model })
+          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model, speed,
+              steady: steady.checked, deflicker: deflicker.checked, smooth: smooth.checked && vfps > (+fps.value || 8) })
           : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model });
         close();
         photoFunProgress(j);
@@ -348,6 +365,7 @@ function photoFunProgress(j) {
     const what = t(j.kind === "video" ? "Frame" : "Picture");
     if (j.state === "waiting") status.textContent = `${t("Waiting for its turn")} (${j.ahead} ${t("ahead")})`;
     else if (j.step === "video" && j.state !== "done") status.textContent = t("Putting the video back together…");
+    else if (j.step === "getting" && j.state !== "done") status.textContent = `${t("Getting the Finest add-on (once)")}… ${j.get_total ? Math.floor((j.got / j.get_total) * 100) : 0}%`;
     else if (j.state === "starting" || j.state === "working") status.textContent = `${what} ${Math.min(done + 1, total).toLocaleString()} ${t("of")} ${total.toLocaleString()} · ${t("about")} ${funLong((total - done) * (j.estimate || 20))} ${t("left")}`;
     note.textContent = [j.skipped ? `${j.skipped} ${t("already made - kept")}` : "", j.failed_n ? `${j.failed_n} ${t("didn't work out")}: ${j.error}` : ""].filter(Boolean).join(" · ");
     if (j.state === "done") {

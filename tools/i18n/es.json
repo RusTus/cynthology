@@ -3973,5 +3973,15 @@
 "It runs without protection until the missing drive is replaced - use Repair afterwards.": "Funciona sin protección hasta que se sustituya el disco que falta; después use Reparar.",
 "Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "¿Volver a incluir los discos que van un poco por detrás e iniciar el grupo? Puede que haya que revisar los archivos escritos en los últimos minutos antes de que se cayeran: ejecute después la limpieza de datos.",
 "Bring back online": "Volver a poner en línea",
-"Volume is back online": "El volumen vuelve a estar en línea"
+"Volume is back online": "El volumen vuelve a estar en línea",
+"Finest - Qwen, 8 steps: cleanest detail, about twice as long (0.85 GB add-on, fetched once)": "Lo más fino - Qwen, 8 pasos: el detalle más limpio, aproximadamente el doble de tiempo (complemento de 0,85 GB, se descarga una vez)",
+"Standard - Qwen, 4 steps": "Estándar - Qwen, 4 pasos",
+"Faster - Qwen at about the tape's own size: about twice as quick": "Más rápido - Qwen a más o menos el tamaño de la cinta: aproximadamente el doble de rápido",
+"Quick - FLUX.2 klein: less exact at following what you asked": "Rápido - FLUX.2 klein: sigue lo que pediste con menos exactitud",
+"Quickest - FLUX.2 klein at about the tape's own size": "Lo más rápido - FLUX.2 klein a más o menos el tamaño de la cinta",
+"Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)": "Mantener los fotogramas parecidos - cada fotograma también ve el anterior, así hay menos parpadeo (un tercio más lento; prueba primero unos segundos)",
+"Even out flicker - smooths brightness and small details that jump from frame to frame": "Suavizar el parpadeo - iguala el brillo y los pequeños detalles que saltan de un fotograma a otro",
+"Smooth motion - make the in-between frames, back up to the video's own": "Movimiento fluido - crear los fotogramas intermedios, para volver a los",
+"Getting the Finest add-on (once)": "Descargando el complemento Lo más fino (una sola vez)",
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Menos fotogramas por segundo: mucho más rápido (8-12 va bien) - Movimiento fluido, más abajo, rellena los fotogramas intermedios. 24-30: cada fotograma es una imagen nueva - lento, y con algo de parpadeo. Prueba primero unos segundos."
 }

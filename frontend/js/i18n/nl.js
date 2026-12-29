@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3830 entries.
+// Generated from the English UI strings (see i18n.js). 3840 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3829,5 +3829,15 @@ i18nAdd("nl", {
 "It runs without protection until the missing drive is replaced - use Repair afterwards.": "Hij draait zonder bescherming tot de ontbrekende schijf vervangen is - gebruik daarna Herstellen.",
 "Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "De schijven die iets achterlopen weer opnemen en de pool starten? Bestanden uit de laatste minuten voordat ze wegvielen moeten mogelijk gecontroleerd worden - voer daarna Gegevens opschonen uit.",
 "Bring back online": "Weer online brengen",
-"Volume is back online": "Volume is weer online"
+"Volume is back online": "Volume is weer online",
+"Finest - Qwen, 8 steps: cleanest detail, about twice as long (0.85 GB add-on, fetched once)": "Fijnst - Qwen, 8 stappen: het schoonste detail, ongeveer twee keer zo lang (aanvulling van 0,85 GB, één keer opgehaald)",
+"Standard - Qwen, 4 steps": "Standaard - Qwen, 4 stappen",
+"Faster - Qwen at about the tape's own size: about twice as quick": "Sneller - Qwen op ongeveer het formaat van de band: ongeveer twee keer zo snel",
+"Quick - FLUX.2 klein: less exact at following what you asked": "Vlot - FLUX.2 klein: volgt je vraag minder precies",
+"Quickest - FLUX.2 klein at about the tape's own size": "Snelst - FLUX.2 klein op ongeveer het formaat van de band",
+"Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)": "Beelden gelijk houden - elk beeld ziet ook het vorige, dus minder flikkering (ongeveer een derde trager; probeer eerst een paar seconden)",
+"Even out flicker - smooths brightness and small details that jump from frame to frame": "Flikkering gladstrijken - egaliseert helderheid en kleine details die van beeld tot beeld verspringen",
+"Smooth motion - make the in-between frames, back up to the video's own": "Vloeiende beweging - de tussenbeelden maken, terug naar de eigen",
+"Getting the Finest add-on (once)": "De aanvulling voor Fijnst wordt opgehaald (eenmalig)",
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Minder beelden per seconde: veel sneller (8-12 is goed) - Vloeiende beweging hieronder vult de beelden ertussen aan. 24-30: elk beeld is een nieuwe afbeelding - traag, en reken op wat flikkering. Probeer eerst een paar seconden."
 });

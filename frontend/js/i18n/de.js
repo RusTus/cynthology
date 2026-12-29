@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3859 entries.
+// Generated from the English UI strings (see i18n.js). 3869 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3858,5 +3858,15 @@ i18nAdd("de", {
 "It runs without protection until the missing drive is replaced - use Repair afterwards.": "Er läuft ohne Schutz, bis das fehlende Laufwerk ersetzt ist - danach Reparieren verwenden.",
 "Take the drives that are a little behind back in and start the pool? Files written in the last minutes before they dropped out may need checking - run Data scrubbing afterwards.": "Die etwas zurückliegenden Laufwerke wieder aufnehmen und den Pool starten? Dateien aus den letzten Minuten vor dem Ausfall sollten geprüft werden - danach Datenbereinigung ausführen.",
 "Bring back online": "Wieder online bringen",
-"Volume is back online": "Volume ist wieder online"
+"Volume is back online": "Volume ist wieder online",
+"Finest - Qwen, 8 steps: cleanest detail, about twice as long (0.85 GB add-on, fetched once)": "Am feinsten - Qwen, 8 Schritte: sauberste Details, etwa doppelt so lange (0,85-GB-Zusatz, einmal geladen)",
+"Standard - Qwen, 4 steps": "Standard - Qwen, 4 Schritte",
+"Faster - Qwen at about the tape's own size: about twice as quick": "Schneller - Qwen in etwa der Größe des Bands: etwa doppelt so schnell",
+"Quick - FLUX.2 klein: less exact at following what you asked": "Zügig - FLUX.2 klein: setzt die Anweisung weniger genau um",
+"Quickest - FLUX.2 klein at about the tape's own size": "Am schnellsten - FLUX.2 klein in etwa der Größe des Bands",
+"Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)": "Bilder ähnlich halten - jedes Bild sieht auch das vorherige, also weniger Flackern (etwa ein Drittel langsamer; erst ein paar Sekunden probieren)",
+"Even out flicker - smooths brightness and small details that jump from frame to frame": "Flackern ausgleichen - glättet Helligkeit und kleine Details, die von Bild zu Bild springen",
+"Smooth motion - make the in-between frames, back up to the video's own": "Flüssige Bewegung - die Zwischenbilder erzeugen, zurück auf die eigenen",
+"Getting the Finest add-on (once)": "Der Zusatz für Am feinsten wird geladen (einmalig)",
+"Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first.": "Weniger Bilder pro Sekunde: viel schneller (8-12 ist gut) - Flüssige Bewegung unten füllt die Bilder dazwischen auf. 24-30: jedes Bild ist ein neues Bild - langsam, und etwas Flackern ist zu erwarten. Erst ein paar Sekunden probieren."
 });

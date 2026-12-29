@@ -74,6 +74,21 @@ MODELS = {
     },
 }
 
+# "Finest" for videos: the 8-step Lightning add-on (twice the steps of the usual 4: cleaner fine detail). Fetched the first
+# time someone picks Finest.
+FINEST = ("loras", "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors",
+          f"{HF}/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors")
+FINEST_GB = 0.85
+SPEEDS = ("finest", "standard", "faster")
+FASTER_MP = 0.4                       # "Faster" paints at about this many megapixels (VHS is 0.35): about the tape's own size
+
+
+def speed_factor(speed: str, steady: bool = False) -> float:
+    """How much longer (or shorter) one frame takes than a usual picture (pure; unit tested)."""
+    f = {"finest": 1.9, "faster": 0.45}.get(speed, 1.0)
+    return round(f * (1.3 if steady else 1.0), 3)
+
+
 IDEAS = [
     "Put a cowboy hat on him",
     "Make it look like a watercolour painting",
@@ -200,7 +215,7 @@ def get_model(key: str, _=Depends(require_admin)):
 
 # ---------- the pictures ComfyUI is asked to make (its "API format": node id -> class and inputs) ----------
 
-def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int] | None = None) -> dict:
+def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int] | None = None, mp: float = 1.0) -> dict:
     """FLUX.2 klein 4B (distilled: 4 steps). images: the uploaded photos (none: a picture from words, size w x h)."""
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-fp8.safetensors", "weight_dtype": "default"}},
@@ -216,7 +231,7 @@ def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int]
         for i, name in enumerate(images):
             g[f"load{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
             g[f"scale{i}"] = {"class_type": "ImageScaleToTotalPixels",
-                              "inputs": {"image": [f"load{i}", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 1}}
+                              "inputs": {"image": [f"load{i}", 0], "upscale_method": "lanczos", "megapixels": mp, "resolution_steps": 1}}
             g[f"lat{i}"] = {"class_type": "VAEEncode", "inputs": {"pixels": [f"scale{i}", 0], "vae": ["vae", 0]}}
             g[f"rpos{i}"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": pos, "latent": [f"lat{i}", 0]}}
             g[f"rneg{i}"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": neg, "latent": [f"lat{i}", 0]}}
@@ -235,14 +250,16 @@ def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int]
     return g
 
 
-def graph_qwen(prompt: str, images: list[str], seed: int) -> dict:
-    """Qwen-Image-Edit 2511 with its Lightning add-on (4 steps), as in ComfyUI's own template."""
+def graph_qwen(prompt: str, images: list[str], seed: int, steps: int = 4, mp: float = 0) -> dict:
+    """Qwen-Image-Edit 2511 with its Lightning add-on (4 steps, or 8 for Finest), as in ComfyUI's own template.
+    mp: paint the first picture at about this many megapixels (0: the usual, about 1)."""
+    lora = FINEST[1] if steps == 8 else "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2511_fp8mixed.safetensors", "weight_dtype": "default"}},
         "shift": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["unet", 0], "shift": 3.1}},
         "norm": {"class_type": "CFGNorm", "inputs": {"model": ["shift", 0], "strength": 1.0}},
         "lora": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["norm", 0], "strength_model": 1.0,
-                                                                 "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"}},
+                                                                 "lora_name": lora}},
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
     }
@@ -251,13 +268,16 @@ def graph_qwen(prompt: str, images: list[str], seed: int) -> dict:
     for i, name in enumerate(images[:3]):
         g[f"load{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
         g[f"scale{i}"] = {"class_type": "FluxKontextImageScale", "inputs": {"image": [f"load{i}", 0]}}
+        if i == 0 and mp:
+            g["scale0"] = {"class_type": "ImageScaleToTotalPixels",
+                           "inputs": {"image": ["load0", 0], "upscale_method": "lanczos", "megapixels": mp, "resolution_steps": 16}}
         enc_pos[f"image{i + 1}"] = enc_neg[f"image{i + 1}"] = [f"scale{i}", 0]
     g["pos"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": enc_pos}
     g["neg"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": enc_neg}
     g["mpos"] = {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["pos", 0], "reference_latents_method": "index_timestep_zero"}}
     g["mneg"] = {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["neg", 0], "reference_latents_method": "index_timestep_zero"}}
     g["latent"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["scale0", 0], "vae": ["vae", 0]}}
-    g["sample"] = {"class_type": "KSampler", "inputs": {"model": ["lora", 0], "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
+    g["sample"] = {"class_type": "KSampler", "inputs": {"model": ["lora", 0], "seed": seed, "steps": steps, "cfg": 1.0, "sampler_name": "euler",
                                                         "scheduler": "simple", "positive": ["mpos", 0], "negative": ["mneg", 0],
                                                         "latent_image": ["latent", 0], "denoise": 1.0}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}}
@@ -319,7 +339,7 @@ _worker_started = False
 
 def _public(j: dict) -> dict:
     keys = ("id", "state", "prompt", "model", "error", "result", "added", "started", "finished", "source_name", "estimate",
-            "kind", "done", "total", "skipped", "failed_n", "out", "fps", "step")
+            "kind", "done", "total", "skipped", "failed_n", "out", "fps", "step", "speed", "got", "get_total")
     out = {k: j.get(k) for k in keys}
     out["ahead"] = sum(1 for i in _order if _jobs[i]["state"] == "waiting" and _jobs[i]["added"] < j["added"]) if j["state"] == "waiting" else 0
     return out
@@ -400,10 +420,13 @@ def _edit(j: dict, sources: list[tuple[bytes, str]], seed: int) -> bytes:
     try:
         for data, ext in sources:
             uploaded.append(_upload(data, f"{secrets.token_hex(8)}{ext}"))
+        prompt, speed = j["prompt"], j.get("speed", "standard")
+        if len(uploaded) > 1 and j.get("steady"):
+            prompt += " Keep it consistent with the second picture: the same colours, style and details."
         if j["model"] == "qwen":
-            graph = graph_qwen(j["prompt"], uploaded, seed)
+            graph = graph_qwen(prompt, uploaded, seed, 8 if speed == "finest" else 4, FASTER_MP if speed == "faster" else 0)
         else:
-            graph = graph_klein(j["prompt"], uploaded, seed, j.get("size"))
+            graph = graph_klein(prompt, uploaded, seed, j.get("size"), FASTER_MP if speed == "faster" else 1.0)
         pid = json.loads(_call("/prompt", json.dumps({"prompt": graph, "client_id": "cynthology"}).encode()))["prompt_id"]
         j["state"] = "working"
         deadline = time.time() + 3 * 3600
@@ -509,7 +532,7 @@ def _write_at(dfd: int, name: str, data: bytes, user: dict) -> None:
 
 
 def _many(j: dict, names: list[str], make) -> int:
-    """Each name not already in the folder: make(i) -> picture bytes. Several failing in a row: stop."""
+    """Each name not already in the folder: make(i, folder fd) -> picture bytes. Several failing in a row: stop."""
     dfd = _out_dir(j)
     try:
         j.update(total=len(names), done=0, skipped=0, failed_n=0)
@@ -522,7 +545,7 @@ def _many(j: dict, names: list[str], make) -> int:
                 j["done"] += 1
                 continue
             try:
-                _write_at(dfd, name, make(i), j["user"])
+                _write_at(dfd, name, make(i, dfd), j["user"])
                 row = 0
             except InterruptedError:
                 raise
@@ -543,7 +566,7 @@ def _run_batch(j: dict) -> None:
     seed = j.get("seed") or secrets.randbelow(2**48)
     srcs = j["sources"]
     names = [os.path.splitext(os.path.basename(full))[0] + ".png" for _r, full in srcs]
-    dfd = _many(j, names, lambda i: _edit(j, [_read_photo(*srcs[i])], seed))
+    dfd = _many(j, names, lambda i, _d: _edit(j, [_read_photo(*srcs[i])], seed))
     os.close(dfd)
     j["result"] = j["out"]
     j["state"] = "done"
@@ -559,6 +582,27 @@ def _probe(fd: int) -> tuple[float, bool]:
         return 0.0, False
 
 
+def _src_fps(fd: int) -> float:
+    """The video's own frame rate (0: not known)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,r_frame_rate",
+                        "-of", "json", f"/proc/self/fd/{fd}"], capture_output=True, text=True, timeout=120, pass_fds=(fd,))
+    try:
+        st = (json.loads(r.stdout or "{}").get("streams") or [{}])[0]
+    except ValueError:
+        return 0.0
+    return rate_of(st.get("avg_frame_rate", "")) or rate_of(st.get("r_frame_rate", ""))
+
+
+def rate_of(text: str) -> float:
+    """ "30000/1001" -> 29.97; "0/0", "" -> 0 (pure; unit tested)."""
+    try:
+        a, _, b = (text or "").partition("/")
+        v = float(a) / float(b or 1)
+    except (ValueError, ZeroDivisionError):
+        return 0.0
+    return round(v, 3) if 0 < v <= 240 else 0.0
+
+
 def _frame_at(fd: int, t: float) -> tuple[bytes, str]:
     r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{t:.4f}", "-i", f"/proc/self/fd/{fd}",
                         "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, timeout=300, pass_fds=(fd,))
@@ -567,15 +611,49 @@ def _frame_at(fd: int, t: float) -> tuple[bytes, str]:
     return r.stdout, ".png"
 
 
-def assemble_args(frames_dir: str, fps: float, video: str, start: float, length: float, audio: bool, out: str) -> list[str]:
-    """The changed frames back into a video, with the original's sound for the same stretch (pure; unit tested)."""
+def assemble_args(frames_dir: str, fps: float, video: str, start: float, length: float, audio: bool, out: str,
+                  deflicker: bool = False, smooth_to: float = 0) -> list[str]:
+    """The changed frames back into a video, with the original's sound for the same stretch (pure; unit tested).
+    deflicker: even out what changes from frame to frame (brightness, then small details that come and go);
+    smooth_to: make the in-between frames up to this rate (the video's own), so motion is smooth again."""
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-framerate", f"{fps:g}",
            "-i", os.path.join(frames_dir, "frame_%05d.png")]
     if audio:
         cmd += ["-ss", f"{start:g}", *(["-t", f"{length:g}"] if length > 0 else []), "-i", video, "-map", "0:v", "-map", "1:a:0",
                 "-c:a", "aac", "-b:a", "192k", "-shortest"]
-    return cmd + ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-                  "-r", f"{fps:g}", "-movflags", "+faststart", "-f", "mp4", out]
+    vf, rate = [], fps
+    if deflicker:
+        vf += ["deflicker=size=5:mode=pm", "atadenoise=s=5"]
+    if smooth_to > fps:
+        vf.append(f"minterpolate=fps={smooth_to:g}:mi_mode=mci:mc_mode=obmc:me_mode=bidir")
+        rate = smooth_to
+    vf += ["scale=trunc(iw/2)*2:trunc(ih/2)*2", "format=yuv420p"]
+    return cmd + ["-vf", ",".join(vf), "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                  "-r", f"{rate:g}", "-movflags", "+faststart", "-f", "mp4", out]
+
+
+def _read_at(dfd: int, name: str) -> bytes:
+    try:
+        f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+    except OSError:
+        return b""
+    with os.fdopen(f, "rb") as fh:
+        return fh.read(MAX_SOURCE)
+
+
+def _get_finest(j: dict) -> None:
+    """The 8-step add-on, the first time Finest is used (0.85 GB)."""
+    root = comfy_root()
+    sub, name, url = FINEST
+    dest = os.path.join(root, "models", sub, name)
+    if DEV or os.path.isfile(dest):
+        return
+    j["step"] = "getting"
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+
+    def progress(done, total):
+        j["got"], j["get_total"] = done, total
+    _fetch(url, dest, progress)
 
 
 def _run_video(j: dict) -> None:
@@ -591,16 +669,28 @@ def _run_video(j: dict) -> None:
         if n < 1:
             raise RuntimeError("there are no frames in that part of the video")
         seed = j.get("seed") or secrets.randbelow(2**48)
+        if j.get("speed") == "finest" and j["model"] == "qwen":
+            _get_finest(j)
         j["step"] = "frames"
-        dfd = _many(j, [frame_name(i) for i in range(n)], lambda i: _edit(j, [_frame_at(vfd, start + i / fps)], seed))
+
+        def frame(i: int, d: int) -> bytes:
+            srcs = [_frame_at(vfd, start + i / fps)]
+            if j.get("steady") and i > 0:
+                prev = _read_at(d, frame_name(i - 1))         # (the one just made: "keep it like this")
+                if prev:
+                    srcs.append((prev, ".png"))
+            return _edit(j, srcs, seed)
+        dfd = _many(j, [frame_name(i) for i in range(n)], frame)
         if j["failed_n"]:
             raise RuntimeError(f"{j['failed_n']} frame(s) didn't work out - start it again with the same words to make just those")
         j["step"] = "video"
         pfd = safepath.open_dir(j["root"], j["folder"])
         tmp = safepath.tmp_name("fun") + ".mp4"
         try:
+            smooth_to = _src_fps(vfd) if j.get("smooth") else 0
             r = subprocess.run(assemble_args(f"/proc/self/fd/{dfd}", fps, f"/proc/self/fd/{vfd}", start, length, audio,
-                                             f"/proc/self/fd/{pfd}/{tmp}"), capture_output=True, text=True, timeout=6 * 3600,
+                                             f"/proc/self/fd/{pfd}/{tmp}", j.get("deflicker", False), smooth_to),
+                               capture_output=True, text=True, timeout=24 * 3600,
                                pass_fds=(dfd, vfd, pfd))
             if r.returncode != 0:
                 raise RuntimeError("couldn't put the video together: " + (r.stderr.strip()[-200:] or "ffmpeg failed"))
@@ -712,6 +802,10 @@ class VideoBody(BaseModel):
     start: float = Field(0, ge=0)
     length: float = Field(0, ge=0)                  # (0: to the end)
     model: str = Field("", pattern=r"^(klein|qwen)?$")
+    speed: str = Field("standard", pattern=r"^(finest|standard|faster)$")
+    steady: bool = False                            # show it the frame it just made, so the next one matches
+    deflicker: bool = False
+    smooth: bool = False                            # in-between frames up to the video's own rate
 
 
 SHAPES = {"square": (1024, 1024), "landscape": (1216, 832), "portrait": (832, 1216)}
@@ -837,13 +931,14 @@ def video_info(path: str, user=Depends(FILES_USER)):
     if not full.lower().endswith(VIDEO_EXT) or not os.path.isfile(full):
         raise HTTPException(415, "that isn't a video")
     if DEV:
-        return {"duration": 60.0, "audio": True}
+        return {"duration": 60.0, "audio": True, "fps": 29.97}
     fd = safepath.open_file(os.path.realpath(share["path"]), full, os.O_RDONLY | os.O_NONBLOCK)
     try:
         dur, audio = _probe(fd)
+        fps = _src_fps(fd)
     finally:
         os.close(fd)
-    return {"duration": dur, "audio": audio}
+    return {"duration": dur, "audio": audio, "fps": fps}
 
 
 @router.post("/video")
@@ -870,12 +965,17 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
     if n > MAX_FRAMES:
         raise HTTPException(413, f"that's {n} frames - {MAX_FRAMES} at most: pick fewer frames a second, or a shorter part")
     stem = os.path.splitext(os.path.basename(full))[0]
+    speed = body.speed if (body.speed != "finest" or model == "qwen") else "standard"
     j = _job_base(user, model, body.prompt, share, os.path.dirname(full), folder_path, stem)
-    name = f"{stem} - {_slug(body.prompt)} (frames, {body.fps:g} fps)"   # (the rate on the folder: Make a video reads it back)
-    if os.path.isdir(os.path.join(os.path.dirname(full), f"{stem} - {_slug(body.prompt)} (frames)")):
+    j["estimate"] = round(j["estimate"] * speed_factor(speed, body.steady))
+    # (Finest and Faster paint differently - other sizes, other detail: their frames get a folder of their own)
+    tag = f" [{speed}]" if speed != "standard" else ""
+    name = f"{stem} - {_slug(body.prompt)}{tag} (frames, {body.fps:g} fps)"   # (the rate on the folder: Make a video reads it back)
+    if not tag and os.path.isdir(os.path.join(os.path.dirname(full), f"{stem} - {_slug(body.prompt)} (frames)")):
         name = f"{stem} - {_slug(body.prompt)} (frames)"                    # (one started before the rate was on the name: carry on in it)
     j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
-             fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames")
+             fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames",
+             speed=speed, steady=body.steady, deflicker=body.deflicker, smooth=body.smooth)
     return _add(j)
 
 
