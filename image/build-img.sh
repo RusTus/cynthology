@@ -83,6 +83,9 @@ echo "$VERSION" > "$MNT/opt/cairnstone-src/VERSION"
 git -C "$ROOT" rev-parse HEAD > "$MNT/opt/cairnstone-src/COMMIT" 2>/dev/null || true
 cp /etc/resolv.conf "$MNT/etc/resolv.conf"
 in_root env CYN_CHROOT=1 bash /opt/cairnstone-src/install.sh
+# (install.sh set up the BUILD machine's network ports: the box's own are found on its first start)
+printf 'source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n' > "$MNT/etc/network/interfaces"
+rm -f "$MNT"/etc/network/interfaces.cyn-*
 install -m 755 "$ROOT/image/firstboot.sh" "$MNT/usr/lib/cairnstone/firstboot"
 install -m 644 "$ROOT/image/cairnstone-firstboot.service" "$MNT/etc/systemd/system/cairnstone-firstboot.service"
 in_root systemctl enable cairnstone-firstboot.service
