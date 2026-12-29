@@ -3988,5 +3988,8 @@
 "For changes that don't flicker, there's also a video model (Wan VACE 1.3B, free): it changes about 5 seconds at a time instead of frame by frame.": "Pour des changements sans scintillement, il existe aussi un modèle vidéo (Wan VACE 1.3B, gratuit) : il change environ 5 secondes à la fois au lieu d'image par image.",
 "Downloading…": "Téléchargement…",
 "Downloading the video model - about 11 GB. Open this again when it's done.": "Téléchargement du modèle vidéo - environ 11 Go. Rouvrez ceci quand c'est terminé.",
-"Changing the first frame - the video model takes its look from it…": "Modification de la première image - le modèle vidéo en reprend le style…"
+"Changing the first frame - the video model takes its look from it…": "Modification de la première image - le modèle vidéo en reprend le style…",
+"How much to repaint": "Quelle part repeindre",
+"Stay close to the original - cleaned up, nothing made up": "Rester proche de l'original - nettoyé, rien d'inventé",
+"Repaint fully - most detail, may invent things": "Tout repeindre - le plus de détails, peut inventer des choses"
 }

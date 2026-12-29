@@ -268,7 +268,7 @@ def get_model(key: str, _=Depends(require_admin)):
 
 # ---------- the pictures ComfyUI is asked to make (its "API format": node id -> class and inputs) ----------
 
-def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int] | None = None, mp: float = 1.0) -> dict:
+def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int] | None = None, mp: float = 1.0, change: float = 1.0) -> dict:
     """FLUX.2 klein 4B (distilled: 4 steps). images: the uploaded photos (none: a picture from words, size w x h)."""
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-fp8.safetensors", "weight_dtype": "default"}},
@@ -295,15 +295,19 @@ def graph_klein(prompt: str, images: list[str], seed: int, size: tuple[int, int]
         w, h = size or (1024, 1024)
     g["sigmas"] = {"class_type": "Flux2Scheduler", "inputs": {"steps": 4, "width": w, "height": h}}
     g["empty"] = {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}}
+    sigmas, start = ["sigmas", 0], ["empty", 0]
+    if images and change < 1:          # (start from the photo itself, only partly repainted: shapes stay where they are)
+        g["split"] = {"class_type": "SplitSigmasDenoise", "inputs": {"sigmas": ["sigmas", 0], "denoise": change}}
+        sigmas, start = ["split", 1], ["lat0", 0]
     g["guider"] = {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": pos, "negative": neg, "cfg": 1.0}}
     g["sample"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0],
-                                                                     "sigmas": ["sigmas", 0], "latent_image": ["empty", 0]}}
+                                                                     "sigmas": sigmas, "latent_image": start}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}}
     g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "cyn-fun/out"}}
     return g
 
 
-def graph_qwen(prompt: str, images: list[str], seed: int, steps: int = 4, mp: float = 0) -> dict:
+def graph_qwen(prompt: str, images: list[str], seed: int, steps: int = 4, mp: float = 0, change: float = 1.0) -> dict:
     """Qwen-Image-Edit 2511 with its Lightning add-on (4 steps, or 8 for Finest), as in ComfyUI's own template.
     mp: paint the first picture at about this many megapixels (0: the usual, about 1)."""
     lora = FINEST[1] if steps == 8 else "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
@@ -332,13 +336,14 @@ def graph_qwen(prompt: str, images: list[str], seed: int, steps: int = 4, mp: fl
     g["latent"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["scale0", 0], "vae": ["vae", 0]}}
     g["sample"] = {"class_type": "KSampler", "inputs": {"model": ["lora", 0], "seed": seed, "steps": steps, "cfg": 1.0, "sampler_name": "euler",
                                                         "scheduler": "simple", "positive": ["mpos", 0], "negative": ["mneg", 0],
-                                                        "latent_image": ["latent", 0], "denoise": 1.0}}
+                                                        "latent_image": ["latent", 0], "denoise": change}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}}
     g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "cyn-fun/out"}}
     return g
 
 
-def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: int, w: int, h: int, length: int) -> dict:
+def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: int, w: int, h: int, length: int,
+               change: float = 1.0) -> dict:
     """Wan 2.1 VACE 1.3B (with the CausVid add-on: 4 steps), as in ComfyUI's own video-to-video template: the clip's outlines
     (edges) steer the motion, style (a frame already changed by the photo model; "" for none) the look, and before (frames
     already made) are kept as they are at the start - so the clip carries straight on from the last one."""
@@ -356,7 +361,9 @@ def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: i
         "parts": {"class_type": "GetVideoComponents", "inputs": {"video": ["video", 0]}},
         "fit": {"class_type": "ImageScale", "inputs": {"image": ["parts", 0], "upscale_method": "lanczos", "width": w, "height": h, "crop": "center"}},
         "blur": {"class_type": "ImageBlur", "inputs": {"image": ["fit", 0], "blur_radius": 2, "sigma": 1.0}},      # (tape noise isn't an edge)
-        "edges": {"class_type": "Canny", "inputs": {"image": ["blur", 0], "low_threshold": 0.2, "high_threshold": 0.5}},
+        # (staying closer: fainter outlines count too, so more of the original's shapes are held on to)
+        "edges": {"class_type": "Canny", "inputs": {"image": ["blur", 0], "low_threshold": round(0.1 + 0.1 * change, 3),
+                                                    "high_threshold": round(0.3 + 0.2 * change, 3)}},
     }
     vace = {"positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": w, "height": h, "length": length,
             "batch_size": 1, "strength": 1.0, "control_video": ["edges", 0]}
@@ -529,9 +536,9 @@ def _edit(j: dict, sources: list[tuple[bytes, str]], seed: int) -> bytes:
             prompt += " Keep it consistent with the second picture: the same colours, style and details."
         model = j.get("photo_model") or j["model"]
         if model == "qwen":
-            graph = graph_qwen(prompt, uploaded, seed, 8 if speed == "finest" else 4, FASTER_MP if speed == "faster" else 0)
+            graph = graph_qwen(prompt, uploaded, seed, 8 if speed == "finest" else 4, FASTER_MP if speed == "faster" else 0, j.get("change", 1.0))
         else:
-            graph = graph_klein(prompt, uploaded, seed, j.get("size"), FASTER_MP if speed == "faster" else 1.0)
+            graph = graph_klein(prompt, uploaded, seed, j.get("size"), FASTER_MP if speed == "faster" else 1.0, j.get("change", 1.0))
     except BaseException:
         _tidy_comfy(uploaded, [], "")
         raise
@@ -909,7 +916,7 @@ def _run_film(j: dict) -> None:
                 _tidy_comfy(uploaded, [], "")
                 raise
             j["state"] = "working"
-            outs = _run_graph(j, graph_vace(j["prompt"], uploaded[0], style_name, before_names, seed, w, h, frames), uploaded)
+            outs = _run_graph(j, graph_vace(j["prompt"], uploaded[0], style_name, before_names, seed, w, h, frames, j.get("change", 1.0)), uploaded)
             if len(outs) < lead + new:
                 raise RuntimeError(f"the video model gave {len(outs)} frames, not {lead + new}")
             for name, data in zip(names, outs[lead:lead + new]):
@@ -992,6 +999,7 @@ class FunBody(BaseModel):
     prompt: str = Field(..., min_length=2, max_length=1000)
     path2: str = Field("", max_length=4096)          # (another photo to take something from: "put the dog from picture 2 in")
     model: str = Field("", pattern=r"^(klein|qwen)?$")
+    change: float = Field(1.0, ge=0.3, le=1.0)      # how much of each picture is repainted (less: stays closer to the original)
 
 
 class MakeBody(BaseModel):
@@ -1005,6 +1013,7 @@ class ManyBody(BaseModel):
     folder: str = Field("", max_length=4096)                                 # or: every photo in this folder
     prompt: str = Field(..., min_length=2, max_length=1000)
     model: str = Field("", pattern=r"^(klein|qwen)?$")
+    change: float = Field(1.0, ge=0.3, le=1.0)      # how much of each picture is repainted (less: stays closer to the original)
 
 
 class VideoBody(BaseModel):
@@ -1018,6 +1027,7 @@ class VideoBody(BaseModel):
     steady: bool = False                            # show it the frame it just made, so the next one matches
     deflicker: bool = False
     smooth: bool = False                            # in-between frames up to the video's own rate
+    change: float = Field(1.0, ge=0.3, le=1.0)      # how much of each picture is repainted (less: stays closer to the original)
 
 
 SHAPES = {"square": (1024, 1024), "landscape": (1216, 832), "portrait": (832, 1216)}
@@ -1070,7 +1080,7 @@ def have_fun(body: FunBody, user=Depends(FILES_USER)):
         sources.append((os.path.realpath(share2["path"]), full2))
     name = os.path.basename(full)
     j = _job_base(user, model, body.prompt, share, os.path.dirname(full), body.path.rsplit("/", 1)[0], os.path.splitext(name)[0])
-    j.update(sources=sources, source_name=name)
+    j.update(sources=sources, source_name=name, change=body.change)
     return _add(j)
 
 
@@ -1135,7 +1145,7 @@ def have_fun_many(body: ManyBody, user=Depends(FILES_USER)):
     j = _job_base(user, model, body.prompt, share, folder, folder_path, "")
     name = out_name(body.prompt)
     j.update(kind="batch", sources=[(root, f) for f in fulls], source_name=f"{len(fulls)}", out_name=name,
-             out=f"{folder_path}/{name}", total=len(fulls), done=0)
+             out=f"{folder_path}/{name}", total=len(fulls), done=0, change=body.change)
     return _add(j)
 
 
@@ -1206,7 +1216,7 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
         name = f"{stem} - {_slug(body.prompt)} (frames)"                    # (one started before the rate was on the name: carry on in it)
     j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
              fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames",
-             speed=speed, steady=body.steady and not film, deflicker=body.deflicker, smooth=body.smooth)
+             speed=speed, steady=body.steady and not film, deflicker=body.deflicker, smooth=body.smooth, change=body.change)
     return _add(j)
 
 

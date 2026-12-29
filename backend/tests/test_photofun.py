@@ -591,3 +591,19 @@ def test_the_api_for_film(api):
     assert v["model"] == "vace" and v["fps"] == 16 and v["total"] == 960 and v["out"] == "/photos/Family/clip - make it a cartoon [film] (frames, 16 fps)"
     assert photofun._jobs[v["id"]]["photo_model"] == "klein"
     photofun._jobs[v["id"]]["state"] = "done"
+
+
+def test_staying_close_to_the_original():
+    g = photofun.graph_qwen("make it a painting", ["cyn-fun/a.jpg"], 3, change=0.7)
+    assert g["sample"]["inputs"]["denoise"] == 0.7 and g["sample"]["inputs"]["latent_image"] == ["latent", 0]
+    g = photofun.graph_klein("make it a painting", ["cyn-fun/a.jpg"], 3, change=0.7)
+    _links_ok(g)
+    assert g["split"]["inputs"]["denoise"] == 0.7
+    assert g["sample"]["inputs"]["sigmas"] == ["split", 1] and g["sample"]["inputs"]["latent_image"] == ["lat0", 0]
+    g = photofun.graph_klein("make it a painting", ["cyn-fun/a.jpg"], 3)
+    assert "split" not in g and g["sample"]["inputs"]["latent_image"] == ["empty", 0]
+    g = photofun.graph_klein("a lighthouse", [], 3, change=0.5)               # (nothing to stay close to)
+    assert "split" not in g
+    near = photofun.graph_vace("p", "c.mp4", "", [], 1, 736, 544, 81, change=0.5)["edges"]["inputs"]
+    full = photofun.graph_vace("p", "c.mp4", "", [], 1, 736, 544, 81)["edges"]["inputs"]
+    assert near["low_threshold"] < full["low_threshold"] and near["high_threshold"] < full["high_threshold"]

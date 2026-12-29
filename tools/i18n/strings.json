@@ -3988,5 +3988,8 @@
 "For changes that don't flicker, there's also a video model (Wan VACE 1.3B, free): it changes about 5 seconds at a time instead of frame by frame.",
 "Downloading…",
 "Downloading the video model - about 11 GB. Open this again when it's done.",
-"Changing the first frame - the video model takes its look from it…"
+"Changing the first frame - the video model takes its look from it…",
+"How much to repaint",
+"Stay close to the original - cleaned up, nothing made up",
+"Repaint fully - most detail, may invent things"
 ]

@@ -108,7 +108,7 @@ async function photoFunDialog(path, name) {
   const wrap = h("div", { class: "wiz", onclick: (e) => { if (e.target === wrap) close(); } });
   const card = h("div", { class: "wiz-card fun-card" }, h("h2", {}, "✨ " + t("Have fun with this photo")), body);
   wrap.append(card); document.body.append(wrap);
-  let timer = null, lastPrompt = "", second = null, model = d.suggested;
+  let timer = null, lastPrompt = "", second = null, model = d.suggested, changeVal = 100;
   const close = () => { clearTimeout(timer); wrap.remove(); };
   const orig = h("img", { class: "fun-img", alt: name });
   thumbUrl(path, 1024).then((u) => { if (u) orig.src = u; });
@@ -127,6 +127,7 @@ async function photoFunDialog(path, name) {
     const pickModel = have.length > 1 ? h("label", {}, t("AI model"), h("select", { onchange: (e) => { model = e.target.value; line.textContent = cardLine(d, model); } },
       ...have.map(([k, m]) => h("option", { value: k, selected: k === model }, `${m.name} - ${t(m.what)}`)))) : null;
     const line = h("div", { class: "muted", style: "font-size:12px" }, cardLine(d, model));
+    const [, changeRow] = funChange(changeVal, (v) => { changeVal = v; });
     const secondLine = h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px" });
     const drawSecond = () => secondLine.replaceChildren(
       second ? h("span", {}, `${t("Also using")}: `, h("b", { translate: "no" }, second.name), " ",
@@ -140,12 +141,12 @@ async function photoFunDialog(path, name) {
       go.disabled = true;
       lastPrompt = ask.value.trim();
       try {
-        const j = await API.post("/api/photofun", { path, prompt: lastPrompt, path2: second ? second.path : "", model });
+        const j = await API.post("/api/photofun", { path, prompt: lastPrompt, path2: second ? second.path : "", model, change: changeVal / 100 });
         follow(j);
       } catch (e) { toast(e.message); go.disabled = false; }
     } }, "✨ " + t("Make it"));
     body.replaceChildren(h("div", { class: "fun-grid" }, h("div", {}, orig, h("div", { class: "muted", translate: "no", style: "font-size:12px;margin-top:4px;word-break:break-all" }, name)),
-      h("div", { style: "display:grid;gap:10px;align-content:start" }, ask, funTips(), ideas, secondLine, pickModel, line,
+      h("div", { style: "display:grid;gap:10px;align-content:start" }, ask, funTips(), ideas, secondLine, pickModel, changeRow, line,
         h("div", { class: "muted", style: "font-size:12px" }, t("Your photo stays on the NAS and isn't changed - the result is a new picture next to it. AI makes things up: faces and small details can come out a little different.")))),
       h("div", { class: "toolbar", style: "justify-content:flex-end" }, h("button", { class: "btn", onclick: close }, t("Cancel")), go));
     ask.focus();
@@ -186,7 +187,7 @@ async function photoFunDialog(path, name) {
         h("button", { class: "btn", onclick: () => openViewer([{ name: j.result.split("/").pop(), path: j.result }], 0) }, t("Open")),
         h("button", { class: "btn", onclick: form, title: t("Back to the photo with your wording filled in, to change a word or two") }, "✎ " + t("Not quite - reword it")),
         h("button", { class: "btn primary", onclick: async () => {
-          try { follow(await API.post("/api/photofun", { path, prompt: lastPrompt, path2: second ? second.path : "", model })); } catch (e) { toast(e.message); }
+          try { follow(await API.post("/api/photofun", { path, prompt: lastPrompt, path2: second ? second.path : "", model, change: changeVal / 100 })); } catch (e) { toast(e.message); }
         } }, "↻ " + t("Another go"))));
   };
   form();
@@ -247,6 +248,17 @@ function funRunning(d, closeFirst) {
 }
 
 // what: {paths} or {folder}; label: what it is ("12 photos", "every photo in Holiday"); video: {path, name} for a video
+// How much of each picture is repainted: all of it (new detail - and it can invent things) ... about a third (cleaned up,
+// shapes kept). [the slider, its row]
+function funChange(start, onInput) {
+  const num = h("b", {}, `${start}%`);
+  const range = h("input", { type: "range", min: 30, max: 100, step: 5, value: start, style: "width:100%",
+    oninput: () => { num.textContent = `${range.value}%`; onInput && onInput(+range.value); } });
+  return [range, h("label", { style: "display:grid;gap:4px" }, h("span", {}, t("How much to repaint"), " ", num),
+    range, h("div", { class: "muted", style: "display:flex;justify-content:space-between;gap:12px;font-size:12px" },
+      h("span", {}, t("Stay close to the original - cleaned up, nothing made up")), h("span", { style: "text-align:right" }, t("Repaint fully - most detail, may invent things"))))];
+}
+
 async function photoFunManyDialog(what, label, video) {
   let d, info = null;
   try { d = await API.get("/api/photofun"); } catch (e) { return toast(e.message); }
@@ -296,6 +308,7 @@ async function photoFunManyDialog(what, label, video) {
   const [steady, steadyRow] = tick(false, t("Keep frames alike - each frame also sees the one before it, so less flicker (about a third slower; try a few seconds first)"));
   const [deflicker, deflickerRow] = tick(true, t("Even out flicker - smooths brightness and small details that jump from frame to frame"));
   const [smooth, smoothRow] = tick(true, `${t("Smooth motion - make the in-between frames, back up to the video's own")} ${vfps ? +vfps.toFixed(2) : ""} ${t("frames a second")}`);
+  const [change, changeRow] = funChange(100);
   const factor = () => (video ? ({ finest: 1.9, faster: 0.45 }[speed] || 1) * (steady.checked ? 1.3 : 1) : 1);
   // the video model: per frame, from per clip (each clip makes clip - overlap new frames)
   const filmEach = () => {
@@ -345,7 +358,7 @@ async function photoFunManyDialog(what, label, video) {
   const close = modal(title, h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
     funRunning(d, () => close()),
     h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
-    ask, funTips(), ideas, videoBits, pickSpeed, getFilm, pickModel, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
+    ask, funTips(), ideas, videoBits, pickSpeed, getFilm, pickModel, changeRow, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
     h("div", { class: "muted", style: "font-size:12px" }, video
       ? t("Each frame is changed the same way, then put back together with the sound: \"<video> - <what you asked>.mp4\" next to it. The frames are kept too, in a folder next to it. Stopped? Ask again with the same words - it carries on where it stopped.")
       : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))), [
@@ -358,9 +371,9 @@ async function photoFunManyDialog(what, label, video) {
       if (long > 86400 && !confirm(`${t("This will take about")} ${funLong(long)}. ${t("Start it anyway? You can stop it any time.")}`)) return;
       try {
         const j = video
-          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model: film() ? "" : model, speed,
+          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model: film() ? "" : model, speed, change: +change.value / 100,
               steady: steady.checked, deflicker: deflicker.checked, smooth: smooth.checked && vfps > (+fps.value || 8) })
-          : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model });
+          : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model, change: +change.value / 100 });
         close();
         photoFunProgress(j);
       } catch (e) { toast(e.message); }

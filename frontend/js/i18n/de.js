@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3874 entries.
+// Generated from the English UI strings (see i18n.js). 3877 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3873,5 +3873,8 @@ i18nAdd("de", {
 "For changes that don't flicker, there's also a video model (Wan VACE 1.3B, free): it changes about 5 seconds at a time instead of frame by frame.": "Für Änderungen ohne Flackern gibt es auch ein Videomodell (Wan VACE 1.3B, kostenlos): Es ändert etwa 5 Sekunden auf einmal statt Bild für Bild.",
 "Downloading…": "Wird geladen…",
 "Downloading the video model - about 11 GB. Open this again when it's done.": "Das Videomodell wird geladen - etwa 11 GB. Öffnen Sie dies erneut, wenn es fertig ist.",
-"Changing the first frame - the video model takes its look from it…": "Das erste Bild wird geändert - das Videomodell übernimmt seinen Look davon…"
+"Changing the first frame - the video model takes its look from it…": "Das erste Bild wird geändert - das Videomodell übernimmt seinen Look davon…",
+"How much to repaint": "Wie viel neu gemalt wird",
+"Stay close to the original - cleaned up, nothing made up": "Nah am Original - aufgeräumt, nichts erfunden",
+"Repaint fully - most detail, may invent things": "Ganz neu malen - die meisten Details, kann Dinge erfinden"
 });
