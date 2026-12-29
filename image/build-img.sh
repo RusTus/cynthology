@@ -45,7 +45,7 @@ mmdebstrap --variant=important --components="main contrib non-free-firmware" --s
   trixie "$MNT" "$MIRROR"
 
 for m in dev dev/pts proc sys run; do mkdir -p "$MNT/$m"; mount --bind "/$m" "$MNT/$m"; done
-in_root() { chroot "$MNT" env DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 "$@"; }
+in_root() { chroot "$MNT" env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 "$@"; }
 
 echo "==> System settings"
 echo cairnstone > "$MNT/etc/hostname"
