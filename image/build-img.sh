@@ -44,7 +44,10 @@ mmdebstrap --variant=important --components="main contrib non-free-firmware" --s
   --include=linux-image-amd64,systemd-sysv,initramfs-tools,ifupdown,dhcpcd-base,openssh-server,sudo,ca-certificates,curl,rsync,cloud-guest-utils,e2fsprogs,dosfstools,locales,zstd,xz-utils,firmware-realtek,firmware-bnx2,firmware-bnx2x,firmware-misc-nonfree,grub-pc-bin,grub-efi-amd64-bin,grub2-common,efibootmgr \
   trixie "$MNT" "$MIRROR"
 
-for m in dev dev/pts proc sys run; do mkdir -p "$MNT/$m"; mount --bind "/$m" "$MNT/$m"; done
+for m in dev dev/pts proc sys run; do
+  mkdir -p "$MNT/$m"; mount --bind "/$m" "$MNT/$m"
+  mount --make-rslave "$MNT/$m"         # (mounts the build machine adds later don't appear in here and block the unmount)
+done
 in_root() { chroot "$MNT" env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 "$@"; }
 
 echo "==> System settings"
@@ -122,7 +125,7 @@ find "$MNT/var/log" -type f \( -name '*.gz' -o -name '*.1' \) -delete
 find "$MNT/var/log/journal" -mindepth 1 -delete 2>/dev/null || true
 echo "    used: $(du -shx "$MNT" 2>/dev/null | cut -f1)"
 
-for m in dev/pts dev proc sys run; do umount "$MNT/$m"; done
+for m in dev/pts dev proc sys run; do umount -R "$MNT/$m" 2>/dev/null || { sleep 2; umount -R "$MNT/$m"; }; done
 umount "$MNT"
 e2fsck -fy "${LOOP}p3" >/dev/null || [ $? -le 1 ]
 zerofree "${LOOP}p3"                                  # (free space compresses to nothing)
