@@ -443,6 +443,7 @@ def test_a_video_frame_by_frame(tmp_path, monkeypatch):
     assert not [n for n in os.listdir(folder) if n.startswith(".")]
 
 
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
 def test_a_steady_smooth_video(tmp_path, monkeypatch):
     import subprocess
     monkeypatch.setattr(photofun, "DEV", False)
