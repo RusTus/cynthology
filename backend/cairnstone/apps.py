@@ -383,6 +383,22 @@ def install(app_id: str, body: InstallBody | None = None, _=Depends(require_admi
     return {"ok": True, "job": jid, "notes": notes}
 
 
+@router.post("/{app_id}/start")
+def start(app_id: str, _=Depends(require_admin)):
+    """Start an installed app that isn't running (stopped, or its containers never came up - an install that failed
+    half-way, a Docker that was reinstalled). The job's log shows Docker's own words if it still can't start."""
+    meta = catalog().get(app_id)
+    if not meta:
+        raise HTTPException(404, "unknown app")
+    if DEV:
+        return {"ok": True, "job": None}
+    d = _app_dir(app_id)
+    if not d or not os.path.isfile(os.path.join(d, "compose.yaml")):
+        raise HTTPException(404, "not installed")
+    cmd = _start_cmd(meta) if meta.get("holds_data") else _fresh(meta, _start_cmd(meta))   # (data inside: never remove)
+    return {"ok": True, "job": ct.start_job(f"Start {meta['name']}", cmd, cwd=d)}
+
+
 @router.post("/{app_id}/uninstall")
 def uninstall(app_id: str, delete_data: bool = False, _=Depends(require_admin)):
     meta = catalog().get(app_id)

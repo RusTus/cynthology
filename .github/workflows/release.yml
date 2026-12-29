@@ -67,6 +67,13 @@ jobs:
           cd dist && sha256sum cynthology-install.tar.gz > cynthology-install.tar.gz.sha256
           ls -la
 
+      - name: Build the ready-to-boot disk image
+        run: |
+          sudo apt-get install -y -q mmdebstrap gdisk dosfstools mtools zerofree debian-archive-keyring
+          sudo IMG_OUT_NAME=cynthology-amd64.img image/build-img.sh "${{ steps.v.outputs.version }}"
+          sudo chown -R "$(id -u):$(id -g)" dist
+          ls -la dist
+
       - name: Sign (minisign)
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
@@ -81,7 +88,7 @@ jobs:
           sudo apt-get install -y -q minisign
           umask 077
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/release.key"
-          for f in cynthology-install.tar.gz cynthology-amd64.iso; do
+          for f in cynthology-install.tar.gz cynthology-amd64.iso cynthology-amd64.img.xz; do
             minisign -S -s "$RUNNER_TEMP/release.key" -m "dist/$f" -t "cynthology $V $f" </dev/null
           done
           rm -f "$RUNNER_TEMP/release.key"
@@ -112,13 +119,14 @@ jobs:
 
           - **cynthology-install.tar.gz** - the same installer for offline/manual use (\`sudo bash install.sh\`)
           - **cynthology-amd64.iso** - optional all-in-one installer (Debian 13 + Cairnstone NAS, BIOS + UEFI, needs internet)
+          - **cynthology-amd64.img.xz** - ready to boot: write it to a USB stick or SSD (16 GB+) with Rufus or balenaEtcher and start the box from it. No screen needed: open \`https://cairnstone.local:5001\` (or the box's address) and create your account. See INSTALL.md.
 
           Then open \`https://<box-ip>:5001\` and sign in with your Debian user.
           NOTES
           SIGS=$(ls dist/*.minisig 2>/dev/null || true)
           gh release create "v$V" --target "$GITHUB_SHA" --title "Cairnstone NAS $V" --notes-file notes.md \
-            dist/cynthology-amd64.iso dist/cynthology-amd64.iso.sha256 \
+            dist/cynthology-amd64.iso dist/cynthology-amd64.iso.sha256 dist/cynthology-amd64.img.xz dist/cynthology-amd64.img.xz.sha256 \
             dist/cynthology-install.tar.gz dist/cynthology-install.tar.gz.sha256 $SIGS \
           || gh release upload "v$V" --clobber \
-            dist/cynthology-amd64.iso dist/cynthology-amd64.iso.sha256 \
+            dist/cynthology-amd64.iso dist/cynthology-amd64.iso.sha256 dist/cynthology-amd64.img.xz dist/cynthology-amd64.img.xz.sha256 \
             dist/cynthology-install.tar.gz dist/cynthology-install.tar.gz.sha256 $SIGS

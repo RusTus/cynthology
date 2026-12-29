@@ -280,7 +280,7 @@ WM.register("assistant", {
       return body.replaceChildren(h("div", { class: "pane" }, head, h("div", { class: "card", style: "max-width:600px;display:grid;gap:8px" },
         h("b", {}, t("No AI model on this NAS yet")),
         h("p", { class: "muted", style: "margin:0" }, st.ollama ? t("The AI engine is running, but no model has been downloaded yet - the first one may still be downloading.")
-          : t("The assistant uses the AI engine of the 'Open WebUI + Ollama' app. Install it in Package Center > Apps; its first model downloads by itself.")),
+          : t("The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.")),
         st.admin && !st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => WM.open("appcenter") }, t("Open Package Center"))) : null,
         st.admin && st.ollama ? h("div", {}, h("button", { class: "btn primary", onclick: () => AIModels.open(() => WM.open("assistant")) }, "⬇ " + t("Choose a model to download"))) : null)));
     }

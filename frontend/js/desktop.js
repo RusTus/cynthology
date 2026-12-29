@@ -30,6 +30,7 @@ async function boot() {
   translatePage();
   document.getElementById("login-host").textContent = location.hostname;
   applyPortal();
+  if (await firstAccount()) return;
   let ticket = null;
   document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -82,6 +83,42 @@ async function boot() {
     document.querySelector("#login-form button[type=submit]").after(b1);
     document.getElementById("login-step2").append(b2);
   }
+}
+
+
+// A ready-to-boot image's first start: no account yet - make the administrator here (then the setup wizard).
+async function firstAccount() {
+  let open = false;
+  try { open = (await API.get("/api/first-account")).open; } catch { }
+  if (!open) return false;
+  const form = document.getElementById("login-form");
+  const user = h("input", { placeholder: t("User name"), autocomplete: "username", required: true, autocapitalize: "none", spellcheck: "false" });
+  const pass = h("input", { type: "password", placeholder: t("Password"), autocomplete: "new-password", required: true });
+  const again = h("input", { type: "password", placeholder: t("Password again"), autocomplete: "new-password", required: true });
+  const err = h("div", { class: "err" });
+  const card = h("form", { class: "login-card" },
+    form.querySelector(".logo").cloneNode(true),
+    h("div", { style: "font-weight:600" }, t("Welcome! Create your administrator account")),
+    h("div", { class: "muted", style: "font-size:12px" }, t("This NAS is new. The account you make now runs it - you can add more people later in Control Panel.")),
+    user, pass, again,
+    h("button", { type: "submit" }, t("Create account")), err);
+  card.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    if (pass.value !== again.value) { err.textContent = t("The two passwords are different"); return; }
+    try {
+      const r = await API.post("/api/first-account", { username: user.value.trim().toLowerCase(), password: pass.value });
+      if (!r.token) return location.reload();
+      API.token = r.token;
+      sessionStorage.setItem("cyn-token", r.token);
+      card.remove(); form.classList.remove("hidden");
+      startDesktop(r);
+    } catch (ex) { err.textContent = ex.message; }
+  });
+  form.classList.add("hidden");
+  form.after(card);
+  user.focus();
+  return true;
 }
 
 

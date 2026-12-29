@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3859 entries.
+// Generated from the English UI strings (see i18n.js). 3867 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3858,5 +3858,13 @@ i18nAdd("fr", {
 "Changing the first frame - the video model takes its look from it…": "Modification de la première image - le modèle vidéo en reprend le style…",
 "How much to repaint": "Quelle part repeindre",
 "Stay close to the original - cleaned up, nothing made up": "Rester proche de l'original - nettoyé, rien d'inventé",
-"Repaint fully - most detail, may invent things": "Tout repeindre - le plus de détails, peut inventer des choses"
+"Repaint fully - most detail, may invent things": "Tout repeindre - le plus de détails, peut inventer des choses",
+"Create account": "Créer le compte",
+"Welcome! Create your administrator account": "Bienvenue ! Créez votre compte administrateur",
+"The two passwords are different": "Les deux mots de passe sont différents",
+"This NAS is new. The account you make now runs it - you can add more people later in Control Panel.": "Ce NAS est neuf. Le compte que vous créez maintenant l'administre - vous pourrez ajouter d'autres personnes plus tard dans le Panneau de configuration.",
+"Starting": "Démarrage",
+"is running": "est en marche",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "L'assistant utilise le moteur d'IA de l'application 'Open WebUI + Ollama', et il ne tourne pas. Dans Centre de paquets > Applications, installez-la - ou appuyez sur Démarrer si elle est installée. Son premier modèle se télécharge tout seul.",
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Le moteur d'IA ne tourne pas - dans le Centre de paquets, installez l'application 'Open WebUI + Ollama', ou appuyez sur Démarrer si elle est installée."
 });

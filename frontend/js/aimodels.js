@@ -96,7 +96,7 @@ const AIModels = {
         h("div", { class: "aim-tasks" }, h("b", {}, t("Pick by what you want to do")),
           ...d.tasks.filter((x) => x.model).map((x) => h("div", { class: "aim-task" }, h("span", {}, t(x.task)), h("span", { class: "aim-arrow" }, "→"),
             h("a", { href: "#", translate: "no", onclick: (e) => { e.preventDefault(); box.querySelector(`[data-model="${x.model}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); } }, x.model)))),
-        d.ollama ? null : h("div", { class: "note warn" }, t("The AI engine isn't running - install the 'Open WebUI + Ollama' app in Package Center first.")),
+        d.ollama ? null : h("div", { class: "note warn" }, t("The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.")),
         ...d.models.filter((m) => !m.gem).map(row),
         h("div", { class: "aim-section" }, h("b", {}, "💎 " + t("Hidden gems")), " ", h("span", { class: "muted" }, t("less known, much liked - from smaller labs and companies"))),
         ...d.models.filter((m) => m.gem).map(row),

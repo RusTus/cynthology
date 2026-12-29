@@ -1,0 +1,15 @@
+[Unit]
+Description=Cairnstone first start (grow the system disk, SSH keys, network)
+After=local-fs.target systemd-udev-trigger.service
+Wants=network-pre.target
+Before=network-pre.target networking.service ssh.service cairnstone-ui.service
+ConditionPathExists=!/var/lib/cairnstone/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/cairnstone/firstboot
+RemainAfterExit=yes
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

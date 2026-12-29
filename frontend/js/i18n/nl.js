@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3848 entries.
+// Generated from the English UI strings (see i18n.js). 3856 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3847,5 +3847,13 @@ i18nAdd("nl", {
 "Changing the first frame - the video model takes its look from it…": "Het eerste beeld wordt veranderd - het videomodel neemt de stijl daarvan over…",
 "How much to repaint": "Hoeveel er opnieuw geschilderd wordt",
 "Stay close to the original - cleaned up, nothing made up": "Dicht bij het origineel - opgeschoond, niets verzonnen",
-"Repaint fully - most detail, may invent things": "Helemaal opnieuw - meeste detail, kan dingen verzinnen"
+"Repaint fully - most detail, may invent things": "Helemaal opnieuw - meeste detail, kan dingen verzinnen",
+"Create account": "Account aanmaken",
+"Welcome! Create your administrator account": "Welkom! Maak uw beheerdersaccount aan",
+"The two passwords are different": "De twee wachtwoorden zijn verschillend",
+"This NAS is new. The account you make now runs it - you can add more people later in Control Panel.": "Deze NAS is nieuw. Met het account dat u nu maakt beheert u hem - meer mensen voegt u later toe in het Configuratiescherm.",
+"Starting": "Bezig met starten",
+"is running": "draait",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "De assistent gebruikt de AI-engine van de app 'Open WebUI + Ollama', en die draait niet. Installeer hem in Pakketcentrum > Apps - of klik op Starten als hij al geïnstalleerd is. Het eerste model downloadt hij zelf.",
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "De AI-engine draait niet - installeer in Pakketcentrum de app 'Open WebUI + Ollama', of klik op Starten als hij al geïnstalleerd is."
 });

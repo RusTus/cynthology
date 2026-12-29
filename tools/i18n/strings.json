@@ -3991,5 +3991,13 @@
 "Changing the first frame - the video model takes its look from it…",
 "How much to repaint",
 "Stay close to the original - cleaned up, nothing made up",
-"Repaint fully - most detail, may invent things"
+"Repaint fully - most detail, may invent things",
+"Create account",
+"Welcome! Create your administrator account",
+"The two passwords are different",
+"This NAS is new. The account you make now runs it - you can add more people later in Control Panel.",
+"Starting",
+"is running",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.",
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed."
 ]

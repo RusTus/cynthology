@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3877 entries.
+// Generated from the English UI strings (see i18n.js). 3885 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -3876,5 +3876,13 @@ i18nAdd("de", {
 "Changing the first frame - the video model takes its look from it…": "Das erste Bild wird geändert - das Videomodell übernimmt seinen Look davon…",
 "How much to repaint": "Wie viel neu gemalt wird",
 "Stay close to the original - cleaned up, nothing made up": "Nah am Original - aufgeräumt, nichts erfunden",
-"Repaint fully - most detail, may invent things": "Ganz neu malen - die meisten Details, kann Dinge erfinden"
+"Repaint fully - most detail, may invent things": "Ganz neu malen - die meisten Details, kann Dinge erfinden",
+"Create account": "Konto erstellen",
+"Welcome! Create your administrator account": "Willkommen! Erstellen Sie Ihr Administratorkonto",
+"The two passwords are different": "Die beiden Passwörter sind unterschiedlich",
+"This NAS is new. The account you make now runs it - you can add more people later in Control Panel.": "Dieses NAS ist neu. Mit dem Konto, das Sie jetzt erstellen, verwalten Sie es - weitere Personen fügen Sie später in der Systemsteuerung hinzu.",
+"Starting": "Wird gestartet",
+"is running": "läuft",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "Der Assistent nutzt die KI-Engine der App 'Open WebUI + Ollama', und diese läuft nicht. Installieren Sie sie im Paket-Zentrum > Apps - oder klicken Sie auf Starten, wenn sie installiert ist. Ihr erstes Modell lädt sie selbst herunter.",
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Die KI-Engine läuft nicht - installieren Sie im Paket-Zentrum die App 'Open WebUI + Ollama', oder klicken Sie auf Starten, wenn sie installiert ist."
 });

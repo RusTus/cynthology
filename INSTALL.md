@@ -15,6 +15,10 @@ then **one command** that turns it into a Cairnstone NAS. Allow about 30 minutes
 > **Tip:** connect only the system disk while installing Debian, and add the data disks afterwards.
 > That way you can't install Debian onto the wrong disk.
 
+> **Shortcut: the ready-to-boot image.** Every release also has **cynthology-amd64.img.xz**: Debian 13 with
+> Cairnstone already installed. Write it to a USB stick or SSD and start the box from it - see
+> [Ready-to-boot image](#ready-to-boot-image-no-screen-needed) below. Steps 1-3 are then not needed.
+
 ---
 
 ## Step 1 - Create the virtual machine (VMware; skip on a real PC)
@@ -104,6 +108,32 @@ Boot the machine from the ISO and choose **Graphical install**. Answer the scree
 - **Backup**: RAID is not a backup - back up to a USB drive, another NAS or the cloud.
 - **Personal settings** (click your name, top right): turn on **2-step verification**.
 - **Control Panel → Network**: give the NAS a fixed address, so it never changes.
+
+## Ready-to-boot image (no screen needed)
+
+For boxes without a screen or keyboard (an old Synology, a mini PC, a NUC) or to skip installing Debian.
+
+1. Download **cynthology-amd64.img.xz** from the [latest release](https://github.com/RusTus/cynthology/releases/latest).
+2. Write it to a **USB stick or SSD of 16 GB or more** (everything on it is erased):
+   - **Rufus** (Windows): choose the stick, *SELECT* the `.img.xz` file, keep the partition scheme it picks, *START*.
+     If Rufus asks how to write it, choose **DD Image mode**.
+   - **balenaEtcher** (Windows, Mac, Linux): *Flash from file*, pick the stick, *Flash*.
+   - Linux: `xzcat cynthology-amd64.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`
+3. Plug it into the box (or put the SSD in a bay), connect a network cable and start the box from it
+   (the boot menu key or the BIOS boot order - BIOS and UEFI both work).
+4. The first start takes a few minutes: the system grows to fill the whole stick/SSD, makes its own security keys,
+   and every wired port gets an address from your router.
+5. Open **https://cairnstone.local:5001** (or the address your router gave it) and **create your administrator
+   account** - this page only appears until the first account exists, and only on your local network.
+   The browser warns once about the self-signed certificate; that is expected. The setup wizard follows.
+
+**No screen?** Messages and a login prompt also go to the first serial port (115200 baud, 8N1), for boxes with a
+serial header and a USB-serial cable (on most NAS boards a **3.3 V** TTL adapter - not an RS-232 one).
+
+**Old Synology boxes:** only Intel/AMD models can run Cairnstone (for example DS412+, DS415+, DS1515+ -
+not the ARM "j", "se" and value models). Leave Synology's small internal boot module alone: take the Cairnstone
+disk out and put the DSM drives back, and the box starts DSM again. Some Synology firmware only boots its own
+module - changing the boot order needs the serial console; it may not be possible on every model.
 
 ## Updating
 

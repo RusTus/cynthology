@@ -222,6 +222,7 @@ WM.register("appcenter", {
         a.id === "openwebui" ? h("button", { class: "btn", title: t("Which models suit this NAS - before you install"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null];
       return [
         a.running && appUrl(a) ? h("a", { class: "btn primary", href: appUrl(a), target: "_blank" }, "Open") : h("span", { class: "pill" + (a.running ? " ok" : "") }, a.running ? "Running" : (a.status || "Stopped")),
+        !a.running ? h("button", { class: "btn primary", onclick: () => containerStart(a, back) }, t("Start")) : null,
         a.notes ? h("button", { class: "btn", onclick: () => modal(a.name, notesView(a.notes)) }, "Info") : null,
         a.id === "openwebui" ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null,
         a.media_folders ? h("button", { class: "btn", onclick: () => mediaFolders(a) }, t("Media folders")) : null,
@@ -285,6 +286,17 @@ WM.register("appcenter", {
           await act(() => API.put(`/api/packages/installed/${encodeURIComponent(p.package)}/folders`, { all: every, shares: lv }), t("Saved"));
           close();
         }, "primary"]]);
+    }
+
+    // An installed app that isn't running: start it, showing Docker's own words if it can't.
+    async function containerStart(a, back) {
+      const box = h("div");
+      pane.replaceChildren(h("div", { class: "form", style: "max-width:760px" }, h("h2", {}, t("Starting") + " " + a.name), box,
+        h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: back }, t("Done")))));
+      let r;
+      try { r = await API.post(`/api/apps/${a.id}/start`); } catch (e) { toast("Error: " + e.message); return back(); }
+      if (r.job) { if (await ctJob(box, r.job)) toast(a.name + " " + t("is running")); }
+      else box.append(h("span", { class: "pill ok" }, t("Done")));
     }
 
     async function containerInstall(a, back) {

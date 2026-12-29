@@ -3991,5 +3991,13 @@
 "Changing the first frame - the video model takes its look from it…": "Cambiando el primer fotograma - el modelo de vídeo toma su aspecto de él…",
 "How much to repaint": "Cuánto repintar",
 "Stay close to the original - cleaned up, nothing made up": "Cerca del original - limpio, nada inventado",
-"Repaint fully - most detail, may invent things": "Repintar del todo - más detalle, puede inventar cosas"
+"Repaint fully - most detail, may invent things": "Repintar del todo - más detalle, puede inventar cosas",
+"Create account": "Crear cuenta",
+"Welcome! Create your administrator account": "¡Bienvenido! Cree su cuenta de administrador",
+"The two passwords are different": "Las dos contraseñas son diferentes",
+"This NAS is new. The account you make now runs it - you can add more people later in Control Panel.": "Este NAS es nuevo. La cuenta que cree ahora lo administra; puede añadir más personas después en el Panel de control.",
+"Starting": "Iniciando",
+"is running": "está en marcha",
+"The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "El asistente usa el motor de IA de la aplicación 'Open WebUI + Ollama', y no está en marcha. En Centro de paquetes > Aplicaciones, instálela, o pulse Iniciar si ya está instalada. Su primer modelo se descarga solo.",
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "El motor de IA no está en marcha: en el Centro de paquetes, instale la aplicación 'Open WebUI + Ollama', o pulse Iniciar si ya está instalada."
 }
