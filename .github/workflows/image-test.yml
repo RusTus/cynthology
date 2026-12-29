@@ -1,0 +1,20 @@
+# Builds the ready-to-boot disk image only (no release) - to check image/build-img.sh on GitHub's machines.
+name: Image build test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the ready-to-boot disk image
+        run: |
+          sudo apt-get update -q || true
+          sudo apt-get install -y -q mmdebstrap gdisk dosfstools mtools zerofree debian-archive-keyring
+          sudo IMG_OUT_NAME=cynthology-amd64.img image/build-img.sh test
+          ls -la dist
