@@ -367,7 +367,7 @@ async function poolDetail(p, id, go) {
   // the pool didn't start at boot: say why, and offer to start it
   const startBanner = h("div");
   if (x.status === "not available") API.get(`/api/storage/pools/${id}/start-check`).then((c) => {
-    const behind = c.arrays.flatMap((a) => a.behind.filter((b) => b.gap <= 50).map((b) => b.dev.replace("/dev/", "")));
+    const behind = c.arrays.flatMap((a) => a.behind.filter((b) => b.close).map((b) => `${b.dev.replace("/dev/", "")}: ${Math.max(1, Math.round(b.secs / 60))} min`));
     const missing = Math.max(0, ...c.arrays.map((a) => a.missing));
     const text = c.how === "no"
       ? t("Some of this pool's drives aren't detected, so it can't start. Check that every drive is seated and its cable and power are connected, then restart the NAS. Nothing has been changed on the drives.")

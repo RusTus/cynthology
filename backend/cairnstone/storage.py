@@ -1658,22 +1658,38 @@ def _examine_all() -> list[dict]:
         if kv.get("MD_UUID"):
             out.append({"dev": "/dev/" + name, "uuid": kv["MD_UUID"].replace(".", ":"),
                         "events": int(kv.get("MD_EVENTS", "0") or 0), "devices": kv.get("MD_DEVICES", ""),
-                        "level": kv.get("MD_LEVEL", "")})
+                        "level": kv.get("MD_LEVEL", ""),
+                        "updated": update_time(read_only(["mdadm", "--examine", "/dev/" + name]))})
     return out
 
 
+def update_time(examine: str) -> float | None:
+    """When this part's md superblock was last written, from `mdadm --examine` ("Update Time : Tue Dec 22
+    17:42:16 2026") as a Unix time (pure; unit tested). None when it can't be read."""
+    m = re.search(r"Update Time : (.+)", examine)
+    if not m:
+        return None
+    try:
+        return time.mktime(time.strptime(m.group(1).strip(), "%a %b %d %H:%M:%S %Y"))
+    except ValueError:
+        return None
+
+
 MAX_BEHIND = 50     # (md event counts: a part this close behind the others was out for minutes of bookkeeping, not days of writes)
+MAX_BEHIND_SECS = 15 * 60   # (...and it was last written at most this long before the others: a few events can also mean
+                            #  hours of writes on an idle-ish array - a 4 TB drive 5 events but 6 hours behind must stay out)
 
 
 def start_plan(parts: list[dict]) -> dict:
     """Can an array that didn't start be started, and how (pure; unit tested).
 
-    parts: what `mdadm --examine` found for this array: [{"dev", "events", "devices", "level"}].
-    Returns {"total", "need", "current": [dev], "behind": [{"dev", "events", "gap"}], "missing",
+    parts: what `mdadm --examine` found for this array: [{"dev", "events", "devices", "level", "updated"}].
+    Returns {"total", "need", "current": [dev], "behind": [{"dev", "events", "gap", "secs", "close"}], "missing",
              "how": "start" | "force" | "no"}:
       start - enough parts are fully up to date: start it without them (it runs degraded)
-      force - only with parts that are a little behind (a drive pulled and put back, or one that dropped
-              out for a moment): mdadm --force brings them back in
+      force - only with parts that are a little behind - few events AND last written within minutes of the
+              others (a drive that dropped out for a moment as the array stopped): mdadm --force brings them back in.
+              A part whose time can't be read is never taken back in.
       no    - too many parts are missing (drives not detected) or far behind"""
     total = max((int(p["devices"] or 0) for p in parts), default=0)
     level = next((p["level"] for p in parts if p.get("level")), "")
@@ -1681,9 +1697,14 @@ def start_plan(parts: list[dict]) -> dict:
     need = {"1": 1, "5": total - 1, "4": total - 1, "6": total - 2, "10": total - total // 2}.get(lvl, total)
     newest = max((p["events"] for p in parts), default=0)
     current = sorted(p["dev"] for p in parts if p["events"] == newest)
-    behind = sorted(({"dev": p["dev"], "events": p["events"], "gap": newest - p["events"]} for p in parts if p["events"] != newest),
-                    key=lambda b: b["gap"])
-    close = [b for b in behind if b["gap"] <= MAX_BEHIND]
+    latest = max((p["updated"] for p in parts if p.get("updated") is not None and p["events"] == newest), default=None)
+
+    def lag(p):
+        return None if latest is None or p.get("updated") is None else max(0, int(latest - p["updated"]))
+    behind = sorted(({"dev": p["dev"], "events": p["events"], "gap": newest - p["events"], "secs": lag(p),
+                      "close": newest - p["events"] <= MAX_BEHIND and lag(p) is not None and lag(p) <= MAX_BEHIND_SECS}
+                     for p in parts if p["events"] != newest), key=lambda b: b["gap"])
+    close = [b for b in behind if b["close"]]
     how = "start" if parts and len(current) >= need else "force" if parts and len(current) + len(close) >= need else "no"
     return {"total": total, "need": max(need, 1), "current": current, "behind": behind,
             "missing": max(total - len(parts), 0), "how": how}
@@ -1759,7 +1780,7 @@ def start_pool(pool_id: int, body: StartBody, _=Depends(require_admin)):
                                      f"(needs {a['need']}) - a drive isn't detected. Check its cable and power, then restart the NAS.")
         if a["how"] == "force" and not body.force:
             raise HTTPException(409, "some drives are a little behind the others - confirm to take them back in")
-        use = a["current"] + [b["dev"] for b in a["behind"] if b["gap"] <= MAX_BEHIND]
+        use = a["current"] + [b["dev"] for b in a["behind"] if b["close"]]
         for dev in glob.glob("/dev/md[0-9]*"):          # (a half-assembled copy holds the parts: stop it)
             if re.fullmatch(r"/dev/md\d+", dev) and _md_uuid(dev).replace(".", ":") == a["uuid"] and not _array_ok(dev):
                 run(["mdadm", "--stop", dev], check=False)
