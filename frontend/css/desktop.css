@@ -124,7 +124,7 @@ canvas.chart { width: 100%; height: 140px; display: block; }
 
 /* setup wizard */
 .wiz { position: fixed; inset: 0; background: rgba(10, 20, 30, .55); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 9500; }
-.wiz-card { background: var(--panel); color: var(--text); width: min(560px, 94vw); border-radius: 14px; padding: 26px 28px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.wiz-card { background: var(--panel); color: var(--text); width: min(560px, 94vw); border-radius: 14px; padding: 26px 28px; box-shadow: var(--shadow); display: grid; gap: 14px; max-height: calc(100vh - 40px); overflow: auto; grid-template-columns: minmax(0, 1fr); }
 .wiz-card h2 { margin: 0; }
 .wiz-card p { margin: 0; line-height: 1.5; }
 .wiz-steps { display: flex; gap: 6px; }
@@ -877,3 +877,6 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .cap-err { margin: 2px 0 8px; padding: 6px 8px; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; color: #fbbf24;
   background: rgba(245,158,11,.08); border-radius: 6px; max-height: 120px; overflow: auto; }
 .wiz-card:has(> .wide-modal) { max-width: min(640px, 94vw) !important; width: 100%; }  /* (windows with a video player in them) */
+.wide-modal { grid-template-columns: minmax(0, 1fr); min-width: 0; }   /* (everything wraps to the window - nothing pushes past its edge) */
+.wide-modal * { min-width: 0; max-width: 100%; }
+.wide-modal input[type=checkbox], .wide-modal input[type=radio] { flex: none; }
