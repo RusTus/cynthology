@@ -8,6 +8,7 @@ and backed up like any other project. Placeholders in a catalog compose file:
   ${HOST}          the NAS's first LAN address      ${HOSTNAME}  its host name     ${TZ}  its time zone
   ${F:key}         an answer to one of the app's install questions ("fields": key, label, default, pattern)
   ${GPU:compute}   (alone on a line) the NVIDIA card for AI apps (CUDA) - nothing without one
+  ${AINET}         (alone on a line in a service) join the Open WebUI + Ollama app's network when it's installed (Ollama: http://ollama:11434)
   ${GPU}           (alone on a line) the video hardware for transcoding - /dev/dri (Intel/AMD) or the NVIDIA runtime -
                    or nothing when the NAS has none (hardware.gpu_compose)
 "https": {"port": P, "upstream": U}: the app is published only on 127.0.0.1:U, and nginx serves it at https://<nas>:P
@@ -104,6 +105,11 @@ def fill(text: str, secret: str, share_path=None, fields: dict | None = None) ->
     """Substitute catalog placeholders. share_path(name) -> path is only called for ${SHARE:x}."""
     text = re.sub(r"\$\{F:([a-z0-9_]+)\}", lambda m: (fields or {}).get(m.group(1), ""), text)
     text = re.sub(r"\$\{SHARE:([a-z0-9_-]+)\}", lambda m: share_path(m.group(1)) if share_path else m.group(0), text)
+    if "${AINET}" in text:      # (alone on a line in a service: joins the Open WebUI app's network, if it's installed - Ollama is "ollama" there)
+        on = _install_meta("openwebui") is not None
+        text = re.sub(r"^( *)\$\{AINET\}\n?", lambda m: f"{m.group(1)}networks: [default, ai]\n" if on else "", text, flags=re.M)
+        if on:
+            text = text.rstrip("\n") + "\nnetworks:\n  ai:\n    external: true\n    name: app-openwebui_default\n"
     if "${GPU" in text:
         from .hardware import gpu_compose
         text = re.sub(r"^( *)\$\{GPU(:compute)?\}\n", lambda m: gpu_compose(m.group(1), compute=bool(m.group(2))), text, flags=re.M)

@@ -1,0 +1,16 @@
+{
+  "id": "n8n",
+  "name": "n8n (automations with AI)",
+  "description": "Build automations by joining blocks on a canvas - no programming: \"when a file lands in this folder, read it, ask the AI what it is, file it and send me a message\", \"every morning, check these websites and email me a summary\", \"when a form is filled in, add a row to a spreadsheet\". Hundreds of ready blocks (email, Telegram, Discord, web pages, spreadsheets, files...) plus AI blocks - agents, summaries, sorting - that use the local AI of the Open WebUI + Ollama app, so your documents stay on the NAS. Fair-code licence: free for your own use.",
+  "port": 5678,
+  "scheme": "https",
+  "https": {
+    "port": 5678,
+    "upstream": 5679
+  },
+  "share_uids": {
+    "automation": 1000
+  },
+  "notes": "Open https://${HOST}:5678 (the first start takes a minute) and create the owner account. Its files: the shared folder \"automation\" - /files for n8n (the Read/Write Files from Disk blocks: e.g. /files/inbox/*.pdf). Local AI: if the Open WebUI + Ollama app was installed first, add an Ollama credential with the Base URL http://ollama:11434 and use it in the AI Agent / Ollama Chat Model blocks (pick a model that can use tools, e.g. qwen3:8b - download it in Package Center > Open WebUI + Ollama > 🧠 Models). Installed Open WebUI later? Uninstall n8n (keep its data) and install it again to connect it. Its web hooks are at https://${HOST}:5678/webhook/... - only on your network unless you forward the port.",
+  "compose": "services:\n  setup:\n    # (n8n runs as its own user, 1000: its data folder has to be its own)\n    image: n8nio/n8n:latest\n    restart: \"no\"\n    user: \"0\"\n    entrypoint: [\"/bin/sh\", \"-c\", \"chown -R 1000:1000 /home/node/.n8n\"]\n    volumes:\n      - ./data:/home/node/.n8n\n  n8n:\n    image: n8nio/n8n:latest\n    restart: unless-stopped\n    depends_on:\n      setup:\n        condition: service_completed_successfully\n    ports:\n      # (only this NAS: nginx serves it over HTTPS on port 5678)\n      - \"127.0.0.1:5679:5678\"\n    environment:\n      - TZ=${TZ}\n      - GENERIC_TIMEZONE=${TZ}\n      - N8N_HOST=${HOST}\n      - N8N_PORT=5678\n      - N8N_PROTOCOL=https\n      - N8N_PROXY_HOPS=1\n      - WEBHOOK_URL=https://${HOST}:5678/\n      - N8N_EDITOR_BASE_URL=https://${HOST}:5678/\n      - N8N_ENCRYPTION_KEY=${SECRET}\n      # (the files it may read and write: the shared folder \"automation\")\n      - N8N_RESTRICT_FILE_ACCESS_TO=/files\n      - N8N_RUNNERS_ENABLED=true\n      # (nothing sent to n8n's makers on its own)\n      - N8N_DIAGNOSTICS_ENABLED=false\n      - N8N_VERSION_NOTIFICATIONS_ENABLED=false\n      - N8N_PERSONALIZATION_ENABLED=false\n    volumes:\n      - ./data:/home/node/.n8n\n      - ${SHARE:automation}:/files\n    ${AINET}\n"
+}

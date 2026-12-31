@@ -32,6 +32,7 @@ LIBRARY = [
     ("llama3.1:8b", 4.9, 6, 1, "Meta's all-rounder; writes naturally and chats well", "Average at maths and logic", True),
     ("gemma3:12b", 8.1, 10, 1, "Google's model; can also look at photos you add to a chat", "Less good at using the NAS Assistant's tools", False),
     ("qwen2.5:14b", 9.0, 10.5, 1, "Noticeably smarter than the 7b and makes less up; great for the NAS Assistant", "Needs a 12 GB card to be fast", True),
+    ("qwen3:8b", 5.2, 7, 1, "Good at using tools for its size: agents, the smart home, automations", "Thinks before answering, so it starts a little slower", True),
     ("qwen3:14b", 9.3, 11, 1, "Thinks before answering: good at maths, puzzles and tricky questions", "Slower to start answering", True),
     ("phi4:14b", 9.1, 10.5, 1, "Microsoft's model; strong at logic and maths", "Plain writing; weaker in languages other than English", False),
     ("qwen2.5-coder:14b", 9.0, 10.5, 1, "Writes and explains code and scripts (bash, Python, PowerShell)", "Not meant for general chat", False),
@@ -60,6 +61,7 @@ USES = {
     "llama3.1:8b": "Chatting, emails and letters, brainstorming",
     "gemma3:12b": "\"What's in this photo?\", reading a screenshot or a scanned letter, writing",
     "qwen2.5:14b": "Everyday use and the NAS Assistant - the best first pick with a 12 GB card",
+    "qwen3:8b": "Agents (Hermes), Home Assistant voice control and n8n automations on a 8-12 GB card",
     "qwen3:14b": "Homework, maths, planning, \"think this through with me\"",
     "phi4:14b": "Logic puzzles, maths and science questions",
     "qwen2.5-coder:14b": "Scripts for the NAS, Excel formulas, fixing or explaining code",
@@ -103,7 +105,7 @@ MAKERS = {
 # Our own rating out of 5: how good its answers are at what it's made for (an opinion from using them and
 # from what people report - not a benchmark, and not speed: the fit badge says how fast it runs here).
 SCORES = {
-    "qwen2.5:3b": 2.6, "qwen2.5:7b": 3.4, "llama3.1:8b": 3.3, "gemma3:12b": 3.8, "qwen2.5:14b": 3.9, "qwen3:14b": 4.1,
+    "qwen2.5:3b": 2.6, "qwen2.5:7b": 3.4, "llama3.1:8b": 3.3, "gemma3:12b": 3.8, "qwen2.5:14b": 3.9, "qwen3:8b": 3.7, "qwen3:14b": 4.1,
     "phi4:14b": 3.9, "qwen2.5-coder:14b": 4.0, "gpt-oss:20b": 4.3, "qwen3:30b-a3b": 4.4, "gemma3:27b": 4.3,
     "qwen3:32b": 4.5, "llama3.3:70b": 4.6,
     "minicpm-v": 3.8, "moondream": 2.8, "granite3.3:8b": 3.4, "hermes3:8b": 3.4, "dolphin3:8b": 3.2, "cogito:14b": 4.0,

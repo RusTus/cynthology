@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3862 entries.
+// Generated from the English UI strings (see i18n.js). 3882 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3861,5 +3861,25 @@ i18nAdd("nl", {
 "that test picture is gone - test again": "dat testbeeld is weg - test opnieuw",
 "Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Test eerst één beeld: pauzeer de video waar u wilt kijken en druk op Eén beeld testen. Pas de woorden of instellingen aan en test opnieuw tot het goed is - dan Start.",
 "Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film neemt de look van dit beeld over. Start gebruikt dezelfde seed, dus het wordt zo. Niet goed? Pas de woorden of hoeveel er overgeschilderd wordt aan en test opnieuw.",
-"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Start gebruikt dezelfde seed, dus de beelden worden zo. Niet goed? Pas de woorden of hoeveel er overgeschilderd wordt aan en test opnieuw."
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Start gebruikt dezelfde seed, dus de beelden worden zo. Niet goed? Pas de woorden of hoeveel er overgeschilderd wordt aan en test opnieuw.",
+"Talk to your home with the NAS's own AI": "Praat met uw huis via de eigen AI van de NAS",
+"Local AI": "Lokale AI",
+"Checking the AI engine…": "AI-engine controleren…",
+"Home Assistant with the NAS's own AI": "Home Assistant met de eigen AI van de NAS",
+"Ready: the AI engine is running, with a model that can control things": "Klaar: de AI-engine draait, met een model dat apparaten kan bedienen",
+"The AI engine is running, but no model that can control things is downloaded yet. Good for this NAS:": "De AI-engine draait, maar er is nog geen model gedownload dat apparaten kan bedienen. Goed voor deze NAS:",
+"Download it": "Downloaden",
+"Downloading - it takes a few minutes; Home Assistant can also download it itself in step 3.": "Bezig met downloaden - dat duurt een paar minuten; Home Assistant kan het in stap 3 ook zelf downloaden.",
+"Talk to your home in plain words - \"turn off the kitchen light\", \"is the garage door open?\", \"set the heating to 20\" - answered by the AI on this NAS, not a cloud service.": "Praat gewoon met uw huis - \"doe het keukenlicht uit\", \"staat de garagedeur open?\", \"zet de verwarming op 20\" - beantwoord door de AI op deze NAS, niet door een clouddienst.",
+"Open Home Assistant": "Home Assistant openen",
+"Settings > Devices & services > + Add integration > Ollama.": "Instellingen > Apparaten & diensten > + Integratie toevoegen > Ollama.",
+"(Home Assistant runs on the NAS itself, so it reaches the AI engine directly.)": "(Home Assistant draait op de NAS zelf en bereikt de AI-engine dus rechtstreeks.)",
+"- and under Control Home Assistant, choose Assist. Leave the rest as it is.": "- en kies bij \"Home Assistant bedienen\" voor Assist. Laat de rest zoals het is.",
+"Settings > Voice assistants > Assist (or + Add assistant) > Conversation agent: the Ollama one you just added. Turn on \"Prefer handling commands locally\" - the everyday ones then answer instantly, and the AI handles the rest.": "Instellingen > Spraakassistenten > Assist (of + Assistent toevoegen) > Gespreksagent: de Ollama-agent die u net hebt toegevoegd. Zet \"Opdrachten bij voorkeur lokaal afhandelen\" aan - alledaagse opdrachten worden dan meteen uitgevoerd, de AI doet de rest.",
+"Settings > Voice assistants > Expose: choose which lights and devices it may see and control. Fewer is better - about 30 or less.": "Instellingen > Spraakassistenten > Beschikbaar maken: kies welke lampen en apparaten het mag zien en bedienen. Minder is beter - ongeveer 30 of minder.",
+"Try it: the Assist button (top right in Home Assistant, or the phone app) - type or say what you want.": "Probeer het: de Assist-knop (rechtsboven in Home Assistant, of in de telefoon-app) - typ of zeg wat u wilt.",
+"Bigger models understand you better but answer slower. The NAS Assistant's 🧠 Models list marks the ones that can control things.": "Grotere modellen begrijpen u beter maar antwoorden trager. De 🧠 Modellen-lijst van de NAS-assistent markeert welke apparaten kunnen bedienen.",
+"Good at using tools for its size: agents, the smart home, automations": "Goed met tools voor zijn formaat: agents, het slimme huis, automatiseringen",
+"Thinks before answering, so it starts a little slower": "Denkt na voor het antwoordt, dus begint iets trager",
+"Agents (Hermes), Home Assistant voice control and n8n automations on a 8-12 GB card": "Agents (Hermes), spraakbediening van Home Assistant en n8n-automatiseringen op een kaart van 8-12 GB"
 });

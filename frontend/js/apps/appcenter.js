@@ -216,8 +216,43 @@ WM.register("appcenter", {
     // ---------- one-click container apps ----------
     const appUrl = (a) => a.port ? `${a.scheme || "http"}://${location.hostname}:${a.port}${a.path || "/"}` : null;
 
+    // Home Assistant + the NAS's own AI (Ollama): it runs on the NAS's network, so it reaches Ollama at 127.0.0.1:11434.
+    // The connecting is done in Home Assistant itself; this shows the steps, with a model that can use tools ready.
+    async function homeAssistantAI(a) {
+      const box = h("div", { style: "display:grid;gap:10px;max-width:640px" }, h("p", { class: "muted" }, t("Checking the AI engine…")));
+      const close = modal("🧠 " + t("Home Assistant with the NAS's own AI"), box);
+      let lib;
+      try { lib = await API.get("/api/assistant/library"); } catch (e) { box.replaceChildren(h("div", { class: "err" }, e.message)); return; }
+      const tools = lib.models.filter((m) => m.assistant);
+      const have = tools.filter((m) => m.installed);
+      const best = tools.find((m) => m.name === "qwen3:8b" && m.fit === "card") || tools.find((m) => m.fit === "card") || tools[0];
+      const model = (have.find((m) => m.name === "qwen3:8b") || have[0] || best || {}).name || "qwen3:8b";
+      const copy = (text) => h("button", { class: "btn small", onclick: async () => { try { await navigator.clipboard.writeText(text); toast(t("Copied")); } catch { prompt("", text); } } }, t("Copy"));
+      const code = (text) => h("span", { style: "display:inline-flex;gap:6px;align-items:center" }, h("code", { translate: "no" }, text), copy(text));
+      const engine = !lib.ollama
+        ? h("div", { class: "note warn" }, t("The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed."))
+        : have.length ? h("div", { class: "note" }, `${t("Ready: the AI engine is running, with a model that can control things")} (${have.map((m) => m.name).join(", ")}).`)
+          : h("div", { class: "note" }, `${t("The AI engine is running, but no model that can control things is downloaded yet. Good for this NAS:")} `, h("b", { translate: "no" }, best?.name || "qwen3:8b"), " ",
+            h("button", { class: "btn small primary", onclick: async (e) => {
+              e.target.disabled = true;
+              try { await API.post("/api/assistant/library/pull", { name: best?.name || "qwen3:8b" }); toast(t("Downloading - it takes a few minutes; Home Assistant can also download it itself in step 3.")); } catch (err) { toast(err.message); e.target.disabled = false; }
+            } }, t("Download it")));
+      const url = a.running ? appUrl(a) : null;
+      box.replaceChildren(
+        h("p", {}, t("Talk to your home in plain words - \"turn off the kitchen light\", \"is the garage door open?\", \"set the heating to 20\" - answered by the AI on this NAS, not a cloud service.")),
+        engine,
+        h("ol", { style: "display:grid;gap:8px;padding-left:20px;margin:0" },
+          h("li", {}, url ? h("a", { href: url, target: "_blank" }, t("Open Home Assistant")) : t("Open Home Assistant"), " → ", t("Settings > Devices & services > + Add integration > Ollama.")),
+          h("li", {}, t("URL:"), " ", code("http://127.0.0.1:11434"), " ", h("span", { class: "muted" }, t("(Home Assistant runs on the NAS itself, so it reaches the AI engine directly.)"))),
+          h("li", {}, t("Model:"), " ", code(model), " ", t("- and under Control Home Assistant, choose Assist. Leave the rest as it is.")),
+          h("li", {}, t("Settings > Voice assistants > Assist (or + Add assistant) > Conversation agent: the Ollama one you just added. Turn on \"Prefer handling commands locally\" - the everyday ones then answer instantly, and the AI handles the rest.")),
+          h("li", {}, t("Settings > Voice assistants > Expose: choose which lights and devices it may see and control. Fewer is better - about 30 or less.")),
+          h("li", {}, t("Try it: the Assist button (top right in Home Assistant, or the phone app) - type or say what you want."))),
+        h("div", { class: "muted", style: "font-size:12px" }, t("Bigger models understand you better but answer slower. The NAS Assistant's 🧠 Models list marks the ones that can control things.")));
+    }
+
     function containerActions(a, back) {
-      if (!a.installed && a.blocked) return [h("span", { class: "pill warn", title: a.blocked }, "Needs newer Docker")];
+      if (!a.installed && a.blocked) return [h("span", { class: "pill warn", title: a.blocked }, /^Needs Docker/.test(a.blocked) ? "Needs newer Docker" : t(a.blocked))];
       if (!a.installed) return [h("button", { class: "pc-install", onclick: () => containerInstall(a, back) }, "Install"),
         a.id === "openwebui" ? h("button", { class: "btn", title: t("Which models suit this NAS - before you install"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null];
       return [
@@ -225,6 +260,7 @@ WM.register("appcenter", {
         !a.running ? h("button", { class: "btn primary", onclick: () => containerStart(a, back) }, t("Start")) : null,
         a.notes ? h("button", { class: "btn", onclick: () => modal(a.name, notesView(a.notes)) }, "Info") : null,
         a.id === "openwebui" ? h("button", { class: "btn", title: t("AI models for this NAS"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null,
+        a.id === "homeassistant" ? h("button", { class: "btn", title: t("Talk to your home with the NAS's own AI"), onclick: () => homeAssistantAI(a) }, "🧠 " + t("Local AI")) : null,
         a.media_folders ? h("button", { class: "btn", onclick: () => mediaFolders(a) }, t("Media folders")) : null,
         h("button", { class: "btn danger", onclick: async () => {
           if (a.holds_data) {

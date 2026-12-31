@@ -64,3 +64,17 @@ def test_an_app_that_needs_another_app(monkeypatch):
     monkeypatch.setattr(apps, "docker_version", lambda: "")
     assert apps.blocked(meta) is None
     assert apps.host_ports(meta) == set()            # (nothing on the LAN: Open WebUI reaches it on the AI network)
+
+
+def test_an_app_joins_the_ai_network_only_when_it_is_there(monkeypatch):
+    import yaml
+    meta = apps.catalog()["n8n"]
+    monkeypatch.setattr(apps, "_install_meta", lambda i: None)
+    off = yaml.safe_load(apps.fill(meta["compose"], "s3cret", lambda n: f"/volume1/{n}"))
+    assert "networks" not in off and "networks" not in off["services"]["n8n"]
+    monkeypatch.setattr(apps, "_install_meta", lambda i: {"notes": ""} if i == "openwebui" else None)
+    on = yaml.safe_load(apps.fill(meta["compose"], "s3cret", lambda n: f"/volume1/{n}"))
+    assert on["services"]["n8n"]["networks"] == ["default", "ai"]
+    assert on["networks"]["ai"] == {"external": True, "name": "app-openwebui_default"}
+    assert "/volume1/automation:/files" in on["services"]["n8n"]["volumes"]
+    assert apps.host_ports(meta) == {5678, 5679}

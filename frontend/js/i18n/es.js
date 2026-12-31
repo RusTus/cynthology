@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3926 entries.
+// Generated from the English UI strings (see i18n.js). 3947 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3925,5 +3925,26 @@ i18nAdd("es", {
 "that test picture is gone - test again": "esa imagen de prueba ya no está - pruebe de nuevo",
 "Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Pruebe primero un fotograma: pause el vídeo donde quiera mirar y pulse Probar un fotograma. Cambie las palabras o los ajustes y vuelva a probar hasta que quede bien; después, Iniciar.",
 "Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film toma su aspecto de este fotograma. Iniciar usa la misma semilla, así que saldrá así. ¿No está bien? Cambie las palabras o cuánto se repinta y vuelva a probar.",
-"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Iniciar usa la misma semilla, así que los fotogramas saldrán así. ¿No está bien? Cambie las palabras o cuánto se repinta y vuelva a probar."
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Iniciar usa la misma semilla, así que los fotogramas saldrán así. ¿No está bien? Cambie las palabras o cuánto se repinta y vuelva a probar.",
+"Talk to your home with the NAS's own AI": "Hable con su casa con la IA del NAS",
+"Local AI": "IA local",
+"Checking the AI engine…": "Comprobando el motor de IA…",
+"Home Assistant with the NAS's own AI": "Home Assistant con la IA del NAS",
+"Ready: the AI engine is running, with a model that can control things": "Listo: el motor de IA funciona, con un modelo que puede controlar dispositivos",
+"The AI engine is running, but no model that can control things is downloaded yet. Good for this NAS:": "El motor de IA funciona, pero aún no hay ningún modelo que pueda controlar dispositivos. Bueno para este NAS:",
+"Download it": "Descargarlo",
+"Downloading - it takes a few minutes; Home Assistant can also download it itself in step 3.": "Descargando: tarda unos minutos; Home Assistant también puede descargarlo por sí mismo en el paso 3.",
+"Talk to your home in plain words - \"turn off the kitchen light\", \"is the garage door open?\", \"set the heating to 20\" - answered by the AI on this NAS, not a cloud service.": "Hable con su casa con palabras normales: \"apaga la luz de la cocina\", \"¿está abierta la puerta del garaje?\", \"pon la calefacción a 20\"; responde la IA de este NAS, no un servicio en la nube.",
+"Open Home Assistant": "Abrir Home Assistant",
+"Settings > Devices & services > + Add integration > Ollama.": "Ajustes > Dispositivos y servicios > + Añadir integración > Ollama.",
+"(Home Assistant runs on the NAS itself, so it reaches the AI engine directly.)": "(Home Assistant funciona en el propio NAS, así que llega directamente al motor de IA.)",
+"Model:": "Modelo:",
+"- and under Control Home Assistant, choose Assist. Leave the rest as it is.": "- y en \"Controlar Home Assistant\" elija Assist. Deje el resto como está.",
+"Settings > Voice assistants > Assist (or + Add assistant) > Conversation agent: the Ollama one you just added. Turn on \"Prefer handling commands locally\" - the everyday ones then answer instantly, and the AI handles the rest.": "Ajustes > Asistentes de voz > Assist (o + Añadir asistente) > Agente de conversación: el de Ollama que acaba de añadir. Active \"Preferir gestionar los comandos localmente\": los habituales responden al instante y la IA se ocupa del resto.",
+"Settings > Voice assistants > Expose: choose which lights and devices it may see and control. Fewer is better - about 30 or less.": "Ajustes > Asistentes de voz > Exponer: elija qué luces y dispositivos puede ver y controlar. Cuantos menos, mejor: unos 30 o menos.",
+"Try it: the Assist button (top right in Home Assistant, or the phone app) - type or say what you want.": "Pruébelo: el botón Assist (arriba a la derecha en Home Assistant o en la app del móvil); escriba o diga lo que quiera.",
+"Bigger models understand you better but answer slower. The NAS Assistant's 🧠 Models list marks the ones that can control things.": "Los modelos más grandes le entienden mejor pero responden más despacio. La lista 🧠 Modelos del Asistente del NAS marca los que pueden controlar dispositivos.",
+"Good at using tools for its size: agents, the smart home, automations": "Bueno usando herramientas para su tamaño: agentes, hogar inteligente, automatizaciones",
+"Thinks before answering, so it starts a little slower": "Piensa antes de responder, así que empieza algo más despacio",
+"Agents (Hermes), Home Assistant voice control and n8n automations on a 8-12 GB card": "Agentes (Hermes), control por voz de Home Assistant y automatizaciones de n8n en una tarjeta de 8-12 GB"
 });
