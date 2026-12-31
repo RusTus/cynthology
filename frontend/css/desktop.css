@@ -880,3 +880,5 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .wide-modal { grid-template-columns: minmax(0, 1fr); min-width: 0; }   /* (everything wraps to the window - nothing pushes past its edge) */
 .wide-modal * { min-width: 0; max-width: 100%; }
 .wide-modal input[type=checkbox], .wide-modal input[type=radio] { flex: none; }
+.fs-drop-on { background: var(--accent-2) !important; outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.fs-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; }

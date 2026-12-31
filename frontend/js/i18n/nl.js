@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3856 entries.
+// Generated from the English UI strings (see i18n.js). 3857 entries.
 i18nAdd("nl", {
 "Error: ": "Fout: ",
 "Settings and data are kept.": "Instellingen en gegevens blijven behouden.",
@@ -3855,5 +3855,6 @@ i18nAdd("nl", {
 "Starting": "Bezig met starten",
 "is running": "draait",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "De assistent gebruikt de AI-engine van de app 'Open WebUI + Ollama', en die draait niet. Installeer hem in Pakketcentrum > Apps - of klik op Starten als hij al geïnstalleerd is. Het eerste model downloadt hij zelf.",
-"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "De AI-engine draait niet - installeer in Pakketcentrum de app 'Open WebUI + Ollama', of klik op Starten als hij al geïnstalleerd is."
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "De AI-engine draait niet - installeer in Pakketcentrum de app 'Open WebUI + Ollama', of klik op Starten als hij al geïnstalleerd is.",
+"Open in a new window": "Openen in een nieuw venster"
 });

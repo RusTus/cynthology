@@ -28,7 +28,7 @@ WM.register("files", {
     const tasksBtn = h("button", { class: "btn", style: "display:none", onclick: () => tasksDialog() });
     const cmd = h("div", { class: "fs-cmd" },
       menuBtn("Create", () => [["New folder", newFolder, !rw()], ["✨ " + t("Make a picture from words…"), () => makePictureDialog(st.path), !rw()]]),
-      menuBtn("Upload", () => [["Upload files…", () => fileInput.click(), !rw()], ["Upload a folder…", () => folderInput.click(), !rw()]]),
+      menuBtn("Upload", () => [["Upload files…", () => { upTo = null; fileInput.click(); }, !rw()], ["Upload a folder…", () => { upTo = null; folderInput.click(); }, !rw()]]),
       menuBtn("Action", actionItems),
       h("button", { class: "btn", onclick: () => sharedLinks() }, "Shared links"),
       tasksBtn,
@@ -65,11 +65,81 @@ WM.register("files", {
 
     // ---------- folder tree ----------
     const nodes = new Map();   // path -> { row, kids, caret, open, loaded, depth }
+    let shareAccess = {};
+    const writable = (path) => shareAccess[path.split("/")[0]] !== "ro";
+    // right-click on a folder in the tree: the same things as on a folder in the list
+    function treeItems(path, name, depth) {
+      const w = writable(path), root = depth === 0;
+      return [
+        ["Open", () => go(path)],
+        [t("Open in a new window"), () => WM.open("files", { path })],
+        null,
+        ["New folder…", () => newFolder(path), !w],
+        ["Upload files…", () => { upTo = path; fileInput.click(); }, !w],
+        ["Paste", () => pasteInto(path), !w || !st.clip],
+        null,
+        ["Copy", () => { st.clip = { paths: [path], move: false }; renderStatus(); }],
+        ["Cut", () => { st.clip = { paths: [path], move: true }; renderStatus(); }, root || !w],
+        ["Copy to…", async () => { const d = await pickFolder("Copy to", parent(path) || path); if (d) runTransfer([path], d, false); }],
+        ["Move to…", async () => { const d = await pickFolder("Move to", parent(path)); if (d) runTransfer([path], d, true); }, root || !w],
+        null,
+        ["Download", () => downloadPaths([path], true)],
+        [`${t("Compress to")} “${name}.zip”`, () => compress([{ name, dir: true, folder: parent(path) }], { format: "zip" }), root || !w],
+        ["Share link…", () => shareLink(path, name)],
+        ["Previous versions…", () => previousVersions(path, { name, dir: true })],
+        null,
+        ["Rename", () => renamePath(path, name), root || !w],
+        ["Delete", () => deletePaths([path], `"${name}"`), root || !w, "danger"],
+        null,
+        ["Properties", () => properties(path)],
+      ];
+    }
+
+    // ---------- drag & drop: move (copy with Ctrl, or between shared folders) inside File Station; files from the computer upload ----------
+    const DRAG = "application/x-cyn-paths";
+    let dragging = null, upTo = null, dragOut = null;
+    function dragFrom(e, paths) {
+      dragging = paths;
+      e.dataTransfer.effectAllowed = "copyMove";
+      e.dataTransfer.setData(DRAG, JSON.stringify(paths));
+      e.dataTransfer.setData("text/plain", paths.map((p) => p.split("/").pop()).join("\n"));
+      if (paths.length > 1) {   // (the picture under the pointer: "3 items")
+        const ghost = h("div", { class: "fs-drag-ghost" }, `${paths.length} ${t("items")}`);
+        document.body.append(ghost); e.dataTransfer.setDragImage(ghost, 10, 10); setTimeout(() => ghost.remove(), 0);
+      }
+    }
+    function dragEnd() { dragging = null; document.querySelectorAll(".fs-drop-on").forEach((x) => x.classList.remove("fs-drop-on")); list.classList.remove("drop"); }
+    const moving = (e, dest) => !(e.ctrlKey || e.altKey) && (e.shiftKey || dragging.every((p) => p.split("/")[0] === dest.split("/")[0] && writable(p)));
+    const fits = (dest) => dragging && !dragging.some((p) => dest === p || dest.startsWith(p + "/") || parent(p) === dest);
+    // el takes drops into the folder dest(); hover (a folder in the tree opens when you hold over it)
+    function dropOn(el, dest, hover, cls = "fs-drop-on") {
+      let wait = null;
+      el.addEventListener("dragover", (e) => {
+        const d = dest(); if (!d) return;
+        const files = !dragging && e.dataTransfer.types.includes("Files");
+        if (!files && !fits(d)) return;
+        e.preventDefault(); e.stopPropagation();
+        e.dataTransfer.dropEffect = files ? "copy" : moving(e, d) ? "move" : "copy";
+        el.classList.add(cls);
+        if (hover && !wait) wait = setTimeout(hover, 800);
+      });
+      el.addEventListener("dragleave", (e) => { if (!el.contains(e.relatedTarget)) { el.classList.remove(cls); clearTimeout(wait); wait = null; } });
+      el.addEventListener("drop", (e) => {
+        const d = dest(); el.classList.remove(cls); clearTimeout(wait); wait = null;
+        if (!d) return;
+        e.preventDefault(); e.stopPropagation();
+        if (dragging) { if (fits(d)) { const mv = moving(e, d); runTransfer(dragging, d, mv); } dragEnd(); }
+        else if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files], d);
+      });
+    }
     function treeNode(path, name, depth, extra) {
       const kids = h("div", { class: "hidden" });
       const caret = h("span", { class: "fs-twisty", onclick: (e) => { e.stopPropagation(); toggle(path); } }, "▸");
-      const row = h("button", { class: "fs-node", translate: "no", style: `padding-left:${8 + depth * 14}px`, onclick: () => go(path) },
+      const row = h("button", { class: "fs-node", translate: "no", style: `padding-left:${8 + depth * 14}px`, onclick: () => go(path),
+        oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); popup(null, treeItems(path, name, depth), e.clientX, e.clientY); } },
         caret, fsIcon({ dir: true, name }, 18), h("span", { class: "fs-node-name" }, name), extra || null);
+      if (!TOUCH && depth) { row.draggable = true; row.addEventListener("dragstart", (e) => dragFrom(e, [path])); row.addEventListener("dragend", dragEnd); }
+      dropOn(row, () => path, () => { if (!nodes.get(path)?.open) toggle(path, true); });
       nodes.set(path, { row, kids, caret, open: false, loaded: false, depth });
       return h("div", {}, row, kids);
     }
@@ -96,6 +166,7 @@ WM.register("files", {
       const shares = await API.get("/api/files/shares");
       kickJobs();
       nodes.clear();
+      shareAccess = Object.fromEntries(shares.map((s) => [s.name, s.access]));
       tree.replaceChildren(...(shares.length ? shares.map((s) => treeNode(s.name, s.name, 0, s.access === "ro" ? h("span", { class: "muted fs-ro" }, "read-only") : null))
         : [h("p", { class: "muted", style: "padding:8px" }, "No shared folders yet. Create one in Control Panel → Shared Folder.")]));
       if (arg?.path) return showItem(arg);
@@ -166,7 +237,8 @@ WM.register("files", {
       }
       const parts = st.path.split("/");
       pathbar.replaceChildren(...parts.flatMap((p, i) => [i ? h("span", { class: "fs-sep" }, "›") : null,
-        h("button", { class: "fs-crumb", translate: "no", onclick: (e) => { e.stopPropagation(); go(parts.slice(0, i + 1).join("/")); } }, p)]),
+        (() => { const b = h("button", { class: "fs-crumb", translate: "no", onclick: (e) => { e.stopPropagation(); go(parts.slice(0, i + 1).join("/")); } }, p);
+          dropOn(b, () => parts.slice(0, i + 1).join("/")); return b; })()]),
         h("span", { style: "flex:1" }));
       pathbar.onclick = () => {   // click the empty part of the bar to type a path
         const inp = h("input", { value: st.path, class: "fs-path-input",
@@ -212,23 +284,50 @@ WM.register("files", {
         e.preventDefault(); e.stopPropagation();
         if (it && !st.sel.has(itemPath(it))) { st.sel.clear(); st.sel.add(itemPath(it)); st.last = idx; paintSel(); }
         if (!it && st.sel.size) { st.sel.clear(); paintSel(); }
-        popup(null, it ? actionItems() : [["New folder", newFolder, !rw()], ["Upload files…", () => fileInput.click(), !rw()],
+        popup(null, it ? actionItems() : [["New folder", newFolder, !rw()], ["Upload files…", () => { upTo = null; fileInput.click(); }, !rw()],
           ["Paste", paste, !rw() || !st.clip], null, ["Refresh", () => go(st.path, true)], ["Properties", properties, !!st.search]], e.clientX, e.clientY);
       };
       let content, more = null;
       const shown = rows.slice(0, st.limit || BATCH);
-      const tile = (it, i) => h("div", {
+      const dnd = (el, it) => {
+        if (!TOUCH) {
+          el.draggable = true;
+          // drag out to the computer's desktop or a folder (Chrome and Edge): a download link has to be ready before the drag starts
+          el.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const p = itemPath(it), paths = st.sel.has(p) ? [...st.sel] : [p], key = paths.join("\n");
+            const name = paths.length > 1 ? `${st.path.split("/").pop() || "files"}.zip` : it.dir ? `${it.name}.zip` : it.name;
+            if (dragOut && dragOut.key === key && dragOut.until > Date.now()) return;
+            dragOut = { key, name, url: null, until: Date.now() + 50000 };
+            const mine = dragOut;
+            API.post("/api/files/ticket", { paths }).then((r) => { mine.url = location.origin + r.url; }).catch(() => {});
+          });
+          el.addEventListener("dragstart", (e) => {
+            if (!st.sel.has(itemPath(it))) { st.sel.clear(); st.sel.add(itemPath(it)); paintSel(); }
+            dragFrom(e, [...st.sel]);
+            const out = dragOut;
+            if (out && out.url && out.key === [...st.sel].join("\n")) {
+              e.dataTransfer.setData("DownloadURL", `application/octet-stream:${out.name.replace(/:/g, "_")}:${out.url}`);
+              dragOut = null;     // (a link works once)
+            }
+          });
+          el.addEventListener("dragend", dragEnd);
+        }
+        if (it.dir) dropOn(el, () => itemPath(it));
+        return el;
+      };
+      const tile = (it, i) => dnd(h("div", {
           class: "fs-tile" + (st.sel.has(itemPath(it)) ? " sel" : ""), "data-p": itemPath(it), title: it.folder ? `${it.folder}/${it.name}` : it.name,
           onclick: (e) => { e.stopPropagation(); clickItem(e, it, i, rows); }, ondblclick: () => open(it), oncontextmenu: (e) => ctx(e, it, i) },
           !it.dir && THUMBABLE.has(previewKind(it.name)) ? lazyThumb(itemPath(it), fsIcon(it, 56)) : fsIcon(it, 56),
-          h("div", { class: "fs-tile-name" }, it.name));
-      const row = (it, i) => h("tr", { class: st.sel.has(itemPath(it)) ? "sel" : "", "data-p": itemPath(it),
+          h("div", { class: "fs-tile-name" }, it.name)), it);
+      const row = (it, i) => dnd(h("tr", { class: st.sel.has(itemPath(it)) ? "sel" : "", "data-p": itemPath(it),
             onclick: (e) => { e.stopPropagation(); clickItem(e, it, i, rows); }, ondblclick: () => open(it), oncontextmenu: (e) => ctx(e, it, i) },
             h("td", {}, h("div", { class: "fs-name" }, fsIcon(it, 20), h("span", {}, it.name))),
             st.search ? h("td", { class: "muted fs-ellipsis" }, h("a", { href: "#", translate: "no", onclick: (e) => { e.preventDefault(); go(it.folder); } }, it.folder)) : null,
             h("td", { class: "muted" }, it.dir ? "" : fmtBytes(it.size)),
             h("td", { class: "muted" }, fileType(it)),
-            h("td", { class: "muted" }, DATE_FMT.format(new Date(it.mtime * 1000))));
+            h("td", { class: "muted" }, DATE_FMT.format(new Date(it.mtime * 1000)))), it);
       if (!rows.length) {
         content = h("div", { class: "fs-empty muted" }, st.search ? "Nothing found." : rw() ? "This folder is empty. Drop files here to upload them." : "This folder is empty.");
       } else if (st.view === "grid") {
@@ -504,35 +603,40 @@ WM.register("files", {
     }
 
     // ---------- actions ----------
-    async function newFolder() {
+    async function newFolder(at) {
+      at = typeof at === "string" ? at : st.path;
       const name = prompt("New folder name", "New folder"); if (!name) return;
-      await act(() => API.post("/api/files/mkdir", { path: st.path, name }));
-      refreshTreeAt(st.path);
-      go(st.path, true);
+      await act(() => API.post("/api/files/mkdir", { path: at, name }));
+      refreshTreeAt(at);
+      if (at === st.path) go(st.path, true); else { await toggle(at, true); go(join(at, name)); }
     }
-    async function renameSel() {
-      const it = selected()[0];
-      const name = prompt("New name", it.name); if (!name || name === it.name) return;
-      await act(() => API.post("/api/files/rename", { path: itemPath(it), new_name: name }));
-      refreshTreeAt(it.folder || st.path);
+    function renameSel() { const it = selected()[0]; return renamePath(itemPath(it), it.name); }
+    async function renamePath(path, old) {
+      const name = prompt("New name", old); if (!name || name === old) return;
+      try { await API.post("/api/files/rename", { path, new_name: name }); } catch (e) { return toast("Error: " + e.message); }
+      const now = join(parent(path), name);
+      refreshTreeAt(parent(path));
+      if (st.path === path || st.path.startsWith(path + "/")) return go(now + st.path.slice(path.length), true);
       st.search ? runSearch(st.search.q) : go(st.path, true);
     }
-    async function deleteSel() {
-      const sel = selected();
-      if (!confirm(`Delete ${sel.length === 1 ? `"${sel[0].name}"` : `${sel.length} items`}?\n\nShared folders with a recycle bin keep deleted items in #recycle.`)) return;
-      await act(() => API.post("/api/files/delete", { paths: sel.map(itemPath) }), "Deleted");
-      refreshTreeAt(st.path);
+    function deleteSel() { const sel = selected(); return deletePaths(sel.map(itemPath), sel.length === 1 ? `"${sel[0].name}"` : `${sel.length} items`); }
+    async function deletePaths(paths, what) {
+      if (!confirm(`Delete ${what}?\n\nShared folders with a recycle bin keep deleted items in #recycle.`)) return;
+      try { await API.post("/api/files/delete", { paths }); toast("Deleted"); } catch (e) { return toast("Error: " + e.message); }
+      new Set(paths.map(parent)).forEach(refreshTreeAt);
+      if (paths.some((p) => st.path === p || st.path.startsWith(p + "/"))) return go(parent(paths[0]));
       st.search ? runSearch(st.search.q) : go(st.path, true);
     }
     function clip(move) { st.clip = { paths: selected().map(itemPath), move }; render(); }
-    async function paste() {
+    function paste() { pasteInto(st.path); }
+    function pasteInto(dest) {
       const c = st.clip;
       if (c.move) st.clip = null;
-      runTransfer(c.paths, st.path, c.move);
+      runTransfer(c.paths, dest, c.move);
     }
     async function transferTo(move) {
       const paths = selected().map(itemPath);
-      const dest = await pickFolder(move ? "Move to" : "Copy to", st.search ? st.search.base : st.path);
+      const dest = await pickFolder(move ? "Move to" : "Copy to", selected()[0]?.folder || (st.search ? st.search.base : st.path));
       if (!dest) return;
       runTransfer(paths, dest, move);
     }
@@ -581,6 +685,7 @@ WM.register("files", {
               (j.copied_count ? ` (${j.copied_count} ${t("items were done before that")})` : ""));
           else toast(t("Stopped") + (j.copied_count ? ` - ${j.copied_count} ${t("items were done before that")}` : ""));
           refreshTreeAt(dest);
+          if (move) new Set(paths.map(parent)).forEach(refreshTreeAt);
           st.search ? runSearch(st.search.q) : go(st.path, true);
           return;
         }
@@ -635,11 +740,11 @@ WM.register("files", {
       const n = nodes.get(path); if (!n) return;
       n.loaded = false; if (n.open) toggle(path, true);
     }
-    async function downloadSel() {
-      const sel = selected();
-      const r = await API.post("/api/files/ticket", { paths: sel.map(itemPath) });
+    function downloadSel() { const sel = selected(); return downloadPaths(sel.map(itemPath), sel.length > 1 || sel[0]?.dir); }
+    async function downloadPaths(paths, zip) {
+      const r = await API.post("/api/files/ticket", { paths });
       const a = h("a", { href: r.url, download: "" }); document.body.append(a); a.click(); a.remove();
-      if (sel.length > 1 || sel[0]?.dir) toast("Downloading as a .zip file");
+      if (zip) toast("Downloading as a .zip file");
     }
     async function openFile(it) {
       if (OFFICE.isDoc(it.name) && await OFFICE.open(itemPath(it))) return;     // (Word/Excel/PowerPoint: ONLYOFFICE)
@@ -706,15 +811,15 @@ WM.register("files", {
       modal("Shared links", box);
     }
 
-    async function properties() {
-      const sel = selected();
+    async function properties(of) {
+      const sel = typeof of === "string" ? [{ name: of.split("/").pop(), dir: true, folder: parent(of) }] : selected();
       const kv = (k, v) => h("tr", {}, h("td", { class: "muted", style: "width:130px" }, k), h("td", {}, v));
       const size = h("span", { class: "muted" }, "calculating…");
       const self = !sel.length;
       const target = self ? [{ name: st.path.split("/").pop(), dir: true }] : sel;
       const one = target.length === 1 ? target[0] : null;
-      const paths = self ? [st.path] : sel.map(itemPath);
-      const where = self ? parent(st.path) : (one ? one.folder || st.path : st.path);
+      const paths = typeof of === "string" ? [of] : self ? [st.path] : sel.map(itemPath);
+      const where = typeof of === "string" ? parent(of) : self ? parent(st.path) : (one ? one.folder || st.path : st.path);
       const table = h("table", {},
         one ? kv("Type", fileType(one)) : null,
         kv("Location", "/" + where),
@@ -737,15 +842,17 @@ WM.register("files", {
       size.replaceChildren(`${fmtBytes(bytes)} (${bytes.toLocaleString()} bytes)` + (target.some((t) => t.dir) ? ` · ${files.toLocaleString()} file(s)` : ""));
       size.className = "";
     }
-    async function uploadFiles(files) {
+    async function uploadFiles(files, into) {
       if (!files.length) return;
-      if (!rw()) return toast("This folder is read-only for you");
+      const base = into || upTo || st.path;
+      upTo = null;
+      if (base === st.path && !rw()) return toast("This folder is read-only for you");
       const made = new Set();
       let done = 0, skipped = 0;
       for (const f of files) {
         const rel = (f.webkitRelativePath || f.name).split("/");
         const name = rel.pop();
-        let folder = st.path;
+        let folder = base;
         for (const d of rel) {   // folder upload: create the sub-folders first
           const next = join(folder, d);
           if (!made.has(next)) {
@@ -764,14 +871,12 @@ WM.register("files", {
         else { toast(`${name}: ` + ((await res.json().catch(() => ({}))).detail || res.statusText)); skipped++; }
       }
       toast(`Uploaded ${done} file(s)` + (skipped ? `, ${skipped} skipped` : ""));
-      if (made.size) refreshTreeAt(st.path);
+      if (made.size || base !== st.path) refreshTreeAt(base);
       go(st.path, true);
     }
 
     // drag & drop upload
-    list.addEventListener("dragover", (e) => { e.preventDefault(); list.classList.add("drop"); });
-    list.addEventListener("dragleave", () => list.classList.remove("drop"));
-    list.addEventListener("drop", (e) => { e.preventDefault(); list.classList.remove("drop"); uploadFiles([...e.dataTransfer.files]); });
+    dropOn(list, () => (st.search ? null : st.path), null, "drop");
 
     // keyboard shortcuts (when the file list has focus)
     list.addEventListener("keydown", (e) => {
@@ -793,29 +898,42 @@ WM.register("files", {
       let chosen = start;
       const label = h("div", { class: "mono muted", style: "font-size:12px;margin-top:8px" }, "/" + chosen);
       const box = h("div", { class: "fs-picker" });
-      const rowsByPath = new Map();
+      const rowsByPath = new Map(), openers = new Map();
+      const pick = (path) => { chosen = path; label.textContent = "/" + path; rowsByPath.forEach((r, p) => r.classList.toggle("on", p === path)); };
       const node = (path, name, depth) => {
         const kids = h("div", { class: "hidden" });
         let loaded = false, opened = false;
         const caret = h("span", { class: "fs-twisty" }, "▸");
-        const row = h("button", { class: "fs-node" + (path === chosen ? " on" : ""), translate: "no", style: `padding-left:${8 + depth * 14}px`, onclick: async () => {
-          chosen = path; label.textContent = "/" + path;
-          rowsByPath.forEach((r, p) => r.classList.toggle("on", p === path));
-          opened = !opened; kids.classList.toggle("hidden", !opened); caret.textContent = opened ? "▾" : "▸";
-          if (opened && !loaded) {
+        const show = async (open, reload) => {
+          opened = open; kids.classList.toggle("hidden", !opened); caret.textContent = opened ? "▾" : "▸";
+          if (opened && (!loaded || reload)) {
             loaded = true;
             const r = await API.get(`/api/files/list?path=${encodeURIComponent(path)}&dirs_only=true`).catch(() => ({ items: [] }));
             kids.replaceChildren(...r.items.map((it) => node(join(path, it.name), it.name, depth + 1)));
-            if (!r.items.length) caret.style.visibility = "hidden";
+            caret.style.visibility = r.items.length ? "" : "hidden";
           }
-        } }, caret, fsIcon({ dir: true, name }, 18), h("span", {}, name));
-        rowsByPath.set(path, row);
+        };
+        const row = h("button", { class: "fs-node" + (path === chosen ? " on" : ""), translate: "no", style: `padding-left:${8 + depth * 14}px`, onclick: () => { pick(path); show(!opened); } },
+          caret, fsIcon({ dir: true, name }, 18), h("span", {}, name));
+        rowsByPath.set(path, row); openers.set(path, show);
         return h("div", {}, row, kids);
       };
       const shares = (await API.get("/api/files/shares")).filter((s) => s.access === "rw");
       box.append(...shares.map((s) => node(s.name, s.name, 0)));
+      // open the tree down to where the item is now, so a folder next to it is one click away
+      const parts = (start || "").split("/").filter(Boolean);
+      for (let i = 1; i <= parts.length; i++) { const show = openers.get(parts.slice(0, i).join("/")); if (!show) break; await show(true); }
+      if (!rowsByPath.has(chosen)) chosen = shares[0]?.name || "";
+      pick(chosen);
+      setTimeout(() => rowsByPath.get(chosen)?.scrollIntoView({ block: "center" }), 50);
+      const mk = h("button", { class: "btn small", onclick: async () => {
+        const name = prompt(t("New folder name"), t("New folder")); if (!name || !chosen) return;
+        try { await API.post("/api/files/mkdir", { path: chosen, name }); } catch (e) { return toast("Error: " + e.message); }
+        await openers.get(chosen)(true, true);
+        pick(join(chosen, name)); refreshTreeAt(chosen);
+      } }, "＋ " + t("New folder"));
       return new Promise((resolve) => {
-        const close = modal(title, h("div", {}, box, label), [
+        const close = modal(title, h("div", {}, box, h("div", { style: "display:flex;gap:8px;align-items:center;justify-content:space-between" }, label, mk)), [
           ["Cancel", () => { close(); resolve(null); }],
           ["OK", () => { close(); resolve(chosen); }, "primary"]]);
       });

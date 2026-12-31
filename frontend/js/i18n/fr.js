@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3867 entries.
+// Generated from the English UI strings (see i18n.js). 3868 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3866,5 +3866,6 @@ i18nAdd("fr", {
 "Starting": "Démarrage",
 "is running": "est en marche",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "L'assistant utilise le moteur d'IA de l'application 'Open WebUI + Ollama', et il ne tourne pas. Dans Centre de paquets > Applications, installez-la - ou appuyez sur Démarrer si elle est installée. Son premier modèle se télécharge tout seul.",
-"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Le moteur d'IA ne tourne pas - dans le Centre de paquets, installez l'application 'Open WebUI + Ollama', ou appuyez sur Démarrer si elle est installée."
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Le moteur d'IA ne tourne pas - dans le Centre de paquets, installez l'application 'Open WebUI + Ollama', ou appuyez sur Démarrer si elle est installée.",
+"Open in a new window": "Ouvrir dans une nouvelle fenêtre"
 });

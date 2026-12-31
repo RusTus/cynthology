@@ -3999,5 +3999,6 @@
 "Starting": "Wird gestartet",
 "is running": "läuft",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "Der Assistent nutzt die KI-Engine der App 'Open WebUI + Ollama', und diese läuft nicht. Installieren Sie sie im Paket-Zentrum > Apps - oder klicken Sie auf Starten, wenn sie installiert ist. Ihr erstes Modell lädt sie selbst herunter.",
-"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Die KI-Engine läuft nicht - installieren Sie im Paket-Zentrum die App 'Open WebUI + Ollama', oder klicken Sie auf Starten, wenn sie installiert ist."
+"The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Die KI-Engine läuft nicht - installieren Sie im Paket-Zentrum die App 'Open WebUI + Ollama', oder klicken Sie auf Starten, wenn sie installiert ist.",
+"Open in a new window": "In neuem Fenster öffnen"
 }
