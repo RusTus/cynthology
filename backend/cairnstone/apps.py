@@ -146,6 +146,10 @@ def docker_version() -> str:
 
 def blocked(meta: dict) -> str | None:
     """Why an app can't be installed on this NAS (e.g. it needs a newer Docker than Debian ships)."""
+    req = meta.get("requires_app")
+    if req and _install_meta(req) is None:
+        other = catalog().get(req, {}).get("name", req)
+        return f"Install {other} first - this app uses it."
     need = meta.get("min_docker")
     have = docker_version()
     if need and have and spk.vkey(have) < spk.vkey(need):

@@ -1,0 +1,26 @@
+{
+  "id": "hermes",
+  "name": "Hermes Agent (AI agent)",
+  "description": "An AI agent from Nous Research (open source, MIT) that does things instead of just answering: it runs commands, works with files, searches, remembers what you told it between chats and learns reusable skills. It thinks with the local AI model of the Open WebUI + Ollama app (install that first), so nothing goes to the cloud. Fenced in: it only sees its own data and the shared folder \"agent\" - not the rest of the NAS - and has no control over Docker. You talk to it in Open WebUI (it shows up as a model) or, if you set it up, from your phone through Telegram or Discord.",
+  "requires_app": "openwebui",
+  "share_uids": {
+    "agent": 10000
+  },
+  "fields": [
+    {
+      "key": "model",
+      "label": "The model it thinks with (it needs one that can use tools)",
+      "default": "qwen3:8b",
+      "pattern": "^(qwen3:8b|qwen3:4b|qwen3:14b|hermes3:8b|llama3.1:8b)$",
+      "options": {
+        "qwen3:8b": "Qwen3 8B - good at using tools, ~5 GB (recommended; a 12 GB graphics card holds it)",
+        "qwen3:4b": "Qwen3 4B - quicker, less clever, ~3 GB (no graphics card, or a small one)",
+        "qwen3:14b": "Qwen3 14B - cleverer, ~9 GB (a 16 GB graphics card or more)",
+        "hermes3:8b": "Hermes 3 8B - Nous Research's own model, ~5 GB",
+        "llama3.1:8b": "Llama 3.1 8B - ~5 GB"
+      }
+    }
+  ],
+  "notes": "The model (${F:model}) downloads in the background - a few GB; Hermes answers once it's there. To talk to it in Open WebUI (https://${HOST}:3000): Admin Panel > Settings > Connections > turn on OpenAI API, then + add a connection - URL http://hermes:8642/v1, key ${SECRET} - and save. Pick \"hermes-agent\" as the model in a new chat. Its work folder is the shared folder \"agent\" (/workspace for it): put files there for it, and find what it makes there. From your phone: log in to the NAS with SSH and type: sudo docker exec -it app-hermes-hermes-1 hermes gateway setup - and follow it for Telegram or Discord (only the people you allow can talk to it); then restart the app. It needs a long memory window (64,000 tokens): on a 12 GB graphics card part of it may sit in the computer's memory, so long jobs are slower - the 4B model is quicker. If it ever says it has no model: over SSH, sudo docker exec -it app-hermes-hermes-1 hermes model - choose Custom endpoint, URL http://ollama:11434/v1, model hermes-agent.",
+  "compose": "services:\n  model:\n    # (the model it thinks with, from the Open WebUI app's Ollama, with the 64k memory window Hermes needs - your chats keep theirs)\n    image: ollama/ollama:latest\n    restart: \"no\"\n    environment:\n      - OLLAMA_HOST=http://ollama:11434\n    entrypoint: [\"/bin/sh\", \"-c\"]\n    command:\n      - |\n        sleep 5\n        ollama pull ${F:model} || exit 1\n        printf 'FROM ${F:model}\\nPARAMETER num_ctx 65536\\n' > /tmp/Modelfile\n        ollama create hermes-agent -f /tmp/Modelfile\n    networks: [ai]\n  setup:\n    # (first start only: point it at the local model, and tell it where its work folder is - your later changes are kept)\n    image: nousresearch/hermes-agent:latest\n    restart: \"no\"\n    entrypoint: [\"/bin/sh\", \"-c\"]\n    command:\n      - |\n        mkdir -p /opt/data\n        [ -f /opt/data/config.yaml ] || cat > /opt/data/config.yaml <<'EOF'\n        model:\n          default: hermes-agent\n          provider: custom\n          base_url: http://ollama:11434/v1\n          api_key: ollama\n          context_length: 65536\n        terminal:\n          backend: local\n        EOF\n        [ -f /opt/data/SOUL.md ] || cat > /opt/data/SOUL.md <<'EOF'\n        You are Hermes, a helpful assistant running on the owner's Cairnstone NAS, on its own local AI model.\n        Your work folder is /workspace (the NAS's shared folder called agent): read the files the owner puts there, and save what you make there.\n        You can't see the rest of the NAS, and that is on purpose.\n        EOF\n        true\n    volumes:\n      - ./data:/opt/data\n  hermes:\n    image: nousresearch/hermes-agent:latest\n    restart: unless-stopped\n    depends_on:\n      setup:\n        condition: service_completed_successfully\n    command: [\"gateway\", \"run\"]\n    environment:\n      - TZ=${TZ}\n      # (Open WebUI talks to it as a model - only on the AI network, no port on your LAN)\n      - API_SERVER_ENABLED=true\n      - API_SERVER_HOST=0.0.0.0\n      - API_SERVER_PORT=8642\n      - API_SERVER_KEY=${SECRET}\n      - API_SERVER_MODEL_NAME=hermes-agent\n    volumes:\n      - ./data:/opt/data\n      # (the only part of the NAS it can see)\n      - ${SHARE:agent}:/workspace\n    mem_limit: 4g\n    networks: [ai]\nnetworks:\n  ai:\n    external: true\n    name: app-openwebui_default\n"
+}

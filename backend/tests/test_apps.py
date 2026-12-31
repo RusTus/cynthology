@@ -54,3 +54,13 @@ def test_apps_only_the_nas_talks_to_have_no_open_button():
     v = {a["id"]: a for a in (apps._app_view(m, {}) for m in apps.catalog().values())}
     assert v["whisper"]["port"] is None and v["kokoro"]["port"] is None
     assert v["vaultwarden"]["port"] == 8222
+
+
+def test_an_app_that_needs_another_app(monkeypatch):
+    meta = apps.catalog()["hermes"]
+    monkeypatch.setattr(apps, "_install_meta", lambda i: None)
+    assert "Open WebUI" in apps.blocked(meta)
+    monkeypatch.setattr(apps, "_install_meta", lambda i: {"notes": ""} if i == "openwebui" else None)
+    monkeypatch.setattr(apps, "docker_version", lambda: "")
+    assert apps.blocked(meta) is None
+    assert apps.host_ports(meta) == set()            # (nothing on the LAN: Open WebUI reaches it on the AI network)
