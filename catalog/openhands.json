@@ -1,0 +1,31 @@
+{
+  "id": "openhands",
+  "name": "OpenHands (AI coding agent)",
+  "description": "An AI software developer: tell it what to build or fix (\"make a script that renames my photos by date\", \"add a dark mode to this website\") and it writes the code, runs it, tests it and fixes its own mistakes, in its own sandbox with a terminal, editor and browser. It works only in the shared folder \"projects\" and can't touch the rest of the NAS or Docker. Thinks with the local AI of the Open WebUI + Ollama app (its own long-memory copy of a coding model). Project now called OpenHands Agent Canvas.",
+  "port": 8600,
+  "scheme": "https",
+  "path": "/canvas",
+  "https": {
+    "port": 8600,
+    "upstream": 8601
+  },
+  "requires_app": "openwebui",
+  "share_uids": {
+    "projects": 10001
+  },
+  "fields": [
+    {
+      "key": "model",
+      "label": "Coding model",
+      "default": "qwen2.5-coder:14b",
+      "options": [
+        "qwen2.5-coder:14b",
+        "qwen2.5-coder:7b",
+        "devstral:24b",
+        "qwen3:14b"
+      ]
+    }
+  ],
+  "notes": "The model (${F:model}) downloads in the background - several GB. Open https://${HOST}:8600/canvas and sign in with the key ${SECRET}. Then Settings > LLM > see advanced settings > Advanced on: Custom Model openai/openhands-coder, Base URL http://ollama:11434/v1, API Key ollama - and save. Its work: the shared folder \"projects\" (/projects for it) - put a project there, or let it start one. It can run any command inside its own container, so only give the key to people you trust. Small local models make more mistakes than the big cloud ones: keep tasks small and specific. Devstral 24B is made for it but wants 16 GB+ on the card; on a 12 GB card the 14B coder is the sweet spot.",
+  "compose": "services:\n  model:\n    # (its own copy of the model with a 32k memory window - the agent needs it; chats keep the normal one)\n    image: ollama/ollama:latest\n    restart: \"no\"\n    environment:\n      - OLLAMA_HOST=http://ollama:11434\n    entrypoint: [\"/bin/sh\", \"-c\"]\n    command:\n      - |\n        sleep 5\n        ollama pull ${F:model} || exit 1\n        printf 'FROM ${F:model}\\nPARAMETER num_ctx 32768\\n' > /tmp/Modelfile\n        ollama create openhands-coder -f /tmp/Modelfile\n    networks: [ai]\n  setup:\n    # (the agent runs as its own user, 10001: its state folder has to be its own)\n    image: ghcr.io/openhands/agent-canvas:latest\n    restart: \"no\"\n    user: \"0\"\n    entrypoint: [\"/bin/sh\", \"-c\", \"chown -R 10001:10001 /home/openhands/.openhands\"]\n    volumes:\n      - ./state:/home/openhands/.openhands\n  openhands:\n    image: ghcr.io/openhands/agent-canvas:latest\n    restart: unless-stopped\n    depends_on:\n      setup:\n        condition: service_completed_successfully\n    ports:\n      # (only this NAS: nginx serves it over HTTPS on port 8600; no Docker access, no session key in the page)\n      - \"127.0.0.1:8601:8000\"\n    environment:\n      - TZ=${TZ}\n      - LOCAL_BACKEND_API_KEY=${SECRET}\n    volumes:\n      - ./state:/home/openhands/.openhands\n      - ${SHARE:projects}:/projects\n    mem_limit: 8g\n    networks: [default, ai]\nnetworks:\n  ai:\n    external: true\n    name: app-openwebui_default\n"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "perplexica",
+  "name": "Perplexica (AI web search)",
+  "description": "Your own private answer engine, like Perplexity: ask a question, it searches the web (through its own built-in SearXNG, no search company sees who's asking), reads the pages and writes an answer with numbered sources you can click. Modes for quick answers, deeper research, academic papers, YouTube and Reddit; you can also ask about files you upload. Uses the local AI of the Open WebUI + Ollama app (the project is now called Vane).",
+  "port": 3010,
+  "requires_app": "openwebui",
+  "notes": "Open http://${HOST}:3010 - the first time it shows a setup screen: choose Ollama as the provider, API URL http://ollama:11434, then pick a chat model (e.g. qwen3:8b or qwen2.5:14b) and an embedding model (download nomic-embed-text in Package Center > Open WebUI + Ollama > 🧠 Models, or use the built-in one). It has no login of its own: anyone on your network can use it, and only from your network unless you forward the port. Searches go out from the NAS through its built-in SearXNG.",
+  "compose": "services:\n  perplexica:\n    image: itzcrazykns1337/vane:latest\n    restart: unless-stopped\n    ports:\n      - \"3010:3000\"\n    environment:\n      - TZ=${TZ}\n    volumes:\n      - ./data:/home/vane/data\n    mem_limit: 3g\n    networks: [default, ai]\nnetworks:\n  ai:\n    external: true\n    name: app-openwebui_default\n"
+}

@@ -5,8 +5,8 @@
 WM.register("agentos", {
   name: "Agent OS", icon: "✺", color: "#ff6a2b", w: 1320, h: 820,
   open(body, win) {
-    const ICON = { openwebui: "💬", hermes: "☤", n8n: "⚡", homeassistant: "🏠", comfyui: "🎨", whisper: "👂", kokoro: "🗣", paperless: "📄", immich: "🖼", frigate: "📹" };
-    const SRC = { Hermes: "#ffb35c", n8n: "#ff5f8f", "Have fun": "#7cc7ff" };
+    const ICON = { openwebui: "💬", hermes: "☤", n8n: "⚡", perplexica: "🔎", openhands: "🛠", homeassistant: "🏠", comfyui: "🎨", whisper: "👂", kokoro: "🗣", paperless: "📄", immich: "🖼", frigate: "📹" };
+    const SRC = { Hermes: "#ffb35c", n8n: "#ff5f8f", OpenHands: "#c39bff", "Have fun": "#7cc7ff" };
     let d = null, ha = null, timer = null, raf = 0, hover = null;
     const root = h("div", { class: "aos" });
     body.append(root);

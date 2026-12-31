@@ -78,3 +78,16 @@ def test_an_app_joins_the_ai_network_only_when_it_is_there(monkeypatch):
     assert on["networks"]["ai"] == {"external": True, "name": "app-openwebui_default"}
     assert "/volume1/automation:/files" in on["services"]["n8n"]["volumes"]
     assert apps.host_ports(meta) == {5678, 5679}
+
+
+def test_the_coding_agent_is_fenced(monkeypatch):
+    import yaml
+    meta = apps.catalog()["openhands"]
+    monkeypatch.setattr(apps, "_install_meta", lambda i: {} if i == "openwebui" else None)
+    y = yaml.safe_load(apps.fill(meta["compose"], "s3cret", lambda n: f"/volume1/{n}", {"model": "qwen2.5-coder:14b"}))
+    oh = y["services"]["openhands"]
+    assert not any("docker.sock" in v for s in y["services"].values() for v in s.get("volumes", []))
+    assert not any(s.get("privileged") for s in y["services"].values())
+    assert oh["ports"] == ["127.0.0.1:8601:8000"] and "LOCAL_BACKEND_API_KEY=s3cret" in oh["environment"]
+    assert "/volume1/projects:/projects" in oh["volumes"] and meta["share_uids"] == {"projects": 10001}
+    assert not any("ALLOW_LAN_SESSION_KEY" in e for e in oh["environment"])

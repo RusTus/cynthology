@@ -32,11 +32,12 @@ STEP = 30
 KEEP = 8 * 86400
 # the AI apps, in ring order: (catalog id, short name, what it is)
 AI_APPS = [("openwebui", "Chat", "Open WebUI + Ollama: chat with the local AI"), ("hermes", "Hermes", "An agent that works in the folder \"agent\""),
-           ("n8n", "Automations", "n8n: automations with AI blocks"), ("homeassistant", "Home", "Home Assistant: the smart home"),
+           ("n8n", "Automations", "n8n: automations with AI blocks"),
+           ("perplexica", "Search", "Perplexica: AI web search with sources"), ("openhands", "Coder", "OpenHands: writes and runs code in \"projects\""), ("homeassistant", "Home", "Home Assistant: the smart home"),
            ("comfyui", "Images", "ComfyUI: pictures and Have fun"), ("whisper", "Listen", "Speech to text"),
            ("kokoro", "Voice", "Text to speech"), ("paperless", "Documents", "Paperless-ngx: reads and files scans"),
            ("immich", "Photos AI", "Immich: photo search by what's in them"), ("frigate", "Cameras AI", "Frigate: spots people and cars")]
-ARTIFACT_SHARES = [("agent", "Hermes"), ("automation", "n8n")]
+ARTIFACT_SHARES = [("agent", "Hermes"), ("automation", "n8n"), ("projects", "OpenHands")]
 DOMAINS = ("light", "switch", "fan", "cover", "lock", "climate", "media_player", "scene", "script", "input_boolean")
 _lock = threading.Lock()
 _started = False
