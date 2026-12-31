@@ -893,3 +893,67 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .fun-test-pics img { width: 100%; border-radius: 6px; cursor: zoom-in; background: #000; }
 .fun-test-pics figcaption { font-size: 12px; text-align: center; }
 @media (max-width: 900px) { .fun-cols { grid-template-columns: minmax(0, 1fr); } .fun-left { position: static; } }
+
+/* ---------- Agent OS (always dark: a control room) ---------- */
+.aos { --o: #ff6a2b; --bg: #07080a; --card: #0f1114; --ln: #22262c; --tx: #e9e4df; --dim: #8a8580;
+  height: 100%; width: 100%; flex: 1; min-width: 0; box-sizing: border-box; display: grid; grid-template-columns: 290px minmax(0, 1fr) 320px; gap: 12px; padding: 12px; background: radial-gradient(ellipse at 50% 45%, #1a0f0a 0%, var(--bg) 60%); color: var(--tx); overflow: auto; font-size: 13px; }
+.aos-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.aos-card { background: rgba(15,17,20,.92); border: 1px solid var(--ln); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.aos-card > header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--o); font-weight: 600; }
+.aos-time { font-size: 34px; font-weight: 300; letter-spacing: .03em; color: var(--o); font-variant-numeric: tabular-nums; line-height: 1; }
+.aos-date { color: var(--dim); font-size: 12px; }
+.aos-list { display: grid; gap: 2px; }
+.aos-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; background: none; border: 0; color: var(--tx); padding: 5px 4px; border-radius: 6px; cursor: pointer; }
+.aos-row:hover { background: #1a1d22; }
+.aos-row.off { opacity: .45; }
+.aos-ico { font-size: 15px; text-align: center; }
+.aos-name { display: grid; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aos-name small { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.aos-dot { width: 8px; height: 8px; border-radius: 50%; background: #333; }
+.aos-dot.on { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.aos-dot.idle { background: #a16207; }
+.aos-link { background: none; border: 1px solid var(--ln); color: var(--dim); border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.aos-link:hover { color: var(--o); border-color: var(--o); }
+.aos-core { display: grid; grid-template-rows: auto minmax(360px, 1fr) auto auto; gap: 8px; min-width: 0; }
+.aos-title { text-align: center; letter-spacing: .3em; font-size: 15px; color: var(--o); }
+.aos-title .aos-sub { display: block; letter-spacing: .1em; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.aos-stage { position: relative; min-height: 0; }
+.aos-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aos-tip { position: absolute; z-index: 2; max-width: 240px; display: grid; gap: 2px; background: rgba(12,13,15,.96); border: 1px solid var(--o); border-radius: 8px; padding: 8px 10px; font-size: 12px; pointer-events: none; }
+.aos-tip span { color: var(--dim); } .aos-tip i { color: #ffcfb5; font-size: 11px; }
+.aos-stats { display: flex; justify-content: center; gap: 28px; }
+.aos-stats div { display: grid; text-align: center; }
+.aos-stats b { font-size: 20px; font-weight: 400; color: var(--o); }
+.aos-stats span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.aos-legend { display: flex; justify-content: center; gap: 16px; font-size: 11px; color: var(--dim); flex-wrap: wrap; }
+.aos-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.aos-big { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; }
+.aos-big b { font-size: 30px; font-weight: 300; color: var(--o); grid-row: span 2; }
+.aos-dim { color: var(--dim); }
+.aos-sub2 { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-top: 4px; }
+.aos-meter { display: grid; gap: 3px; font-size: 11px; color: var(--dim); }
+.aos-meter i, .aos-bar i { display: block; height: 5px; background: #1d2026; border-radius: 3px; overflow: hidden; }
+.aos-meter u, .aos-bar u { display: block; height: 100%; background: linear-gradient(90deg, #ff6a2b, #ffb35c); }
+.aos-spark { width: 100%; height: 46px; background: linear-gradient(#ff6a2b10, transparent); border-bottom: 1px solid var(--ln); }
+.aos-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.aos-kv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aos-kv b { font-weight: 500; color: #ffcfb5; white-space: nowrap; }
+.aos-hot { color: var(--o) !important; }
+.aos-bar { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.aos-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aos-bar b { font-weight: 500; color: #ffcfb5; font-size: 11px; }
+.aos-ask { display: flex; gap: 6px; }
+.aos-ask input { flex: 1; min-width: 0; background: #08090b; border: 1px solid var(--ln); color: var(--tx); border-radius: 6px; padding: 6px 8px; }
+.aos-ask input:focus { border-color: var(--o); outline: none; }
+.aos-btn { background: var(--o); color: #120804; border: 0; border-radius: 6px; padding: 0 12px; font-weight: 600; cursor: pointer; }
+.aos-said { color: #ffcfb5; font-size: 12px; min-height: 1em; }
+.aos-ents { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.aos-ent { display: grid; text-align: left; background: #14171b; border: 1px solid var(--ln); color: var(--tx); border-radius: 8px; padding: 6px 8px; cursor: pointer; }
+.aos-ent span { font-size: 11px; color: var(--dim); }
+.aos-ent.on { border-color: var(--o); background: #2a150b; }
+.aos-ent.on span { color: var(--o); }
+.aos .err { color: #f07a7a; }
+@media (max-width: 1100px) { .aos { grid-template-columns: 1fr; } .aos-core { grid-template-rows: auto 420px auto auto; } }
+.aos-title { position: relative; }
+.aos-full { position: absolute; right: 0; top: 0; font-size: 15px; padding: 2px 8px; }
+.aos:fullscreen { padding: 18px; }
