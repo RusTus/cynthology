@@ -343,7 +343,7 @@ async function photoFunManyDialog(what, label, video) {
     line.style.color = n > (film() ? d.film.fps * 3 * 3600 : 20000) ? "var(--bad, #e5484d)" : "";
   };
   // a small player to find the bit you want: Set start here / Set end here
-  const player = video && info.url ? h("video", { src: info.url, controls: true, preload: "metadata", style: "width:100%;max-height:220px;background:#000;border-radius:6px" }) : null;
+  const player = video && info.url ? h("video", { src: info.url, controls: true, preload: "metadata", class: "fun-player" }) : null;
   const here = (box) => () => { box.value = funClock(player.currentTime); sum(); };
   const marks = player ? h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
     h("button", { class: "btn small", onclick: here(from) }, "⇤ " + t("Set start here")), h("button", { class: "btn small", onclick: here(to) }, t("Set end here") + " ⇥"),
@@ -355,14 +355,65 @@ async function photoFunManyDialog(what, label, video) {
       `${t("Video length")}: ${funClock(dur)}. ${t("Times like 1:25 or 85 (seconds); leave End empty for the whole video.")} ` +
       t("Fewer frames a second: much quicker (8-12 is good) - Smooth motion below fills in the frames between. 24-30: every frame is a new picture - slow, and expect some flicker. Try a few seconds first."))) : null;
   sum();
-  const close = modal(title, h("div", { class: "wide-modal", style: "display:grid;gap:10px" },
-    funRunning(d, () => close()),
-    h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
-    ask, funTips(), ideas, videoBits, pickSpeed, getFilm, pickModel, changeRow, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
+  // Test one frame: the same settings on the frame the player is at (or the start mark), shown before / after -
+  // and Start then uses the same seed, so the frames come out like the test
+  let testSeed = 0, testJob = null, testTimer = null;
+  const testBox = video ? h("div", { class: "fun-test" }, h("div", { class: "muted", style: "font-size:12px" },
+    t("Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start."))) : null;
+  const testOptions = () => ({ path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length,
+    model: film() ? "" : model, speed, change: +change.value / 100, steady: steady.checked, deflicker: deflicker.checked, smooth: smooth.checked && vfps > (+fps.value || 8) });
+  const picture = async (id, which) => {
+    const r = await fetch(`/api/photofun/jobs/${id}/picture?which=${which}`, { headers: { Authorization: `Bearer ${API.token}` } });
+    if (!r.ok) throw new Error(t("that test picture is gone - test again"));
+    return URL.createObjectURL(await r.blob());
+  };
+  const runTest = async () => {
+    if (ask.value.trim().length < 2) return ask.focus();
+    clearTimeout(testTimer);
+    if (testJob && !["done", "failed", "cancelled"].includes(testJob.state)) API.del(`/api/photofun/jobs/${testJob.id}`).catch(() => {});
+    const at = player && player.currentTime > 0 ? player.currentTime : span().start;
+    if (player) player.pause();
+    const status = h("div", {}, t("Starting…"));
+    testBox.replaceChildren(h("b", {}, `${t("Test")} · ${funClock(at)}`), status);
+    const started = Date.now();
+    try { testJob = await API.post("/api/photofun/video", { ...testOptions(), test_at: at, seed: testSeed }); }
+    catch (e) { status.textContent = e.message; return; }
+    const mine = testJob.id;
+    const poll = async () => {
+      if (!testBox.isConnected || !testJob || testJob.id !== mine) return;
+      try { testJob = await API.get(`/api/photofun/jobs/${mine}`); } catch { testTimer = setTimeout(poll, 3000); return; }
+      const secs = Math.round((Date.now() - started) / 1000), clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+      if (testJob.state === "waiting") status.textContent = `${t("Waiting for its turn")} (${testJob.ahead} ${t("ahead")}) · ${clock}`;
+      else if (testJob.state === "starting" || testJob.state === "working") status.textContent = `${t("Working on it")}… ${clock} · ${t("usually about")} ${funTime(testJob.estimate)}`;
+      else if (testJob.state === "failed") { status.textContent = `${t("That didn't work out")}: ${testJob.error}`; return; }
+      else if (testJob.state === "cancelled") { status.textContent = t("Stopped"); return; }
+      else if (testJob.state === "done") {
+        testSeed = testJob.seed || 0;
+        try {
+          const [before, after] = await Promise.all([picture(mine, "before"), picture(mine, "after")]);
+          const pic = (src, what) => h("figure", {}, h("img", { src, alt: what, onclick: () => window.open(src, "_blank") }), h("figcaption", { class: "muted" }, what));
+          testBox.replaceChildren(h("b", {}, `${t("Test")} · ${funClock(at)}`),
+            h("div", { class: "fun-test-pics" }, pic(before, t("Before")), pic(after, t("After"))),
+            h("div", { class: "muted", style: "font-size:12px" }, film()
+              ? t("Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.")
+              : t("Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.")));
+        } catch (e) { status.textContent = e.message; }
+        return;
+      }
+      testTimer = setTimeout(poll, 1500);
+    };
+    poll();
+  };
+  const settings = [ask, funTips(), ideas, ...(video ? [] : [videoBits]), pickSpeed, getFilm, pickModel, changeRow, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
     h("div", { class: "muted", style: "font-size:12px" }, video
       ? t("Each frame is changed the same way, then put back together with the sound: \"<video> - <what you asked>.mp4\" next to it. The frames are kept too, in a folder next to it. Stopped? Ask again with the same words - it carries on where it stopped.")
-      : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))), [
-    ["Cancel", null, ""],
+      : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))];
+  const close = modal(title, h("div", { class: "wide-modal" + (video ? " fun-video" : ""), style: "display:grid;gap:10px" },
+    funRunning(d, () => close()),
+    h("div", { class: "muted", translate: "no" }, video ? video.name : label.text),
+    ...(video ? [h("div", { class: "fun-cols" }, h("div", { class: "fun-left" }, videoBits, testBox), h("div", { style: "display:grid;gap:10px;align-content:start" }, ...settings))] : settings)), [
+    ["Cancel", () => { clearTimeout(testTimer); if (testJob && !["done", "failed", "cancelled"].includes(testJob.state)) API.del(`/api/photofun/jobs/${testJob.id}`).catch(() => {}); close(); }, ""],
+    ...(video ? [["🔍 " + t("Test one frame"), runTest, ""]] : []),
     ["✨ " + t("Start"), async () => {
       if (ask.value.trim().length < 2) return ask.focus();
       if (video && (funSecs(from.value) === null || funSecs(to.value) === null)) return toast(t("Write the times like 1:25 or 85"));
@@ -371,8 +422,7 @@ async function photoFunManyDialog(what, label, video) {
       if (long > 86400 && !confirm(`${t("This will take about")} ${funLong(long)}. ${t("Start it anyway? You can stop it any time.")}`)) return;
       try {
         const j = video
-          ? await API.post("/api/photofun/video", { path: video.path, prompt: ask.value.trim(), fps: +fps.value || 8, start: span().start, length: span().whole ? 0 : span().length, model: film() ? "" : model, speed, change: +change.value / 100,
-              steady: steady.checked, deflicker: deflicker.checked, smooth: smooth.checked && vfps > (+fps.value || 8) })
+          ? await API.post("/api/photofun/video", { ...testOptions(), seed: testSeed })
           : await API.post("/api/photofun/many", { ...what, prompt: ask.value.trim(), model, change: +change.value / 100 });
         close();
         photoFunProgress(j);

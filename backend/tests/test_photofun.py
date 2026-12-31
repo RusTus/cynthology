@@ -607,3 +607,36 @@ def test_staying_close_to_the_original():
     near = photofun.graph_vace("p", "c.mp4", "", [], 1, 736, 544, 81, change=0.5)["edges"]["inputs"]
     full = photofun.graph_vace("p", "c.mp4", "", [], 1, 736, 544, 81)["edges"]["inputs"]
     assert near["low_threshold"] < full["low_threshold"] and near["high_threshold"] < full["high_threshold"]
+
+
+def test_a_test_frame_then_the_same_seed(api, monkeypatch):
+    """Test one frame: nothing is written next to the video, the pictures come back from memory, and Start can reuse the seed."""
+    c, cr = api
+    for sub, name, _u in photofun.MODELS["klein"]["files"]:
+        os.makedirs(cr / "models" / sub, exist_ok=True)
+        (cr / "models" / sub / name).write_bytes(b"")
+    root = cr.parent / "photos"
+    (root / "Family" / "clip.mp4").write_bytes(b"\x00")
+    before = sorted(os.listdir(root / "Family"))
+    t = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "test_at": 12.5, "change": 0.7}).json()
+    assert t["kind"] == "test" and t["total"] == 1 and t["seed"] > 0
+    j = photofun._jobs[t["id"]]
+    assert j["at"] == 12.5 and j["change"] == 0.7
+    assert t["id"] not in [x["id"] for x in c.get("/api/photofun").json()["jobs"]]       # (not in the list of jobs)
+    monkeypatch.setattr(photofun, "DEV", False)
+    monkeypatch.setattr(photofun, "_frame_at", lambda fd, at: (b"FRAME", ".png"))
+    monkeypatch.setattr(photofun, "_edit", lambda j, srcs, seed: b"CHANGED" + str(seed).encode())
+    photofun.run_job(j)
+    assert j["state"] == "done", j.get("error")
+    assert c.get(f"/api/photofun/jobs/{t['id']}/picture?which=before").content == b"FRAME"
+    assert c.get(f"/api/photofun/jobs/{t['id']}/picture").content == b"CHANGED" + str(t["seed"]).encode()
+    assert sorted(os.listdir(root / "Family")) == before
+    # the whole video with the test's seed
+    monkeypatch.setattr(photofun, "DEV", True)
+    v = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it a cartoon", "fps": 8, "seed": t["seed"]}).json()
+    assert photofun._jobs[v["id"]]["seed"] == t["seed"]
+    photofun._jobs[v["id"]]["state"] = "done"
+    # a newer test: the older one's pictures are let go
+    t2 = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it snow", "test_at": 0}).json()
+    assert c.get(f"/api/photofun/jobs/{t['id']}/picture").status_code == 404
+    photofun._jobs[t2["id"]]["state"] = "done"

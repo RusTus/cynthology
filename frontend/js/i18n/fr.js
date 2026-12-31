@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3868 entries.
+// Generated from the English UI strings (see i18n.js). 3873 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3867,5 +3867,10 @@ i18nAdd("fr", {
 "is running": "est en marche",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "L'assistant utilise le moteur d'IA de l'application 'Open WebUI + Ollama', et il ne tourne pas. Dans Centre de paquets > Applications, installez-la - ou appuyez sur Démarrer si elle est installée. Son premier modèle se télécharge tout seul.",
 "The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Le moteur d'IA ne tourne pas - dans le Centre de paquets, installez l'application 'Open WebUI + Ollama', ou appuyez sur Démarrer si elle est installée.",
-"Open in a new window": "Ouvrir dans une nouvelle fenêtre"
+"Open in a new window": "Ouvrir dans une nouvelle fenêtre",
+"Test one frame": "Tester une image",
+"that test picture is gone - test again": "cette image de test n'existe plus - testez à nouveau",
+"Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Testez d'abord une image : mettez la vidéo en pause à l'endroit voulu, puis appuyez sur Tester une image. Changez les mots ou les réglages et testez à nouveau jusqu'à ce que ce soit bien - puis Démarrer.",
+"Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film prend son style de cette image. Démarrer utilise la même graine, le résultat ressemblera donc à ceci. Pas bien ? Changez les mots ou la part repeinte et testez à nouveau.",
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Démarrer utilise la même graine, les images ressembleront donc à ceci. Pas bien ? Changez les mots ou la part repeinte et testez à nouveau."
 });

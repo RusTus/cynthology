@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3886 entries.
+// Generated from the English UI strings (see i18n.js). 3891 entries.
 i18nAdd("de", {
 "Error: ": "Fehler: ",
 "Settings and data are kept.": "Einstellungen und Daten bleiben erhalten.",
@@ -247,7 +247,7 @@ i18nAdd("de", {
 "A network change is waiting for confirmation. ": "Eine Netzwerkänderung wartet auf Bestätigung. ",
 "Confirmed": "Bestätigt",
 "Keep these settings": "Diese Einstellungen behalten",
-"Starting…": "Wird gestartet…",
+"Starting…": "Startet…",
 "You are up to date.": "Ihr System ist auf dem neuesten Stand.",
 "(no release notes)": "(keine Versionshinweise)",
 "Update started": "Update gestartet",
@@ -3885,5 +3885,10 @@ i18nAdd("de", {
 "is running": "läuft",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "Der Assistent nutzt die KI-Engine der App 'Open WebUI + Ollama', und diese läuft nicht. Installieren Sie sie im Paket-Zentrum > Apps - oder klicken Sie auf Starten, wenn sie installiert ist. Ihr erstes Modell lädt sie selbst herunter.",
 "The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "Die KI-Engine läuft nicht - installieren Sie im Paket-Zentrum die App 'Open WebUI + Ollama', oder klicken Sie auf Starten, wenn sie installiert ist.",
-"Open in a new window": "In neuem Fenster öffnen"
+"Open in a new window": "In neuem Fenster öffnen",
+"Test one frame": "Ein Bild testen",
+"that test picture is gone - test again": "das Testbild ist weg - bitte erneut testen",
+"Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Testen Sie zuerst ein Bild: Halten Sie das Video an der gewünschten Stelle an und drücken Sie Ein Bild testen. Ändern Sie Worte oder Einstellungen und testen Sie erneut, bis es passt - dann Start.",
+"Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film übernimmt den Look von diesem Bild. Start verwendet denselben Startwert, also wird es so aussehen. Nicht richtig? Ändern Sie die Worte oder die Übermal-Stärke und testen Sie erneut.",
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Start verwendet denselben Startwert, die Bilder werden also so aussehen. Nicht richtig? Ändern Sie die Worte oder die Übermal-Stärke und testen Sie erneut."
 });

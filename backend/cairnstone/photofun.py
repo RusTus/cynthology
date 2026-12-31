@@ -26,6 +26,7 @@ import urllib.parse
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from . import files, safepath
@@ -452,7 +453,7 @@ _worker_started = False
 
 def _public(j: dict) -> dict:
     keys = ("id", "state", "prompt", "model", "error", "result", "added", "started", "finished", "source_name", "estimate",
-            "kind", "done", "total", "skipped", "failed_n", "out", "fps", "step", "speed", "got", "get_total")
+            "kind", "done", "total", "skipped", "failed_n", "out", "fps", "step", "speed", "got", "get_total", "seed")
     out = {k: j.get(k) for k in keys}
     out["ahead"] = sum(1 for i in _order if _jobs[i]["state"] == "waiting" and _jobs[i]["added"] < j["added"]) if j["state"] == "waiting" else 0
     return out
@@ -593,6 +594,8 @@ def run_job(j: dict) -> None:
             _run_film(j)
         elif j.get("kind") == "video":
             _run_video(j)
+        elif j.get("kind") == "test":
+            _run_test(j)
         else:
             data = _edit(j, [_read_photo(root, full) for root, full in j["sources"]], secrets.randbelow(2**48))
             j["result"] = j["folder_path"].rstrip("/") + "/" + _save(j, data)
@@ -1028,6 +1031,8 @@ class VideoBody(BaseModel):
     deflicker: bool = False
     smooth: bool = False                            # in-between frames up to the video's own rate
     change: float = Field(1.0, ge=0.3, le=1.0)      # how much of each picture is repainted (less: stays closer to the original)
+    test_at: float = Field(-1, ge=-1)               # >= 0: just the frame at this second, to look at before doing them all
+    seed: int = Field(0, ge=0, lt=2**48)            # (0: a new one; a test's seed again: the frames come out like the test)
 
 
 SHAPES = {"square": (1024, 1024), "landscape": (1216, 832), "portrait": (832, 1216)}
@@ -1041,7 +1046,7 @@ def overview(user=Depends(FILES_USER)):
     models = {k: {"name": m["name"], "what": m["what"], "licence": m["licence"], "gb": m["gb"], "card_gb": m["card_gb"], "seconds": m["seconds"],
                   "have": have[k], "download": {x: y for x, y in _dl.get(k, {}).items()}} for k, m in MODELS.items()}
     with _cv:
-        mine = [_public(_jobs[i]) for i in _order if _jobs[i]["owner"] == user["user"]]
+        mine = [_public(_jobs[i]) for i in _order if _jobs[i]["owner"] == user["user"] and _jobs[i].get("kind") != "test"]
     video = {k: {"name": m["name"], "what": m["what"], "licence": m["licence"], "gb": m["gb"], "card_gb": m["card_gb"], "seconds": m["seconds"],
                  "have": have_model(k, root), "download": {x: y for x, y in _dl.get(k, {}).items()}} for k, m in VIDEO_MODELS.items()}
     return {"installed": bool(root), "running": bool(root) and comfy_up(), "card": card, "models": models, "video_models": video,
@@ -1185,6 +1190,8 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
     share, full = files.resolve(user, body.path)
     if not full.lower().endswith(VIDEO_EXT) or not os.path.isfile(full):
         raise HTTPException(415, "that isn't a video")
+    if body.test_at >= 0:
+        return _add_test(user, body, share, full, photo_model if film else model)
     folder_path = body.path.rsplit("/", 1)[0]
     files.resolve(user, folder_path, write=True)
     root = os.path.realpath(share["path"])
@@ -1214,10 +1221,58 @@ def have_fun_video(body: VideoBody, user=Depends(FILES_USER)):
     name = f"{stem} - {_slug(body.prompt)}{tag} (frames, {body.fps:g} fps)"   # (the rate on the folder: Make a video reads it back)
     if not tag and os.path.isdir(os.path.join(os.path.dirname(full), f"{stem} - {_slug(body.prompt)} (frames)")):
         name = f"{stem} - {_slug(body.prompt)} (frames)"                    # (one started before the rate was on the name: carry on in it)
+    if body.seed:
+        j["seed"] = body.seed
     j.update(kind="video", sources=[(root, full)], source_name=os.path.basename(full), out_name=name, out=f"{folder_path}/{name}",
              fps=body.fps, start=body.start, length=body.length, total=n, done=0, step="frames",
              speed=speed, steady=body.steady and not film, deflicker=body.deflicker, smooth=body.smooth, change=body.change)
     return _add(j)
+
+
+def _add_test(user: dict, body: VideoBody, share: dict, full: str, model: str) -> dict:
+    """One frame with these settings, kept in memory (nothing is written next to the video): to look at before doing them all.
+    Film: the frame the video model takes its look from (the photo model's)."""
+    with _cv:      # (only the newest test of each person keeps its pictures)
+        for o in _jobs.values():
+            if o["owner"] == user["user"] and o.get("kind") == "test":
+                o.pop("preview", None), o.pop("original", None)
+    speed = body.speed if body.speed in ("finest", "faster") and (body.speed != "finest" or model == "qwen") else "standard"
+    j = _job_base(user, model, body.prompt, share, os.path.dirname(full), body.path.rsplit("/", 1)[0], "test")
+    j.update(kind="test", sources=[(os.path.realpath(share["path"]), full)], source_name=os.path.basename(full), at=body.test_at,
+             speed=speed, change=body.change, seed=body.seed or secrets.randbelow(2**48) or 1, total=1, done=0,
+             estimate=round(j["estimate"] * speed_factor(speed, False)))
+    return _add(j)
+
+
+def _run_test(j: dict) -> None:
+    root, full = j["sources"][0]
+    if DEV:
+        src = (subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=720x480", "-frames:v", "1",
+                               "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout, ".png")
+    else:
+        vfd = safepath.open_file(root, full, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            src = _frame_at(vfd, j["at"])
+        finally:
+            os.close(vfd)
+    if j.get("speed") == "finest" and j["model"] == "qwen":
+        _get_finest(j)
+    j["preview"] = _edit(j, [src], j["seed"])
+    j["original"] = src[0]
+    j["done"] = 1
+    j["state"] = "done"
+
+
+@router.get("/jobs/{jid}/picture")
+def test_picture(jid: str, which: str = "after", user=Depends(FILES_USER)):
+    """A test frame: as it is in the video (before) or changed (after)."""
+    j = _jobs.get(jid)
+    if not j or j["owner"] != user["user"] or j.get("kind") != "test":
+        raise HTTPException(404, "no such picture")
+    data = j.get("original" if which == "before" else "preview")
+    if not data:
+        raise HTTPException(404, "that test picture is gone - test again")
+    return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/jobs/{jid}")

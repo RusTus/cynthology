@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3921 entries.
+// Generated from the English UI strings (see i18n.js). 3926 entries.
 i18nAdd("es", {
 "Settings and data are kept.": "Se conservan la configuración y los datos.",
 "Also installs required package(s): ": "También instala los paquetes necesarios: ",
@@ -3920,5 +3920,10 @@ i18nAdd("es", {
 "is running": "está en marcha",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "El asistente usa el motor de IA de la aplicación 'Open WebUI + Ollama', y no está en marcha. En Centro de paquetes > Aplicaciones, instálela, o pulse Iniciar si ya está instalada. Su primer modelo se descarga solo.",
 "The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "El motor de IA no está en marcha: en el Centro de paquetes, instale la aplicación 'Open WebUI + Ollama', o pulse Iniciar si ya está instalada.",
-"Open in a new window": "Abrir en una ventana nueva"
+"Open in a new window": "Abrir en una ventana nueva",
+"Test one frame": "Probar un fotograma",
+"that test picture is gone - test again": "esa imagen de prueba ya no está - pruebe de nuevo",
+"Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Pruebe primero un fotograma: pause el vídeo donde quiera mirar y pulse Probar un fotograma. Cambie las palabras o los ajustes y vuelva a probar hasta que quede bien; después, Iniciar.",
+"Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film toma su aspecto de este fotograma. Iniciar usa la misma semilla, así que saldrá así. ¿No está bien? Cambie las palabras o cuánto se repinta y vuelva a probar.",
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Iniciar usa la misma semilla, así que los fotogramas saldrán así. ¿No está bien? Cambie las palabras o cuánto se repinta y vuelva a probar."
 });

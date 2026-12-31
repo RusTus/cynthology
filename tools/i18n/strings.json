@@ -4000,5 +4000,10 @@
 "is running",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.",
 "The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.",
-"Open in a new window"
+"Open in a new window",
+"Test one frame",
+"that test picture is gone - test again",
+"Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.",
+"Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.",
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again."
 ]

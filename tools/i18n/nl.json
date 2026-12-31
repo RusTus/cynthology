@@ -4000,5 +4000,10 @@
 "is running": "draait",
 "The assistant uses the AI engine of the 'Open WebUI + Ollama' app, and it isn't running. In Package Center > Apps, install it - or press Start if it's installed. Its first model downloads by itself.": "De assistent gebruikt de AI-engine van de app 'Open WebUI + Ollama', en die draait niet. Installeer hem in Pakketcentrum > Apps - of klik op Starten als hij al geïnstalleerd is. Het eerste model downloadt hij zelf.",
 "The AI engine isn't running - in Package Center, install the 'Open WebUI + Ollama' app, or press Start if it's installed.": "De AI-engine draait niet - installeer in Pakketcentrum de app 'Open WebUI + Ollama', of klik op Starten als hij al geïnstalleerd is.",
-"Open in a new window": "Openen in een nieuw venster"
+"Open in a new window": "Openen in een nieuw venster",
+"Test one frame": "Eén beeld testen",
+"that test picture is gone - test again": "dat testbeeld is weg - test opnieuw",
+"Test one frame first: pause the video where you want to look, then press Test one frame. Change the words or settings and test again until it looks right - then Start.": "Test eerst één beeld: pauzeer de video waar u wilt kijken en druk op Eén beeld testen. Pas de woorden of instellingen aan en test opnieuw tot het goed is - dan Start.",
+"Film takes its look from this frame. Start uses the same seed, so it comes out like this. Not right? Change the words or the repaint amount and test again.": "Film neemt de look van dit beeld over. Start gebruikt dezelfde seed, dus het wordt zo. Niet goed? Pas de woorden of hoeveel er overgeschilderd wordt aan en test opnieuw.",
+"Start uses the same seed, so the frames come out like this. Not right? Change the words or the repaint amount and test again.": "Start gebruikt dezelfde seed, dus de beelden worden zo. Niet goed? Pas de woorden of hoeveel er overgeschilderd wordt aan en test opnieuw."
 }
