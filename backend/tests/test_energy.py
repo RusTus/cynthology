@@ -64,7 +64,7 @@ def test_summary(db):
             energy.record(db, midnight(d) + i * 60, 40, None, "estimate", {"sdb": i >= 480})
         energy.roll_day(db, datetime.date.fromtimestamp(midnight(d)).isoformat())
     now = time.time()
-    energy.record(db, int(now) - 60, 25, 7.5, "ups", {"sdb": True})
+    energy.record(db, max(int(now) - 60, midnight(0)), 25, 7.5, "ups", {"sdb": True})   # (today, even just after midnight)
     energy.roll_day(db, datetime.date.today().isoformat())
     s = energy.summary(db, CFG, now)
     assert s["now"]["watts"] == 25 and s["now"]["source"] == "ups"
