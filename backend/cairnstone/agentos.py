@@ -20,7 +20,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import apps, assistant, hardware, photofun, shares as shares_mod
+from . import apps, assistant, hardware, photofun, shares as shares_mod, spk
 from .auth import require_admin
 from .util import DEV, STATE_DIR, write_json
 
@@ -208,6 +208,36 @@ def hermes_skills() -> list[str]:
     return sorted(names)
 
 
+# the same app installed from a package source (DSM-style .spk) instead of as a container
+PACKAGES = {"homeassistant": ("homeassistant", "home assistant"), "immich": ("immich",), "paperless": ("paperless", "paperless-ngx"),
+            "ollama": ("ollama",)}
+
+
+def package_for(app_id: str, pkgs: list[dict]) -> dict | None:
+    """The installed package that is this app, by package name or display name. (pure; tested)"""
+    want = PACKAGES.get(app_id, ())
+    for p in pkgs:
+        names = (p.get("package", "").lower(), (p.get("dname") or "").lower())
+        if any(n == w or n.startswith(w + " ") for n in names for w in want):
+            return p
+    return None
+
+
+def _from_packages(ring: list[dict]) -> None:
+    try:
+        pkgs = spk.installed_list()
+    except Exception:  # noqa: BLE001  (a broken package folder must not blank the dashboard)
+        return
+    for a in ring:
+        if a["installed"]:
+            continue
+        p = package_for(a["id"], pkgs)
+        if p:
+            u = p.get("url") or {}
+            a.update(installed=True, running=bool(p.get("running")), via="package", port=u.get("port") or a["port"],
+                     scheme=u.get("protocol") or a.get("scheme"), path=u.get("path") or a.get("path"))
+
+
 @router.get("")
 def overview(_=Depends(require_admin)):
     status = apps._compose_status()
@@ -220,6 +250,7 @@ def overview(_=Depends(require_admin)):
         v = apps._app_view(meta, status)
         ring.append({"kind": "app", "id": app_id, "name": short, "full": meta["name"], "what": what, "installed": v["installed"],
                      "running": v["running"], "port": v["port"], "scheme": v.get("scheme"), "path": v.get("path")})
+    _from_packages(ring)
     with _lock:
         db = connect()
         try:

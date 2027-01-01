@@ -38,3 +38,20 @@ def test_dashboard_switches_only_everyday_things():
               {"entity_id": "light.a", "state": "on", "attributes": {"friendly_name": "A"}},
               {"entity_id": "light.gone", "state": "unavailable"}, {"entity_id": "light.h", "state": "on", "attributes": {"hidden": True}}]
     assert [e["id"] for e in agentos.pick_entities(states)] == ["light.a", "switch.b"]
+
+
+def test_an_app_installed_as_a_package_counts():
+    pkgs = [{"package": "ffmpeg8", "dname": "FFmpeg 8"}, {"package": "homeassistant", "dname": "Home Assistant Core", "running": True,
+                                                           "url": {"protocol": "http", "port": 8123, "path": "/"}}]
+    assert agentos.package_for("homeassistant", pkgs)["package"] == "homeassistant"
+    assert agentos.package_for("homeassistant", [{"package": "HomeAssistantCore", "dname": "Home Assistant Core"}])
+    assert agentos.package_for("immich", pkgs) is None
+    ring = [{"id": "homeassistant", "installed": False, "running": False, "port": 8123, "scheme": None, "path": None}]
+    import cairnstone.spk as spk
+    old = spk.installed_list
+    spk.installed_list = lambda: pkgs
+    try:
+        agentos._from_packages(ring)
+    finally:
+        spk.installed_list = old
+    assert ring[0]["installed"] and ring[0]["running"] and ring[0]["via"] == "package"

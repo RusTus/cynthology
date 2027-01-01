@@ -108,6 +108,8 @@ WM.register("appcenter", {
                   h("p", { class: "muted" }, t(m.note))));
               } }, "Info") : null,
               p.url && p.running ? h("a", { class: "btn primary", target: "_blank", href: `${p.url.protocol}://${location.hostname}:${p.url.port}${p.url.path}` }, "Open") : null,
+              /^home ?assistant/i.test(p.package) || /^home assistant/i.test(p.dname || "") ? h("button", { class: "btn", title: t("Talk to your home with the NAS's own AI"),
+                onclick: () => homeAssistantAI({ running: p.running, port: p.url?.port || 8123, scheme: p.url?.protocol, path: p.url?.path }) }, "🧠 " + t("Local AI")) : null,
               p.media ? h("button", { class: "btn", onclick: () => pkgMediaFolders(p) }, t("Media folders")) : null,
               p.startable ? h("button", { class: "btn", onclick: async () => { await act(() => API.post(`/api/packages/installed/${p.package}/${p.running ? "stop" : "start"}`)); renderInstalled(); } }, p.running ? "Stop" : "Run") : null,
               p.standin && p.used_by && p.used_by.length ? null : h("button", { class: "btn danger", onclick: async () => {
