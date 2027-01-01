@@ -49,13 +49,14 @@ WM.register("agentos", {
 
     // ---------- data ----------
     const appUrl = (a) => a.port ? `${a.scheme || "http"}://${location.hostname}:${a.port}${a.path || "/"}` : null;
+    // (not installed or not running: Package Center opens on exactly this app - Install, or Start)
+    const inPackages = (a) => WM.open("appcenter", a.via === "package" ? { view: "installed", q: "" } : { view: "containers", q: a.full });
     const openApp = (a) => {
-      if (!a.installed) return WM.open("appcenter");
-      if (a.id === "openwebui" && !a.running) return WM.open("appcenter");
+      if (!a.installed || !a.running) return inPackages(a);
       const u = appUrl(a);
-      if (u && a.running) window.open(u, "_blank", "noopener");
+      if (u) window.open(u, "_blank", "noopener");
       else if (a.id === "hermes") toast(t("Hermes has no page of its own - talk to it in Open WebUI (the model \"hermes-agent\")."));
-      else WM.open("appcenter");
+      else inPackages(a);
     };
     const openArt = (f) => {
       const i = f.path.lastIndexOf("/");
@@ -80,7 +81,7 @@ WM.register("agentos", {
     function draw() {
       agents.replaceChildren(...d.apps.map((a) => h("button", { class: "aos-row" + (a.installed ? "" : " off"), title: a.what, onclick: () => openApp(a) },
         h("span", { class: "aos-ico" }, ICON[a.id] || "•"),
-        h("span", { class: "aos-name" }, a.name, h("small", {}, a.installed ? t(a.what) : t("not installed - click to add"))),
+        h("span", { class: "aos-name" }, a.name, h("small", {}, !a.installed ? `${t("not installed - click to add")}: ${a.full}` : a.running ? t(a.what) : t("installed, not running"))),
         h("span", { class: "aos-dot " + (a.running ? "on" : a.installed ? "idle" : "") }))));
       const c = d.cards[0];
       const loaded = d.loaded.map((m) => h("div", { class: "aos-kv" }, h("span", { translate: "no" }, m.name), h("b", {}, fmtBytes(m.vram || m.size))));

@@ -1,4 +1,4 @@
-// Generated from the English UI strings (see i18n.js). 3931 entries.
+// Generated from the English UI strings (see i18n.js). 3933 entries.
 i18nAdd("fr", {
 "Error: ": "Erreur : ",
 "Settings and data are kept.": "Les réglages et les données sont conservés.",
@@ -3930,5 +3930,7 @@ i18nAdd("fr", {
 "installed, not running": "installé, arrêté",
 "a model in the AI engine - click for the model list": "un modèle du moteur d'IA - cliquez pour la liste des modèles",
 "a skill Hermes has learnt": "une compétence apprise par Hermes",
-"Full screen (Esc to leave)": "Plein écran (Échap pour quitter)"
+"Full screen (Esc to leave)": "Plein écran (Échap pour quitter)",
+"Show progress": "Voir la progression",
+"Start from the real video - keeps the real faces, places and colours and makes it cleaner, instead of redrawing it (turn the slider down to stay closer)": "Partir de la vraie vidéo - garde les vrais visages, lieux et couleurs et la rend plus nette, au lieu de la redessiner (baissez le curseur pour rester plus proche)"
 });

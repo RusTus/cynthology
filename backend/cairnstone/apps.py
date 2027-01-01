@@ -164,7 +164,16 @@ def blocked(meta: dict) -> str | None:
     return None
 
 
-def _app_view(meta: dict, status: dict) -> dict:
+def _busy(meta: dict, jobs: list[dict]) -> dict | None:
+    """An install or start of this app still at work (downloading its images can take a while). (pure; tested)"""
+    for j in jobs:
+        for what, word in (("Install", "installing"), ("Start", "starting")):
+            if j["title"] == f"{what} {meta['name']}":
+                return {"job": j["id"], "what": word}
+    return None
+
+
+def _app_view(meta: dict, status: dict, jobs: list[dict] | None = None) -> dict:
     inst = _install_meta(meta["id"])
     st = status.get(project(meta["id"]), "")
     out = {k: meta.get(k) for k in ("id", "name", "description", "port", "path", "scheme", "holds_data", "media_folders")}
@@ -174,13 +183,15 @@ def _app_view(meta: dict, status: dict) -> dict:
     out["fields"] = [{**f, "default": fill(f.get("default", ""), "")} for f in meta.get("fields", [])]
     out.update(installed=inst is not None, running="running" in st, status=st or ("not started" if inst is not None else ""),
                project=project(meta["id"]), notes=(inst or {}).get("notes"))
+    out["busy"] = None if out["running"] else _busy(meta, jobs or [])
     return out
 
 
 @router.get("")
 def list_apps(user=Depends(current_user)):
     status = _compose_status()
-    views = [_app_view(m, status) for m in catalog().values()]
+    jobs = [] if DEV else ct.running_jobs()
+    views = [_app_view(m, status, jobs) for m in catalog().values()]
     if not user.get("admin"):            # notes hold generated passwords (database root etc.)
         for v in views:
             v["notes"] = None
@@ -298,10 +309,22 @@ def _grant_shares(meta: dict) -> None:
 
 def _start_cmd(meta: dict) -> list[str]:
     compose = ["docker", "compose", "-p", project(meta["id"]), "up", "-d", "--no-recreate"]
-    if not meta.get("https"):
-        return compose
-    return ["env", f"CYN_SITE={https_site(meta, os.path.exists('/proc/net/if_inet6'))}", "sh", "-c",
-            "set -e; " + https_script(meta) + '"$@"', "sh", *compose]
+    if meta.get("https"):
+        compose = ["env", f"CYN_SITE={https_site(meta, os.path.exists('/proc/net/if_inet6'))}", "sh", "-c",
+                   "set -e; " + https_script(meta) + '"$@"', "sh", *compose]
+    return _with_ai_first(meta, compose)
+
+
+def _with_ai_first(meta: dict, cmd: list[str]) -> list[str]:
+    """An app on the local AI's network (Hermes, Perplexica, OpenHands...) can't start while the Open WebUI app is
+    stopped - its network is gone then ("network app-openwebui_default ... could not be found"). Start that first."""
+    if meta["id"] == "openwebui" or "app-openwebui_default" not in meta.get("compose", ""):
+        return cmd
+    d = _app_dir("openwebui")
+    if not d or not os.path.isfile(os.path.join(d, "compose.yaml")):
+        return cmd
+    return ["sh", "-c", 'echo "Starting Open WebUI + Ollama first (this app uses its AI)..."; '
+            'docker compose -p app-openwebui -f "$0/compose.yaml" up -d --no-recreate || true; exec "$@"', d, *cmd]
 
 
 def _fresh(meta: dict, cmd: list[str]) -> list[str]:
@@ -405,6 +428,9 @@ def start(app_id: str, _=Depends(require_admin)):
     d = _app_dir(app_id)
     if not d or not os.path.isfile(os.path.join(d, "compose.yaml")):
         raise HTTPException(404, "not installed")
+    busy = _busy(meta, ct.running_jobs())
+    if busy:        # (a second start on top would fight the first one for the container names)
+        return {"ok": True, "job": busy["job"]}
     cmd = _start_cmd(meta) if meta.get("holds_data") else _fresh(meta, _start_cmd(meta))   # (data inside: never remove)
     return {"ok": True, "job": ct.start_job(f"Start {meta['name']}", cmd, cwd=d)}
 

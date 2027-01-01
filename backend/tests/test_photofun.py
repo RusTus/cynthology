@@ -640,3 +640,15 @@ def test_a_test_frame_then_the_same_seed(api, monkeypatch):
     t2 = c.post("/api/photofun/video", json={"path": "/photos/Family/clip.mp4", "prompt": "make it snow", "test_at": 0}).json()
     assert c.get(f"/api/photofun/jobs/{t['id']}/picture").status_code == 404
     photofun._jobs[t2["id"]]["state"] = "done"
+
+
+def test_film_below_100_starts_from_the_real_video():
+    g = photofun.graph_vace("cleaner, modern camera", "c.mp4", "cyn-fun/s.png", [], 1, 736, 544, 81, change=0.6)
+    assert g["start"]["inputs"]["pixels"] == ["fit", 0] and g["sample"]["inputs"]["latent_image"] == ["start", 0]
+    assert g["sample"]["inputs"]["denoise"] == 0.6 and "reference_image" not in g["vace"]["inputs"]
+    # carrying on from frames already made: those first, then the real frames of the rest
+    g = photofun.graph_vace("p", "c.mp4", "", [f"cyn-fun/{i}.png" for i in range(8)], 1, 736, 544, 81, change=0.6)
+    assert g["real"]["inputs"]["image1"] == ["bb7", 0] and g["realrest"]["inputs"]["batch_index"] == 8
+    assert g["realrest"]["inputs"]["length"] == 73 and g["start"]["inputs"]["pixels"] == ["real", 0]
+    full = photofun.graph_vace("p", "c.mp4", "cyn-fun/s.png", [], 1, 736, 544, 81)
+    assert "start" not in full and full["sample"]["inputs"]["latent_image"] == ["vace", 2] and "reference_image" in full["vace"]["inputs"]

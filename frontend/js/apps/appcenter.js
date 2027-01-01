@@ -253,7 +253,22 @@ WM.register("appcenter", {
         h("div", { class: "muted", style: "font-size:12px" }, t("Bigger models understand you better but answer slower. The NAS Assistant's 🧠 Models list marks the ones that can control things.")));
     }
 
+    // an install or start still at work (it downloads several GB first): say so, show its progress, and look again
+    // every few seconds until it runs - instead of a "not started" that invites a second Start on top of it
+    let busyTimer = null;
     function containerActions(a, back) {
+      if (a.busy) {
+        clearTimeout(busyTimer);
+        busyTimer = setTimeout(() => { if (pane.isConnected) back(); }, 6000);
+        return [h("span", { class: "pill warn" }, "⏳ " + t(a.busy.what === "installing" ? "Installing…" : "Starting…")),
+          h("button", { class: "btn", onclick: () => {
+            clearTimeout(busyTimer);
+            const box = h("div");
+            pane.replaceChildren(h("div", { class: "form", style: "max-width:760px" }, h("h2", {}, a.name), box,
+              h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: back }, t("Done")))));
+            ctJob(box, a.busy.job).then((ok) => { if (ok) toast(a.name + " " + t("is running")); });
+          } }, t("Show progress"))];
+      }
       if (!a.installed && a.blocked) return [h("span", { class: "pill warn", title: a.blocked }, /^Needs Docker/.test(a.blocked) ? "Needs newer Docker" : t(a.blocked))];
       if (!a.installed) return [h("button", { class: "pc-install", onclick: () => containerInstall(a, back) }, "Install"),
         a.id === "openwebui" ? h("button", { class: "btn", title: t("Which models suit this NAS - before you install"), onclick: () => AIModels.open() }, "🧠 " + t("Models")) : null];

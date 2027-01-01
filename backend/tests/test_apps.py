@@ -91,3 +91,20 @@ def test_the_coding_agent_is_fenced(monkeypatch):
     assert oh["ports"] == ["127.0.0.1:8601:8000"] and "LOCAL_BACKEND_API_KEY=s3cret" in oh["environment"]
     assert "/volume1/projects:/projects" in oh["volumes"] and meta["share_uids"] == {"projects": 10001}
     assert not any("ALLOW_LAN_SESSION_KEY" in e for e in oh["environment"])
+
+
+def test_an_ai_app_starts_the_local_ai_first(monkeypatch, tmp_path):
+    (tmp_path / "compose.yaml").write_text("services: {}\n")
+    monkeypatch.setattr(apps, "_app_dir", lambda i, create=False: str(tmp_path) if i == "openwebui" else "/nope")
+    cmd = apps._start_cmd(apps.catalog()["perplexica"])
+    assert cmd[0] == "sh" and "app-openwebui" in cmd[2] and cmd[3] == str(tmp_path) and cmd[-3:] == ["up", "-d", "--no-recreate"]
+    assert apps._start_cmd(apps.catalog()["photoprism"])[0] == "docker"       # (not an AI app: unchanged)
+    assert apps._start_cmd(apps.catalog()["openhands"])[4] == "env"            # (the HTTPS step still runs, after)
+
+
+def test_an_install_still_downloading_shows_as_busy():
+    meta = apps.catalog()["openhands"]
+    jobs = [{"id": "aaaa1111", "title": "Install ComfyUI (AI image generator)"}, {"id": "bbbb2222", "title": f"Install {meta['name']}"}]
+    assert apps._busy(meta, jobs) == {"job": "bbbb2222", "what": "installing"}
+    assert apps._busy(meta, [{"id": "c", "title": f"Start {meta['name']}"}])["what"] == "starting"
+    assert apps._busy(meta, jobs[:1]) is None

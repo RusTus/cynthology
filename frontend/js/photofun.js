@@ -309,6 +309,11 @@ async function photoFunManyDialog(what, label, video) {
   const [deflicker, deflickerRow] = tick(true, t("Even out flicker - smooths brightness and small details that jump from frame to frame"));
   const [smooth, smoothRow] = tick(true, `${t("Smooth motion - make the in-between frames, back up to the video's own")} ${vfps ? +vfps.toFixed(2) : ""} ${t("frames a second")}`);
   const [change, changeRow] = funChange(100);
+  // Film: start from the real video (the slider then says how much of it is redrawn) or redraw it from its outlines
+  const realBox = h("input", { type: "checkbox", onchange: () => { change.value = realBox.checked ? 60 : 100; change.dispatchEvent(new Event("input")); sum(); } });
+  const realRow = h("label", { style: "display:none;gap:8px;align-items:flex-start" }, realBox,
+    h("span", {}, t("Start from the real video - keeps the real faces, places and colours and makes it cleaner, instead of redrawing it (turn the slider down to stay closer)")));
+  change.addEventListener("input", () => { if (film()) realBox.checked = +change.value < 100; });
   const factor = () => (video ? ({ finest: 1.9, faster: 0.45 }[speed] || 1) * (steady.checked ? 1.3 : 1) : 1);
   // the video model: per frame, from per clip (each clip makes clip - overlap new frames)
   const filmEach = () => {
@@ -335,6 +340,7 @@ async function photoFunManyDialog(what, label, video) {
       fps.disabled = film();
       if (film()) fps.value = d.film.fps;
       steadyRow.style.display = film() ? "none" : "flex";
+      realRow.style.display = film() ? "flex" : "none";
       smoothRow.style.display = vfps && vfps > (+fps.value || 8) ? "flex" : "none";
     }
     const n = count(), per = each();
@@ -404,7 +410,7 @@ async function photoFunManyDialog(what, label, video) {
     };
     poll();
   };
-  const settings = [ask, funTips(), ideas, ...(video ? [] : [videoBits]), pickSpeed, getFilm, pickModel, changeRow, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
+  const settings = [ask, funTips(), ideas, ...(video ? [] : [videoBits]), pickSpeed, getFilm, pickModel, ...(video ? [realRow] : []), changeRow, ...(video ? [steadyRow, deflickerRow, smoothRow] : []), line,
     h("div", { class: "muted", style: "font-size:12px" }, video
       ? t("Each frame is changed the same way, then put back together with the sound: \"<video> - <what you asked>.mp4\" next to it. The frames are kept too, in a folder next to it. Stopped? Ask again with the same words - it carries on where it stopped.")
       : t("Each photo is changed the same way, into a new folder next to them (\"<what you asked> (AI)\"), with the same names. The photos aren't touched. Stopped? Ask again with the same words - it carries on where it stopped."))];

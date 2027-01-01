@@ -116,6 +116,22 @@ def job_state(jid: str) -> dict | None:
     return {**meta, "state": state, "log": [ln.rstrip() for ln in lines], **({"finished": finished} if finished else {})}
 
 
+def running_jobs() -> list[dict]:
+    """The jobs still at work (id, title) - e.g. an app's install still downloading its images."""
+    out = []
+    try:
+        names = os.listdir(JOB_DIR)
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith(".json") or os.path.exists(os.path.join(JOB_DIR, fn[:-5] + ".log.rc")):
+            continue
+        j = job_state(fn[:-5])
+        if j and j["state"] == "running" and time.time() - j.get("started", 0) < 12 * 3600:
+            out.append({"id": j["id"], "title": j["title"]})
+    return out
+
+
 @router.get("/jobs/{jid}")
 def job(jid: str, _=Depends(require_admin)):
     j = job_state(jid)

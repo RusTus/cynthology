@@ -347,7 +347,9 @@ def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: i
                change: float = 1.0) -> dict:
     """Wan 2.1 VACE 1.3B (with the CausVid add-on: 4 steps), as in ComfyUI's own video-to-video template: the clip's outlines
     (edges) steer the motion, style (a frame already changed by the photo model; "" for none) the look, and before (frames
-    already made) are kept as they are at the start - so the clip carries straight on from the last one."""
+    already made) are kept as they are at the start - so the clip carries straight on from the last one.
+    change < 1: start from the real video instead of from noise - its frames (after the ones already made) are only
+    partly repainted, so faces, places and colours stay the real ones and it comes out cleaner, not redrawn."""
     k = len(before)
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_vace_1.3B_fp16.safetensors", "weight_dtype": "default"}},
@@ -386,13 +388,21 @@ def graph_vace(prompt: str, control: str, style: str, before: list[str], seed: i
         g["masks"] = {"class_type": "ImageBatch", "inputs": {"image1": ["r0", 0], "image2": ["r1", 0]}}
         g["mask"] = {"class_type": "ImageToMask", "inputs": {"image": ["masks", 0], "channel": "red"}}
         vace.update(control_video=["control", 0], control_masks=["mask", 0])
-    if style:
-        g["style"] = {"class_type": "LoadImage", "inputs": {"image": style}}
+    real = change < 1
+    if style and not real:              # (from the real video: its own frames are the look; a reference frame would
+        g["style"] = {"class_type": "LoadImage", "inputs": {"image": style}}      #  add a latent frame they don't have)
         vace["reference_image"] = ["style", 0]
     g["vace"] = {"class_type": "WanVaceToVideo", "inputs": vace}
+    latent = ["vace", 2]
+    if real:
+        if k:
+            g["realrest"] = {"class_type": "ImageFromBatch", "inputs": {"image": ["fit", 0], "batch_index": k, "length": length - k}}
+            g["real"] = {"class_type": "ImageBatch", "inputs": {"image1": [f"bb{k - 1}" if k > 1 else "b0", 0], "image2": ["realrest", 0]}}
+        g["start"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["real" if k else "fit", 0], "vae": ["vae", 0]}}
+        latent = ["start", 0]
     g["sample"] = {"class_type": "KSampler", "inputs": {"model": ["shift", 0], "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "uni_pc",
                                                         "scheduler": "simple", "positive": ["vace", 0], "negative": ["vace", 1],
-                                                        "latent_image": ["vace", 2], "denoise": 1.0}}
+                                                        "latent_image": latent, "denoise": round(change, 2) if real else 1.0}}
     g["trim"] = {"class_type": "TrimVideoLatent", "inputs": {"samples": ["sample", 0], "trim_amount": ["vace", 3]}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["trim", 0], "vae": ["vae", 0]}}
     g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "cyn-fun/film"}}
@@ -890,7 +900,7 @@ def _run_film(j: dict) -> None:
         dfd = _out_dir(j)
         j.update(total=n, done=0, skipped=0, failed_n=0)
         style = _read_at(dfd, "style.png")
-        if j.get("photo_model") and not style:
+        if j.get("photo_model") and not style and j.get("change", 1.0) >= 1:   # (below 100 %: it starts from the real frames)
             j["step"] = "style"                                 # (the look: the first frame, changed by the photo model)
             style = _edit(j, [_frame_at(vfd, start)], seed)
             _write_at(dfd, "style.png", style, j["user"])
